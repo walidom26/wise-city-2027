@@ -54,6 +54,12 @@ class VehicleAssetTests(unittest.TestCase):
         catalog=json.loads((ROOT/'data/vehicles_catalog.json').read_text(encoding='utf-8'))
         self.assertEqual({m['id'] for m in catalog['models']},{r['id'] for r in self.records})
 
+    def test_runtime_factory_uses_each_unique_manifest_model(self):
+        source=(ROOT/'scripts/vehicle_visual_factory.gd').read_text(encoding='utf-8')
+        self.assertIn('const CATALOG_MODEL_MAP := {}',source)
+        self.assertIn('return ASSET_ROOT + safe_id + ".glb"',source)
+        self.assertIn('assets/models/vehicles/vehicle_asset_manifest.json',source)
+
     def test_files_have_distinct_hashes(self):
         hashes=[]
         for r in self.records:
