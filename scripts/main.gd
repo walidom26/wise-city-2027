@@ -61,7 +61,7 @@ var active_interior_role := ""
 var pending_landmark: Dictionary = {}
 var pending_landmark_access := false
 var delivery_active := false
-var delivery_target := Vector3(62, 0, -14)
+var delivery_target := Vector3(62, 0, -28)
 var delivery_started_at := 0.0
 var active_local_job_id := ""
 var active_local_job_target := Vector3.ZERO
@@ -1872,7 +1872,7 @@ func _handle_menu(action: String) -> void:
         "map": _set_status("خريطة المدينة: وسط المدينة، أحياء سكنية شرقًا، منطقة صناعية شمال غرب، ميناء غربًا، مدرج المطار شرقًا، البلدية، الورشة، مركز EMS ومستودع التاكسي.")
         "jobs":
             _set_status("الوظائف المحلية: توصيل، تاكسي، ميكانيكي متنقل، نقل وشحن، مزارع وصياد. اختر وظيفة لبدء نقطة عمل.")
-        "job_delivery": _start_local_job("delivery", "Delivery Driver", Vector3(62, 0, -14), "مركز التداول")
+        "job_delivery": _start_local_job("delivery", "Delivery Driver", Vector3(62, 0, -28), "مركز التداول")
         "job_taxi": _start_local_job("taxi", "Taxi Driver", Vector3(-82, 0, -48), "مركز سيارات الأجرة")
         "job_mechanic": _start_local_job("mechanic", "Mobile Mechanic", Vector3(82, 0, -63), "مركز صيانة الميكانيك")
         "job_trucker": _start_local_job("trucker", "Trucker", Vector3(-298, 0, -82), "ميناء وايز الصناعي")
@@ -1881,7 +1881,7 @@ func _handle_menu(action: String) -> void:
         "guard_system": _show_guard_command_window()
         "bank": _set_status("الرصيد النقدي: " + str(GameCore.profile.cash) + " | رصيد البنك: " + str(GameCore.profile.bank) + ". استخدم أزرار الإيداع والسحب لإجراء معاملة محلية.")
         "delivery":
-            _start_local_job("delivery", "Delivery Driver", Vector3(62, 0, -14), "مركز التداول")
+            _start_local_job("delivery", "Delivery Driver", Vector3(62, 0, -28), "مركز التداول")
         "deposit":
             var deposit_ok: bool = GameCore.deposit(500)
             _set_status(("تم إيداع 500. " if deposit_ok else "تعذر الإيداع: تحقق من النقد المتاح. ") + "النقد " + str(GameCore.profile.cash) + " | البنك " + str(GameCore.profile.bank))
