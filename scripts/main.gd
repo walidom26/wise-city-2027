@@ -2427,6 +2427,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
                 _interior_box("RestaurantTable", table_pos + Vector3(0,0.78,0), Vector3(1.5,0.12,1.5), Color(0.28,0.17,0.11))
                 for side in [-1.0,1.0]:
                     _add_vinish_furniture("chairs/bentwood-chair", table_pos + Vector3(side*1.25,0,0), PI*0.5, Vector3(0.7,0.95,0.7))
+        _build_food_service_panel("مطعم وايز • الطلب من الخادم", [["sandwich","طلب وجبة"],["water","طلب ماء"]])
     elif role == "Bar":
         _interior_box("LoungeBarCounter", offset + Vector3(0,0.72,-5.0), Vector3(9.0,1.4,1.4), Color(0.20,0.12,0.09))
         _interior_box("LoungeBackBar", offset + Vector3(0,2.3,-8.5), Vector3(8.0,2.4,0.35), Color(0.25,0.16,0.10))
@@ -2435,6 +2436,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
             _add_vinish_furniture("chairs/wingback-chair", offset + Vector3(x,0,2.4), PI, Vector3(0.95,1.1,1.0))
         for x in [-4.0,0.0,4.0]:
             _add_vinish_furniture("chairs/counter-stool", offset + Vector3(x,0,-2.7), PI, Vector3(0.58,0.92,0.58))
+        _build_food_service_panel("وايز لاونج • مشروبات غير كحولية", [["water","طلب مشروب"],["sandwich","طلب وجبة خفيفة"]])
     elif role == "Trading Center":
         _interior_box("TradingMarketWall", offset + Vector3(0,2.4,-8.7), Vector3(13.0,3.0,0.16), Color(0.06,0.16,0.20))
         _interior_box("TradingTicker", offset + Vector3(0,3.65,-8.55), Vector3(10.0,0.35,0.12), Color(0.10,0.48,0.39))
@@ -2447,6 +2449,18 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
             var err: Error = ApiClient.fetch_v22_businesses()
             if err != OK: _set_status("تعذر جلب محفظة الأعمال: " + str(err))
         )
+        var collect_button := Button.new()
+        collect_button.text = "جمع أرباح الأعمال"
+        collect_button.pressed.connect(func():
+            var err: Error = ApiClient.collect_business_income()
+            if err != OK: _set_status("تعذر جمع الأرباح: " + str(err))
+        )
+        var withdraw_button := Button.new()
+        withdraw_button.text = "سحب أرباح الأعمال"
+        withdraw_button.pressed.connect(func():
+            var err: Error = ApiClient.withdraw_business_income()
+            if err != OK: _set_status("تعذر سحب الأرباح: " + str(err))
+        )
         var layer := CanvasLayer.new()
         layer.layer = 20
         interior_root.add_child(layer)
@@ -2454,7 +2468,11 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         panel.position = Vector2(18,110)
         panel.size = Vector2(340,90)
         layer.add_child(panel)
-        panel.add_child(business_button)
+        var button_column := VBoxContainer.new()
+        panel.add_child(button_column)
+        button_column.add_child(business_button)
+        button_column.add_child(collect_button)
+        button_column.add_child(withdraw_button)
     elif role == "Gang HQ":
         _interior_box("GangOpsTable", offset + Vector3(0,0.6,0.0), Vector3(7.0,1.0,2.0), Color(0.15,0.17,0.18))
         _interior_box("GangTerritoryBoard", offset + Vector3(0,2.1,-8.7), Vector3(7.0,2.2,0.14), Color(0.10,0.20,0.22))
@@ -2615,6 +2633,40 @@ func _add_vinish_furniture(relative_path: String, pos: Vector3, yaw: float = 0.0
     prop.add_to_group("world_vinish_interior_furniture")
     interior_root.add_child(prop)
     return prop
+
+
+func _build_food_service_panel(title_text: String, items: Array) -> void:
+    var layer := CanvasLayer.new()
+    layer.layer = 22
+    interior_root.add_child(layer)
+    var panel := PanelContainer.new()
+    panel.position = Vector2(18,110)
+    panel.size = Vector2(320,180)
+    layer.add_child(panel)
+    var column := VBoxContainer.new()
+    panel.add_child(column)
+    var heading := Label.new()
+    heading.text = title_text
+    column.add_child(heading)
+    for item in items:
+        var item_id := str(item[0])
+        var item_label := str(item[1])
+        var order_button := Button.new()
+        order_button.text = item_label
+        order_button.pressed.connect(_order_venue_item.bind(item_id,item_label))
+        column.add_child(order_button)
+
+
+func _order_venue_item(item_id: String, item_label: String) -> void:
+    if ApiClient.access_token.is_empty():
+        _set_status("سجّل الدخول أولاً لطلب " + item_label + " وحفظه في المخزون.")
+        return
+    var err: Error = ApiClient.buy_shop_item(item_id)
+    if err != OK:
+        _set_status("تعذر إرسال طلب " + item_label + ": " + str(err))
+    else:
+        _set_status("تم إرسال طلب " + item_label + " إلى الخادم. انتظر تأكيد الشراء.")
+
 
 
 func _build_auction_interior(offset: Vector3) -> void:
