@@ -21,6 +21,12 @@ func _run() -> void:
 		if not is_instance_valid(node) or str(node.get_meta("asset_license", "")) != "CC0 1.0":
 			_fail("a streamed foliage instance is missing its CC0 provenance metadata")
 			return
+		if str(node.get_meta("asset_category", "")) != "foliage":
+			_fail("a foliage instance has an incorrect asset category")
+			return
+		if node.is_in_group("world_costa_vista_street_furniture"):
+			_fail("foliage was incorrectly classified as street furniture")
+			return
 	print("[FoliageTest] PASS: %d licensed foliage instances loaded in the initial city district" % foliage.size())
 	quit(0)
 
