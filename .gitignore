@@ -1,0 +1,17 @@
+.godot/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+node_modules/
+.env
+.env.*
+!.env.example
+!.env.template
+.DS_Store
+Thumbs.db
+.idea/
+wise_city_dev.db
