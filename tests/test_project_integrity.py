@@ -289,3 +289,24 @@ for record in crowd_manifest.get("models", []):
         model_lower = model_bytes.lower()
         require(all(clip in model_lower for clip in (b"idle", b"walk", b"run")), f"V53 civilian model contains Idle/Walk/Run clips: {record.get('id')}")
 print("V53 civilian NPC asset, attribution, hydration and integration checks passed; visual quality and Android frame time still require device review.")
+
+
+# V53: interior furniture is a real hydrated licensed GLB pack and is used by interiors.
+furniture_root = ROOT / "assets/models/user_pack/vinish_interior_furniture"
+furniture_manifest = json.loads((furniture_root / "manifest.json").read_text(encoding="utf-8"))
+furniture_license = (furniture_root / "LICENSE.txt").read_text(encoding="utf-8")
+require(furniture_manifest.get("license") == "CC BY 4.0", "V53 interior furniture CC BY 4.0 provenance is recorded")
+require("vinish.dev" in furniture_license, "V53 interior furniture attribution notice is present")
+require(furniture_manifest.get("packs", {}).get("chairs", {}).get("count") == 14, "V53 includes 14 chair models")
+require(furniture_manifest.get("packs", {}).get("sofas", {}).get("count") == 12, "V53 includes 12 sofa models")
+require("_add_vinish_furniture" in main_source and "world_vinish_interior_furniture" in main_source, "V53 interior furniture helper is integrated into the game")
+for category in ["chairs", "sofas"]:
+    records = furniture_manifest.get("packs", {}).get(category, {}).get("models", [])
+    for model_id in records:
+        model_path = furniture_root / category / (str(model_id) + ".glb")
+        require(model_path.is_file(), f"V53 furniture model exists: {category}/{model_id}")
+        if model_path.is_file():
+            model_bytes = model_path.read_bytes()
+            require(len(model_bytes) > 100_000 and model_bytes[:4] == b"glTF", f"V53 furniture GLB is hydrated: {category}/{model_id}")
+            require(b"vinish.dev" in model_bytes.lower(), f"V53 furniture attribution metadata is embedded: {category}/{model_id}")
+print("V53 interior furniture asset, attribution, hydration and integration checks passed.")
