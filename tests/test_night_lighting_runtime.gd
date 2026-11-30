@@ -24,13 +24,13 @@ func _run() -> void:
 	expansion.call("set_night_lighting", true)
 	await process_frame
 	for lamp in lamps:
-		if not is_instance_valid(lamp) or not lamp.visible:
+		if not is_instance_valid(lamp) or not (lamp is OmniLight3D) or not (lamp as OmniLight3D).visible:
 			_fail("a streamed lamp did not switch on at night")
 			return
 	expansion.call("set_night_lighting", false)
 	await process_frame
 	for lamp in lamps:
-		if not is_instance_valid(lamp) or lamp.visible:
+		if not is_instance_valid(lamp) or not (lamp is OmniLight3D) or (lamp as OmniLight3D).visible:
 			_fail("a streamed lamp remained on during daytime")
 			return
 	print("[NightLightingTest] PASS: %d streamed lamps switch on at night and off by day" % lamps.size())
