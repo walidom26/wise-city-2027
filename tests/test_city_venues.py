@@ -85,12 +85,17 @@ class CityVenueTests(unittest.TestCase):
             "_build_auction_interior", "_render_auction_list",
             "ApiClient.buy_vehicle(model_id)", "ApiClient.create_auction",
             "ApiClient.bid_auction", "ApiClient.buy_auction_now",
-            "ApiClient.fetch_v22_businesses()", '"Gang HQ": return {"faction_id":"gang"',
+            "ApiClient.capture_gang_territory", "ApiClient.fetch_v22_businesses()",
+            '"Gang HQ": return {"faction_id":"gang"',
         ]:
             self.assertIn(marker, self.main, marker)
         self.assertIn("_create_commercial_venues(sector_id)", self.world)
         self.assertIn("func _add_commercial_venue", self.world)
         self.assertIn("USER_MATERIAL_FITTER.create_fitted", self.world)
+        self.assertIn('@app.post("/gangs/territories/{territory_key}/capture")', self.backend)
+        self.assertIn("live_world.by_account.get(account.id)", self.backend)
+        self.assertIn("math.hypot", self.backend)
+        self.assertIn("rank < 3", self.backend)
 
 
 if __name__ == "__main__":
