@@ -617,6 +617,7 @@ func _add_user_asset(relative_path: String, position: Vector3, scale_value: floa
 	anchor.position = position
 	anchor.scale = Vector3.ONE * scale_value
 	anchor.set_meta("user_asset_source", relative_path)
+	anchor.add_to_group("world_user_landmark")
 	add_child(anchor)
 	anchor.add_child(instance)
 	for collision_object in instance.find_children("*", "CollisionObject3D", true, false):
