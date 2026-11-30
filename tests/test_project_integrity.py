@@ -257,3 +257,11 @@ for foliage in ["models/nature/palm_tall.glb", "models/nature/plant_agave.glb"]:
     foliage_path = ROOT / "assets/models/user_pack/costa_vista_cc0" / foliage
     require(foliage_path.is_file() and foliage_path.stat().st_size > 100_000, f"V51 CC0 foliage is hydrated: {foliage}")
 print("V51 licensed foliage and PBR integration checks passed; imported appearance and Android frame time still require runtime review.")
+
+# V51: prevent regression to primitive cylinder/sphere city trees.
+tree_fn_start = world_v51.index("func _add_tree(")
+tree_fn_end = world_v51.index("func _create_costa_vista_foliage(", tree_fn_start)
+tree_fn = world_v51[tree_fn_start:tree_fn_end]
+require('_add_costa_vista_prop("models/nature/palm_tall.glb"' in tree_fn, "V51 city tree placements instantiate the CC0 palm GLB")
+require('_tree_crowns.append' not in tree_fn and '_tree_trunks.append' not in tree_fn, "V51 primitive spherical tree placeholders are no longer generated")
+require('anchor.add_to_group("world_costa_vista_foliage")' in world_v51, "V51 foliage instances expose a runtime verification group")
