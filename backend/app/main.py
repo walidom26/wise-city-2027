@@ -2687,10 +2687,19 @@ def review_player_report(report_id:int,data:ReportReviewIn,actor:Account=Depends
 
 @app.get("/gangs/territories")
 def list_territories(db:Session=Depends(db_dep)):
+    defaults = [
+        ("market_district","الحي التجاري"),("industrial_zone","المنطقة الصناعية"),
+        ("old_town","المدينة القديمة"),("harbor","الميناء"),
+        ("harbor_yard","ساحة الحاويات"),("desert_relay","محطة الإرسال القديمة"),
+        ("north_market","الحي الشمالي")
+    ]
     rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
-    if not rows:
-        for key,name in [("market_district","الحي التجاري"),("industrial_zone","المنطقة الصناعية"),("old_town","المدينة القديمة"),("harbor","الميناء"),("harbor_yard","ساحة الحاويات"),("desert_relay","محطة الإرسال القديمة"),("north_market","الحي الشمالي")]: db.add(GangTerritory(territory_key=key,display_name=name))
-        db.commit(); rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
+    existing={row.territory_key for row in rows}
+    missing=[GangTerritory(territory_key=key,display_name=name) for key,name in defaults if key not in existing]
+    if missing:
+        db.add_all(missing)
+        db.commit()
+        rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
     return [{"id":r.id,"key":r.territory_key,"name":r.display_name,"gang":r.controlling_gang,"influence":r.influence} for r in rows]
 
 @app.patch("/admin/gangs/territories/{territory_id}")
