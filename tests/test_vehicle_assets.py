@@ -58,6 +58,7 @@ class VehicleAssetTests(unittest.TestCase):
         source=(ROOT/'scripts/vehicle_visual_factory.gd').read_text(encoding='utf-8')
         for model_id, asset_id in {
             'compact_sedan': 'user_retro_city_car',
+            'economy_hatch': 'user_hot_hatchback',
             'family_sedan': 'user_sport_sedan',
             'luxury_sedan': 'user_executive_sedan',
             'electric_sedan': 'user_electric_fastback',
@@ -77,7 +78,7 @@ class VehicleAssetTests(unittest.TestCase):
     def test_premium_vehicle_aliases_have_real_distinct_assets_and_credits(self):
         user_manifest=json.loads((ROOT/'assets/models/user_pack/user_vehicle_manifest.json').read_text(encoding='utf-8'))
         records={r['id']:r for r in user_manifest['vehicles']}
-        aliases=['user_retro_city_car','user_sport_sedan','user_executive_sedan',
+        aliases=['user_retro_city_car','user_hot_hatchback','user_sport_sedan','user_executive_sedan',
                  'user_electric_fastback','user_yellow_city_cab','user_mid_engine_supercar',
                  'user_luxury_suv','user_boxy_off_roader','user_police_car','user_police_suv']
         hashes=[]
