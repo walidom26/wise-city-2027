@@ -2736,7 +2736,7 @@ def capture_gang_territory(territory_key: str, account: Account = Depends(curren
     last_update = row.updated_at
     if last_update.tzinfo is None:
         last_update = last_update.replace(tzinfo=timezone.utc)
-    if (now - last_update).total_seconds() < 15:
+    if row.controlling_gang not in ("", "none") and (now - last_update).total_seconds() < 15:
         raise HTTPException(429, "Territory is contested; wait before the next action")
     gang_name = str(membership["gang_name"])
     if row.controlling_gang in ("", "none", gang_name):
