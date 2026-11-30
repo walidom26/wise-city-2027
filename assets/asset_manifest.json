@@ -89,8 +89,8 @@
     }
   },
   "current_status": "external_assets_included_cc0_and_cc_by",
-  "status_note_ar": "يحتوي المشروع فعليًا على أصول خارجية مرخّصة CC0 من Poly Haven و ambientCG و Kenney، وهي مضمّنة داخل اللعبة. كتلة catalog_only أدناه هي فهرس فئات مسموح بها لما ليس مضمّنًا، وليست وصفًا لما هو مضمّن. تم التحقق من كل ترخيص من صفحة المصدر الرسمية أو من ملف الترخيص المرفق بتاريخ 2026-11-21، ولم يُفترض أي ترخيص. أضيفت كذلك 25 مركبة أصلية مولّدة داخل المشروع بصيغة GLB، مع بيان أبعاد وترخيص مستقل؛ وهي أصول أصلية وليست سيارات تجارية منسوخة. أضيفت أيضًا 19 أصلًا قدّمها المستخدم من vinish.dev بترخيص CC BY 4.0؛ حُفظ ملف الترخيص لكل مجموعة بجوار النموذج، مع فهرس النسبة في docs/CITY_ASSET_ATTRIBUTION.md.",
-  "status_note_en": "The project bundles verified CC0 external assets (Poly Haven, ambientCG, Kenney). The catalog_only block lists allowed categories for future assets and is not a claim about what is bundled. Every licence was read from the provider's own page or bundled licence file on 2026-11-21; none was assumed. The project also includes 25 original in-project generated vehicle GLBs with a dedicated dimensions and provenance manifest; these are original fictional designs, not copied commercial vehicles. The user also supplied 19 vinish.dev models under CC BY 4.0; each group retains its license notice beside the model, with a consolidated attribution index at docs/CITY_ASSET_ATTRIBUTION.md.",
+  "status_note_ar": "يحتوي المشروع فعليًا على أصول خارجية مرخّصة CC0 من Poly Haven و ambientCG و Kenney، وهي مضمّنة داخل اللعبة. كتلة catalog_only أدناه هي فهرس فئات مسموح بها لما ليس مضمّنًا، وليست وصفًا لما هو مضمّن. تم التحقق من كل ترخيص من صفحة المصدر الرسمية أو من ملف الترخيص المرفق بتاريخ 2026-11-21، ولم يُفترض أي ترخيص. أضيفت كذلك 25 مركبة أصلية مولّدة داخل المشروع بصيغة GLB، مع بيان أبعاد وترخيص مستقل؛ وهي أصول أصلية وليست سيارات تجارية منسوخة. أضيفت أيضًا 19 أصلًا قدّمها المستخدم من vinish.dev بترخيص CC BY 4.0؛ حُفظ ملف الترخيص لكل مجموعة بجوار النموذج، مع فهرس النسبة في docs/CITY_ASSET_ATTRIBUTION.md. تم تفعيل أصلَي نخيل وأغاف من حزمة Costa Vista 3D بترخيص CC0، واستبدال تيجان الأشجار الكروية الإجرائية بنموذج نخيل مفصل في مواقع الأشجار الحضرية؛ كما فُعّلت خرائط الخشونة PBR الموجودة.",
+  "status_note_en": "The project bundles verified CC0 external assets (Poly Haven, ambientCG, Kenney). The catalog_only block lists allowed categories for future assets and is not a claim about what is bundled. Every licence was read from the provider's own page or bundled licence file on 2026-11-21; none was assumed. The project also includes 25 original in-project generated vehicle GLBs with a dedicated dimensions and provenance manifest; these are original fictional designs, not copied commercial vehicles. The user also supplied 19 vinish.dev models under CC BY 4.0; each group retains its license notice beside the model, with a consolidated attribution index at docs/CITY_ASSET_ATTRIBUTION.md. Two Costa Vista 3D CC0 foliage models (tall palm and agave) are now active in streamed districts; the palm replaces the old primitive spherical tree crowns, and existing PBR roughness maps are now consumed.",
   "included_assets": [
     {
       "name": "Modular Urban Apartments Facade",
@@ -281,6 +281,34 @@
       "kind": "PBR material set (ground grass)",
       "modifications": [
         "Colour 1024 px, normal/roughness 512 px"
+      ],
+      "used_for_player_facing": true
+    },
+    {
+      "name": "Palm Tall",
+      "provider": "Costa Vista 3D / Haotian Huang",
+      "source_url": "https://github.com/",
+      "license": "CC0 1.0 Universal",
+      "license_evidence_url": "assets/models/user_pack/costa_vista_cc0/LICENSE.txt",
+      "creator": "Haotian Huang (AI-generated with Claude)",
+      "project_path": "assets/models/user_pack/costa_vista_cc0/models/nature/palm_tall.glb",
+      "kind": "3D foliage model",
+      "modifications": [
+        "Fitted to 8 m target height for the streamed Mediterranean/coastal city tree positions"
+      ],
+      "used_for_player_facing": true
+    },
+    {
+      "name": "Agave Plant",
+      "provider": "Costa Vista 3D / Haotian Huang",
+      "source_url": "https://github.com/",
+      "license": "CC0 1.0 Universal",
+      "license_evidence_url": "assets/models/user_pack/costa_vista_cc0/LICENSE.txt",
+      "creator": "Haotian Huang (AI-generated with Claude)",
+      "project_path": "assets/models/user_pack/costa_vista_cc0/models/nature/plant_agave.glb",
+      "kind": "3D desert landscaping model",
+      "modifications": [
+        "Fitted to 1.45 m target height and placed in desert/mountain landscape sectors"
       ],
       "used_for_player_facing": true
     }
