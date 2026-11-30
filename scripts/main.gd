@@ -193,19 +193,36 @@ func _build_environment() -> void:
     var env := Environment.new()
     env.background_mode = Environment.BG_SKY
     env.sky = Sky.new()
-    env.sky.sky_material = ProceduralSkyMaterial.new()
+    var sky_material := ProceduralSkyMaterial.new()
+    # A restrained blue-hour gradient gives the city more depth than the
+    # default flat procedural sky while staying inexpensive on mobile GPUs.
+    sky_material.sky_top_color = Color(0.12, 0.22, 0.36)
+    sky_material.sky_horizon_color = Color(0.66, 0.76, 0.84)
+    sky_material.ground_bottom_color = Color(0.10, 0.12, 0.14)
+    sky_material.ground_horizon_color = Color(0.43, 0.47, 0.46)
+    sky_material.sun_angle_max = 18.0
+    sky_material.sun_curve = 0.12
+    env.sky.sky_material = sky_material
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color(0.69, 0.74, 0.82)
-    env.ambient_light_energy = 0.45
+    env.ambient_light_color = Color(0.63, 0.70, 0.80)
+    env.ambient_light_energy = 0.52
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.tonemap_exposure = 1.05
+    # Gentle aerial perspective separates distant blocks without hiding streets.
+    env.fog_enabled = true
+    env.fog_light_color = Color(0.68, 0.75, 0.82)
+    env.fog_density = 0.0012
+    env.fog_sun_scatter = 0.18
     world.environment = env
     add_child(world)
 
     var sun := DirectionalLight3D.new()
     world_sun = sun
     sun.rotation_degrees = Vector3(-48, -32, 0)
-    sun.light_energy = 1.0
+    sun.light_color = Color(1.0, 0.92, 0.80)
+    sun.light_energy = 1.12
     sun.shadow_enabled = true
+    sun.shadow_bias = 0.04
     add_child(sun)
 
 func _build_city() -> void:
