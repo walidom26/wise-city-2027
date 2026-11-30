@@ -46,10 +46,10 @@ jobs:
                   "url": "https://vinish.dev/free-3d-models/chairs",
                   "zip": Path("/tmp/vinish-furniture/chairs.zip"),
                   "expected": {
-                      "rocking-chair", "wingback-chair", "folding-chair", "bentwood-cafe-chair",
-                      "windsor-chair", "ladder-back-chair", "adirondack-chair", "directors-chair",
+                      "rocking-chair", "wingback-chair", "folding-chair", "bentwood-chair",
+                      "windsor-chair", "ladder-back-chair", "adirondack-chair", "director-chair",
                       "stacking-chair", "counter-stool", "deck-chair", "papasan-chair",
-                      "baby-high-chair", "gaming-chair",
+                      "high-chair", "gaming-chair",
                   },
               },
               "sofas": {
@@ -81,6 +81,7 @@ jobs:
                               raise SystemExit(f"Duplicate {category} model: {key}")
                           found[key] = info
                   missing = sorted(config["expected"] - set(found))
+              print(f"{category} archive GLB names: {sorted(found)}")
                   if missing:
                       raise SystemExit(f"{category} archive missing: " + ", ".join(missing))
                   for key in sorted(config["expected"]):
