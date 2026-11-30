@@ -43,6 +43,7 @@ var _tree_trunks: Array[Transform3D] = []
 var _tree_crowns: Array[Transform3D] = []
 var _lamp_posts: Array[Transform3D] = []
 var _lamp_heads: Array[Transform3D] = []
+var _night_lighting_enabled := false
 var _building_count := 0
 var _building_catalog: Dictionary = {}
 var _region_areas: Dictionary = {}
@@ -1419,6 +1420,27 @@ func _add_lamp(pos: Vector3) -> void:
 	var basis := Basis.IDENTITY
 	_lamp_posts.append(Transform3D(basis.scaled(Vector3(0.14, height, 0.14)), pos + Vector3(0, height * 0.5, 0)))
 	_lamp_heads.append(Transform3D(basis.scaled(Vector3(0.72, 0.12, 0.36)), pos + Vector3(0.42, height - 0.08, 0)))
+	# Real local light sources are created only for streamed sectors. Shadows stay
+	# disabled and the short radius keeps the night scene affordable on Android.
+	var glow := OmniLight3D.new()
+	glow.name = "StreetLampGlow"
+	glow.position = pos + Vector3(0.42, height - 0.22, 0)
+	glow.light_color = Color("#ffd99a")
+	glow.light_energy = 1.35
+	glow.omni_range = 13.0
+	glow.omni_attenuation = 1.8
+	glow.shadow_enabled = false
+	glow.visible = _night_lighting_enabled
+	glow.add_to_group("world_street_lamp_light")
+	add_child(glow)
+
+
+## Called by the root's authoritative day/night state. Only streamed lamps exist.
+func set_night_lighting(enabled: bool) -> void:
+	_night_lighting_enabled = enabled
+	for node in get_tree().get_nodes_in_group("world_street_lamp_light"):
+		if is_instance_valid(node):
+			node.visible = enabled
 
 
 func _add_tree(pos: Vector3, scale_value: float) -> void:
