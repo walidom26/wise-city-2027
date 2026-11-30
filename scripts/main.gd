@@ -2392,10 +2392,10 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         player.global_position = offset + Vector3(0,0.25,3.5)
         _set_status("شقتك في واحة ريزيدنس — اضغط دخول/خروج للعودة إلى المبنى.")
         return
-    if role == "Auction Hall":
+    if role == "Auction Hall" or role == "Car Market":
         _build_auction_interior(offset)
         player.global_position = offset + Vector3(0,0.25,7.0)
-        _set_status("قاعة المزادات — المزادات والمزايدات ونقل الملكية تتم عبر الخادم.")
+        _set_status("سوق المركبات المستعملة — العروض والمزايدات ونقل الملكية تتم عبر الخادم.")
         return
     if role in ["Standard Dealership", "Luxury Dealership", "Motorcycle Dealership", "Sports Dealership", "Legendary Dealership"]:
         _build_dealership_interior(offset, role)
