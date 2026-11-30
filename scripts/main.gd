@@ -367,6 +367,8 @@ func _set_district_night(on: bool) -> void:
     district_night = on
     if is_instance_valid(district):
         district.set_night(on)
+    if is_instance_valid(world_expansion):
+        world_expansion.call("set_night_lighting", on)
 
 ## Applies capture hiding after _ready has built every layer.
 func _apply_capture_hide() -> void:
