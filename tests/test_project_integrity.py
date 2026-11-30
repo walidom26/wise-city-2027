@@ -210,3 +210,12 @@ for relative in sorted(new_city_assets):
     require(asset_path.is_file(), f"new city landmark exists: {relative}")
     require(asset_path.stat().st_size > 100_000, f"new city landmark is hydrated from Git LFS: {relative}")
 print("V48 streamed city GLB integrity checks passed; scene scale, visual quality and Android GPU performance still require runtime review.")
+
+# V49 adaptive world ambience: server clock/weather controls the existing city sound bed.
+world_audio_source = (ROOT / "scripts/systems/world_audio.gd").read_text(encoding="utf-8")
+require('func set_world_state(hour: float, weather: String)' in world_audio_source, "V49 ambient audio accepts authoritative world time and weather")
+require('DAY_VOLUME_DB' in world_audio_source and 'NIGHT_VOLUME_DB' in world_audio_source, "V49 ambient audio differentiates day and night")
+require('"storm"' in world_audio_source and 'STORM_VOLUME_DB' in world_audio_source, "V49 storm ambience is reduced independently")
+require('world_audio.call("set_world_state", hour, world_weather)' in main_source, "V49 main world state drives adaptive ambience")
+require('WORLD_AUDIO_SCRIPT = preload("res://scripts/systems/world_audio.gd")' in main_source, "V49 world ambience service remains integrated")
+print("V49 adaptive ambient audio static checks passed; actual speaker mix and mobile performance still require device testing.")
