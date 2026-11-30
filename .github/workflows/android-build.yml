@@ -41,6 +41,21 @@ jobs:
           presets_to_export: "Android"
           cache: true
 
+      - name: Import project resources
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --editor --path . --import 2>&1 | tee /tmp/godot-import.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:)' /tmp/godot-import.log; then
+            echo "Godot reported resource import errors."
+            exit 1
+          fi
+
       - name: Verify project loads
         run: |
           set -o pipefail
