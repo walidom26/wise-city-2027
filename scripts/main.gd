@@ -1869,7 +1869,7 @@ func _handle_menu(action: String) -> void:
             GameCore.profile.last_spawn = [player.global_position.x, player.global_position.y, player.global_position.z]
             var saved := GameCore.save_local()
             _set_status("الملف: " + str(GameCore.profile.name) + " | نقد: " + str(GameCore.profile.cash) + " | البنك: " + str(GameCore.profile.bank) + (" | تم الحفظ" if saved else " | تعذر الحفظ"))
-        "map": _set_status("خريطة المدينة: وسط المدينة، أحياء سكنية شرقًا، منطقة صناعية شمال غرب، ميناء غربًا، مدرج المطار شرقًا، البلدية، الورشة، مركز EMS ومستودع التاكسي.")
+        "map": _set_status("خريطة المدية: وسط المدينة ومعارض السيارات العادية والفاخرة والرياضية والأسطورية والدراجات، سوق المستعمل والمزاد، المطاعم والمسرح ومركز الاستثمار؛ الحي الراقي والمدينة القديمة والردهة ومقر العصابة، الميناء والمطار والصحراء والحي الشمالي.")
         "jobs":
             _set_status("الوظائف المحلية: توصيل، تاكسي، ميكانيكي متنقل، نقل وشحن، مزارع وصياد. اختر وظيفة لبدء نقطة عمل.")
         "job_delivery": _start_local_job("delivery", "Delivery Driver", Vector3(62, 0, -28), "مركز التداول")
