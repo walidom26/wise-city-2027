@@ -222,7 +222,7 @@
         "Renamed to low_poly_tree.glb"
       ],
       "used_for_player_facing": false,
-      "usage_note": "Background filler beyond 120 m only; never a player-facing building, vehicle or character."
+      "usage_note": "Legacy CC0 filler retained for archival/optional distant fallback only; it is not instantiated by the current streamed city vegetation system. Player-facing and streamed tree placements use the detailed Costa Vista CC0 palm model."
     },
     {
       "name": "Asphalt012",
@@ -313,7 +313,7 @@
       "source_note": "Bundled Costa Vista 3D Lite pack; local CC0 notice and original asset catalog are preserved beside the models."
     }
   ],
-  "included_asset_count": 12,
+  "included_asset_count": 14,
   "catalog_only": {
     "note": "Allowed categories for future assets. Vehicles now include 25 original procedural GLB models. Character, clothing, building, animation and audio packs are not fully populated.",
     "categories": [
