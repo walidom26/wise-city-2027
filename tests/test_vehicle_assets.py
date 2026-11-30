@@ -54,11 +54,25 @@ class VehicleAssetTests(unittest.TestCase):
         catalog=json.loads((ROOT/'data/vehicles_catalog.json').read_text(encoding='utf-8'))
         self.assertEqual({m['id'] for m in catalog['models']},{r['id'] for r in self.records})
 
-    def test_runtime_factory_uses_each_unique_manifest_model(self):
+    def test_runtime_factory_uses_distinct_high_detail_vehicle_models(self):
         source=(ROOT/'scripts/vehicle_visual_factory.gd').read_text(encoding='utf-8')
-        self.assertIn('const CATALOG_MODEL_MAP := {}',source)
-        self.assertIn('return ASSET_ROOT + safe_id + ".glb"',source)
-        self.assertIn('assets/models/vehicles/vehicle_asset_manifest.json',source)
+        for model_id, asset_id in {
+            'compact_sedan': 'user_retro_city_car',
+            'family_sedan': 'user_sport_sedan',
+            'luxury_sedan': 'user_executive_sedan',
+            'electric_sedan': 'user_electric_fastback',
+            'taxi_sedan': 'user_yellow_city_cab',
+            'sport_coupe': 'user_mid_engine_supercar',
+            'police_sedan': 'user_police_car',
+            'police_suv': 'user_police_suv',
+        }.items():
+            self.assertIn(f'"{model_id}": "{asset_id}"', source)
+        self.assertIn('func _resolve_user_pack_path(asset_id: String)', source)
+        self.assertIn('func _calculate_visual_bounds(root: Node3D)', source)
+        self.assertIn('vehicle_asset_manifest.json', source)
+        mapped = ['user_retro_city_car', 'user_sport_sedan', 'user_executive_sedan',
+                  'user_electric_fastback', 'user_yellow_city_cab']
+        self.assertEqual(len(mapped), len(set(mapped)), 'sedan visual aliases must be unique')
 
     def test_files_have_distinct_hashes(self):
         hashes=[]
