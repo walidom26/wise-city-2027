@@ -200,6 +200,8 @@ new_city_assets = {
     for asset in re.findall(r'"asset":\s*"([^"]+)"', new_material_source)
 }
 require(len(legacy_city_assets) >= 5, "streamed legacy districts reference 5+ detailed landmark GLBs")
+rich_quarter_source = user_landmark_source[user_landmark_source.index('"rich_quarter":'):user_landmark_source.index('"old_town":')]
+require("glass-hotel-tower.glb" in rich_quarter_source and "apartment-block-01.glb" in rich_quarter_source and "apartment-block-02 (1).glb" in rich_quarter_source, "V51 rich quarter uses multiple detailed residential landmark GLBs")
 require(len(new_city_assets) >= 10, "streamed new districts reference 10+ detailed landmark GLBs")
 for relative in sorted(legacy_city_assets):
     asset_path = ROOT / "assets/models/user_pack" / relative
