@@ -516,7 +516,12 @@ func _create_user_asset_landmarks(sector_id: String) -> void:
 		"downtown":
 			entries = [["faction_buildings/city-police-station.glb", Vector3(-24, 0, 22), 0.55], ["landmarks/مبنا بي شقق كثيرة/glass-hotel-tower.glb", Vector3(126, 0, -48), 0.42], ["roads/صف المطاعم/restaurant-row.glb", Vector3(82, 0, -36), 0.70]]
 		"rich_quarter":
-			entries = [["landmarks/فندق منتجع شاطئ/beach-resort-hotel.glb", Vector3(180, 0, 146), 0.55]]
+			entries = [
+				["landmarks/فندق منتجع شاطئ/beach-resort-hotel.glb", Vector3(180, 0, 146), 0.55],
+				["landmarks/مبنا بي شقق كثيرة/glass-hotel-tower.glb", Vector3(228, 0, 70), 0.48],
+				["buildings/مبنى سكاني رقم 1/apartment-block-01.glb", Vector3(128, 0, 164), 0.58],
+				["buildings/مبنى سكاني رقم 2/apartment-block-02 (1).glb", Vector3(235, 0, 184), 0.58]
+			]
 		"old_town":
 			entries = [["buildings/مبنى سكاني رقم 1/apartment-block-01.glb", Vector3(-220, 0, 104), 0.72], ["buildings/مبنى سكاني رقم 2/apartment-block-02 (1).glb", Vector3(-182, 0, 148), 0.72]]
 		"winter":
