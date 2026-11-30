@@ -1546,11 +1546,11 @@ func _add_costa_vista_prop(relative_path: String, position: Vector3, target_heig
 	var packed := _costa_vista_scenes.get(path) as PackedScene
 	if packed == null:
 		if not ResourceLoader.exists(path):
-			push_warning("[CostaVista] Missing licensed foliage asset: " + path)
+			push_warning("[CostaVista] Missing licensed world asset: " + path)
 			return null
 		packed = load(path) as PackedScene
 		if packed == null:
-			push_warning("[CostaVista] Unable to import foliage asset: " + path)
+			push_warning("[CostaVista] Unable to import world asset: " + path)
 			return null
 		_costa_vista_scenes[path] = packed
 	var visual := packed.instantiate() as Node3D
@@ -1559,7 +1559,7 @@ func _add_costa_vista_prop(relative_path: String, position: Vector3, target_heig
 	var bounds := _city_asset_bounds(visual)
 	if bounds.size.y <= 0.01:
 		visual.free()
-		push_warning("[CostaVista] Foliage asset has invalid bounds: " + path)
+		push_warning("[CostaVista] Licensed asset has invalid bounds: " + path)
 		return null
 	var fit_scale := target_height / bounds.size.y
 	var anchor := Node3D.new()
@@ -1568,7 +1568,12 @@ func _add_costa_vista_prop(relative_path: String, position: Vector3, target_heig
 	anchor.scale = Vector3.ONE * fit_scale
 	anchor.set_meta("asset_source", path)
 	anchor.set_meta("asset_license", "CC0 1.0")
-	anchor.add_to_group("world_costa_vista_foliage")
+	if relative_path.begins_with("models/props/"):
+		anchor.set_meta("asset_category", "street_furniture")
+		anchor.add_to_group("world_costa_vista_street_furniture")
+	else:
+		anchor.set_meta("asset_category", "foliage")
+		anchor.add_to_group("world_costa_vista_foliage")
 	visual.position = Vector3(-bounds.get_center().x, -bounds.position.y, -bounds.get_center().z)
 	add_child(anchor)
 	anchor.add_child(visual)
