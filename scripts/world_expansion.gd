@@ -610,23 +610,27 @@ func _create_commercial_venues(sector_id: String) -> void:
 	match sector_id:
 		"downtown":
 			venues = [
-				{"id":"standard_dealership","label":"WISE MOTORS • STANDARD","asset":"buildings/corner_shop_block","position":Vector3(112,0,30),"target":Vector3(34,15,25),"yaw":PI},
+				{"id":"city_car_market","label":"WISE USED CARS • MARKET","asset":"buildings/corner_shop_block","position":Vector3(-14,0,-14),"target":Vector3(28,14,22),"yaw":0.0},
+				{"id":"standard_dealership","label":"WISE MOTORS • STANDARD","asset":"buildings/corner_shop_block","position":Vector3(112,0,30),"target":Vector3(34,15,25),"yaw":0.0},
+				{"id":"city_theatre","label":"مسرح وايز الوطني • THEATRE","asset":"landmarks/قصر/domed-palace","position":Vector3(62,0,14),"target":Vector3(32,18,26),"yaw":0.0},
+				{"id":"vehicle_auction","label":"WISE VEHICLE AUCTION","asset":"buildings/workshop_building","position":Vector3(-62,0,14),"target":Vector3(32,14,24),"yaw":0.0},
+				{"id":"investment_exchange","label":"WISE INVESTMENT EXCHANGE","asset":"landmarks/مبنا بي شقق كثيرة/glass-hotel-tower","position":Vector3(62,0,-14),"target":Vector3(32,26,26),"yaw":0.0},
 				{"id":"restaurant_row","label":"مطاعم وسط المدية • RESTAURANTS","asset":"roads/صف المطاعم/restaurant-row","position":Vector3(82,0,-36),"target":Vector3(30,10,20),"yaw":0.0}
 			]
 		"rich_quarter":
 			venues = [
-				{"id":"luxury_dealership","label":"WISE LUXURY MOTORS","asset":"landmarks/مبنا بي شقق كثيرة/glass-hotel-tower","position":Vector3(260,0,88),"target":Vector3(36,27,30),"yaw":PI * 0.5},
-				{"id":"legendary_dealership","label":"WISE LEGENDARY COLLECTION","asset":"buildings/corner_shop_block","position":Vector3(260,0,190),"target":Vector3(38,18,27),"yaw":PI}
+				{"id":"luxury_dealership","label":"WISE LUXURY MOTORS","asset":"landmarks/مبنا بي شقق كثيرة/glass-hotel-tower","position":Vector3(260,0,88),"target":Vector3(36,27,30),"yaw":0.0},
+				{"id":"legendary_dealership","label":"WISE LEGENDARY COLLECTION","asset":"buildings/corner_shop_block","position":Vector3(260,0,190),"target":Vector3(38,18,27),"yaw":0.0}
 			]
 		"old_town":
 			venues = [
-				{"id":"motorcycle_dealership","label":"WISE MOTO CENTER","asset":"buildings/workshop_building","position":Vector3(-268,0,172),"target":Vector3(32,15,25),"yaw":PI * 0.5},
+				{"id":"motorcycle_dealership","label":"WISE MOTO CENTER","asset":"buildings/workshop_building","position":Vector3(-268,0,172),"target":Vector3(32,15,25),"yaw":0.0},
 				{"id":"night_lounge","label":"WISE LOUNGE • CAFE","asset":"buildings/corner_shop_block","position":Vector3(-180,0,175),"target":Vector3(25,13,20),"yaw":0.0},
-				{"id":"gang_headquarters","label":"WISE CREW • HEADQUARTERS","asset":"buildings/workshop_building","position":Vector3(-260,0,225),"target":Vector3(34,16,27),"yaw":PI}
+				{"id":"gang_headquarters","label":"WISE CREW • HEADQUARTERS","asset":"buildings/workshop_building","position":Vector3(-260,0,225),"target":Vector3(34,16,27),"yaw":0.0}
 			]
 		"desert":
 			venues = [
-				{"id":"sports_dealership","label":"WISE PERFORMANCE • SPORT","asset":"buildings/workshop_building","position":Vector3(412,0,342),"target":Vector3(40,17,30),"yaw":PI * 0.5}
+				{"id":"sports_dealership","label":"WISE PERFORMANCE • SPORT","asset":"buildings/workshop_building","position":Vector3(412,0,342),"target":Vector3(40,17,30),"yaw":0.0}
 			]
 		_:
 			pass
