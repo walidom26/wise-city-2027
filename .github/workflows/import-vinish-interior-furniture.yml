@@ -81,7 +81,7 @@ jobs:
                               raise SystemExit(f"Duplicate {category} model: {key}")
                           found[key] = info
                   missing = sorted(config["expected"] - set(found))
-              print(f"{category} archive GLB names: {sorted(found)}")
+                  print(f"{category} archive GLB names: {sorted(found)}")
                   if missing:
                       raise SystemExit(f"{category} archive missing: " + ", ".join(missing))
                   for key in sorted(config["expected"]):
