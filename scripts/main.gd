@@ -103,6 +103,7 @@ var world_environment: WorldEnvironment
 var world_sun: DirectionalLight3D
 var weather_visuals: Node3D
 var world_weather := "clear"
+var world_audio: Node
 var world_traffic_level := 1
 var player_experience_ui: CanvasLayer
 var admin_dashboard: CanvasLayer
@@ -136,7 +137,7 @@ var nearest_hospital_point := -1
 var hospital_floor := 0
 
 func _ready() -> void:
-    var world_audio := WORLD_AUDIO_SCRIPT.new()
+    world_audio = WORLD_AUDIO_SCRIPT.new()
     world_audio.name = "WorldAudio"
     add_child(world_audio)
     for arg in OS.get_cmdline_user_args():
@@ -3166,6 +3167,8 @@ func _apply_world_state(payload: Dictionary) -> void:
     var hour := day_seconds / 3600.0
     var daylight := clampf(sin((hour - 6.0) * PI / 12.0) * 0.5 + 0.5, 0.08, 1.0)
     world_weather = str(state.get("weather", "clear"))
+    if is_instance_valid(world_audio):
+        world_audio.call("set_world_state", hour, world_weather)
     world_traffic_level = int(state.get("traffic_level", 1))
     if is_instance_valid(world_sun):
         world_sun.light_energy = lerpf(0.16, 1.0, daylight)
