@@ -111,7 +111,7 @@ jobs:
           fi
           chmod +x "$GODOT_BIN"
           "$GODOT_BIN" --headless --path . --script tests/test_street_furniture_runtime.gd 2>&1 | tee /tmp/godot-street-furniture.log
-          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\\[StreetFurnitureTest\\] FAIL)' /tmp/godot-street-furniture.log; then
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\[StreetFurnitureTest\] FAIL)' /tmp/godot-street-furniture.log; then
             echo "Streamed street-furniture runtime test failed."
             exit 1
           fi
