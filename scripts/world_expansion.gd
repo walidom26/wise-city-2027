@@ -54,6 +54,7 @@ var _stream_timer := 0.0
 var _stream_load_count := 0
 var _stream_unload_count := 0
 var _city_asset_scenes: Dictionary = {}
+var _costa_vista_scenes: Dictionary = {}
 var _city_asset_serial := 0
 
 
@@ -175,6 +176,7 @@ func _build_sector(sector_id: String) -> void:
 	_add_sector_safety_markers(sector_id)
 	_create_wayfinding_signs()
 	_create_lighting_and_street_furniture()
+	_create_costa_vista_foliage(sector_id)
 	_flush_geometry(false)
 	_create_instanced_props()
 	var generated: Array[Node] = []
@@ -268,7 +270,14 @@ func _surface_material(texture_id: String, tint: Color, roughness_value: float) 
 		if ResourceLoader.exists(normal_path):
 			mat.normal_enabled = true
 			mat.normal_texture = load(normal_path) as Texture2D
-			mat.normal_scale = 0.45
+			mat.normal_scale = 0.55
+		var roughness_path := "res://assets/textures/pbr/%s_Roughness.jpg" % texture_id
+		if ResourceLoader.exists(roughness_path):
+			mat.roughness_texture = load(roughness_path) as Texture2D
+	# Keep texture detail crisp at oblique mobile-camera angles without forcing
+	# expensive parallax or tessellation on the Android renderer.
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.uv1_triplanar_sharpness = 0.62
 	return mat
 
 
@@ -1409,7 +1418,7 @@ func _create_lighting_and_street_furniture() -> void:
 	for lamp_pos in positions:
 		if _sector_for_position(lamp_pos) == _active_sector_id:
 			_add_lamp(lamp_pos)
-	var tree_positions := [Vector3(-330,0,-22), Vector3(-335,0,-145), Vector3(-465,0,-115), Vector3(431,0,-90), Vector3(473,0,81), Vector3(148,0,85), Vector3(198,0,157), Vector3(-225,0,155), Vector3(-177,0,95), Vector3(362,0,-387)]
+	var tree_positions := [Vector3(-330,0,-22), Vector3(-335,0,-145), Vector3(-465,0,-115), Vector3(431,0,-90), Vector3(473,0,81), Vector3(148,0,85), Vector3(198,0,157), Vector3(-225,0,155), Vector3(-177,0,95)]
 	for tree_pos in tree_positions:
 		if _sector_for_position(tree_pos) == _active_sector_id:
 			_add_tree(tree_pos, 0.75 + float(_tree_trunks.size() % 4) * 0.09)
@@ -1458,8 +1467,58 @@ func set_night_lighting(enabled: bool) -> void:
 
 
 func _add_tree(pos: Vector3, scale_value: float) -> void:
-	_tree_trunks.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.34, 1.65, 0.34) * scale_value), pos + Vector3(0, 0.83 * scale_value, 0)))
-	_tree_crowns.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1.22, 1.63, 1.22) * scale_value), pos + Vector3(0, 2.15 * scale_value, 0)))
+	# Use the licensed detailed coastal palm instead of the old cylinder + sphere
+	# placeholder. The imported mesh is fitted to a consistent real-world height.
+	_add_costa_vista_prop("models/nature/palm_tall.glb", pos, 8.0 * scale_value)
+
+
+func _create_costa_vista_foliage(sector_id: String) -> void:
+	var agave_positions: Array[Vector3] = []
+	match sector_id:
+		"desert":
+			agave_positions = [
+				Vector3(304, 0, 218), Vector3(338, 0, 244), Vector3(474, 0, 344),
+				Vector3(284, 0, 333), Vector3(456, 0, 190), Vector3(315, 0, 355)
+			]
+		"mountain_base":
+			agave_positions = [
+				Vector3(292, 0, -390), Vector3(438, 0, -398), Vector3(322, 0, -470)
+			]
+	for plant_position in agave_positions:
+		_add_costa_vista_prop("models/nature/plant_agave.glb", plant_position, 1.45)
+
+
+func _add_costa_vista_prop(relative_path: String, position: Vector3, target_height: float) -> Node3D:
+	var path := "res://assets/models/user_pack/costa_vista_cc0/" + relative_path
+	var packed := _costa_vista_scenes.get(path) as PackedScene
+	if packed == null:
+		if not ResourceLoader.exists(path):
+			push_warning("[CostaVista] Missing licensed foliage asset: " + path)
+			return null
+		packed = load(path) as PackedScene
+		if packed == null:
+			push_warning("[CostaVista] Unable to import foliage asset: " + path)
+			return null
+		_costa_vista_scenes[path] = packed
+	var visual := packed.instantiate() as Node3D
+	if visual == null:
+		return null
+	var bounds := _city_asset_bounds(visual)
+	if bounds.size.y <= 0.01:
+		visual.free()
+		push_warning("[CostaVista] Foliage asset has invalid bounds: " + path)
+		return null
+	var fit_scale := target_height / bounds.size.y
+	var anchor := Node3D.new()
+	anchor.name = "LicensedFoliage_" + relative_path.get_file().trim_suffix(".glb")
+	anchor.position = position
+	anchor.scale = Vector3.ONE * fit_scale
+	anchor.set_meta("asset_source", path)
+	anchor.set_meta("asset_license", "CC0 1.0")
+	visual.position = Vector3(-bounds.get_center().x, -bounds.position.y, -bounds.get_center().z)
+	add_child(anchor)
+	anchor.add_child(visual)
+	return anchor
 
 
 func _create_road_collision() -> void:
