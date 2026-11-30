@@ -51,8 +51,11 @@ jobs:
           fi
           chmod +x "$GODOT_BIN"
           "$GODOT_BIN" --headless --editor --path . --import 2>&1 | tee /tmp/godot-import.log
-          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:)' /tmp/godot-import.log; then
-            echo "Godot reported resource import errors."
+          # Source-only .blend files are shipped for artists and are not runtime
+          # dependencies. Godot reports a Blender-path ERROR for these when the
+          # optional Blender editor is absent; fail on actual script/import errors.
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:)' /tmp/godot-import.log | grep -v 'Blender path is invalid or not set'; then
+            echo "Godot reported a blocking resource or script import error."
             exit 1
           fi
 
