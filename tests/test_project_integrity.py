@@ -184,8 +184,8 @@ for location_id in ["downtown_skyline", "old_town", "oasis_estates", "industrial
     require(location_id in v37_location_ids, f"V37 world location catalogued: {location_id}")
 print("V37 world-expansion static checks passed; Android device/export validation remains external.")
 
-# V48 streamed city asset audit: every scene path referenced by the streamed
-# landmark builders must resolve to a hydrated GLB, not a Git-LFS pointer.
+# V48 streamed city asset audit: verify both legacy and new detailed
+# landmark packs are present and hydrated, not Git-LFS pointer stubs.
 import re
 world_source = (ROOT / "scripts/world_expansion.gd").read_text(encoding="utf-8")
 user_landmark_start = world_source.index("func _create_user_asset_landmarks")
@@ -194,14 +194,19 @@ user_landmark_source = world_source[user_landmark_start:user_landmark_end]
 new_material_start = world_source.index("func _create_new_material_landmarks")
 new_material_end = world_source.index("func _add_user_asset", new_material_start)
 new_material_source = world_source[new_material_start:new_material_end]
-city_asset_paths = set(re.findall(r'"([^"\\n]+\\.glb)"', user_landmark_source))
-city_asset_paths.update(
-    "".join([asset, ".glb"])
-    for asset in re.findall(r'"asset":\\s*"([^"\\n]+)"', new_material_source)
-)
-require(len(city_asset_paths) >= 10, "streamed districts reference 10+ distinct detailed landmark GLBs")
-for relative in sorted(city_asset_paths):
+legacy_city_assets = set(re.findall(r'"([^"]+\\.glb)"', user_landmark_source))
+new_city_assets = {
+    asset + ".glb"
+    for asset in re.findall(r'"asset":\\s*"([^"]+)"', new_material_source)
+}
+require(len(legacy_city_assets) >= 5, "streamed legacy districts reference 5+ detailed landmark GLBs")
+require(len(new_city_assets) >= 10, "streamed new districts reference 10+ detailed landmark GLBs")
+for relative in sorted(legacy_city_assets):
     asset_path = ROOT / "assets/models/user_pack" / relative
-    require(asset_path.is_file(), f"streamed city landmark exists: {relative}")
-    require(asset_path.stat().st_size > 100_000, f"streamed city landmark is hydrated from Git LFS: {relative}")
+    require(asset_path.is_file(), f"legacy city landmark exists: {relative}")
+    require(asset_path.stat().st_size > 100_000, f"legacy city landmark is hydrated from Git LFS: {relative}")
+for relative in sorted(new_city_assets):
+    asset_path = ROOT / "assets/models/user_pack/new_city_bundle" / relative
+    require(asset_path.is_file(), f"new city landmark exists: {relative}")
+    require(asset_path.stat().st_size > 100_000, f"new city landmark is hydrated from Git LFS: {relative}")
 print("V48 streamed city GLB integrity checks passed; scene scale, visual quality and Android GPU performance still require runtime review.")
