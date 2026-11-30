@@ -1196,6 +1196,16 @@ class LiveWorld:
         entry = self.rooms.get(room, {}).get(account_id)
         if not entry or entry.get("ws") is not ws:
             return None
+        # Reject duplicate, stale, malformed, and implausibly far-ahead input
+        # sequence numbers. Replaying a previously accepted input must never
+        # advance the authoritative player position a second time.
+        try:
+            input_seq = int(seq)
+            last_seq = int(entry.get("last_seq", -1))
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if input_seq <= last_seq or input_seq > last_seq + 1000:
+            return None
         now = time.monotonic()
         dt = max(0.0, min(0.10, now - float(entry.get("last_input_at", now))))
         entry["last_input_at"] = now
@@ -1223,7 +1233,7 @@ class LiveWorld:
         state["z"] = round(state["z"] + az * speed * dt, 3)
         if length > 0.01:
             state["heading"] = round(math.degrees(math.atan2(-ax, -az)) % 360.0, 2)
-        entry["last_seq"] = max(int(entry.get("last_seq", -1)) + 1, int(seq))
+        entry["last_seq"] = input_seq
         entry["state"] = state
         self._index_pose(room, account_id, entry, state)
         self.last_pose[account_id] = (state["x"], state["y"], state["z"], now, entry["last_seq"])
