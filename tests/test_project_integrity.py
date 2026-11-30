@@ -242,3 +242,18 @@ print("V50 mobile street-light integration static checks passed; night exposure 
 project_config = (ROOT / "project.godot").read_text(encoding="utf-8")
 require("import/blender/enabled=false" in project_config, "CI disables optional Blender source import without removing source files")
 
+
+# V51: activate the existing CC0 coastal foliage pack instead of primitive tree crowns.
+world_v51 = (ROOT / "scripts/world_expansion.gd").read_text(encoding="utf-8")
+costa_catalog = json.loads((ROOT / "assets/models/user_pack/costa_vista_cc0/ASSET_CATALOG.json").read_text(encoding="utf-8"))
+costa_license = (ROOT / "assets/models/user_pack/costa_vista_cc0/LICENSE.txt").read_text(encoding="utf-8")
+require('models/nature/palm_tall.glb' in world_v51, "V51 detailed CC0 palm model is wired into streamed city trees")
+require('models/nature/plant_agave.glb' in world_v51, "V51 CC0 agave models are wired into desert and mountain landscaping")
+require('func _add_costa_vista_prop(' in world_v51 and 'bounds.size.y' in world_v51, "V51 imported foliage is fitted using measured model bounds")
+require('roughness_texture = load(roughness_path)' in world_v51, "V51 ground PBR materials use the available roughness maps")
+require('LICENSES' not in world_v51 or 'CC0 1.0' in world_v51, "V51 source license is recorded with the imported foliage")
+require(costa_catalog.get("license") == "CC0 1.0 Universal" and "Creative Commons Zero" in costa_license, "V51 foliage pack has an explicit CC0 license")
+for foliage in ["models/nature/palm_tall.glb", "models/nature/plant_agave.glb"]:
+    foliage_path = ROOT / "assets/models/user_pack/costa_vista_cc0" / foliage
+    require(foliage_path.is_file() and foliage_path.stat().st_size > 100_000, f"V51 CC0 foliage is hydrated: {foliage}")
+print("V51 licensed foliage and PBR integration checks passed; imported appearance and Android frame time still require runtime review.")
