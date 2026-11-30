@@ -92,6 +92,11 @@ class CityVenueTests(unittest.TestCase):
         self.assertIn("_create_commercial_venues(sector_id)", self.world)
         self.assertIn("func _add_commercial_venue", self.world)
         self.assertIn("USER_MATERIAL_FITTER.create_fitted", self.world)
+        for placeholder in ['_make_landmark("CAR MARKET"', '_make_landmark("WISE THEATRE"',
+                            '_make_landmark("CAR AUCTION HALL"', '_make_landmark("TRADING CENTER"']:
+            self.assertNotIn(placeholder, self.main)
+        self.assertIn('existing={row.territory_key for row in rows}', self.backend)
+        self.assertIn('missing=[GangTerritory(', self.backend)
         self.assertIn('@app.post("/gangs/territories/{territory_key}/capture")', self.backend)
         self.assertIn("live_world.by_account.get(account.id)", self.backend)
         self.assertIn("math.hypot", self.backend)
