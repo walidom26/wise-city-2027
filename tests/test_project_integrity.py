@@ -218,6 +218,12 @@ require('DAY_VOLUME_DB' in world_audio_source and 'NIGHT_VOLUME_DB' in world_aud
 require('"storm"' in world_audio_source and 'STORM_VOLUME_DB' in world_audio_source, "V49 storm ambience is reduced independently")
 require('world_audio.call("set_world_state", hour, world_weather)' in main_source, "V49 main world state drives adaptive ambience")
 require('WORLD_AUDIO_SCRIPT = preload("res://scripts/systems/world_audio.gd")' in main_source, "V49 world ambience service remains integrated")
+ambience_asset = ROOT / "assets/audio/world/city_ambience_loop.wav"
+require(ambience_asset.is_file(), "V49 city ambience WAV asset is present")
+if ambience_asset.is_file():
+    ambience_bytes = ambience_asset.read_bytes()
+    require(len(ambience_bytes) > 10_000, "V49 ambience audio is hydrated from Git LFS, not a pointer stub")
+    require(ambience_bytes[:4] == b"RIFF" and ambience_bytes[8:12] == b"WAVE", "V49 ambience asset has a valid WAV container header")
 print("V49 adaptive ambient audio static checks passed; actual speaker mix and mobile performance still require device testing.")
 
 # V50: streamed street lamps now emit warm light only after the authoritative
