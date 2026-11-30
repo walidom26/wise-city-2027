@@ -507,6 +507,11 @@ func submit_player_report(target_account_id: int, category: String, description:
 func fetch_gang_territories() -> Error:
     return _send("gang_territories", "/gangs/territories", HTTPClient.METHOD_GET, {}, false)
 
+func capture_gang_territory(territory_key: String) -> Error:
+    var safe_key := territory_key.strip_edges().to_lower()
+    if safe_key not in ["market_district","industrial_zone","old_town","harbor"]: return ERR_INVALID_PARAMETER
+    return _send("gang_territory_capture", "/gangs/territories/" + safe_key + "/capture", HTTPClient.METHOD_POST, {}, true)
+
 func claim_daily_reward() -> Error:
     return _send("daily_reward", "/rewards/daily", HTTPClient.METHOD_POST, {}, true)
 
