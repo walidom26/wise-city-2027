@@ -15,7 +15,7 @@ var _world_hour := 12.0
 var _weather := "clear"
 
 func _ready() -> void:
-	var city_stream := AudioStreamWAV.load_from_file(AMBIENCE_PATH)
+	var city_stream := load(AMBIENCE_PATH) as AudioStreamWAV
 	if city_stream == null:
 		push_warning("Optional city ambience could not be loaded; continuing without it.")
 		return
