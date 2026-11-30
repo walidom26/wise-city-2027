@@ -2689,7 +2689,7 @@ def review_player_report(report_id:int,data:ReportReviewIn,actor:Account=Depends
 def list_territories(db:Session=Depends(db_dep)):
     rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
     if not rows:
-        for key,name in [("market_district","الحي التجاري"),("industrial_zone","المنطقة الصناعية"),("old_town","المدينة القديمة"),("harbor","الميناء")]: db.add(GangTerritory(territory_key=key,display_name=name))
+        for key,name in [("market_district","الحي التجاري"),("industrial_zone","المنطقة الصناعية"),("old_town","المدينة القديمة"),("harbor","الميناء"),("harbor_yard","ساحة الحاويات"),("desert_relay","محطة الإرسال القديمة"),("north_market","الحي الشمالي")]: db.add(GangTerritory(territory_key=key,display_name=name))
         db.commit(); rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
     return [{"id":r.id,"key":r.territory_key,"name":r.display_name,"gang":r.controlling_gang,"influence":r.influence} for r in rows]
 
@@ -2702,10 +2702,9 @@ def update_territory(territory_id:int,data:TerritoryUpdateIn,actor:Account=Depen
     return {"success":True,"key":row.territory_key,"gang":row.controlling_gang,"influence":row.influence}
 
 GANG_TERRITORY_CAPTURE_POINTS = {
-    "market_district": (52.0, -21.0, 72.0),
-    "industrial_zone": (-284.0, -65.0, 72.0),
-    "old_town": (-202.0, 116.0, 72.0),
-    "harbor": (-380.0, -28.0, 72.0),
+    "harbor_yard": (-380.0, -28.0, 50.0),
+    "desert_relay": (322.0, 229.0, 42.0),
+    "north_market": (-34.0, -375.0, 35.0),
 }
 
 @app.post("/gangs/territories/{territory_key}/capture")
