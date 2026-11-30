@@ -194,10 +194,10 @@ user_landmark_source = world_source[user_landmark_start:user_landmark_end]
 new_material_start = world_source.index("func _create_new_material_landmarks")
 new_material_end = world_source.index("func _add_user_asset", new_material_start)
 new_material_source = world_source[new_material_start:new_material_end]
-legacy_city_assets = set(re.findall(r'"([^"]+\\.glb)"', user_landmark_source))
+legacy_city_assets = set(re.findall(r'"([^"]+\.glb)"', user_landmark_source))
 new_city_assets = {
     asset + ".glb"
-    for asset in re.findall(r'"asset":\\s*"([^"]+)"', new_material_source)
+    for asset in re.findall(r'"asset":\s*"([^"]+)"', new_material_source)
 }
 require(len(legacy_city_assets) >= 5, "streamed legacy districts reference 5+ detailed landmark GLBs")
 require(len(new_city_assets) >= 10, "streamed new districts reference 10+ detailed landmark GLBs")
