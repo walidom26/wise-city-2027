@@ -10,6 +10,12 @@ on:
 permissions:
   contents: read
 
+# Keep only the newest PR validation active. Large LFS checkouts should not
+# compete across a queue of superseded commits from the same development branch.
+concurrency:
+  group: wise-city-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build Android Debug APK
