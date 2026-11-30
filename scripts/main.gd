@@ -269,9 +269,9 @@ func _build_city() -> void:
         Color(0.75, 0.62, 0.49), Color(0.54, 0.66, 0.57),
         Color(0.73, 0.73, 0.75), Color(0.66, 0.58, 0.53)
     ]
-    # V27.1: the generic cube blocks that used to stand here are replaced by the
-    # photoreal modular district (see _build_district). Every V26.2 landmark,
-    # street, park, outer district and gameplay system below is unchanged.
+    # V27.1+: the procedural district supplies roads and residential fabric.
+    # Commercial/entertainment landmarks stream as fitted GLB buildings by sector;
+    # faction and civic landmarks remain in this base scene.
     buildings.clear()
 
     _make_landmark("POLICE HQ", Vector3(14, 2.5, 14), Vector3(14, 5, 11), Color(0.19, 0.30, 0.45), Color(0.1, 0.18, 0.28))
@@ -351,7 +351,7 @@ func _build_district() -> void:
     district.build(Vector3.ZERO, false, _v26_occupied_spots())
     district.set_night(district_night)
 
-## Every V26.2 landmark and feature position the district must not build on.
+## Reserved legacy and V54 venue footprints excluded from procedural building placement.
 func _v26_occupied_spots() -> Array[Vector3]:
     return [
         Vector3(14, 0, 14), Vector3(-14, 0, 14), Vector3(14, 0, -14),
