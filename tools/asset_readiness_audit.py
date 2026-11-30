@@ -19,6 +19,10 @@ CATEGORY_PATHS = {
     "animations": ["assets/animations"],
     "embedded_animations": ["assets/models/user_pack/vinish_casual_people"],
     "civilian_npc_outfits": ["assets/models/user_pack/vinish_casual_people"],
+    "interior_furniture": [
+        "assets/models/user_pack/vinish_interior_furniture/chairs",
+        "assets/models/user_pack/vinish_interior_furniture/sofas",
+    ],
     "pbr_textures": ["assets/textures/pbr"],
     "audio": ["assets/audio"],
 }
