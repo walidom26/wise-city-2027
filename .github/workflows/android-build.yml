@@ -22,6 +22,9 @@ jobs:
         with:
           lfs: true
 
+      - name: Clear stale Godot import cache
+        run: rm -rf .godot/imported .godot/exported
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
