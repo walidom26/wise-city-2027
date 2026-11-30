@@ -13,7 +13,7 @@ permissions:
 # Keep only the newest PR validation active. Large LFS checkouts should not
 # compete across a queue of superseded commits from the same development branch.
 concurrency:
-  group: wise-city-ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  group: wise-city-ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
