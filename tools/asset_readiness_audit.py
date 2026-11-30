@@ -17,6 +17,8 @@ CATEGORY_PATHS = {
     "buildings": ["assets/models/buildings", "assets/models/user_pack/new_city_bundle"],
     "props": ["assets/models/props", "assets/models/user_pack/costa_vista_cc0/models/props"],
     "animations": ["assets/animations"],
+    "embedded_animations": ["assets/models/user_pack/vinish_casual_people"],
+    "civilian_npc_outfits": ["assets/models/user_pack/vinish_casual_people"],
     "pbr_textures": ["assets/textures/pbr"],
     "audio": ["assets/audio"],
 }
