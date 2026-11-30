@@ -122,7 +122,9 @@ static func _calculate_visual_bounds(root: Node3D) -> AABB:
 			continue
 		var local_transform := Transform3D.IDENTITY
 		var current: Node = mesh_instance
-		while current != null and current != root:
+		# Include the imported scene root transform, but stop before the visual
+		# wrapper because the collider is positioned in the vehicle-root space.
+		while current != null and current != root.get_parent():
 			if current is Node3D:
 				local_transform = (current as Node3D).transform * local_transform
 			current = current.get_parent()
