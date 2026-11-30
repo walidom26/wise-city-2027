@@ -173,6 +173,7 @@ func _build_sector(sector_id: String) -> void:
 	_create_city_asset_pack(sector_id)
 	_create_user_asset_landmarks(sector_id)
 	_create_new_material_landmarks(sector_id)
+	_create_commercial_venues(sector_id)
 	_add_sector_safety_markers(sector_id)
 	_create_wayfinding_signs()
 	_create_lighting_and_street_furniture()
@@ -600,6 +601,81 @@ func _create_new_material_landmarks(sector_id: String) -> void:
 			sign.outline_size = 6
 			sign.modulate = Color(0.92, 0.96, 0.98)
 			add_child(sign)
+
+
+## Commercial and social venues inspired by the real Medéa city layout.
+## Each building is streamed with its district; interactive entrances are resolved by main.gd.
+func _create_commercial_venues(sector_id: String) -> void:
+	var venues: Array[Dictionary] = []
+	match sector_id:
+		"downtown":
+			venues = [
+				{"id":"standard_dealership","label":"WISE MOTORS • STANDARD","asset":"buildings/corner_shop_block","position":Vector3(112,0,30),"target":Vector3(34,15,25),"yaw":PI},
+				{"id":"restaurant_row","label":"مطاعم وسط المدية • RESTAURANTS","asset":"roads/صف المطاعم/restaurant-row","position":Vector3(82,0,-36),"target":Vector3(30,10,20),"yaw":0.0}
+			]
+		"rich_quarter":
+			venues = [
+				{"id":"luxury_dealership","label":"WISE LUXURY MOTORS","asset":"landmarks/مبنا بي شقق كثيرة/glass-hotel-tower","position":Vector3(260,0,88),"target":Vector3(36,27,30),"yaw":PI * 0.5},
+				{"id":"legendary_dealership","label":"WISE LEGENDARY COLLECTION","asset":"buildings/corner_shop_block","position":Vector3(260,0,190),"target":Vector3(38,18,27),"yaw":PI}
+			]
+		"old_town":
+			venues = [
+				{"id":"motorcycle_dealership","label":"WISE MOTO CENTER","asset":"buildings/workshop_building","position":Vector3(-268,0,172),"target":Vector3(32,15,25),"yaw":PI * 0.5},
+				{"id":"night_lounge","label":"WISE LOUNGE • CAFE","asset":"buildings/corner_shop_block","position":Vector3(-180,0,175),"target":Vector3(25,13,20),"yaw":0.0},
+				{"id":"gang_headquarters","label":"WISE CREW • HEADQUARTERS","asset":"buildings/workshop_building","position":Vector3(-260,0,225),"target":Vector3(34,16,27),"yaw":PI}
+			]
+		"desert":
+			venues = [
+				{"id":"sports_dealership","label":"WISE PERFORMANCE • SPORT","asset":"buildings/workshop_building","position":Vector3(412,0,342),"target":Vector3(40,17,30),"yaw":PI * 0.5}
+			]
+		_:
+			pass
+	for venue in venues:
+		_add_commercial_venue(venue)
+
+
+func _add_commercial_venue(venue: Dictionary) -> void:
+	var relative_asset := str(venue.get("asset", ""))
+	var asset_path := "res://assets/models/user_pack/new_city_bundle/" + relative_asset + ".glb"
+	if relative_asset.begins_with("landmarks/") or relative_asset.begins_with("roads/"):
+		asset_path = "res://assets/models/user_pack/" + relative_asset + ".glb"
+	var position: Vector3 = venue.get("position", Vector3.ZERO)
+	var target: Vector3 = venue.get("target", Vector3(24,12,18))
+	var yaw := float(venue.get("yaw", 0.0))
+	var fitted: Node3D = USER_MATERIAL_FITTER.create_fitted(asset_path, position, target, yaw)
+	if not is_instance_valid(fitted):
+		push_warning("[CommercialVenue] Missing or invalid licensed building: " + asset_path)
+		return
+	fitted.name = "CommercialVenue_" + str(venue.get("id", "venue"))
+	fitted.set_meta("venue_id", str(venue.get("id", "")))
+	fitted.set_meta("venue_asset", asset_path)
+	fitted.add_to_group("city_commercial_venues")
+	add_child(fitted)
+	var sign := Label3D.new()
+	sign.name = "CommercialVenueSign_" + str(venue.get("id", "venue"))
+	sign.text = str(venue.get("label", "WISE CITY"))
+	sign.position = position + Vector3(0, maxf(target.y, 7.0) + 1.0, -target.z * 0.48)
+	sign.rotation.y = yaw
+	sign.font_size = 34
+	sign.outline_size = 7
+	sign.pixel_size = 0.009
+	sign.modulate = Color(0.96, 0.84, 0.58)
+	sign.add_to_group("city_commercial_venue_signs")
+	add_child(sign)
+	var blocker := StaticBody3D.new()
+	blocker.name = "CommercialVenueBlocker_" + str(venue.get("id", "venue"))
+	blocker.position = position + Vector3(0, target.y * 0.5, 0)
+	blocker.rotation.y = yaw
+	var shape := CollisionShape3D.new()
+	var bounds := BoxShape3D.new()
+	bounds.size = Vector3(maxf(2.0,target.x * 0.88), maxf(3.0,target.y), maxf(2.0,target.z * 0.88))
+	shape.shape = bounds
+	blocker.add_child(shape)
+	add_child(blocker)
+	_register_building(position, target)
+	for side in [-1.0, 1.0]:
+		_add_parking_bay(position + Vector3(side * target.x * 0.65, 0.09, target.z * 0.68), Vector2(4.6, 7.4))
+	print("[CommercialVenue] streamed id=%s asset=%s" % [str(venue.get("id","")), asset_path])
 
 
 func _add_user_asset(relative_path: String, position: Vector3, scale_value: float) -> void:
