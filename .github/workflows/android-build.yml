@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, ai-development]
   pull_request:
     branches: [main, master]
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions:
 # Keep only the newest PR validation active. Large LFS checkouts should not
 # compete across a queue of superseded commits from the same development branch.
 concurrency:
-  group: wise-city-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: wise-city-ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
