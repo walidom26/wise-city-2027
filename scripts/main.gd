@@ -1981,7 +1981,7 @@ func _handle_menu(action: String) -> void:
             else:
                 var territory_key := _nearest_gang_territory_key()
                 if territory_key.is_empty():
-                    _set_status("أنت خارج مناطق الاستيلاء. انتقل إلى الحي التجاري أو الصناعية أو المدينة القديمة أو الميناء.")
+                    _set_status("أنت خارج مناطق الاستيلاء. انتقل إلى ساحة الحاويات أو محطة الإرسال القديمة أو الحي الشمالي.")
                 else:
                     var capture_error: Error = ApiClient.capture_gang_territory(territory_key)
                     _set_status("تم إرسال طلب الاستيلاء على " + territory_key + "؛ الخادم سيتحقق من موقعك وعضويتك ورتبتك." if capture_error == OK else "تعذر إرسال طلب الاستيلاء: " + str(capture_error))
@@ -2316,16 +2316,15 @@ func _nearest_gang_territory_key() -> String:
     if not is_instance_valid(player):
         return ""
     var territories := [
-        {"key":"market_district","position":Vector3(52,0,-21)},
-        {"key":"industrial_zone","position":Vector3(-284,0,-65)},
-        {"key":"old_town","position":Vector3(-202,0,116)},
-        {"key":"harbor","position":Vector3(-380,0,-28)}
+        {"key":"harbor_yard","position":Vector3(-380,0,-28),"radius":50.0},
+        {"key":"desert_relay","position":Vector3(322,0,229),"radius":42.0},
+        {"key":"north_market","position":Vector3(-34,0,-375),"radius":35.0}
     ]
     var best_key := ""
-    var best_distance := 72.0
+    var best_distance := 999999.0
     for territory in territories:
         var distance := player.global_position.distance_to(territory.position)
-        if distance <= best_distance:
+        if distance <= float(territory.radius) and distance < best_distance:
             best_distance = distance
             best_key = str(territory.key)
     return best_key
