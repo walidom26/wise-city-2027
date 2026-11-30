@@ -2534,10 +2534,6 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
     elif role == "Mosque":
         for row in range(3):
             _interior_box("PrayerRow", offset + Vector3(0,0.04,-1.0 + row*2.0), Vector3(13,0.04,0.08), Color(0.15,0.48,0.35))
-    elif role == "Auction Hall" or role == "Car Market":
-        _interior_box("VehicleDisplayPlatform", offset + Vector3(0,0.18,2.2), Vector3(7,0.36,4.5), Color(0.72,0.53,0.20))
-        _interior_box("DisplayVehicleBody", offset + Vector3(0,0.85,2.2), Vector3(2.1,0.7,3.8), Color(0.12,0.32,0.78))
-        _interior_box("DisplayVehicleCabin", offset + Vector3(0,1.35,2.0), Vector3(1.4,0.45,1.7), Color(0.12,0.18,0.22))
     elif role == "Hospital":
         for x in [-5,0,5]:
             _interior_box("HospitalBed", offset + Vector3(x,0.45,2.0), Vector3(2.2,0.5,3.2), Color(0.85,0.88,0.88))
