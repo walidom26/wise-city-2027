@@ -2365,7 +2365,9 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         _interior_box("Stage", offset + Vector3(0,0.35,-6.4), Vector3(12,0.7,3), Color(0.28,0.12,0.15))
         for row in range(3):
             for col in range(7):
-                _interior_box("TheatreSeat", offset + Vector3(-6 + col*2.0,0.5,1 + row*2.0), Vector3(1.2,0.9,0.8), Color(0.48,0.08,0.10))
+                _add_vinish_furniture("chairs/wingback-chair",
+                    offset + Vector3(-6 + col*2.0,0.0,1 + row*2.0),
+                    PI, Vector3(0.95,1.1,1.0))
     elif role == "Mosque":
         for row in range(3):
             _interior_box("PrayerRow", offset + Vector3(0,0.04,-1.0 + row*2.0), Vector3(13,0.04,0.08), Color(0.15,0.48,0.35))
@@ -2390,6 +2392,12 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         _interior_box("CityHallCounter", offset + Vector3(0,0.65,-3.0), Vector3(8.0,1.2,1.0), Color(0.38,0.34,0.27))
         for x in [-5.5,5.5]:
             _interior_box("GovernmentOfficeDesk", offset + Vector3(x,0.55,1.0), Vector3(2.8,1.0,1.2), Color(0.30,0.23,0.16))
+        _add_vinish_furniture("sofas/tufted-leather-sofa", offset + Vector3(0,0,2.7),
+            PI, Vector3(2.2,0.95,1.0))
+        _add_vinish_furniture("chairs/wingback-chair", offset + Vector3(-3.7,0,2.3),
+            PI * 0.5, Vector3(0.95,1.1,1.0))
+        _add_vinish_furniture("chairs/wingback-chair", offset + Vector3(3.7,0,2.3),
+            -PI * 0.5, Vector3(0.95,1.1,1.0))
     elif role == "EMS":
         for x in [-5.0,0.0,5.0]:
             _interior_box("EMSBed", offset + Vector3(x,0.35,1.5), Vector3(2.2,0.45,3.0), Color(0.83,0.88,0.89))
@@ -2398,11 +2406,14 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         for x in [-5.5, 0.0, 5.5]:
             _interior_box("MechanicServiceBay", offset + Vector3(x,0.12,1.0), Vector3(4.2,0.24,6.0), Color(0.24,0.27,0.29))
             _interior_box("MechanicToolCabinet", offset + Vector3(x,1.0,-3.5), Vector3(1.8,2.0,0.65), Color(0.78,0.38,0.12))
+            _add_vinish_furniture("chairs/counter-stool",
+                offset + Vector3(x,0,4.2), PI, Vector3(0.58,0.92,0.58))
         _interior_box("MechanicReception", offset + Vector3(0,0.65,-6.0), Vector3(6.0,1.2,1.0), Color(0.26,0.29,0.31))
     elif role == "Taxi":
         _interior_box("TaxiDispatchCounter", offset + Vector3(0,0.65,-4.5), Vector3(7.0,1.2,1.0), Color(0.25,0.28,0.30))
         for x in [-5.0, 0.0, 5.0]:
-            _interior_box("TaxiDriverSeat", offset + Vector3(x,0.5,1.5), Vector3(1.0,1.0,1.0), Color(0.18,0.22,0.25))
+            _add_vinish_furniture("chairs/stacking-chair",
+                offset + Vector3(x,0,1.5), PI, Vector3(0.55,0.9,0.6))
         _interior_box("TaxiDispatchScreen", offset + Vector3(0,2.0,-8.7), Vector3(4.5,1.5,0.12), Color(0.10,0.28,0.33))
     elif role == "Mountain Military":
         _interior_box("MountainOpsTable", offset + Vector3(0,0.6,0.5), Vector3(7.0,1.0,2.0), Color(0.25,0.30,0.26))
@@ -2455,6 +2466,43 @@ func _add_fitted_user_material(relative_path: String, pos: Vector3, target_size:
     return instance
 
 
+func _add_vinish_furniture(relative_path: String, pos: Vector3, yaw: float = 0.0,
+        collision_size: Vector3 = Vector3.ZERO) -> Node3D:
+    if not is_instance_valid(interior_root):
+        return null
+    var asset_path := "res://assets/models/user_pack/vinish_interior_furniture/" + relative_path + ".glb"
+    if not ResourceLoader.exists(asset_path):
+        push_warning("[InteriorFurniture] Missing licensed furniture: " + asset_path)
+        return null
+    var packed := load(asset_path) as PackedScene
+    if packed == null:
+        push_warning("[InteriorFurniture] Could not import furniture: " + asset_path)
+        return null
+    var prop := StaticBody3D.new()
+    prop.name = "InteriorFurniture_" + relative_path.replace("/", "_").replace("-", "_")
+    prop.position = pos
+    prop.rotation.y = yaw
+    var visual := packed.instantiate() as Node3D
+    if visual == null:
+        prop.free()
+        push_warning("[InteriorFurniture] Furniture root is not Node3D: " + asset_path)
+        return null
+    prop.add_child(visual)
+    if collision_size.x > 0.0 and collision_size.y > 0.0 and collision_size.z > 0.0:
+        var collision := CollisionShape3D.new()
+        var shape := BoxShape3D.new()
+        shape.size = collision_size
+        collision.shape = shape
+        collision.position.y = collision_size.y * 0.5
+        prop.add_child(collision)
+    prop.set_meta("asset_source", asset_path)
+    prop.set_meta("asset_license", "CC BY 4.0")
+    prop.set_meta("asset_creator", "vinish.dev")
+    prop.add_to_group("world_vinish_interior_furniture")
+    interior_root.add_child(prop)
+    return prop
+
+
 func _build_apartment_interior(o: Vector3) -> void:
     var warm_wall := Color(0.70, 0.67, 0.60)
     _interior_box("Apartment_Floor", o + Vector3(0,-0.12,0), Vector3(12,0.24,10), Color(0.48,0.43,0.36))
@@ -2465,8 +2513,13 @@ func _build_apartment_interior(o: Vector3) -> void:
     _interior_collision_box("Apartment_FrontBoundaryRight", o + Vector3(4.5,2.1,5), Vector3(3,4.2,0.25), warm_wall)
     var room := _add_fitted_user_material("buildings/apartment_room", o, Vector3(12,4.3,10))
     if not is_instance_valid(room):
-        _interior_box("Apartment_FallbackSofa", o + Vector3(0,0.5,-1.8), Vector3(3.2,1,1.1), Color(0.35,0.28,0.22))
         _interior_box("Apartment_FallbackTable", o + Vector3(0,0.55,1.2), Vector3(1.6,1.1,1.0), Color(0.26,0.19,0.13))
+    _add_vinish_furniture("sofas/corner-sofa", o + Vector3(0,0,-1.6),
+        0.0, Vector3(2.9,0.95,2.2))
+    _add_vinish_furniture("chairs/wingback-chair", o + Vector3(-4.1,0,1.4),
+        -PI * 0.35, Vector3(0.95,1.1,1.0))
+    _add_vinish_furniture("chairs/wingback-chair", o + Vector3(4.1,0,1.4),
+        PI * 0.35, Vector3(0.95,1.1,1.0))
     var sign := Label3D.new()
     sign.text = "واحة ريزيدنس\nشقة سكنية مفروشة"
     sign.position = o + Vector3(0,3.1,-4.4)
