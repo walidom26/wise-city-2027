@@ -415,6 +415,27 @@
       ],
       "usage": "Complete civilian NPC bodies with clothing baked into each model; not separate modular clothing for player customization.",
       "validation": "Imported through the official source ZIP; workflow validates all 12 GLB headers, file lengths, and embedded clip names before LFS commit."
+    },
+    {
+      "id": "vinish_interior_furniture_2026",
+      "name": "Vinish Interior Furniture — 14 Chairs + 12 Sofas",
+      "provider": "vinish.dev",
+      "source_urls": [
+        "https://vinish.dev/free-3d-models/chairs",
+        "https://vinish.dev/free-3d-models/sofas"
+      ],
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "Models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "project_path": "assets/models/user_pack/vinish_interior_furniture/",
+      "count": 26,
+      "categories": {
+        "chairs": 14,
+        "sofas": 12
+      },
+      "format": "GLB 2.0",
+      "usage": "Real-scale interior/exterior seating props with embedded materials; used in apartment fallback, theatre seating, government waiting lounge, taxi office and mechanic office.",
+      "validation": "Imported from official ZIP archives; CI verifies GLB 2.0 headers, file sizes, embedded attribution, PackedScene import and renderable mesh."
     }
   ]
 }
