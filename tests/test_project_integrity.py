@@ -183,3 +183,25 @@ v37_location_ids = {str(item.get("id")) for item in world["locations"]}
 for location_id in ["downtown_skyline", "old_town", "oasis_estates", "industrial_district", "international_port", "international_airport", "desert_raceway", "military_highlands", "north_ice_palace", "north_festival_square", "gang_harbor_yard", "gang_desert_relay", "gang_north_market"]:
     require(location_id in v37_location_ids, f"V37 world location catalogued: {location_id}")
 print("V37 world-expansion static checks passed; Android device/export validation remains external.")
+
+# V48 streamed city asset audit: every scene path referenced by the streamed
+# landmark builders must resolve to a hydrated GLB, not a Git-LFS pointer.
+import re
+world_source = (ROOT / "scripts/world_expansion.gd").read_text(encoding="utf-8")
+user_landmark_start = world_source.index("func _create_user_asset_landmarks")
+user_landmark_end = world_source.index("func _add_user_asset", user_landmark_start)
+user_landmark_source = world_source[user_landmark_start:user_landmark_end]
+new_material_start = world_source.index("func _create_new_material_landmarks")
+new_material_end = world_source.index("func _add_user_asset", new_material_start)
+new_material_source = world_source[new_material_start:new_material_end]
+city_asset_paths = set(re.findall(r'"([^"\\n]+\\.glb)"', user_landmark_source))
+city_asset_paths.update(
+    "".join([asset, ".glb"])
+    for asset in re.findall(r'"asset":\\s*"([^"\\n]+)"', new_material_source)
+)
+require(len(city_asset_paths) >= 10, "streamed districts reference 10+ distinct detailed landmark GLBs")
+for relative in sorted(city_asset_paths):
+    asset_path = ROOT / "assets/models/user_pack" / relative
+    require(asset_path.is_file(), f"streamed city landmark exists: {relative}")
+    require(asset_path.stat().st_size > 100_000, f"streamed city landmark is hydrated from Git LFS: {relative}")
+print("V48 streamed city GLB integrity checks passed; scene scale, visual quality and Android GPU performance still require runtime review.")
