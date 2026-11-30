@@ -3,6 +3,7 @@ extends Node3D
 
 const WALKER_SCRIPT = preload("res://scripts/player.gd")
 const PEDESTRIAN_SCRIPT = preload("res://scripts/pedestrian.gd")
+const CROWD_NPC_VISUAL_SCRIPT = preload("res://scripts/crowd_npc_visual.gd")
 const VEHICLE_SCRIPT = preload("res://scripts/vehicle.gd")
 const VEHICLE_VISUAL_FACTORY = preload("res://scripts/vehicle_visual_factory.gd")
 const CHARACTER_VISUAL_SCRIPT = preload("res://scripts/character_visual.gd")
@@ -848,7 +849,8 @@ func _build_pedestrians() -> void:
         pedestrian.set_script(PEDESTRIAN_SCRIPT)
         var visual := Node3D.new()
         visual.name = "CharacterVisual"
-        visual.set_script(CHARACTER_VISUAL_SCRIPT)
+        visual.set_script(CROWD_NPC_VISUAL_SCRIPT)
+        visual.call("set_variant", i)
         pedestrian.add_child(visual)
         var collision := CollisionShape3D.new()
         var shape := CapsuleShape3D.new()
