@@ -24,6 +24,16 @@ const PREMIUM_MODEL_MAP := {
 	"police_sedan": "user_police_car",
 	"police_suv": "user_police_suv",
 	"sport_motorcycle": "user_enduro_motorcycle",
+	"chopper_motorcycle": "user_chopper",
+	"scooter_motorcycle": "user_scooter",
+	"moped_motorcycle": "user_moped",
+	"enduro_motorcycle": "user_enduro_motorcycle",
+	"luxury_limousine": "user_luxury_limousine",
+	"grand_tourer": "user_grand_tourer",
+	"drag_coupe": "user_drag_coupe",
+	"track_day_coupe": "user_track_day_coupe",
+	"rear_engine_sports_coupe": "user_rear_engine_sports_coupe",
+	"hypercar": "user_hypercar",
 }
 const PAINT_PARTS := ["MainBody", "CabinPaint", "Roof", "CargoBody", "BedSide", "FrontFairing", "FuelTank"]
 const FALLBACK_MODEL := "compact_sedan"
