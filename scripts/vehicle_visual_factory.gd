@@ -4,18 +4,7 @@ extends RefCounted
 
 const ASSET_ROOT := "res://assets/models/vehicles/"
 const CATALOG_ASSET_ROOT := "res://assets/models/catalog/vehicles/"
-const CATALOG_MODEL_MAP := {
-	"compact_sedan": "car-park-and-road-vehicle-fleet-city-car-033e3215.glb",
-	"family_sedan": "car-park-and-road-vehicle-fleet-city-car-033e3215.glb",
-	"taxi_sedan": "car-park-and-road-vehicle-fleet-city-car-033e3215.glb",
-	"family_suv": "car-park-and-road-vehicle-fleet-city-suv-427b6f75.glb",
-	"police_suv": "car-park-and-road-vehicle-fleet-city-suv-427b6f75.glb",
-	"guard_suv": "car-park-and-road-vehicle-fleet-boxy-off-roader-c568e83e.glb",
-	"offroad_4x4": "car-park-and-road-vehicle-fleet-boxy-off-roader-c568e83e.glb",
-	"delivery_van": "car-park-and-road-vehicle-fleet-delivery-van-f64e48f5.glb",
-	"pickup": "car-park-and-road-vehicle-fleet-double-cab-pickup-5198b9ad.glb",
-	"ems_van": "car-park-and-road-vehicle-fleet-ambulance-response-est-505d3afe.glb",
-}
+const CATALOG_MODEL_MAP := {} # Every catalog ID resolves to its own manifest-backed GLB.
 const PAINT_PARTS := ["MainBody", "CabinPaint", "Roof", "CargoBody", "BedSide", "FrontFairing", "FuelTank"]
 const FALLBACK_MODEL := "compact_sedan"
 
