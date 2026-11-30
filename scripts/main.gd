@@ -2514,12 +2514,12 @@ func _build_apartment_interior(o: Vector3) -> void:
     var room := _add_fitted_user_material("buildings/apartment_room", o, Vector3(12,4.3,10))
     if not is_instance_valid(room):
         _interior_box("Apartment_FallbackTable", o + Vector3(0,0.55,1.2), Vector3(1.6,1.1,1.0), Color(0.26,0.19,0.13))
-    _add_vinish_furniture("sofas/corner-sofa", o + Vector3(0,0,-1.6),
-        0.0, Vector3(2.9,0.95,2.2))
-    _add_vinish_furniture("chairs/wingback-chair", o + Vector3(-4.1,0,1.4),
-        -PI * 0.35, Vector3(0.95,1.1,1.0))
-    _add_vinish_furniture("chairs/wingback-chair", o + Vector3(4.1,0,1.4),
-        PI * 0.35, Vector3(0.95,1.1,1.0))
+        _add_vinish_furniture("sofas/corner-sofa", o + Vector3(0,0,-1.6),
+            0.0, Vector3(2.9,0.95,2.2))
+        _add_vinish_furniture("chairs/wingback-chair", o + Vector3(-4.1,0,1.4),
+            -PI * 0.35, Vector3(0.95,1.1,1.0))
+        _add_vinish_furniture("chairs/wingback-chair", o + Vector3(4.1,0,1.4),
+            PI * 0.35, Vector3(0.95,1.1,1.0))
     var sign := Label3D.new()
     sign.text = "واحة ريزيدنس\nشقة سكنية مفروشة"
     sign.position = o + Vector3(0,3.1,-4.4)
