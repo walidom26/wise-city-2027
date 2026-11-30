@@ -996,6 +996,7 @@ func _build_rp_menu(root: Control) -> void:
     _menu_item(column, "مزاد السيارات", "auction")
     _menu_item(column, "الأعمال والاستثمارات", "businesses")
     _menu_item(column, "سوق المركبات المستعملة", "used_vehicle_market")
+    _menu_item(column, "استيلاء العصابة على المنطقة القريبة", "gang_capture")
     _menu_item(column, "إعدادات الحساسية", "settings")
     _menu_item(column, "بدء مهمة توصيل", "delivery")
     _menu_item(column, "إيداع 500 نقدًا", "deposit")
@@ -1717,6 +1718,9 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             ApiClient.fetch_auctions()
         "business_mine", "v22_businesses":
             _online_feedback("بيانات الأعمال والاستثمارات من الخادم: " + str(payload))
+        "gang_territory_capture":
+            _online_feedback(("تم الاستيلاء على المنطقة والسيطرة عليها! " if bool(payload.get("captured",false)) else "تقدم نفوذ العصابة: ") + str(payload.get("influence",0)) + "%")
+            ApiClient.fetch_gang_territories()
         "vehicle_catalog": _online_feedback("كتالوج الخادم: " + str(payload.get("items", []).size()) + " طرازاً قابلًا للشراء أو متاحاً للفصائل.")
         "vehicle_mine":
             var owned_list: Array = payload.get("items", [])
@@ -1971,6 +1975,16 @@ func _handle_menu(action: String) -> void:
         "used_vehicle_market":
             var market_error: Error = ApiClient.fetch_auctions()
             _set_status("جارٍ تحميل عروض المركبات المستعملة..." if market_error == OK else "تعذر تحميل السوق: " + str(market_error))
+        "gang_capture":
+            if ApiClient.access_token.is_empty():
+                _set_status("سجّل الدخول وادخل جلسة اللعب الجماعي قبل محاولة الاستيلاء.")
+            else:
+                var territory_key := _nearest_gang_territory_key()
+                if territory_key.is_empty():
+                    _set_status("أنت خارج مناطق الاستيلاء. انتقل إلى الحي التجاري أو الصناعية أو المدينة القديمة أو الميناء.")
+                else:
+                    var capture_error: Error = ApiClient.capture_gang_territory(territory_key)
+                    _set_status("تم إرسال طلب الاستيلاء على " + territory_key + "؛ الخادم سيتحقق من موقعك وعضويتك ورتبتك." if capture_error == OK else "تعذر إرسال طلب الاستيلاء: " + str(capture_error))
         "settings": _show_touch_settings()
         "audit": _set_status("عدد أحداث السجل المحلي: " + str(GameCore.audit_log.size()) + ".")
         "close":
@@ -2296,6 +2310,25 @@ func _try_enter_landmark() -> bool:
     _enter_interior(str(nearest.name), str(nearest.role), nearest.pos)
     return true
 
+
+
+func _nearest_gang_territory_key() -> String:
+    if not is_instance_valid(player):
+        return ""
+    var territories := [
+        {"key":"market_district","position":Vector3(52,0,-21)},
+        {"key":"industrial_zone","position":Vector3(-284,0,-65)},
+        {"key":"old_town","position":Vector3(-202,0,116)},
+        {"key":"harbor","position":Vector3(-380,0,-28)}
+    ]
+    var best_key := ""
+    var best_distance := 72.0
+    for territory in territories:
+        var distance := player.global_position.distance_to(territory.position)
+        if distance <= best_distance:
+            best_distance = distance
+            best_key = str(territory.key)
+    return best_key
 
 func _load_city_venue_landmarks() -> Array[Dictionary]:
     var result: Array[Dictionary] = []
