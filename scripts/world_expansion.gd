@@ -516,7 +516,7 @@ func _create_user_asset_landmarks(sector_id: String) -> void:
 	var entries: Array = []
 	match sector_id:
 		"downtown":
-			entries = [["faction_buildings/city-police-station.glb", Vector3(-24, 0, 22), 0.55], ["landmarks/مبنا بي شقق كثيرة/glass-hotel-tower.glb", Vector3(126, 0, -48), 0.42], ["roads/صف المطاعم/restaurant-row.glb", Vector3(82, 0, -36), 0.70]]
+			entries = [["faction_buildings/city-police-station.glb", Vector3(-24, 0, 22), 0.55], ["landmarks/مبنا بي شقق كثيرة/glass-hotel-tower.glb", Vector3(126, 0, -48), 0.42], ]
 		"rich_quarter":
 			entries = [
 				["landmarks/فندق منتجع شاطئ/beach-resort-hotel.glb", Vector3(180, 0, 146), 0.55],
