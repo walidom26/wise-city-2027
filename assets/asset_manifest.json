@@ -287,7 +287,6 @@
     {
       "name": "Palm Tall",
       "provider": "Costa Vista 3D / Haotian Huang",
-      "source_url": "https://github.com/",
       "license": "CC0 1.0 Universal",
       "license_evidence_url": "assets/models/user_pack/costa_vista_cc0/LICENSE.txt",
       "creator": "Haotian Huang (AI-generated with Claude)",
@@ -296,12 +295,12 @@
       "modifications": [
         "Fitted to 8 m target height for the streamed Mediterranean/coastal city tree positions"
       ],
-      "used_for_player_facing": true
+      "used_for_player_facing": true,
+      "source_note": "Bundled Costa Vista 3D Lite pack; local CC0 notice and original asset catalog are preserved beside the models."
     },
     {
       "name": "Agave Plant",
       "provider": "Costa Vista 3D / Haotian Huang",
-      "source_url": "https://github.com/",
       "license": "CC0 1.0 Universal",
       "license_evidence_url": "assets/models/user_pack/costa_vista_cc0/LICENSE.txt",
       "creator": "Haotian Huang (AI-generated with Claude)",
@@ -310,7 +309,8 @@
       "modifications": [
         "Fitted to 1.45 m target height and placed in desert/mountain landscape sectors"
       ],
-      "used_for_player_facing": true
+      "used_for_player_facing": true,
+      "source_note": "Bundled Costa Vista 3D Lite pack; local CC0 notice and original asset catalog are preserved beside the models."
     }
   ],
   "included_asset_count": 12,
