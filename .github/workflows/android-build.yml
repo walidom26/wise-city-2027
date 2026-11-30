@@ -101,6 +101,21 @@ jobs:
             exit 1
           fi
 
+      - name: Verify detailed rich-quarter landmarks at runtime
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_rich_quarter_assets_runtime.gd 2>&1 | tee /tmp/godot-rich-quarter.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\[RichQuarterTest\] FAIL)' /tmp/godot-rich-quarter.log; then
+            echo "Rich-quarter asset runtime test failed."
+            exit 1
+          fi
+
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
