@@ -2701,6 +2701,63 @@ def update_territory(territory_id:int,data:TerritoryUpdateIn,actor:Account=Depen
     db.add(AdminAudit(actor_account_id=actor.id,action="territory_update",reason=f"{row.territory_key}: {data.controlling_gang} / {data.influence}")); db.commit()
     return {"success":True,"key":row.territory_key,"gang":row.controlling_gang,"influence":row.influence}
 
+GANG_TERRITORY_CAPTURE_POINTS = {
+    "market_district": (52.0, -21.0, 72.0),
+    "industrial_zone": (-284.0, -65.0, 72.0),
+    "old_town": (-202.0, 116.0, 72.0),
+    "harbor": (-380.0, -28.0, 72.0),
+}
+
+@app.post("/gangs/territories/{territory_key}/capture")
+def capture_gang_territory(territory_key: str, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
+    if territory_key not in GANG_TERRITORY_CAPTURE_POINTS:
+        raise HTTPException(404, "Unknown territory")
+    membership = db.execute(text(
+        "SELECT g.name AS gang_name, m.rank AS rank FROM v24_gang_members m "
+        "JOIN v24_gangs g ON g.id=m.gang_id "
+        "WHERE m.account_id=:aid AND m.active=1 LIMIT 1"
+    ), {"aid": account.id}).mappings().first()
+    if not membership:
+        raise HTTPException(403, "Active gang membership is required")
+    rank = {"member": 1, "officer": 3, "deputy": 5, "leader": 6}.get(str(membership["rank"]), 1)
+    if rank < 3:
+        raise HTTPException(403, "Gang officer rank or higher is required to lead a territory action")
+    session = live_world.by_account.get(account.id)
+    pose = live_world.last_pose.get(account.id)
+    if not session or not pose or time.monotonic() - float(pose[3]) > 8.0:
+        raise HTTPException(409, "An active multiplayer session and fresh server pose are required")
+    center_x, center_z, radius = GANG_TERRITORY_CAPTURE_POINTS[territory_key]
+    if math.hypot(float(pose[0]) - center_x, float(pose[2]) - center_z) > radius:
+        raise HTTPException(403, "Move into the territory before starting a capture")
+    row = db.scalar(select(GangTerritory).where(GangTerritory.territory_key == territory_key).with_for_update())
+    if row is None:
+        raise HTTPException(404, "Territory record not found")
+    now = datetime.now(timezone.utc)
+    last_update = row.updated_at
+    if last_update.tzinfo is None:
+        last_update = last_update.replace(tzinfo=timezone.utc)
+    if (now - last_update).total_seconds() < 15:
+        raise HTTPException(429, "Territory is contested; wait before the next action")
+    gang_name = str(membership["gang_name"])
+    if row.controlling_gang in ("", "none", gang_name):
+        row.controlling_gang = gang_name
+        row.influence = min(100, int(row.influence) + 20)
+    else:
+        row.influence = max(0, int(row.influence) - 20)
+        if row.influence == 0:
+            row.controlling_gang = gang_name
+            row.influence = 20
+    row.updated_at = now
+    db.commit()
+    return {
+        "success": True,
+        "key": row.territory_key,
+        "gang": row.controlling_gang,
+        "influence": row.influence,
+        "captured": row.influence >= 100 and row.controlling_gang == gang_name,
+        "next_action_seconds": 15,
+    }
+
 @app.post("/rewards/daily")
 def claim_daily_reward(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
     today=datetime.now(timezone.utc).date().isoformat(); row=db.get(DailyClaim,account.id)
