@@ -56,10 +56,10 @@ jobs:
                   "url": "https://vinish.dev/free-3d-models/sofas",
                   "zip": Path("/tmp/vinish-furniture/sofas.zip"),
                   "expected": {
-                      "two-seat-sofa", "corner-sofa", "buttoned-leather-sofa", "sofa-bed",
+                      "two-seat-sofa", "corner-sofa", "tufted-leather-sofa", "sofa-bed",
                       "recliner-sofa", "mid-century-sofa", "curved-velvet-sofa",
                       "camelback-sofa", "chaise-longue", "futon-sofa",
-                      "modular-floor-sofa", "rattan-outdoor-sofa",
+                      "modular-sofa", "rattan-outdoor-sofa",
                   },
               },
           }
