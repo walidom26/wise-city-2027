@@ -13,6 +13,7 @@ const CATALOG_MODEL_MAP := {
 # procedural stand-ins for the most visible civilian and emergency vehicles.
 const PREMIUM_MODEL_MAP := {
 	"compact_sedan": "user_retro_city_car",
+	"economy_hatch": "user_hot_hatchback",
 	"family_sedan": "user_sport_sedan",
 	"luxury_sedan": "user_executive_sedan",
 	"electric_sedan": "user_electric_fastback",
