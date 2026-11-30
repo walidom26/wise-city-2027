@@ -393,5 +393,28 @@
       "assets/models/buildings/apartment_blocks/apartment-block-01.glb",
       "assets/models/buildings/apartment_blocks/apartment-block-02.glb"
     ]
-  }
+  },
+  "supplemental_packs": [
+    {
+      "id": "vinish_casual_people_2026",
+      "name": "Vinish Casual People — 12 rigged civilian NPCs",
+      "provider": "vinish.dev",
+      "source_url": "https://vinish.dev/free-3d-models/casual-people",
+      "download_url": "https://vinish-models.pages.dev/casual-people/casual-people.zip",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "Models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "project_path": "assets/models/user_pack/vinish_casual_people/",
+      "count": 12,
+      "format": "GLB 2.0",
+      "rig": "Shared 17-bone humanoid skeleton",
+      "embedded_animations": [
+        "Idle",
+        "Walk",
+        "Run"
+      ],
+      "usage": "Complete civilian NPC bodies with clothing baked into each model; not separate modular clothing for player customization.",
+      "validation": "Imported through the official source ZIP; workflow validates all 12 GLB headers, file lengths, and embedded clip names before LFS commit."
+    }
+  ]
 }
