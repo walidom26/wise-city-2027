@@ -177,6 +177,7 @@ func _build_sector(sector_id: String) -> void:
 	_create_wayfinding_signs()
 	_create_lighting_and_street_furniture()
 	_create_costa_vista_foliage(sector_id)
+	_create_costa_vista_street_furniture(sector_id)
 	_flush_geometry(false)
 	_create_instanced_props()
 	var generated: Array[Node] = []
@@ -1476,6 +1477,52 @@ func _add_tree(pos: Vector3, scale_value: float) -> void:
 	# Use the licensed detailed coastal palm instead of the old cylinder + sphere
 	# placeholder. The imported mesh is fitted to a consistent real-world height.
 	_add_costa_vista_prop("models/nature/palm_tall.glb", pos, 8.0 * scale_value)
+
+
+## Build streamed street furniture from the Costa Vista CC0 pack.
+## Each instance is parented to the active sector and unloads with that sector.
+func _create_costa_vista_street_furniture(sector_id: String) -> void:
+	var placements: Array[Dictionary] = []
+	match sector_id:
+		"downtown":
+			placements = [
+				{"asset": "models/props/bus_shelter.glb", "position": Vector3(26, 0, -12), "height": 2.9},
+				{"asset": "models/props/bench_park.glb", "position": Vector3(43, 0, -18), "height": 1.15},
+				{"asset": "models/props/trash_bin.glb", "position": Vector3(24, 0, -31), "height": 0.92},
+				{"asset": "models/props/bench_park.glb", "position": Vector3(48, 0, -34), "height": 1.15}
+			]
+		"rich_quarter":
+			placements = [
+				{"asset": "models/props/cafe_table.glb", "position": Vector3(174, 0, 126), "height": 0.95},
+				{"asset": "models/props/cafe_chair.glb", "position": Vector3(171, 0, 128), "height": 0.9},
+				{"asset": "models/props/cafe_chair.glb", "position": Vector3(177, 0, 128), "height": 0.9},
+				{"asset": "models/props/trash_bin.glb", "position": Vector3(190, 0, 139), "height": 0.92}
+			]
+		"old_town":
+			placements = [
+				{"asset": "models/props/bench_park.glb", "position": Vector3(-208, 0, 124), "height": 1.15},
+				{"asset": "models/props/trash_bin.glb", "position": Vector3(-194, 0, 130), "height": 0.92},
+				{"asset": "models/props/bus_shelter.glb", "position": Vector3(-216, 0, 103), "height": 2.9}
+			]
+		"port_industry":
+			placements = [
+				{"asset": "models/props/bench_park.glb", "position": Vector3(-404, 0, -67), "height": 1.15},
+				{"asset": "models/props/trash_bin.glb", "position": Vector3(-398, 0, -78), "height": 0.92}
+			]
+		"airport":
+			placements = [
+				{"asset": "models/props/bench_park.glb", "position": Vector3(432, 0, -34), "height": 1.15},
+				{"asset": "models/props/trash_bin.glb", "position": Vector3(439, 0, -32), "height": 0.92}
+			]
+	for placement in placements:
+		var instance := _add_costa_vista_prop(
+			str(placement["asset"]),
+			placement["position"],
+			float(placement["height"])
+		)
+		if instance != null:
+			instance.add_to_group("world_costa_vista_street_furniture")
+			instance.set_meta("asset_category", "street_furniture")
 
 
 func _create_costa_vista_foliage(sector_id: String) -> void:
