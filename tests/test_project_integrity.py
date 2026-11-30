@@ -219,3 +219,13 @@ require('"storm"' in world_audio_source and 'STORM_VOLUME_DB' in world_audio_sou
 require('world_audio.call("set_world_state", hour, world_weather)' in main_source, "V49 main world state drives adaptive ambience")
 require('WORLD_AUDIO_SCRIPT = preload("res://scripts/systems/world_audio.gd")' in main_source, "V49 world ambience service remains integrated")
 print("V49 adaptive ambient audio static checks passed; actual speaker mix and mobile performance still require device testing.")
+
+# V50: streamed street lamps now emit warm light only after the authoritative
+# day/night state switches the city to night mode.
+world_lighting_source = (ROOT / "scripts/world_expansion.gd").read_text(encoding="utf-8")
+require('func set_night_lighting(enabled: bool)' in world_lighting_source, "V50 streamed world exposes day/night lamp control")
+require('OmniLight3D.new()' in world_lighting_source and 'glow.omni_range = 13.0' in world_lighting_source, "V50 street lamps use short-range real light sources")
+require('glow.shadow_enabled = false' in world_lighting_source, "V50 mobile street lights avoid per-lamp shadow cost")
+require('glow.visible = _night_lighting_enabled' in world_lighting_source, "V50 newly streamed street lights inherit current night state")
+require('world_expansion.call("set_night_lighting", on)' in main_source, "V50 authoritative day/night state controls streamed street lights")
+print("V50 mobile street-light integration static checks passed; night exposure and frame rate still require device review.")
