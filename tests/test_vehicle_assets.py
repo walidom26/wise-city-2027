@@ -74,6 +74,24 @@ class VehicleAssetTests(unittest.TestCase):
                   'user_electric_fastback', 'user_yellow_city_cab']
         self.assertEqual(len(mapped), len(set(mapped)), 'sedan visual aliases must be unique')
 
+    def test_premium_vehicle_aliases_have_real_distinct_assets_and_credits(self):
+        user_manifest=json.loads((ROOT/'assets/models/user_pack/user_vehicle_manifest.json').read_text(encoding='utf-8'))
+        records={r['id']:r for r in user_manifest['vehicles']}
+        aliases=['user_retro_city_car','user_sport_sedan','user_executive_sedan',
+                 'user_electric_fastback','user_yellow_city_cab','user_mid_engine_supercar',
+                 'user_luxury_suv','user_boxy_off_roader','user_police_car','user_police_suv']
+        hashes=[]
+        for asset_id in aliases:
+            self.assertIn(asset_id,records)
+            record=records[asset_id]
+            asset=ROOT/record['path'].replace('res://','')
+            license_file=ROOT/record['source_license'].replace('res://','')
+            self.assertTrue(asset.is_file(),asset_id)
+            self.assertTrue(license_file.is_file(),f'missing attribution: {asset_id}')
+            self.assertGreater(asset.stat().st_size,100_000,f'expected hydrated high-detail GLB: {asset_id}')
+            hashes.append(hashlib.sha256(asset.read_bytes()).hexdigest())
+        self.assertEqual(len(hashes),len(set(hashes)),'premium vehicle models must be distinct')
+
     def test_files_have_distinct_hashes(self):
         hashes=[]
         for r in self.records:
