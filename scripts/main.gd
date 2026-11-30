@@ -136,6 +136,7 @@ var mechanic_taxi_services: CanvasLayer
 var hospital_points: Array[Dictionary] = []
 var nearest_hospital_point := -1
 var hospital_floor := 0
+var auction_list_container: VBoxContainer
 
 func _ready() -> void:
     world_audio = WORLD_AUDIO_SCRIPT.new()
@@ -993,6 +994,8 @@ func _build_rp_menu(root: Control) -> void:
     _menu_item(column, "استلام آخر بلاغ محلي", "dispatch_accept")
     _menu_item(column, "إغلاق آخر بلاغ محلي", "dispatch_close")
     _menu_item(column, "مزاد السيارات", "auction")
+    _menu_item(column, "الأعمال والاستثمارات", "businesses")
+    _menu_item(column, "سوق المركبات المستعملة", "used_vehicle_market")
     _menu_item(column, "إعدادات الحساسية", "settings")
     _menu_item(column, "بدء مهمة توصيل", "delivery")
     _menu_item(column, "إيداع 500 نقدًا", "deposit")
@@ -1702,6 +1705,18 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         "v23_police_warrants": _show_police_warrants(payload)
         "shop_buy": _online_feedback("تم الشراء وإضافة الغرض إلى المخزون.")
         "vehicle_buy": _online_feedback("تم شراء المركبة وتسجيل ملكيتها.")
+        "auction_list": _render_auction_list(payload)
+        "auction_create":
+            _online_feedback("تم إنشاء المزاد على الخادم. تُحجز المركبة حتى انتهاء المزاد.")
+            ApiClient.fetch_auctions()
+        "auction_bid":
+            _online_feedback("تم تسجيل المزايدة وحجز المبلغ في البنك.")
+            ApiClient.fetch_auctions()
+        "auction_buy_now":
+            _online_feedback("اكتمل الشراء الفوري ونقل ملكية المركبة.")
+            ApiClient.fetch_auctions()
+        "business_mine", "v22_businesses":
+            _online_feedback("بيانات الأعمال والاستثمارات من الخادم: " + str(payload))
         "vehicle_catalog": _online_feedback("كتالوج الخادم: " + str(payload.get("items", []).size()) + " طرازاً قابلًا للشراء أو متاحاً للفصائل.")
         "vehicle_mine":
             var owned_list: Array = payload.get("items", [])
@@ -1947,7 +1962,15 @@ func _handle_menu(action: String) -> void:
                     break
             var closed_ok := closed_id >= 0 and GameCore.close_dispatch(closed_id, closing_unit)
             _set_status("تم إغلاق البلاغ المحلي رقم " + str(closed_id) if closed_ok else "لا يوجد بلاغ مستلم من وحدتك لإغلاقه.")
-        "auction": _set_status("نظام المزاد التجريبي متوفر داخل GameCore؛ نقل ملكية آمن وEscrow يحتاج قاعدة بيانات وخادمًا موثوقًا.")
+        "auction":
+            var auction_error: Error = ApiClient.fetch_auctions()
+            _set_status("جارٍ تحميل مزادات المركبات من الخادم..." if auction_error == OK else "تعذر تحميل المزادات: " + str(auction_error))
+        "businesses":
+            var business_error: Error = ApiClient.fetch_v22_businesses()
+            _set_status("جارٍ تحميل محفظة الأعمال والاستثمارات..." if business_error == OK else "تعذر تحميل الأعمال: " + str(business_error))
+        "used_vehicle_market":
+            var market_error: Error = ApiClient.fetch_auctions()
+            _set_status("جارٍ تحميل عروض المركبات المستعملة..." if market_error == OK else "تعذر تحميل السوق: " + str(market_error))
         "settings": _show_touch_settings()
         "audit": _set_status("عدد أحداث السجل المحلي: " + str(GameCore.audit_log.size()) + ".")
         "close":
@@ -2312,6 +2335,7 @@ func _landmark_access(role: String) -> Dictionary:
         "Winter Palace": return {"faction_id":"republican_guard", "room_id":"ceremonial_hall"}
         "Mechanic": return {"faction_id":"mechanic", "room_id":"service_reception"}
         "Taxi": return {"faction_id":"taxi", "room_id":"dispatch_desk"}
+        "Gang HQ": return {"faction_id":"gang", "room_id":"crew_room"}
     return {}
 
 func _enter_interior(display_name: String, role: String, origin: Vector3) -> void:
@@ -2367,6 +2391,11 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         _build_apartment_interior(offset)
         player.global_position = offset + Vector3(0,0.25,3.5)
         _set_status("شقتك في واحة ريزيدنس — اضغط دخول/خروج للعودة إلى المبنى.")
+        return
+    if role == "Auction Hall":
+        _build_auction_interior(offset)
+        player.global_position = offset + Vector3(0,0.25,7.0)
+        _set_status("قاعة المزادات — المزادات والمزايدات ونقل الملكية تتم عبر الخادم.")
         return
     if role in ["Standard Dealership", "Luxury Dealership", "Motorcycle Dealership", "Sports Dealership", "Legendary Dealership"]:
         _build_dealership_interior(offset, role)
@@ -2586,6 +2615,139 @@ func _add_vinish_furniture(relative_path: String, pos: Vector3, yaw: float = 0.0
     prop.add_to_group("world_vinish_interior_furniture")
     interior_root.add_child(prop)
     return prop
+
+
+func _build_auction_interior(offset: Vector3) -> void:
+    _interior_box("AuctionHallFloor", offset + Vector3(0,-0.12,0), Vector3(28,0.24,22), Color(0.20,0.22,0.25))
+    _interior_box("AuctionStage", offset + Vector3(0,0.35,-7.0), Vector3(14,0.7,3.0), Color(0.33,0.25,0.15))
+    _interior_box("AuctionDisplayWall", offset + Vector3(0,2.8,-10.7), Vector3(14,4.8,0.18), Color(0.07,0.16,0.21))
+    _interior_box("AuctionGoldTrim", offset + Vector3(0,5.25,-10.55), Vector3(12,0.18,0.16), Color(0.72,0.55,0.24))
+    for x in [-9.0,9.0]:
+        for z in [0.0,5.0]:
+            _add_vinish_furniture("chairs/wingback-chair", offset + Vector3(x,0,z), PI, Vector3(0.95,1.1,1.0))
+    var display := Node3D.new()
+    display.name = "AuctionFeaturedVehicle"
+    display.position = offset + Vector3(0,0.18,-4.0)
+    interior_root.add_child(display)
+    VEHICLE_VISUAL_FACTORY.apply_model(display,"sport_coupe")
+    var layer := CanvasLayer.new()
+    layer.layer = 25
+    interior_root.add_child(layer)
+    var panel := PanelContainer.new()
+    panel.name = "AuctionHousePanel"
+    panel.position = Vector2(18,92)
+    panel.size = Vector2(365,540)
+    layer.add_child(panel)
+    var scroll := ScrollContainer.new()
+    panel.add_child(scroll)
+    var column := VBoxContainer.new()
+    scroll.add_child(column)
+    var heading := Label.new()
+    heading.text = "مزاد وايز للمركبات • مزايدة آمنة"
+    column.add_child(heading)
+    var refresh := Button.new()
+    refresh.text = "تحديث المزادات المفتوحة"
+    refresh.pressed.connect(func():
+        var err: Error = ApiClient.fetch_auctions()
+        if err != OK: _set_status("تعذر تحديث المزادات: " + str(err))
+    )
+    column.add_child(refresh)
+    var vehicle_id := LineEdit.new()
+    vehicle_id.placeholder_text = "رقم مركبتك المخزنة في المرآب"
+    vehicle_id.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    column.add_child(vehicle_id)
+    var start_price := LineEdit.new()
+    start_price.placeholder_text = "سعر بداية المزاد (WC$)"
+    start_price.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    column.add_child(start_price)
+    var buy_now := LineEdit.new()
+    buy_now.placeholder_text = "سعر الشراء الفوري (اختياري)"
+    buy_now.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    column.add_child(buy_now)
+    var create_button := Button.new()
+    create_button.text = "عرض مركبتي في المزاد لمدة 24 ساعة"
+    create_button.pressed.connect(func():
+        if ApiClient.access_token.is_empty():
+            _set_status("سجّل الدخول أولاً لإنشاء مزاد.")
+            return
+        var id_value := int(vehicle_id.text)
+        var start_value := int(start_price.text)
+        var buy_value := int(buy_now.text)
+        if id_value <= 0 or start_value <= 0:
+            _set_status("أدخل رقم مركبة مخزنة وسعر بداية صحيحاً.")
+            return
+        var err: Error = ApiClient.create_auction("vehicle",id_value,"WISE CITY • Vehicle",start_value,buy_value,24)
+        if err != OK: _set_status("تعذر إنشاء المزاد: " + str(err))
+        else: _set_status("تم إرسال طلب إنشاء المزاد إلى الخادم...")
+    )
+    column.add_child(create_button)
+    var divider := HSeparator.new()
+    column.add_child(divider)
+    var list_title := Label.new()
+    list_title.text = "المزادات المفتوحة"
+    column.add_child(list_title)
+    auction_list_container = VBoxContainer.new()
+    auction_list_container.name = "AuctionListings"
+    column.add_child(auction_list_container)
+    if not ApiClient.access_token.is_empty():
+        ApiClient.fetch_auctions()
+    else:
+        var login_hint := Label.new()
+        login_hint.text = "يمكن استعراض المزادات بعد الاتصال بالخادم."
+        auction_list_container.add_child(login_hint)
+
+
+func _render_auction_list(payload: Dictionary) -> void:
+    if not is_instance_valid(auction_list_container):
+        _online_feedback("تم تحديث المزادات على الخادم. افتح قاعة المزاد لعرضها.")
+        return
+    for child in auction_list_container.get_children():
+        child.queue_free()
+    var items: Array = payload.get("items", [])
+    if items.is_empty():
+        var empty := Label.new()
+        empty.text = "لا توجد مزادات مفتوحة حالياً."
+        auction_list_container.add_child(empty)
+        return
+    for listing in items:
+        if not listing is Dictionary:
+            continue
+        var listing_id := int(listing.get("id",0))
+        var start_value := int(listing.get("start_price",0))
+        var highest := int(listing.get("highest_bid",0))
+        var buy_value := int(listing.get("buy_now_price",0))
+        var minimum := maxi(start_value,highest+1)
+        var card := VBoxContainer.new()
+        var title := Label.new()
+        title.text = "#" + str(listing_id) + " • " + str(listing.get("title","مركبة")) + "\nبداية: " + str(start_value) + " | أعلى مزايدة: " + str(highest)
+        card.add_child(title)
+        var bid_button := Button.new()
+        bid_button.text = "زايد " + str(minimum) + " WC$"
+        bid_button.pressed.connect(_bid_on_auction.bind(listing_id,minimum))
+        card.add_child(bid_button)
+        if buy_value > 0:
+            var buy_button := Button.new()
+            buy_button.text = "شراء فوري • " + str(buy_value) + " WC$"
+            buy_button.pressed.connect(_buy_auction_now.bind(listing_id))
+            card.add_child(buy_button)
+        auction_list_container.add_child(card)
+
+
+func _bid_on_auction(listing_id: int, amount: int) -> void:
+    if ApiClient.access_token.is_empty():
+        _set_status("سجّل الدخول للمزايدة.")
+        return
+    var err: Error = ApiClient.bid_auction(listing_id,amount)
+    if err != OK: _set_status("تعذر إرسال المزايدة: " + str(err))
+
+
+func _buy_auction_now(listing_id: int) -> void:
+    if ApiClient.access_token.is_empty():
+        _set_status("سجّل الدخول للشراء الفوري.")
+        return
+    var err: Error = ApiClient.buy_auction_now(listing_id)
+    if err != OK: _set_status("تعذر إرسال طلب الشراء: " + str(err))
+
 
 
 func _showroom_models_for_role(role: String) -> Array[String]:
