@@ -27,6 +27,26 @@ class CityVenueTests(unittest.TestCase):
         self.assertTrue(all(len(v["entry_position"]) == 3 for v in venues))
         self.assertTrue(all(len(v["building_position"]) == 3 for v in venues))
 
+    def test_building_positions_match_streamed_world_assets(self):
+        expected = {
+            "city_car_market": "Vector3(-14,0,-14)",
+            "standard_dealership": "Vector3(112,0,30)",
+            "city_theatre": "Vector3(62,0,14)",
+            "vehicle_auction": "Vector3(-120,0,-20)",
+            "investment_exchange": "Vector3(62,0,-14)",
+            "restaurant_row": "Vector3(150,0,-100)",
+            "luxury_dealership": "Vector3(300,0,88)",
+            "legendary_dealership": "Vector3(300,0,190)",
+            "motorcycle_dealership": "Vector3(-268,0,172)",
+            "night_lounge": "Vector3(-150,0,190)",
+            "gang_headquarters": "Vector3(-260,0,225)",
+            "sports_dealership": "Vector3(412,0,342)",
+        }
+        venues = {v["id"]: v for v in self.catalog["venues"]}
+        for venue_id, vector_literal in expected.items():
+            self.assertEqual(venues[venue_id]["building_position"][0], int(vector_literal.split("(")[1].split(",")[0]))
+            self.assertIn(vector_literal, self.world, venue_id)
+
     def test_all_five_vehicle_showrooms_are_separate(self):
         venues = {v["id"]: v for v in self.catalog["venues"]}
         expected = {
