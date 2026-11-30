@@ -27,6 +27,12 @@ func _run() -> void:
 		if not str(node.get_meta("asset_source", "")).contains("costa_vista_cc0/models/props/"):
 			_fail("street-furniture instance does not point to the licensed props pack")
 			return
+		if str(node.get_meta("asset_category", "")) != "street_furniture":
+			_fail("street-furniture instance has an incorrect asset category")
+			return
+		if node.is_in_group("world_costa_vista_foliage"):
+			_fail("street furniture was incorrectly classified as foliage")
+			return
 	print("[StreetFurnitureTest] PASS: %d streamed CC0 street-furniture props loaded" % furniture.size())
 	quit(0)
 
