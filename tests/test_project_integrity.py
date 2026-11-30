@@ -230,3 +230,9 @@ require('bulb_material.emission_enabled = true' in world_lighting_source and 'bu
 require('glow.visible = _night_lighting_enabled' in world_lighting_source, "V50 newly streamed street lights inherit current night state")
 require('world_expansion.call("set_night_lighting", on)' in main_source, "V50 authoritative day/night state controls streamed street lights")
 print("V50 mobile street-light integration static checks passed; night exposure and frame rate still require device review.")
+
+# CI must not invoke Blender for source-only .blend files. All runtime scenes use
+# imported GLB equivalents; Godot's documented project setting disables .blend import.
+project_config = (ROOT / "project.godot").read_text(encoding="utf-8")
+require("import/blender/enabled=false" in project_config, "CI disables optional Blender source import without removing source files")
+
