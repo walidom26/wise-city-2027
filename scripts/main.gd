@@ -277,10 +277,6 @@ func _build_city() -> void:
     _make_landmark("POLICE HQ", Vector3(14, 2.5, 14), Vector3(14, 5, 11), Color(0.19, 0.30, 0.45), Color(0.1, 0.18, 0.28))
     _make_landmark("WISE MOSQUE", Vector3(-14, 2.4, 14), Vector3(13, 4.8, 11), Color(0.81, 0.77, 0.65), Color(0.18, 0.49, 0.44))
     _build_hospital_exterior()
-    _make_landmark("CAR MARKET", Vector3(-14, 2.2, -14), Vector3(14, 4.4, 11), Color(0.30, 0.35, 0.39), Color(0.94, 0.67, 0.18))
-    _make_landmark("WISE THEATRE", Vector3(62, 3.0, 14), Vector3(18, 6, 14), Color(0.31, 0.23, 0.34), Color(0.88, 0.66, 0.25))
-    _make_landmark("CAR AUCTION HALL", Vector3(-62, 3.0, 14), Vector3(20, 6, 15), Color(0.24, 0.32, 0.39), Color(0.94, 0.67, 0.18))
-    _make_landmark("TRADING CENTER", Vector3(62, 2.5, -14), Vector3(17, 5, 13), Color(0.28, 0.39, 0.36), Color(0.25, 0.78, 0.62))
     _make_landmark("REPUBLICAN GUARD HQ", Vector3(-62, 2.5, -14), Vector3(18, 5, 14), Color(0.25, 0.29, 0.32), Color(0.80, 0.70, 0.35))
     # Three visible levels mark the Republican Guard HQ. Detailed interiors are a later build phase.
     for floor_y in [1.2, 3.4, 5.6]:
