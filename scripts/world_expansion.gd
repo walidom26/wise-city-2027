@@ -1418,7 +1418,7 @@ func _create_lighting_and_street_furniture() -> void:
 	for lamp_pos in positions:
 		if _sector_for_position(lamp_pos) == _active_sector_id:
 			_add_lamp(lamp_pos)
-	var tree_positions := [Vector3(-330,0,-22), Vector3(-335,0,-145), Vector3(-465,0,-115), Vector3(431,0,-90), Vector3(473,0,81), Vector3(148,0,85), Vector3(198,0,157), Vector3(-225,0,155), Vector3(-177,0,95)]
+	var tree_positions := [Vector3(16,0,26), Vector3(-16,0,26), Vector3(16,0,46), Vector3(-16,0,46), Vector3(-330,0,-22), Vector3(-335,0,-145), Vector3(-465,0,-115), Vector3(431,0,-90), Vector3(473,0,81), Vector3(148,0,85), Vector3(198,0,157), Vector3(-225,0,155), Vector3(-177,0,95)]
 	for tree_pos in tree_positions:
 		if _sector_for_position(tree_pos) == _active_sector_id:
 			_add_tree(tree_pos, 0.75 + float(_tree_trunks.size() % 4) * 0.09)
@@ -1515,6 +1515,7 @@ func _add_costa_vista_prop(relative_path: String, position: Vector3, target_heig
 	anchor.scale = Vector3.ONE * fit_scale
 	anchor.set_meta("asset_source", path)
 	anchor.set_meta("asset_license", "CC0 1.0")
+	anchor.add_to_group("world_costa_vista_foliage")
 	visual.position = Vector3(-bounds.get_center().x, -bounds.position.y, -bounds.get_center().z)
 	add_child(anchor)
 	anchor.add_child(visual)
