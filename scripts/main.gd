@@ -2225,10 +2225,6 @@ func _try_enter_landmark() -> bool:
         {"name":"مركز الشرطة","pos":Vector3(14,0,14),"role":"Police"},
         {"name":"المسجد الكبير","pos":Vector3(-14,0,14),"role":"Mosque"},
         {"name":"مستشفى وايز سيتي العام","pos":Vector3(14,0,-31),"role":"Hospital"},
-        {"name":"سوق السيارات","pos":Vector3(-14,0,-14),"role":"Car Market"},
-        {"name":"المسرح","pos":Vector3(62,0,14),"role":"Theatre"},
-        {"name":"قاعة مزاد السيارات","pos":Vector3(-62,0,14),"role":"Auction Hall"},
-        {"name":"مركز التداول","pos":Vector3(62,0,-14),"role":"Trading Center"},
         {"name":"مقر الحرس الجمهوري","pos":Vector3(-62,0,-14),"role":"Republican Guard"},
         {"name":"دار البلدية","pos":Vector3(-82,0,48),"role":"Government"},
         {"name":"عيادة الإسعاف","pos":Vector3(82,0,48),"role":"EMS"},
@@ -2239,6 +2235,7 @@ func _try_enter_landmark() -> bool:
         {"name":"مخفر الصحراء","pos":Vector3(205,0,205),"role":"Desert Outpost"},
         {"name":"القصر الشتوي","pos":Vector3(-185,0,-235),"role":"Winter Palace"}
     ]
+    landmarks.append_array(_load_city_venue_landmarks())
     var nearest: Dictionary = {}
     var best_distance := 999999.0
     for item in landmarks:
@@ -2275,6 +2272,32 @@ func _try_enter_landmark() -> bool:
         return true
     _enter_interior(str(nearest.name), str(nearest.role), nearest.pos)
     return true
+
+
+func _load_city_venue_landmarks() -> Array[Dictionary]:
+    var result: Array[Dictionary] = []
+    var catalog_path := "res://data/city_venues_catalog.json"
+    if not FileAccess.file_exists(catalog_path):
+        push_warning("[CityVenues] Missing venue catalog: " + catalog_path)
+        return result
+    var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(catalog_path))
+    if not parsed is Dictionary:
+        push_warning("[CityVenues] Invalid venue catalog JSON.")
+        return result
+    for record in parsed.get("venues", []):
+        if not record is Dictionary:
+            continue
+        var coordinates: Array = record.get("entry_position", record.get("position", []))
+        if coordinates.size() != 3:
+            continue
+        var entry := Vector3(float(coordinates[0]), float(coordinates[1]), float(coordinates[2]))
+        result.append({
+            "name": str(record.get("name_ar", record.get("id", "موقع"))),
+            "pos": entry,
+            "role": str(record.get("role", "")),
+            "venue_id": str(record.get("id", ""))
+        })
+    return result
 
 func _landmark_access(role: String) -> Dictionary:
     # Public reception rooms are still checked by the authoritative server.
@@ -2345,6 +2368,11 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         player.global_position = offset + Vector3(0,0.25,3.5)
         _set_status("شقتك في واحة ريزيدنس — اضغط دخول/خروج للعودة إلى المبنى.")
         return
+    if role in ["Standard Dealership", "Luxury Dealership", "Motorcycle Dealership", "Sports Dealership", "Legendary Dealership"]:
+        _build_dealership_interior(offset, role)
+        player.global_position = offset + Vector3(0,0.25,11.0)
+        _set_status("دخلت المعرض: " + display_name + " — اختر مركبة للمعاينة أو الشراء من البنك.")
+        return
     _interior_box("InteriorFloor", offset + Vector3(0,-0.12,0), Vector3(20,0.25,18), Color(0.38,0.39,0.40))
     _interior_box("InteriorBackWall", offset + Vector3(0,2.0,-9), Vector3(20,4,0.25), Color(0.72,0.72,0.69))
     _interior_box("InteriorLeftWall", offset + Vector3(-10,2.0,0), Vector3(0.25,4,18), Color(0.65,0.67,0.68))
@@ -2361,7 +2389,64 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
     sign.font_size = 48
     sign.modulate = Color(1.0,0.88,0.55)
     interior_root.add_child(sign)
-    if role == "Theatre":
+    if role == "Restaurant":
+        _interior_box("RestaurantServiceCounter", offset + Vector3(0,0.65,-5.5), Vector3(8.0,1.3,1.2), Color(0.30,0.20,0.13))
+        _interior_box("RestaurantMenuBoard", offset + Vector3(0,2.4,-8.75), Vector3(5.0,1.5,0.12), Color(0.12,0.20,0.19))
+        for row in range(2):
+            for col in range(3):
+                var table_pos := offset + Vector3(-5.5 + col*5.5,0.0,-1.0 + row*6.0)
+                _interior_box("RestaurantTable", table_pos + Vector3(0,0.78,0), Vector3(1.5,0.12,1.5), Color(0.28,0.17,0.11))
+                for side in [-1.0,1.0]:
+                    _add_vinish_furniture("chairs/bentwood-chair", table_pos + Vector3(side*1.25,0,0), PI*0.5, Vector3(0.7,0.95,0.7))
+    elif role == "Bar":
+        _interior_box("LoungeBarCounter", offset + Vector3(0,0.72,-5.0), Vector3(9.0,1.4,1.4), Color(0.20,0.12,0.09))
+        _interior_box("LoungeBackBar", offset + Vector3(0,2.3,-8.5), Vector3(8.0,2.4,0.35), Color(0.25,0.16,0.10))
+        _add_vinish_furniture("sofas/curved-velvet-sofa", offset + Vector3(0,0,3.0), PI, Vector3(2.8,1.0,1.2))
+        for x in [-5.5,5.5]:
+            _add_vinish_furniture("chairs/wingback-chair", offset + Vector3(x,0,2.4), PI, Vector3(0.95,1.1,1.0))
+        for x in [-4.0,0.0,4.0]:
+            _add_vinish_furniture("chairs/counter-stool", offset + Vector3(x,0,-2.7), PI, Vector3(0.58,0.92,0.58))
+    elif role == "Trading Center":
+        _interior_box("TradingMarketWall", offset + Vector3(0,2.4,-8.7), Vector3(13.0,3.0,0.16), Color(0.06,0.16,0.20))
+        _interior_box("TradingTicker", offset + Vector3(0,3.65,-8.55), Vector3(10.0,0.35,0.12), Color(0.10,0.48,0.39))
+        for x in [-5.0,0.0,5.0]:
+            _interior_box("TradingDesk", offset + Vector3(x,0.58,0.5), Vector3(3.2,1.0,1.1), Color(0.22,0.25,0.27))
+            _add_vinish_furniture("chairs/stacking-chair", offset + Vector3(x,0,2.0), PI, Vector3(0.55,0.9,0.6))
+        var business_button := Button.new()
+        business_button.text = "تحديث محفظة الأعمال والاستثمارات"
+        business_button.pressed.connect(func():
+            var err: Error = ApiClient.fetch_v22_businesses()
+            if err != OK: _set_status("تعذر جلب محفظة الأعمال: " + str(err))
+        )
+        var layer := CanvasLayer.new()
+        layer.layer = 20
+        interior_root.add_child(layer)
+        var panel := PanelContainer.new()
+        panel.position = Vector2(18,110)
+        panel.size = Vector2(340,90)
+        layer.add_child(panel)
+        panel.add_child(business_button)
+    elif role == "Gang HQ":
+        _interior_box("GangOpsTable", offset + Vector3(0,0.6,0.0), Vector3(7.0,1.0,2.0), Color(0.15,0.17,0.18))
+        _interior_box("GangTerritoryBoard", offset + Vector3(0,2.1,-8.7), Vector3(7.0,2.2,0.14), Color(0.10,0.20,0.22))
+        _interior_box("GangStorageDoor", offset + Vector3(-7.5,1.5,-2.0), Vector3(0.2,3.0,3.0), Color(0.18,0.20,0.21))
+        for x in [-5.0,-2.5,2.5,5.0]:
+            _add_vinish_furniture("chairs/wingback-chair", offset + Vector3(x,0,2.5), PI, Vector3(0.95,1.1,1.0))
+        var territory_button := Button.new()
+        territory_button.text = "تحديث خريطة نفوذ العصابات"
+        territory_button.pressed.connect(func():
+            var err: Error = ApiClient.fetch_gang_territories()
+            if err != OK: _set_status("تعذر جلب مناطق النفوذ: " + str(err))
+        )
+        var gang_layer := CanvasLayer.new()
+        gang_layer.layer = 20
+        interior_root.add_child(gang_layer)
+        var gang_panel := PanelContainer.new()
+        gang_panel.position = Vector2(18,110)
+        gang_panel.size = Vector2(340,90)
+        gang_layer.add_child(gang_panel)
+        gang_panel.add_child(territory_button)
+    elif role == "Theatre":
         _interior_box("Stage", offset + Vector3(0,0.35,-6.4), Vector3(12,0.7,3), Color(0.28,0.12,0.15))
         for row in range(3):
             for col in range(7):
@@ -2501,6 +2586,120 @@ func _add_vinish_furniture(relative_path: String, pos: Vector3, yaw: float = 0.0
     prop.add_to_group("world_vinish_interior_furniture")
     interior_root.add_child(prop)
     return prop
+
+
+func _showroom_models_for_role(role: String) -> Array[String]:
+    match role:
+        "Standard Dealership":
+            return ["compact_sedan","economy_hatch","family_sedan","family_suv","pickup","offroad_4x4"]
+        "Luxury Dealership":
+            return ["luxury_sedan","electric_sedan","luxury_limousine"]
+        "Motorcycle Dealership":
+            return ["sport_motorcycle","chopper_motorcycle","scooter_motorcycle","moped_motorcycle","enduro_motorcycle"]
+        "Sports Dealership":
+            return ["sport_coupe","grand_tourer","drag_coupe","track_day_coupe","rear_engine_sports_coupe"]
+        "Legendary Dealership":
+            return ["hypercar","grand_tourer","luxury_limousine"]
+    return []
+
+
+func _showroom_model_label(model_id: String) -> String:
+    var labels := {
+        "compact_sedan":"سيدان وايز","economy_hatch":"هاتشباك اقتصادية","family_sedan":"سيدان عائلية",
+        "family_suv":"دفع رباعي عائلي","pickup":"بيك أب","offroad_4x4":"طرق وعرة",
+        "luxury_sedan":"سيدان تنفيذية فاخرة","electric_sedan":"سيدان كهربائية","luxury_limousine":"ليموزين فاخرة",
+        "sport_motorcycle":"دراجة رياضية","chopper_motorcycle":"دراجة كروزر","scooter_motorcycle":"سكوتر",
+        "moped_motorcycle":"دراجة خفيفة","enduro_motorcycle":"دراجة إندورو",
+        "sport_coupe":"كوبيه رياضية","grand_tourer":"جراند تورر","drag_coupe":"كوبيه دراغ",
+        "track_day_coupe":"كوبيه حلبات","rear_engine_sports_coupe":"كوبيه بمحرك خلفي","hypercar":"هايبركار أسطورية"
+    }
+    return str(labels.get(model_id, model_id))
+
+
+func _build_dealership_interior(offset: Vector3, role: String) -> void:
+    var model_ids := _showroom_models_for_role(role)
+    _interior_box("ShowroomFloor", offset + Vector3(0,-0.12,0), Vector3(34,0.24,26), Color(0.20,0.22,0.24))
+    _interior_box("ShowroomBackWall", offset + Vector3(0,3.4,-13), Vector3(34,6.8,0.25), Color(0.10,0.14,0.18))
+    _interior_box("ShowroomLeftWall", offset + Vector3(-17,3.4,0), Vector3(0.25,6.8,26), Color(0.22,0.25,0.27))
+    _interior_box("ShowroomRightWall", offset + Vector3(17,3.4,0), Vector3(0.25,6.8,26), Color(0.22,0.25,0.27))
+    _interior_box("ShowroomGlassFacade", offset + Vector3(0,3.0,12.9), Vector3(33,6.0,0.16), Color(0.10,0.24,0.31))
+    _interior_box("ShowroomGoldCanopy", offset + Vector3(0,6.4,11.8), Vector3(34,0.28,2.2), Color(0.65,0.48,0.22))
+    _interior_box("ShowroomBrandWall", offset + Vector3(0,5.1,-12.75), Vector3(16,1.2,0.18), Color(0.08,0.20,0.25))
+    var title := Label3D.new()
+    title.text = "WISE CITY • " + role.to_upper()
+    title.position = offset + Vector3(0,5.15,-12.55)
+    title.font_size = 42
+    title.modulate = Color(0.96,0.82,0.53)
+    interior_root.add_child(title)
+    for index in range(model_ids.size()):
+        var model_id := model_ids[index]
+        var row := index / 3
+        var col := index % 3
+        var display_position := offset + Vector3(-10.0 + float(col)*10.0,0.12,6.0 - float(row)*9.0)
+        _interior_box("ShowroomDisplayPlinth", display_position + Vector3(0,0.10,0), Vector3(6.0,0.20,7.0), Color(0.34,0.37,0.39))
+        var display := Node3D.new()
+        display.name = "ShowroomVehicle_" + model_id
+        display.position = display_position + Vector3(0,0.18,0)
+        display.rotation.y = PI
+        interior_root.add_child(display)
+        if not VEHICLE_VISUAL_FACTORY.apply_model(display, model_id):
+            push_warning("[Showroom] Vehicle model unavailable: " + model_id)
+        display.set_meta("showroom_model_id", model_id)
+        var label := Label3D.new()
+        label.text = _showroom_model_label(model_id)
+        label.position = display_position + Vector3(0,1.5,-3.8)
+        label.font_size = 25
+        label.outline_size = 5
+        label.modulate = Color(0.95,0.91,0.80)
+        interior_root.add_child(label)
+    for x in [-13.0,13.0]:
+        var spot := SpotLight3D.new()
+        spot.position = offset + Vector3(x,6.0,0)
+        spot.rotation_degrees = Vector3(-70,0,0)
+        spot.spot_range = 18.0
+        spot.spot_angle = 52.0
+        spot.light_energy = 1.4
+        spot.light_color = Color(1.0,0.86,0.65)
+        interior_root.add_child(spot)
+    _add_vinish_furniture("sofas/tufted-leather-sofa", offset + Vector3(0,0,-8.5), PI, Vector3(2.4,1.0,1.1))
+    _build_showroom_purchase_panel(role, model_ids)
+
+
+func _build_showroom_purchase_panel(role: String, model_ids: Array[String]) -> void:
+    var layer := CanvasLayer.new()
+    layer.layer = 25
+    interior_root.add_child(layer)
+    var panel := PanelContainer.new()
+    panel.name = "ShowroomPurchasePanel"
+    panel.position = Vector2(18,100)
+    panel.size = Vector2(330,420)
+    layer.add_child(panel)
+    var column := VBoxContainer.new()
+    panel.add_child(column)
+    var heading := Label.new()
+    heading.text = "شراء من " + role + " • الدفع من البنك"
+    column.add_child(heading)
+    for model_id in model_ids:
+        var purchase := Button.new()
+        purchase.text = "شراء " + _showroom_model_label(model_id)
+        purchase.pressed.connect(_purchase_showroom_vehicle.bind(model_id))
+        column.add_child(purchase)
+    var close_button := Button.new()
+    close_button.text = "إغلاق قائمة الشراء"
+    close_button.pressed.connect(func(): layer.queue_free())
+    column.add_child(close_button)
+
+
+func _purchase_showroom_vehicle(model_id: String) -> void:
+    if ApiClient.access_token.is_empty():
+        _set_status("سجّل الدخول أولاً لشراء المركبة وحفظ ملكيتها في حسابك.")
+        return
+    var err: Error = ApiClient.buy_vehicle(model_id)
+    if err != OK:
+        _set_status("تعذر إرسال طلب شراء " + _showroom_model_label(model_id) + ": " + str(err))
+    else:
+        _set_status("تم إرسال طلب شراء " + _showroom_model_label(model_id) + " إلى الخادم. انتظر تأكيد العملية.")
+
 
 
 func _build_apartment_interior(o: Vector3) -> void:
