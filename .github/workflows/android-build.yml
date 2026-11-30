@@ -173,3 +173,16 @@ jobs:
         run: |
           python tests/test_project_integrity.py
           python tests/test_vehicle_assets.py
+
+      - name: Audit real asset payloads and missing categories
+        if: always()
+        run: python tools/asset_readiness_audit.py
+
+      - name: Upload asset readiness report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-asset-readiness-report
+          path: build/asset_readiness_report.json
+          if-no-files-found: warn
+          retention-days: 30
