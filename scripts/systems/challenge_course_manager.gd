@@ -3,7 +3,6 @@ extends Node3D
 ## The server validates order and timing; this local sensor only detects entry.
 signal checkpoint_reached(checkpoint_index: int)
 
-const GATE_MATERIAL := preload("res://scripts/material_quality.gd")
 const COURSE_POINTS := {
     "city_sprint": [
         Vector3(0, 0, -48), Vector3(48, 0, -48), Vector3(72, 0, 0),
