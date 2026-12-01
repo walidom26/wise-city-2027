@@ -45,12 +45,13 @@ jobs:
           relative_project_path: "./"
           relative_export_path: "./export/android"
           presets_to_export: "Android"
+          export_debug: true
           archive_output: false
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: wise-city-rp-apk
+          name: wise-city-rp-debug-apk
           path: export/android/wise_city_rp.apk
           if-no-files-found: error
           retention-days: 30
