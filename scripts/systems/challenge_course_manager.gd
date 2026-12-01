@@ -143,10 +143,12 @@ func _create_gate(index: int, point: Vector3, gate_yaw: float) -> Area3D:
 func _on_gate_body_entered(body: Node3D, index: int) -> void:
     if _active_event.is_empty() or index != _expected_checkpoint:
         return
-    if body != _player and body != _vehicle:
-        return
-    if body == _vehicle and _vehicle != null and not bool(_vehicle.get("drive_enabled")):
-        return
+    if _active_event == "rooftop_parkour":
+        if body != _player:
+            return
+    else:
+        if body != _vehicle or _vehicle == null or not bool(_vehicle.get("drive_enabled")):
+            return
     var gate := _gates[index - 1]
     if is_instance_valid(gate):
         gate.monitoring = false
