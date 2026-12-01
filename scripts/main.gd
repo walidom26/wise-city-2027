@@ -21,6 +21,7 @@ const EMS_HOSPITAL = preload("res://scripts/systems/ems_hospital.gd")
 const USER_MATERIAL_FITTER = preload("res://scripts/user_material_fitter.gd")
 const MECHANIC_TAXI_SERVICES = preload("res://scripts/systems/mechanic_taxi.gd")
 const WORLD_AUDIO_SCRIPT = preload("res://scripts/systems/world_audio.gd")
+const CHALLENGE_COURSE_MANAGER = preload("res://scripts/systems/challenge_course_manager.gd")
 const JOBS_SYSTEM = preload("res://scripts/systems/jobs_system.gd")
 
 var player: CharacterBody3D
@@ -138,6 +139,9 @@ var challenge_panel: PanelContainer
 var challenge_status_label: Label
 var challenge_events_list: VBoxContainer
 var _challenge_registered_ids: Dictionary = {}
+var challenge_course_manager: Node3D
+var active_challenge_run_id := 0
+var active_challenge_event_id := ""
 
 func _ready() -> void:
     var world_audio := WORLD_AUDIO_SCRIPT.new()
@@ -158,6 +162,11 @@ func _ready() -> void:
     _load_touch_settings()
     _build_vehicle()
     vehicle.collision_damage.connect(_on_vehicle_collision_damage)
+    challenge_course_manager = CHALLENGE_COURSE_MANAGER.new()
+    challenge_course_manager.name = "ChallengeCourseManager"
+    add_child(challenge_course_manager)
+    challenge_course_manager.call("configure", player, vehicle)
+    challenge_course_manager.connect("checkpoint_reached", _on_challenge_checkpoint_reached)
     if is_instance_valid(world_expansion):
         world_expansion.call("set_stream_focus", player.global_position)
     _build_hud()
