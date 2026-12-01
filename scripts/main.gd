@@ -143,6 +143,8 @@ var challenge_course_manager: Node3D
 var active_challenge_run_id := 0
 var active_challenge_event_id := ""
 var active_challenge_pending_checkpoint := 0
+var active_challenge_started_at := 0
+var active_challenge_max_duration := 600
 
 func _ready() -> void:
     var world_audio := WORLD_AUDIO_SCRIPT.new()
@@ -1779,11 +1781,14 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         "v50_challenge_start":
             active_challenge_run_id = int(payload.get("run_id", 0))
             active_challenge_event_id = str(payload.get("event_id", ""))
+            active_challenge_started_at = int(payload.get("started_at", Time.get_unix_time_from_system()))
+            active_challenge_max_duration = 900 if active_challenge_event_id in ["rooftop_parkour", "team_relay"] else 600
             if active_challenge_run_id > 0 and challenge_course_manager.call("activate_course", active_challenge_event_id):
                 _set_challenge_status("بدأ التحدي! اعبر البوابات الذهبية بالترتيب. رقم المحاولة: " + str(active_challenge_run_id))
             else:
                 active_challenge_run_id = 0
                 active_challenge_event_id = ""
+                active_challenge_started_at = 0
                 _set_challenge_status("تعذر تجهيز مسار هذه الفعالية على جهازك.")
         "v50_challenge_checkpoint":
             var accepted_checkpoint := int(payload.get("checkpoint", 0))
@@ -1792,6 +1797,7 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             if str(payload.get("status", "")) == "completed":
                 active_challenge_run_id = 0
                 active_challenge_event_id = ""
+                active_challenge_started_at = 0
                 _set_challenge_status("أكملت التحدي! زمنك المسجل: " + str(float(payload.get("elapsed_ms", 0)) / 1000.0) + " ثانية.")
                 ApiClient.v50_challenge_leaderboard(str(payload.get("event_id", "")))
             else:
@@ -3283,6 +3289,15 @@ func _exit_interior() -> void:
     active_interior_role = ""
 
 func _process(delta: float) -> void:
+    if active_challenge_run_id > 0 and active_challenge_started_at > 0:
+        var challenge_elapsed := int(Time.get_unix_time_from_system()) - active_challenge_started_at
+        if challenge_elapsed > active_challenge_max_duration:
+            challenge_course_manager.call("deactivate_course")
+            active_challenge_run_id = 0
+            active_challenge_event_id = ""
+            active_challenge_pending_checkpoint = 0
+            active_challenge_started_at = 0
+            _set_challenge_status("انتهت مهلة التحدي محلياً؛ يمكنك بدء محاولة جديدة.")
     if is_instance_valid(world_expansion) and is_instance_valid(player):
         var stream_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
         world_expansion.call("set_stream_focus", stream_target.global_position)
