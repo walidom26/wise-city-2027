@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+env:
+  GODOT_VERSION: "4.7.2-stable"
+  GODOT_RELEASE_URL: "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable"
+
 jobs:
   build:
     name: Build APK
@@ -22,43 +26,38 @@ jobs:
         with:
           lfs: true
 
-      - name: Setup Godot
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses
+
+      - name: Export Android APK
+        id: export
         uses: firebelley/godot-export@v6.0.0
         with:
-          godot_version: "4.7.2"
-          templates_version: "4.7.2"
+          godot_executable_download_url: ${{ env.GODOT_RELEASE_URL }}/Godot_v4.7.2-stable_linux.x86_64.zip
+          godot_export_templates_download_url: ${{ env.GODOT_RELEASE_URL }}/Godot_v4.7.2-stable_export_templates.tpz
           relative_project_path: "./"
-          archive_output: true
-
-      - name: Export Android
-        run: |
-          mkdir -p export/android
-          godot --headless --export-release "Android" export/android/wise_city_rp.apk
+          relative_export_path: "./export/android"
+          presets_to_export: "Android"
+          archive_output: false
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: wise-city-rp-apk
           path: export/android/wise_city_rp.apk
+          if-no-files-found: error
           retention-days: 30
-
-      - name: Upload APK (debug)
-        run: |
-          godot --headless --export-debug "Android" export/android/wise_city_rp_debug.apk
-        continue-on-error: true
-
-      - name: Upload debug APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: wise-city-rp-apk-debug
-          path: export/android/wise_city_rp_debug.apk
-          retention-days: 30
-        continue-on-error: true
 
   test:
     name: Run Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -70,23 +69,26 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install dependencies
+      - name: Install backend dependencies
         run: |
-          cd backend
-          pip install -r requirements-dev.txt
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements-dev.txt
 
-      - name: Run Backend tests
+      - name: Run backend tests
+        run: python backend/tests/run_suite.py
+
+      - name: Download Godot headless editor
         run: |
-          python backend/tests/run_suite.py
+          mkdir -p "$HOME/godot"
+          wget -q "${{ env.GODOT_RELEASE_URL }}/Godot_v4.7.2-stable_linux.x86_64.zip" -O "$HOME/godot/godot.zip"
+          unzip -q "$HOME/godot/godot.zip" -d "$HOME/godot"
+          chmod +x "$HOME/godot/Godot_v4.7.2-stable_linux.x86_64"
+          echo "$HOME/godot" >> "$GITHUB_PATH"
 
-      - name: Run Godot project integrity test
-        uses: firebelley/godot-export@v6.0.0
-        with:
-          godot_version: "4.7.2"
-          templates_version: "4.7.2"
-          relative_project_path: "./"
+      - name: Import project resources
+        run: godot --headless --editor --path . --quit
 
-      - name: Verify project loads
+      - name: Verify main scene loads
         run: |
           set -o pipefail
           godot --headless --path . --quit 2>&1 | tee /tmp/godot-main-load.log
