@@ -32,6 +32,7 @@ func _run() -> void:
         manager.call("confirm_checkpoint", 2, false)
         _check(second.monitoring, "إعادة تفعيل البوابة عند رفض الخادم")
         manager.call("deactivate_course")
+        await process_frame
         _check(manager.get_child_count() == 0, "تنظيف بوابات المسار")
     _finish()
 
