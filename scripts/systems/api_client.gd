@@ -991,3 +991,8 @@ func v50_challenge_leaderboard(event_id: String) -> Error:
     if not ["city_sprint","desert_drift","precision_park","rooftop_parkour","team_relay","stunt_arena"].has(event_id):
         return ERR_INVALID_PARAMETER
     return _send("v50_challenge_leaderboard", "/v50/challenges/" + event_id.uri_encode() + "/leaderboard", HTTPClient.METHOD_GET, {}, false)
+
+# V51 unified activity board: aggregates existing social groups, community events,
+# and city challenges; joining is handled by each source service.
+func v51_activity_board() -> Error:
+    return _send("v51_activity_board", "/v51/activity-board", HTTPClient.METHOD_GET, {}, true)
