@@ -2281,7 +2281,7 @@ func _handle_menu(action: String) -> void:
             _set_status("الملف: " + str(GameCore.profile.name) + " | نقد: " + str(GameCore.profile.cash) + " | البنك: " + str(GameCore.profile.bank) + (" | تم الحفظ" if saved else " | تعذر الحفظ"))
         "map": _set_status("خريطة المدينة: وسط المدينة، أحياء سكنية شرقًا، منطقة صناعية شمال غرب، ميناء غربًا، مدرج المطار شرقًا، البلدية، الورشة، مركز EMS ومستودع التاكسي.")
         "jobs":
-            _set_status("الوظائف المحلية: توصيل، تاكسي، ميكانيكي متنقل، نقل وشحن، مزارع وصياد. اختر وظيفة لبدء نقطة عمل.")
+            _set_status("الوظائف المحلية: توصيل، تاكسي، ميكانيكي متنقل، نقل وشحن، ومهن مدنية أخرى. اختر وظيفة لبدء نقطة عمل.")
         "job_delivery": _start_local_job("delivery", "Delivery Driver", Vector3(62, 0, -14), "مركز التداول")
         "job_taxi": _start_local_job("taxi", "Taxi Driver", Vector3(-82, 0, -48), "مركز سيارات الأجرة")
         "job_mechanic": _start_local_job("mechanic", "Mobile Mechanic", Vector3(82, 0, -63), "مركز صيانة الميكانيك")
