@@ -26,6 +26,7 @@ func _run() -> void:
         _check(manager.get_child_count() == 5, "إنشاء خمس بوابات للمسار " + event_id)
         var first := manager.get_child(0) as Area3D
         _check(first != null and first.monitoring, "تفعيل البوابة الأولى للمسار " + event_id)
+        _check(first != null and absf(first.rotation.y) > 0.05, "توجيه البوابة عمودياً على مسار القيادة")
         manager.call("confirm_checkpoint", 1, true)
         var second := manager.get_child(1) as Area3D
         _check(second != null and second.monitoring, "تفعيل البوابة الثانية بعد قبول الأولى")
