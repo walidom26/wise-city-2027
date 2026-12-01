@@ -1149,7 +1149,16 @@ func _render_challenge_events(payload: Dictionary) -> void:
         leave.disabled = not is_registered
         leave.pressed.connect(_on_challenge_leave_pressed.bind(event_id))
         actions.add_child(leave)
+        var start := Button.new()
+        start.text = "ابدأ"
+        start.disabled = not is_registered or not bool(event.get("active", false)) or active_challenge_run_id > 0
+        start.pressed.connect(_on_challenge_start_pressed.bind(event_id))
+        actions.add_child(start)
         content.add_child(actions)
+        var board := Button.new()
+        board.text = "لوحة المتصدرين"
+        board.pressed.connect(_on_challenge_leaderboard_pressed.bind(event_id))
+        content.add_child(board)
 
 
 func _on_challenge_join_pressed(event_id: String) -> void:
@@ -1168,6 +1177,36 @@ func _on_challenge_leave_pressed(event_id: String) -> void:
     var err: Error = ApiClient.v50_challenge_leave(event_id)
     if err != OK:
         _set_challenge_status("تعذر إرسال طلب الإلغاء: " + str(err))
+
+
+func _on_challenge_start_pressed(event_id: String) -> void:
+    if ApiClient.access_token.is_empty():
+        _set_challenge_status("سجّل الدخول أولاً لبدء التحدي.")
+        return
+    if active_challenge_run_id > 0:
+        _set_challenge_status("لديك محاولة تحدٍ نشطة بالفعل.")
+        return
+    var err: Error = ApiClient.v50_challenge_start(event_id)
+    if err != OK:
+        _set_challenge_status("تعذر بدء التحدي: " + str(err))
+
+
+func _on_challenge_leaderboard_pressed(event_id: String) -> void:
+    var err: Error = ApiClient.v50_challenge_leaderboard(event_id)
+    if err != OK:
+        _set_challenge_status("تعذر تحميل لوحة المتصدرين: " + str(err))
+
+
+func _on_challenge_checkpoint_reached(checkpoint_index: int) -> void:
+    if active_challenge_run_id <= 0:
+        return
+    var err: Error = ApiClient.v50_challenge_checkpoint(active_challenge_run_id, checkpoint_index)
+    if err != OK:
+        challenge_course_manager.call("confirm_checkpoint", checkpoint_index, false)
+        active_challenge_run_id = 0
+        active_challenge_event_id = ""
+        _set_challenge_status("تعذر اعتماد نقطة التحقق؛ أُوقفت المحاولة.")
+
 
 
 func _build_vehicle_panel(root: Control) -> void:
@@ -1726,6 +1765,35 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             _set_challenge_status("تم إلغاء تسجيلك. جارٍ تحديث القائمة...")
             ApiClient.v50_challenge_catalog()
             ApiClient.v50_my_challenges()
+        "v50_challenge_start":
+            active_challenge_run_id = int(payload.get("run_id", 0))
+            active_challenge_event_id = str(payload.get("event_id", ""))
+            if active_challenge_run_id > 0 and challenge_course_manager.call("activate_course", active_challenge_event_id):
+                _set_challenge_status("بدأ التحدي! اعبر البوابات الذهبية بالترتيب. رقم المحاولة: " + str(active_challenge_run_id))
+            else:
+                active_challenge_run_id = 0
+                active_challenge_event_id = ""
+                _set_challenge_status("تعذر تجهيز مسار هذه الفعالية على جهازك.")
+        "v50_challenge_checkpoint":
+            var accepted_checkpoint := int(payload.get("checkpoint", 0))
+            challenge_course_manager.call("confirm_checkpoint", accepted_checkpoint, true)
+            if str(payload.get("status", "")) == "completed":
+                active_challenge_run_id = 0
+                active_challenge_event_id = ""
+                _set_challenge_status("أكملت التحدي! زمنك المسجل: " + str(float(payload.get("elapsed_ms", 0)) / 1000.0) + " ثانية.")
+                ApiClient.v50_challenge_leaderboard(str(payload.get("event_id", "")))
+            else:
+                _set_challenge_status("نقطة تحقق " + str(accepted_checkpoint) + " / 5 — تابع إلى البوابة التالية.")
+        "v50_challenge_leaderboard":
+            var results: Array = payload.get("results", [])
+            if results.is_empty():
+                _set_challenge_status("لا توجد نتائج مكتملة وموثقة لهذه الفعالية بعد.")
+            else:
+                var lines := ["أفضل نتائج الفعالية:"]
+                for result in results.slice(0, 10):
+                    if result is Dictionary:
+                        lines.append("%s. %s — %.2f ث" % [str(result.get("rank", "")), str(result.get("player", "Player")), float(result.get("elapsed_ms", 0)) / 1000.0])
+                _set_challenge_status("\n".join(lines))
         "v50_my_challenges":
             _challenge_registered_ids.clear()
             for registration in payload.get("registrations", []):
