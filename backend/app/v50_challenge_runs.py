@@ -12,6 +12,7 @@ from sqlalchemy import Integer, String, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
+from app.v50_challenge_league import ChallengeRegistration
 
 
 class ChallengeRunBase(DeclarativeBase):
@@ -65,12 +66,10 @@ def register_v50_runs(app, engine, SessionLocal, current_account):
         if event_id not in EVENT_RULES:
             raise HTTPException(404, "الفعالية غير موجودة")
         with SessionLocal() as db:
-            registration = db.scalar(select(__import__(
-                "app.v50_challenge_league", fromlist=["ChallengeRegistration"]
-            ).ChallengeRegistration).where(
-                __import__("app.v50_challenge_league", fromlist=["ChallengeRegistration"]).ChallengeRegistration.account_id == account.id,
-                __import__("app.v50_challenge_league", fromlist=["ChallengeRegistration"]).ChallengeRegistration.event_id == event_id,
-                __import__("app.v50_challenge_league", fromlist=["ChallengeRegistration"]).ChallengeRegistration.status == "registered",
+            registration = db.scalar(select(ChallengeRegistration).where(
+                ChallengeRegistration.account_id == account.id,
+                ChallengeRegistration.event_id == event_id,
+                ChallengeRegistration.status == "registered",
             ))
             if not registration:
                 raise HTTPException(403, "سجّل في الفعالية أولاً")
