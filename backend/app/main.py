@@ -3763,6 +3763,10 @@ register_v50(app, engine, SessionLocal, current_account, admin_account)
 from app.v50_challenge_runs import register_v50_runs
 register_v50_runs(app, engine, SessionLocal, current_account, Profile)
 
+# V51: unified activity board over the existing V26/V50 event systems.
+from app.v51_activity_board import register_v51_activity_board
+register_v51_activity_board(app, engine, current_account)
+
 # V40: one authoritative command/uniform contract for the four main factions.
 from app.faction_command_v40 import register_v40
 register_v40(app, {"Base": Base, "engine": engine, "FactionMembership": FactionMembership,
