@@ -1664,6 +1664,29 @@ def complete_job(data: JobCompleteIn, account: Account = Depends(current_account
 def vehicle_catalog():
     return [{"id":key,**value,"available_to_players":value["price"] > 0} for key,value in VEHICLE_CATALOG.items()]
 
+# V49: distinct civilian showrooms reuse the authoritative V19 vehicle catalog.
+VEHICLE_SHOWROOMS = {
+    "standard": {"name": "معرض السيارات العادية", "categories": {"economy", "family", "suv", "offroad", "pickup", "electric", "delivery", "bus", "truck", "taxi"}},
+    "luxury": {"name": "المعرض الفاخر", "categories": {"luxury", "sports"}},
+    "motorcycles": {"name": "معرض الدراجات النارية", "categories": {"motorcycle"}},
+}
+
+@app.get("/vehicles/showrooms")
+def vehicle_showrooms():
+    result = []
+    for showroom_id, showroom in VEHICLE_SHOWROOMS.items():
+        vehicles = [
+            {"id": key, **value}
+            for key, value in VEHICLE_CATALOG.items()
+            if value.get("price", 0) > 0 and value.get("category") in showroom["categories"]
+        ]
+        result.append({
+            "id": showroom_id,
+            "name": showroom["name"],
+            "vehicles": sorted(vehicles, key=lambda item: (item["price"], item["name"])),
+        })
+    return result
+
 @app.post("/vehicles/buy")
 def buy_vehicle(data: PurchaseIn, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
     if data.item_id not in VEHICLE_CATALOG: raise HTTPException(404, "Vehicle not found")
