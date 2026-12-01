@@ -108,6 +108,15 @@ def register_v50_runs(app, engine, SessionLocal, current_account, Profile):
                 raise HTTPException(403, "هذه المحاولة لا تخص حسابك")
             if run.status != "running":
                 raise HTTPException(409, "المحاولة ليست قيد التنفيذ")
+            registration = db.scalar(select(ChallengeRegistration).where(
+                ChallengeRegistration.account_id == account.id,
+                ChallengeRegistration.event_id == run.event_id,
+                ChallengeRegistration.status == "registered",
+            ))
+            if not registration:
+                run.status = "invalid"
+                db.commit()
+                raise HTTPException(403, "تم إلغاء تسجيلك؛ أُبطلت المحاولة")
             expected = run.checkpoint_index + 1
             if payload.checkpoint_index != expected:
                 raise HTTPException(409, "نقطة التحقق غير صحيحة أو تم تجاوز ترتيبها")
