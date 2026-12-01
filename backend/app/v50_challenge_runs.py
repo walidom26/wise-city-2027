@@ -58,7 +58,7 @@ def _run_payload(run: ChallengeRun) -> dict:
     }
 
 
-def register_v50_runs(app, engine, SessionLocal, current_account):
+def register_v50_runs(app, engine, SessionLocal, current_account, Profile):
     ChallengeRunBase.metadata.create_all(engine)
 
     @app.post("/v50/challenges/{event_id}/start")
@@ -81,7 +81,7 @@ def register_v50_runs(app, engine, SessionLocal, current_account):
             now = int(time.time())
             run = ChallengeRun(
                 account_id=account.id, event_id=event_id,
-                player_name=(getattr(account, "display_name", None) or f"Player {account.id}")[:80],
+                player_name=(getattr(db.scalar(select(Profile).where(Profile.account_id == account.id)), "display_name", None) or f"Player {account.id}")[:80],
                 status="running", checkpoint_index=0, started_at=now,
                 last_checkpoint_at=now,
             )
