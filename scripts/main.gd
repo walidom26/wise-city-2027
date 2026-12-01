@@ -142,6 +142,7 @@ var _challenge_registered_ids: Dictionary = {}
 var challenge_course_manager: Node3D
 var active_challenge_run_id := 0
 var active_challenge_event_id := ""
+var active_challenge_pending_checkpoint := 0
 
 func _ready() -> void:
     var world_audio := WORLD_AUDIO_SCRIPT.new()
@@ -1200,11 +1201,13 @@ func _on_challenge_leaderboard_pressed(event_id: String) -> void:
 func _on_challenge_checkpoint_reached(checkpoint_index: int) -> void:
     if active_challenge_run_id <= 0:
         return
+    active_challenge_pending_checkpoint = checkpoint_index
     var err: Error = ApiClient.v50_challenge_checkpoint(active_challenge_run_id, checkpoint_index)
     if err != OK:
         challenge_course_manager.call("confirm_checkpoint", checkpoint_index, false)
         active_challenge_run_id = 0
         active_challenge_event_id = ""
+        active_challenge_pending_checkpoint = 0
         _set_challenge_status("تعذر اعتماد نقطة التحقق؛ أُوقفت المحاولة.")
 
 
@@ -1753,12 +1756,13 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         if operation.begins_with("v50_challenge_"):
             if operation == "v50_challenge_checkpoint":
                 if int(payload.get("http_status", 0)) == 429:
-                    challenge_course_manager.call("confirm_checkpoint", int(payload.get("checkpoint_index", 0)), false)
+                    challenge_course_manager.call("confirm_checkpoint", active_challenge_pending_checkpoint, false)
                     _set_challenge_status("اقتربت من البوابة بسرعة زائدة؛ أعد عبورها بعد لحظة.")
                 else:
                     challenge_course_manager.call("deactivate_course")
                     active_challenge_run_id = 0
                     active_challenge_event_id = ""
+                    active_challenge_pending_checkpoint = 0
                     _set_challenge_status("تم إيقاف المحاولة لرفض نقطة التحقق: " + str(payload.get("detail", payload)))
             else:
                 _set_challenge_status("تعذر تنفيذ الطلب: " + str(payload.get("detail", payload)))
@@ -1786,6 +1790,7 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
                 _set_challenge_status("تعذر تجهيز مسار هذه الفعالية على جهازك.")
         "v50_challenge_checkpoint":
             var accepted_checkpoint := int(payload.get("checkpoint", 0))
+            active_challenge_pending_checkpoint = 0
             challenge_course_manager.call("confirm_checkpoint", accepted_checkpoint, true)
             if str(payload.get("status", "")) == "completed":
                 active_challenge_run_id = 0
