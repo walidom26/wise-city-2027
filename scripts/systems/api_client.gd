@@ -448,6 +448,9 @@ func service_vehicle(vehicle_id: int, action: String) -> Error:
     return _send("vehicle_service", "/vehicles/" + str(vehicle_id) + "/service", HTTPClient.METHOD_POST, {"action":action}, true)
 func fetch_vehicle_catalog() -> Error:
     return _send("vehicle_catalog", "/vehicles/catalog", HTTPClient.METHOD_GET, {}, false)
+
+func fetch_vehicle_showrooms() -> Error:
+    return _send("vehicle_showrooms", "/vehicles/showrooms", HTTPClient.METHOD_GET, {}, false)
 func fetch_my_vehicles() -> Error:
     return _send("vehicle_mine", "/vehicles/mine", HTTPClient.METHOD_GET, {}, true)
 func spawn_owned_vehicle(vehicle_id: int) -> Error:
