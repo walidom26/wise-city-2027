@@ -80,7 +80,7 @@ def register_v50_runs(app, engine, SessionLocal, current_account, Profile):
             active = db.scalar(select(ChallengeRun).where(
                 ChallengeRun.account_id == account.id, ChallengeRun.status == "running"
             ))
-            if active and now - active.started_at <= 3600:
+            if active and now - active.started_at <= EVENT_RULES[active.event_id]["maximum_seconds"]:
                 raise HTTPException(409, "لديك محاولة أخرى قيد التنفيذ")
             if active:
                 active.status = "expired"
