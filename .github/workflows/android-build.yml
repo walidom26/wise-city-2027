@@ -92,6 +92,9 @@ jobs:
       - name: Import project resources
         run: godot --headless --path . --editor --import --verbose
 
+      - name: Verify challenge course gates
+        run: godot --headless --path . --script tests/test_challenge_course_manager.gd
+
       - name: Verify main scene loads
         run: |
           set -o pipefail
