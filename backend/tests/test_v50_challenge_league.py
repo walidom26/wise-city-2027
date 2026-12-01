@@ -84,6 +84,9 @@ def test_challenge_admin_toggle_and_capacity():
     response = client.patch("/v50/admin/challenges/city_sprint/active?active=true", headers=admin)
     assert response.status_code == 200
     assert client.post("/v50/challenges/city_sprint/join", headers=player).status_code == 200
+    response = client.patch("/v50/admin/challenges/city_sprint/active?active=false", headers=admin)
+    assert response.status_code == 200
+    assert client.post("/v50/challenges/city_sprint/start", headers=player).status_code == 409
 
 
 if __name__ == "__main__":
