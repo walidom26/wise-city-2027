@@ -162,7 +162,7 @@ def test_abandoned_challenge_run_expires_and_can_restart(monkeypatch):
     first_id = first.json()["run_id"]
     assert client.post("/v50/challenges/city_sprint/start", headers=headers).status_code == 409
 
-    clock["now"] += 3601
+    clock["now"] += 601
     second = client.post("/v50/challenges/city_sprint/start", headers=headers)
     assert second.status_code == 200, second.text
     second_id = second.json()["run_id"]
