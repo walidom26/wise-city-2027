@@ -1751,6 +1751,11 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             _set_status("رفض الخادم دخول المبنى: " + str(payload.get("detail", "تعذر التحقق من صلاحية الدخول")))
             return
         if operation.begins_with("v50_challenge_"):
+            if operation == "v50_challenge_checkpoint":
+                if is_instance_valid(challenge_course_manager):
+                    challenge_course_manager.call("deactivate_course")
+                active_challenge_run_id = 0
+                active_challenge_event_id = ""
             _set_challenge_status("تعذر تنفيذ الطلب: " + str(payload.get("detail", payload)))
         _online_feedback("فشل " + operation + ": " + str(payload.get("detail", payload)))
         return
