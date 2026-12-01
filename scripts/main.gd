@@ -1752,11 +1752,16 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             return
         if operation.begins_with("v50_challenge_"):
             if operation == "v50_challenge_checkpoint":
-                if is_instance_valid(challenge_course_manager):
+                if int(payload.get("http_status", 0)) == 429:
+                    challenge_course_manager.call("confirm_checkpoint", int(payload.get("checkpoint_index", 0)), false)
+                    _set_challenge_status("اقتربت من البوابة بسرعة زائدة؛ أعد عبورها بعد لحظة.")
+                else:
                     challenge_course_manager.call("deactivate_course")
-                active_challenge_run_id = 0
-                active_challenge_event_id = ""
-            _set_challenge_status("تعذر تنفيذ الطلب: " + str(payload.get("detail", payload)))
+                    active_challenge_run_id = 0
+                    active_challenge_event_id = ""
+                    _set_challenge_status("تم إيقاف المحاولة لرفض نقطة التحقق: " + str(payload.get("detail", payload)))
+            else:
+                _set_challenge_status("تعذر تنفيذ الطلب: " + str(payload.get("detail", payload)))
         _online_feedback("فشل " + operation + ": " + str(payload.get("detail", payload)))
         return
     match operation:
