@@ -40,12 +40,12 @@ class CheckpointInput(BaseModel):
 # Five ordered gates for the first playable checkpoint courses. Position is
 # intentionally not accepted from the client as proof of location.
 EVENT_RULES = {
-    "city_sprint": {"checkpoints": 5, "minimum_seconds": 55},
-    "desert_drift": {"checkpoints": 5, "minimum_seconds": 45},
-    "precision_park": {"checkpoints": 5, "minimum_seconds": 38},
-    "rooftop_parkour": {"checkpoints": 5, "minimum_seconds": 65},
-    "team_relay": {"checkpoints": 5, "minimum_seconds": 80},
-    "stunt_arena": {"checkpoints": 5, "minimum_seconds": 42},
+    "city_sprint": {"checkpoints": 5, "minimum_seconds": 55, "maximum_seconds": 600},
+    "desert_drift": {"checkpoints": 5, "minimum_seconds": 45, "maximum_seconds": 600},
+    "precision_park": {"checkpoints": 5, "minimum_seconds": 38, "maximum_seconds": 600},
+    "rooftop_parkour": {"checkpoints": 5, "minimum_seconds": 65, "maximum_seconds": 900},
+    "team_relay": {"checkpoints": 5, "minimum_seconds": 80, "maximum_seconds": 900},
+    "stunt_arena": {"checkpoints": 5, "minimum_seconds": 42, "maximum_seconds": 600},
 }
 MIN_CHECKPOINT_GAP_SECONDS = 1
 
@@ -73,12 +73,16 @@ def register_v50_runs(app, engine, SessionLocal, current_account, Profile):
             ))
             if not registration:
                 raise HTTPException(403, "سجّل في الفعالية أولاً")
+            now = int(time.time())
             active = db.scalar(select(ChallengeRun).where(
                 ChallengeRun.account_id == account.id, ChallengeRun.status == "running"
             ))
-            if active:
+            if active and now - active.started_at <= 3600:
                 raise HTTPException(409, "لديك محاولة أخرى قيد التنفيذ")
-            now = int(time.time())
+            if active:
+                active.status = "expired"
+                active.finished_at = now
+                db.commit()
             run = ChallengeRun(
                 account_id=account.id, event_id=event_id,
                 player_name=(getattr(db.scalar(select(Profile).where(Profile.account_id == account.id)), "display_name", None) or f"Player {account.id}")[:80],
@@ -105,11 +109,16 @@ def register_v50_runs(app, engine, SessionLocal, current_account, Profile):
             if payload.checkpoint_index != expected:
                 raise HTTPException(409, "نقطة التحقق غير صحيحة أو تم تجاوز ترتيبها")
             now = int(time.time())
+            rules = EVENT_RULES[run.event_id]
+            if now - run.started_at > rules["maximum_seconds"]:
+                run.status = "expired"
+                run.finished_at = now
+                db.commit()
+                raise HTTPException(410, "انتهت مهلة المحاولة؛ ابدأ محاولة جديدة")
             if now - run.last_checkpoint_at < MIN_CHECKPOINT_GAP_SECONDS:
                 raise HTTPException(429, "الوصول بين نقاط التحقق أسرع من الحد المسموح")
             run.checkpoint_index = payload.checkpoint_index
             run.last_checkpoint_at = now
-            rules = EVENT_RULES[run.event_id]
             if run.checkpoint_index >= rules["checkpoints"]:
                 elapsed = now - run.started_at
                 if elapsed < rules["minimum_seconds"]:
