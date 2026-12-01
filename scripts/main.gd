@@ -134,6 +134,9 @@ var mechanic_taxi_services: CanvasLayer
 var hospital_points: Array[Dictionary] = []
 var nearest_hospital_point := -1
 var hospital_floor := 0
+var challenge_panel: PanelContainer
+var challenge_status_label: Label
+var challenge_events_list: VBoxContainer
 
 func _ready() -> void:
     var world_audio := WORLD_AUDIO_SCRIPT.new()
@@ -934,6 +937,7 @@ func _build_hud() -> void:
     _build_rp_menu(root)
     _build_vehicle_panel(root)
     _build_online_panel(root)
+    _build_challenge_panel(root)
 
 func _build_rp_menu(root: Control) -> void:
     var open_button := Button.new()
@@ -971,6 +975,7 @@ func _build_rp_menu(root: Control) -> void:
     _menu_item(column, "استلام آخر بلاغ محلي", "dispatch_accept")
     _menu_item(column, "إغلاق آخر بلاغ محلي", "dispatch_close")
     _menu_item(column, "مزاد السيارات", "auction")
+    _menu_item(column, "دوري تحديات المدينة", "challenge_league")
     _menu_item(column, "إعدادات الحساسية", "settings")
     _menu_item(column, "بدء مهمة توصيل", "delivery")
     _menu_item(column, "إيداع 500 نقدًا", "deposit")
@@ -992,6 +997,166 @@ func _build_rp_menu(root: Control) -> void:
         else:
             panel.visible = not panel.visible
     )
+
+func _build_challenge_panel(root: Control) -> void:
+    challenge_panel = PanelContainer.new()
+    challenge_panel.name = "V50ChallengeLeague"
+    challenge_panel.position = Vector2(get_viewport().get_visible_rect().size.x - 460, 76)
+    challenge_panel.size = Vector2(430, 570)
+    challenge_panel.visible = false
+    challenge_panel.layout_direction = Control.LAYOUT_DIRECTION_RTL
+    var shell := StyleBoxFlat.new()
+    shell.bg_color = Color(0.035, 0.055, 0.085, 0.97)
+    shell.border_color = Color(0.72, 0.57, 0.29, 0.95)
+    shell.set_border_width_all(2)
+    shell.set_corner_radius_all(14)
+    shell.content_margin_left = 14
+    shell.content_margin_right = 14
+    shell.content_margin_top = 12
+    shell.content_margin_bottom = 12
+    challenge_panel.add_theme_stylebox_override("panel", shell)
+    root.add_child(challenge_panel)
+
+    var layout := VBoxContainer.new()
+    layout.add_theme_constant_override("separation", 9)
+    challenge_panel.add_child(layout)
+
+    var heading := Label.new()
+    heading.text = "WISE CITY  •  دوري تحديات المدينة"
+    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    heading.add_theme_font_size_override("font_size", 21)
+    heading.add_theme_color_override("font_color", Color(0.93, 0.78, 0.47))
+    layout.add_child(heading)
+
+    var subtitle := Label.new()
+    subtitle.text = "فعاليات منظمة • تسجيل خادمي • مقاعد محدودة"
+    subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    subtitle.add_theme_font_size_override("font_size", 13)
+    subtitle.add_theme_color_override("font_color", Color(0.72, 0.79, 0.87))
+    layout.add_child(subtitle)
+
+    challenge_status_label = Label.new()
+    challenge_status_label.text = "سجّل الدخول إلى الخادم لعرض الفعاليات والتسجيل."
+    challenge_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    challenge_status_label.add_theme_color_override("font_color", Color(0.88, 0.86, 0.78))
+    layout.add_child(challenge_status_label)
+
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    layout.add_child(scroll)
+    challenge_events_list = VBoxContainer.new()
+    challenge_events_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    challenge_events_list.add_theme_constant_override("separation", 8)
+    scroll.add_child(challenge_events_list)
+
+    var footer := HBoxContainer.new()
+    var refresh := Button.new()
+    refresh.text = "تحديث الفعاليات"
+    refresh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    refresh.pressed.connect(func():
+        var err: Error = ApiClient.v50_challenge_catalog()
+        if err != OK:
+            _set_challenge_status("تعذر تحديث الفعاليات: " + str(err))
+    )
+    footer.add_child(refresh)
+    var mine := Button.new()
+    mine.text = "تسجيلاتي"
+    mine.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    mine.pressed.connect(func():
+        var err: Error = ApiClient.v50_my_challenges()
+        if err != OK:
+            _set_challenge_status("سجّل الدخول أولاً لعرض تسجيلاتك.")
+    )
+    footer.add_child(mine)
+    var close := Button.new()
+    close.text = "إغلاق"
+    close.pressed.connect(func(): challenge_panel.visible = false)
+    footer.add_child(close)
+    layout.add_child(footer)
+
+
+func _set_challenge_status(message: String) -> void:
+    if is_instance_valid(challenge_status_label):
+        challenge_status_label.text = message
+
+
+func _render_challenge_events(payload: Dictionary) -> void:
+    if not is_instance_valid(challenge_events_list):
+        return
+    for child in challenge_events_list.get_children():
+        child.queue_free()
+    var events: Array = payload.get("events", [])
+    if events.is_empty():
+        _set_challenge_status("لا توجد فعاليات منشورة حالياً.")
+        return
+    _set_challenge_status("اختر فعالية للتسجيل. المقاعد والتسجيلات تُحفظ على الخادم.")
+    for item in events:
+        if not item is Dictionary:
+            continue
+        var event: Dictionary = item
+        var event_id := str(event.get("id", ""))
+        var card := PanelContainer.new()
+        var card_style := StyleBoxFlat.new()
+        card_style.bg_color = Color(0.075, 0.105, 0.145, 0.98)
+        card_style.border_color = Color(0.25, 0.34, 0.43, 1.0)
+        card_style.set_border_width_all(1)
+        card_style.set_corner_radius_all(9)
+        card_style.content_margin_left = 10
+        card_style.content_margin_right = 10
+        card_style.content_margin_top = 8
+        card_style.content_margin_bottom = 8
+        card.add_theme_stylebox_override("panel", card_style)
+        challenge_events_list.add_child(card)
+
+        var content := VBoxContainer.new()
+        content.add_theme_constant_override("separation", 5)
+        card.add_child(content)
+        var title := Label.new()
+        title.text = str(event.get("name", event_id))
+        title.add_theme_font_size_override("font_size", 17)
+        title.add_theme_color_override("font_color", Color(0.95, 0.82, 0.56))
+        content.add_child(title)
+        var description := Label.new()
+        description.text = str(event.get("description", ""))
+        description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        description.add_theme_font_size_override("font_size", 12)
+        description.add_theme_color_override("font_color", Color(0.78, 0.82, 0.88))
+        content.add_child(description)
+        var seats := Label.new()
+        seats.text = "المقاعد المتبقية: %d / %d" % [int(event.get("seats_left", 0)), int(event.get("capacity", 0))]
+        seats.add_theme_font_size_override("font_size", 12)
+        content.add_child(seats)
+        var actions := HBoxContainer.new()
+        var join := Button.new()
+        join.text = "تسجيل"
+        join.disabled = not bool(event.get("active", false)) or int(event.get("seats_left", 0)) <= 0
+        join.pressed.connect(_on_challenge_join_pressed.bind(event_id))
+        actions.add_child(join)
+        var leave := Button.new()
+        leave.text = "إلغاء التسجيل"
+        leave.pressed.connect(_on_challenge_leave_pressed.bind(event_id))
+        actions.add_child(leave)
+        content.add_child(actions)
+
+
+func _on_challenge_join_pressed(event_id: String) -> void:
+    if ApiClient.access_token.is_empty():
+        _set_challenge_status("يجب تسجيل الدخول إلى حسابك قبل التسجيل في الفعاليات.")
+        return
+    var err: Error = ApiClient.v50_challenge_join(event_id)
+    if err != OK:
+        _set_challenge_status("تعذر إرسال التسجيل: " + str(err))
+
+
+func _on_challenge_leave_pressed(event_id: String) -> void:
+    if ApiClient.access_token.is_empty():
+        _set_challenge_status("يجب تسجيل الدخول قبل إلغاء التسجيل.")
+        return
+    var err: Error = ApiClient.v50_challenge_leave(event_id)
+    if err != OK:
+        _set_challenge_status("تعذر إرسال طلب الإلغاء: " + str(err))
+
 
 func _build_vehicle_panel(root: Control) -> void:
     vehicle_panel = PanelContainer.new()
@@ -1534,9 +1699,23 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             pending_landmark_access = false
             _set_status("رفض الخادم دخول المبنى: " + str(payload.get("detail", "تعذر التحقق من صلاحية الدخول")))
             return
+        if operation.begins_with("v50_challenge_"):
+            _set_challenge_status("تعذر تنفيذ الطلب: " + str(payload.get("detail", payload)))
         _online_feedback("فشل " + operation + ": " + str(payload.get("detail", payload)))
         return
     match operation:
+        "v50_challenge_catalog":
+            _render_challenge_events(payload)
+        "v50_challenge_join":
+            _set_challenge_status("تم تسجيلك في الفعالية بنجاح. جارٍ تحديث القائمة...")
+            ApiClient.v50_challenge_catalog()
+            ApiClient.v50_my_challenges()
+        "v50_challenge_leave":
+            _set_challenge_status("تم إلغاء تسجيلك. جارٍ تحديث القائمة...")
+            ApiClient.v50_challenge_catalog()
+            ApiClient.v50_my_challenges()
+        "v50_my_challenges":
+            _set_challenge_status("تم تحميل تسجيلاتك المحفوظة على الخادم.")
         "register", "login":
             _online_feedback("تم التحقق من الحساب. جارٍ تحميل بيانات اللاعب...")
             ApiClient.fetch_profile()
@@ -1828,6 +2007,13 @@ func _handle_menu(action: String) -> void:
         "vehicle_panel":
             if is_instance_valid(vehicle_panel):
                 vehicle_panel.visible = not vehicle_panel.visible
+        "challenge_league":
+            if is_instance_valid(challenge_panel):
+                challenge_panel.visible = not challenge_panel.visible
+                if challenge_panel.visible:
+                    var challenge_error: Error = ApiClient.v50_challenge_catalog()
+                    if challenge_error != OK:
+                        _set_challenge_status("تعذر إرسال طلب تحميل الفعاليات: " + str(challenge_error))
         "profile":
             GameCore.profile.last_spawn = [player.global_position.x, player.global_position.y, player.global_position.z]
             var saved := GameCore.save_local()
