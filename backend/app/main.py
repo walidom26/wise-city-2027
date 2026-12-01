@@ -3759,6 +3759,10 @@ register_v39(app, engine, current_account, db_dep, Profile, WalletTransaction, F
 from app.v50_challenge_league import register_v50
 register_v50(app, engine, SessionLocal, current_account, admin_account)
 
+# V50: server-side challenge run state, ordered checkpoints and provisional leaderboard.
+from app.v50_challenge_runs import register_v50_runs
+register_v50_runs(app, engine, SessionLocal, current_account)
+
 # V40: one authoritative command/uniform contract for the four main factions.
 from app.faction_command_v40 import register_v40
 register_v40(app, {"Base": Base, "engine": engine, "FactionMembership": FactionMembership,
