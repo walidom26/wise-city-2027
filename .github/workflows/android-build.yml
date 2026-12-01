@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: wise-city-rp-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   GODOT_VERSION: "4.7.2-stable"
   GODOT_RELEASE_URL: "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable"
