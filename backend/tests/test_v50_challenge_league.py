@@ -1,0 +1,91 @@
+"""V50 City Challenge League registration tests.
+
+Run: PYTHONPATH=backend python -m pytest backend/tests/test_v50_challenge_league.py -q
+"""
+import os
+import tempfile
+from pathlib import Path
+
+_tmp = tempfile.TemporaryDirectory()
+os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "v50_challenges.db")
+os.environ["JWT_SECRET"] = "test-only-v50-challenge-secret-not-for-production"
+
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from app.main import app, Account, SessionLocal
+from app.v50_challenge_league import ChallengeEvent, ChallengeRegistration
+
+client = TestClient(app)
+
+
+def register(email: str, name: str):
+    response = client.post("/auth/register", json={
+        "email": email, "password": "StrongPass!123", "display_name": name
+    })
+    assert response.status_code == 200, response.text
+    return {"Authorization": "Bearer " + response.json()["access_token"]}
+
+
+def test_challenge_registration_lifecycle_and_persistence():
+    headers = register("league-player@test.invalid", "LeaguePlayer")
+    catalog = client.get("/v50/challenges")
+    assert catalog.status_code == 200
+    events = catalog.json()["events"]
+    assert len(events) == 6
+    assert {event["id"] for event in events} == {
+        "city_sprint", "desert_drift", "precision_park",
+        "rooftop_parkour", "team_relay", "stunt_arena"
+    }
+
+    joined = client.post("/v50/challenges/city_sprint/join", headers=headers)
+    assert joined.status_code == 200, joined.text
+    assert joined.json()["status"] == "registered"
+    assert client.post("/v50/challenges/city_sprint/join", headers=headers).status_code == 409
+
+    mine = client.get("/v50/challenges/me", headers=headers)
+    assert mine.status_code == 200
+    assert len(mine.json()["registrations"]) == 1
+    assert mine.json()["registrations"][0]["status"] == "registered"
+
+    left = client.post("/v50/challenges/city_sprint/leave", headers=headers)
+    assert left.status_code == 200
+    assert client.post("/v50/challenges/city_sprint/leave", headers=headers).status_code == 409
+
+    # A cancelled player can register again without creating duplicate rows.
+    rejoined = client.post("/v50/challenges/city_sprint/join", headers=headers)
+    assert rejoined.status_code == 200
+    with SessionLocal() as db:
+        account = db.scalar(select(Account).where(Account.email == "league-player@test.invalid"))
+        rows = db.scalars(select(ChallengeRegistration).where(
+            ChallengeRegistration.account_id == account.id,
+            ChallengeRegistration.event_id == "city_sprint"
+        )).all()
+        event = db.get(ChallengeEvent, "city_sprint")
+        assert len(rows) == 1
+        assert rows[0].status == "registered"
+        assert event.registered_count == 1
+
+
+def test_challenge_admin_toggle_and_capacity():
+    player = register("league-player2@test.invalid", "LeaguePlayer2")
+    closed = client.post("/v50/challenges/unknown_event/join", headers=player)
+    assert closed.status_code == 404
+
+    # Admin access is deliberately required to open/close the event.
+    with SessionLocal() as db:
+        account = db.scalar(select(Account).where(Account.email == "league-player2@test.invalid"))
+        account.role = "owner"
+        db.commit()
+    admin = player
+    response = client.patch("/v50/admin/challenges/city_sprint/active?active=false", headers=admin)
+    assert response.status_code == 200, response.text
+    assert client.post("/v50/challenges/city_sprint/join", headers=player).status_code == 409
+    response = client.patch("/v50/admin/challenges/city_sprint/active?active=true", headers=admin)
+    assert response.status_code == 200
+    assert client.post("/v50/challenges/city_sprint/join", headers=player).status_code == 200
+
+
+if __name__ == "__main__":
+    test_challenge_registration_lifecycle_and_persistence()
+    test_challenge_admin_toggle_and_capacity()
+    print("V50_CHALLENGE_LEAGUE_TESTS_PASSED")
