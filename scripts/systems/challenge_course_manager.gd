@@ -50,7 +50,11 @@ func activate_course(event_id: String) -> bool:
     _expected_checkpoint = 1
     var points: Array = COURSE_POINTS[event_id]
     for index in range(points.size()):
-        var gate := _create_gate(index + 1, points[index])
+        var previous: Vector3 = points[maxi(0, index - 1)]
+        var following: Vector3 = points[mini(points.size() - 1, index + 1)]
+        var tangent := Vector2(following.x - previous.x, following.z - previous.z).normalized()
+        var gate_yaw := atan2(-tangent.x, -tangent.y)
+        var gate := _create_gate(index + 1, points[index], gate_yaw)
         _gates.append(gate)
     return true
 
@@ -88,10 +92,11 @@ func confirm_checkpoint(checkpoint_index: int, accepted: bool) -> void:
             next_gate.monitoring = true
 
 
-func _create_gate(index: int, point: Vector3) -> Area3D:
+func _create_gate(index: int, point: Vector3, gate_yaw: float) -> Area3D:
     var area := Area3D.new()
     area.name = "ChallengeGate_%02d" % index
     area.position = point + Vector3(0, 1.65, 0)
+    area.rotation.y = gate_yaw
     area.collision_layer = 0
     area.collision_mask = 1
     area.monitoring = index == 1
