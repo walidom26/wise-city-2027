@@ -1014,8 +1014,9 @@ func _build_rp_menu(root: Control) -> void:
 func _build_challenge_panel(root: Control) -> void:
     challenge_panel = PanelContainer.new()
     challenge_panel.name = "V50ChallengeLeague"
-    challenge_panel.position = Vector2(get_viewport().get_visible_rect().size.x - 460, 76)
-    challenge_panel.size = Vector2(430, 570)
+    var challenge_viewport := get_viewport().get_visible_rect().size
+    challenge_panel.position = Vector2(maxf(12.0, challenge_viewport.x - 448.0), 64.0)
+    challenge_panel.size = Vector2(minf(430.0, challenge_viewport.x - 24.0), maxf(220.0, challenge_viewport.y - 84.0))
     challenge_panel.visible = false
     challenge_panel.layout_direction = Control.LAYOUT_DIRECTION_RTL
     var shell := StyleBoxFlat.new()
