@@ -109,6 +109,7 @@ def test_challenge_run_requires_registration_and_validates_checkpoints(monkeypat
     started = client.post("/v50/challenges/city_sprint/start", headers=headers)
     assert started.status_code == 200, started.text
     run_id = started.json()["run_id"]
+    assert client.post("/v50/challenges/city_sprint/start", headers=headers).status_code == 409
 
     # Out-of-order checkpoints and implausibly fast successive gates are rejected.
     assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
