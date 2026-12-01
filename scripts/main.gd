@@ -1762,6 +1762,7 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
                     active_challenge_run_id = 0
                     active_challenge_event_id = ""
                     active_challenge_pending_checkpoint = 0
+                    active_challenge_started_at = 0
                     _set_challenge_status("تم إيقاف المحاولة لرفض نقطة التحقق: " + str(payload.get("detail", payload)))
             else:
                 _set_challenge_status("تعذر تنفيذ الطلب: " + str(payload.get("detail", payload)))
