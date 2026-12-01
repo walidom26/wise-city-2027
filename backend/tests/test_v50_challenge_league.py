@@ -89,3 +89,55 @@ if __name__ == "__main__":
     test_challenge_registration_lifecycle_and_persistence()
     test_challenge_admin_toggle_and_capacity()
     print("V50_CHALLENGE_LEAGUE_TESTS_PASSED")
+
+
+def test_challenge_run_requires_registration_and_validates_checkpoints(monkeypatch):
+    import app.v50_challenge_runs as runs_module
+
+    headers = register("league-runner@test.invalid", "Runner")
+    assert client.post("/v50/challenges/city_sprint/start", headers=headers).status_code == 403
+    assert client.post("/v50/challenges/city_sprint/join", headers=headers).status_code == 200
+
+    clock = {"now": 10_000}
+    monkeypatch.setattr(runs_module.time, "time", lambda: clock["now"])
+    started = client.post("/v50/challenges/city_sprint/start", headers=headers)
+    assert started.status_code == 200, started.text
+    run_id = started.json()["run_id"]
+
+    # Out-of-order checkpoints and implausibly fast successive gates are rejected.
+    assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
+                       json={"checkpoint_index": 2}, headers=headers).status_code == 409
+    assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
+                       json={"checkpoint_index": 1}, headers=headers).status_code == 429
+
+    for checkpoint in range(1, 6):
+        clock["now"] += 12
+        response = client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
+                               json={"checkpoint_index": checkpoint}, headers=headers)
+        assert response.status_code == 200, response.text
+
+    assert response.json()["status"] == "completed"
+    assert response.json()["elapsed_ms"] == 60_000
+    board = client.get("/v50/challenges/city_sprint/leaderboard")
+    assert board.status_code == 200
+    assert board.json()["results"][0]["player"] == "Runner"
+
+
+def test_challenge_run_is_private_and_too_fast_attempt_is_invalid(monkeypatch):
+    import app.v50_challenge_runs as runs_module
+
+    player = register("league-runner2@test.invalid", "RunnerTwo")
+    other = register("league-runner3@test.invalid", "Other")
+    client.post("/v50/challenges/desert_drift/join", headers=player)
+    clock = {"now": 20_000}
+    monkeypatch.setattr(runs_module.time, "time", lambda: clock["now"])
+    started = client.post("/v50/challenges/desert_drift/start", headers=player)
+    run_id = started.json()["run_id"]
+    assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
+                       json={"checkpoint_index": 1}, headers=other).status_code == 403
+    for checkpoint in range(1, 6):
+        clock["now"] += 3
+        response = client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
+                               json={"checkpoint_index": checkpoint}, headers=player)
+    assert response.status_code == 422
+    assert client.get("/v50/challenges/desert_drift/leaderboard").json()["results"] == []
