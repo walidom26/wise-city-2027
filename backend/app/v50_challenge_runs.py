@@ -47,7 +47,7 @@ EVENT_RULES = {
     "team_relay": {"checkpoints": 5, "minimum_seconds": 80},
     "stunt_arena": {"checkpoints": 5, "minimum_seconds": 42},
 }
-MIN_CHECKPOINT_GAP_SECONDS = 3
+MIN_CHECKPOINT_GAP_SECONDS = 1
 
 
 def _run_payload(run: ChallengeRun) -> dict:
