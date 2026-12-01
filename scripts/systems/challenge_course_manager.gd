@@ -66,7 +66,10 @@ func deactivate_course() -> void:
 
 func confirm_checkpoint(checkpoint_index: int, accepted: bool) -> void:
     if not accepted:
-        deactivate_course()
+        if checkpoint_index == _expected_checkpoint and checkpoint_index > 0 and checkpoint_index <= _gates.size():
+            var retry_gate := _gates[checkpoint_index - 1]
+            if is_instance_valid(retry_gate):
+                retry_gate.monitoring = true
         return
     if checkpoint_index != _expected_checkpoint:
         return
