@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from app.main import app, Account, SessionLocal
 from app.v50_challenge_league import ChallengeEvent, ChallengeRegistration
+from app.v50_challenge_runs import ChallengeRun
 
 client = TestClient(app)
 
@@ -141,3 +142,32 @@ def test_challenge_run_is_private_and_too_fast_attempt_is_invalid(monkeypatch):
                                json={"checkpoint_index": checkpoint}, headers=player)
     assert response.status_code == 422
     assert client.get("/v50/challenges/desert_drift/leaderboard").json()["results"] == []
+
+
+def test_abandoned_challenge_run_expires_and_can_restart(monkeypatch):
+    import app.v50_challenge_runs as runs_module
+
+    headers = register("league-expiry@test.invalid", "ExpiryRunner")
+    assert client.post("/v50/challenges/city_sprint/join", headers=headers).status_code == 200
+    clock = {"now": 30_000}
+    monkeypatch.setattr(runs_module.time, "time", lambda: clock["now"])
+
+    first = client.post("/v50/challenges/city_sprint/start", headers=headers)
+    assert first.status_code == 200
+    first_id = first.json()["run_id"]
+    assert client.post("/v50/challenges/city_sprint/start", headers=headers).status_code == 409
+
+    clock["now"] += 3601
+    second = client.post("/v50/challenges/city_sprint/start", headers=headers)
+    assert second.status_code == 200, second.text
+    second_id = second.json()["run_id"]
+    with SessionLocal() as db:
+        assert db.get(ChallengeRun, first_id).status == "expired"
+        assert db.get(ChallengeRun, second_id).status == "running"
+
+    clock["now"] += 601
+    expired = client.post(f"/v50/challenges/runs/{second_id}/checkpoint",
+                          json={"checkpoint_index": 1}, headers=headers)
+    assert expired.status_code == 410
+    with SessionLocal() as db:
+        assert db.get(ChallengeRun, second_id).status == "expired"
