@@ -137,6 +137,7 @@ var hospital_floor := 0
 var challenge_panel: PanelContainer
 var challenge_status_label: Label
 var challenge_events_list: VBoxContainer
+var _challenge_registered_ids: Dictionary = {}
 
 func _ready() -> void:
     var world_audio := WORLD_AUDIO_SCRIPT.new()
@@ -1123,18 +1124,20 @@ func _render_challenge_events(payload: Dictionary) -> void:
         description.add_theme_font_size_override("font_size", 12)
         description.add_theme_color_override("font_color", Color(0.78, 0.82, 0.88))
         content.add_child(description)
+        var is_registered := bool(_challenge_registered_ids.get(event_id, false))
         var seats := Label.new()
-        seats.text = "المقاعد المتبقية: %d / %d" % [int(event.get("seats_left", 0)), int(event.get("capacity", 0))]
+        seats.text = "أنت مسجل في هذه الفعالية" if is_registered else "المقاعد المتبقية: %d / %d" % [int(event.get("seats_left", 0)), int(event.get("capacity", 0))]
         seats.add_theme_font_size_override("font_size", 12)
         content.add_child(seats)
         var actions := HBoxContainer.new()
         var join := Button.new()
         join.text = "تسجيل"
-        join.disabled = not bool(event.get("active", false)) or int(event.get("seats_left", 0)) <= 0
+        join.disabled = not bool(event.get("active", false)) or int(event.get("seats_left", 0)) <= 0 or is_registered
         join.pressed.connect(_on_challenge_join_pressed.bind(event_id))
         actions.add_child(join)
         var leave := Button.new()
         leave.text = "إلغاء التسجيل"
+        leave.disabled = not is_registered
         leave.pressed.connect(_on_challenge_leave_pressed.bind(event_id))
         actions.add_child(leave)
         content.add_child(actions)
@@ -1715,7 +1718,12 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             ApiClient.v50_challenge_catalog()
             ApiClient.v50_my_challenges()
         "v50_my_challenges":
-            _set_challenge_status("تم تحميل تسجيلاتك المحفوظة على الخادم.")
+            _challenge_registered_ids.clear()
+            for registration in payload.get("registrations", []):
+                if registration is Dictionary and str(registration.get("status", "")) == "registered":
+                    _challenge_registered_ids[str(registration.get("event_id", ""))] = true
+            _set_challenge_status("تم تحميل تسجيلاتك المحفوظة على الخادم. الفعاليات المسجل فيها ستظهر بحالة خاصة.")
+            ApiClient.v50_challenge_catalog()
         "register", "login":
             _online_feedback("تم التحقق من الحساب. جارٍ تحميل بيانات اللاعب...")
             ApiClient.fetch_profile()
