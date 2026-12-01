@@ -115,7 +115,7 @@ jobs:
       - name: Download APK
         uses: actions/download-artifact@v4
         with:
-          name: wise-city-rp-apk
+          name: wise-city-rp-debug-apk
           path: release/
 
       - name: Create Release
