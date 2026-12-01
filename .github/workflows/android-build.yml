@@ -27,7 +27,9 @@ jobs:
           lfs: true
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Install Android SDK packages
         run: |
@@ -83,6 +85,7 @@ jobs:
           wget -q "${{ env.GODOT_RELEASE_URL }}/Godot_v4.7.2-stable_linux.x86_64.zip" -O "$HOME/godot/godot.zip"
           unzip -q "$HOME/godot/godot.zip" -d "$HOME/godot"
           chmod +x "$HOME/godot/Godot_v4.7.2-stable_linux.x86_64"
+          ln -sf "$HOME/godot/Godot_v4.7.2-stable_linux.x86_64" "$HOME/godot/godot"
           echo "$HOME/godot" >> "$GITHUB_PATH"
 
       - name: Import project resources
