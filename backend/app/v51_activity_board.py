@@ -52,7 +52,7 @@ def register_v51_activity_board(app, engine, current_account):
                 LEFT JOIN v50_challenge_registrations r
                   ON r.event_id=e.event_id AND r.account_id=:account_id
                      AND r.status='registered'
-                WHERE e.active=1
+                WHERE e.active = TRUE
                 ORDER BY e.category, e.event_id
             """), {"account_id": account.id}).mappings().all()
 
