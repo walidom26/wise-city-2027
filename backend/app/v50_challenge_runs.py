@@ -8,8 +8,9 @@ No cash or item rewards are issued by this module.
 from __future__ import annotations
 
 import time
-from sqlalchemy import Integer, String, select
+from sqlalchemy import Integer, String, select, Index
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.exc import IntegrityError
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 from app.v50_challenge_league import ChallengeRegistration, ChallengeEvent
@@ -31,6 +32,15 @@ class ChallengeRun(ChallengeRunBase):
     last_checkpoint_at: Mapped[int] = mapped_column(Integer, default=0)
     finished_at: Mapped[int] = mapped_column(Integer, default=0)
     elapsed_ms: Mapped[int] = mapped_column(Integer, default=0)
+
+
+Index(
+    "uq_v50_challenge_runs_one_active_per_account",
+    ChallengeRun.account_id,
+    unique=True,
+    sqlite_where=(ChallengeRun.status == "running"),
+    postgresql_where=(ChallengeRun.status == "running"),
+)
 
 
 class CheckpointInput(BaseModel):
@@ -60,6 +70,9 @@ def _run_payload(run: ChallengeRun) -> dict:
 
 def register_v50_runs(app, engine, SessionLocal, current_account, Profile):
     ChallengeRunBase.metadata.create_all(engine)
+    Index("uq_v50_challenge_runs_one_active_per_account", ChallengeRun.account_id, unique=True,
+          sqlite_where=(ChallengeRun.status == "running"),
+          postgresql_where=(ChallengeRun.status == "running")).create(engine, checkfirst=True)
 
     @app.post("/v50/challenges/{event_id}/start")
     def v50_challenge_start(event_id: str, account=Depends(current_account)):
@@ -93,7 +106,11 @@ def register_v50_runs(app, engine, SessionLocal, current_account, Profile):
                 last_checkpoint_at=now,
             )
             db.add(run)
-            db.commit()
+            try:
+                db.commit()
+            except IntegrityError:
+                db.rollback()
+                raise HTTPException(409, "لديك محاولة أخرى قيد التنفيذ")
             db.refresh(run)
             return _run_payload(run)
 
