@@ -36,6 +36,18 @@ jobs:
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
           yes | sdkmanager --licenses
 
+      - name: Install Blender for 3D asset imports
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<'EOF'
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          filesystem/import/blender/blender_path = "/usr/bin/blender"
+          EOF
+
       - name: Export Android APK
         id: export
         uses: firebelley/godot-export@v6.0.0
@@ -79,6 +91,18 @@ jobs:
 
       - name: Run backend tests
         run: python backend/tests/run_suite.py
+
+      - name: Install Blender and configure headless asset imports
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<'EOF'
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          filesystem/import/blender/blender_path = "/usr/bin/blender"
+          EOF
 
       - name: Download Godot headless editor
         run: |
