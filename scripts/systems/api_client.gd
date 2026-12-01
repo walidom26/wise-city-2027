@@ -962,3 +962,19 @@ func v39_taxi_complete(ride_id: int, x: float, z: float) -> Error:
     return _send("v39_taxi_complete", "/v39/taxi/rides/%d/complete" % ride_id, HTTPClient.METHOD_POST, {"x":x,"z":z}, true)
 func v39_taxi_rate(ride_id: int, rating: int) -> Error:
     return _send("v39_taxi_rate", "/v39/taxi/rides/%d/rate" % ride_id, HTTPClient.METHOD_POST, {"rating":rating}, true)
+
+# V50 City Challenge League registration board.
+func v50_challenge_catalog() -> Error:
+    return _send("v50_challenge_catalog", "/v50/challenges", HTTPClient.METHOD_GET, {}, false)
+func v50_challenge_join(event_id: String) -> Error:
+    var clean := event_id.strip_edges()
+    if not ["city_sprint","desert_drift","precision_park","rooftop_parkour","team_relay","stunt_arena"].has(clean):
+        return ERR_INVALID_PARAMETER
+    return _send("v50_challenge_join", "/v50/challenges/" + clean.uri_encode() + "/join", HTTPClient.METHOD_POST, {}, true)
+func v50_challenge_leave(event_id: String) -> Error:
+    var clean := event_id.strip_edges()
+    if not ["city_sprint","desert_drift","precision_park","rooftop_parkour","team_relay","stunt_arena"].has(clean):
+        return ERR_INVALID_PARAMETER
+    return _send("v50_challenge_leave", "/v50/challenges/" + clean.uri_encode() + "/leave", HTTPClient.METHOD_POST, {}, true)
+func v50_my_challenges() -> Error:
+    return _send("v50_my_challenges", "/v50/challenges/me", HTTPClient.METHOD_GET, {}, true)
