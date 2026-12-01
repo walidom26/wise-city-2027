@@ -176,3 +176,22 @@ def test_abandoned_challenge_run_expires_and_can_restart(monkeypatch):
     assert expired.status_code == 410
     with SessionLocal() as db:
         assert db.get(ChallengeRun, second_id).status == "expired"
+
+
+def test_cancelling_registration_invalidates_active_run(monkeypatch):
+    import app.v50_challenge_runs as runs_module
+
+    headers = register("league-cancel-run@test.invalid", "CancelRunner")
+    assert client.post("/v50/challenges/desert_drift/join", headers=headers).status_code == 200
+    clock = {"now": 40_000}
+    monkeypatch.setattr(runs_module.time, "time", lambda: clock["now"])
+    started = client.post("/v50/challenges/desert_drift/start", headers=headers)
+    assert started.status_code == 200
+    run_id = started.json()["run_id"]
+    assert client.post("/v50/challenges/desert_drift/leave", headers=headers).status_code == 200
+    clock["now"] += 3
+    rejected = client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
+                           json={"checkpoint_index": 1}, headers=headers)
+    assert rejected.status_code == 403
+    with SessionLocal() as db:
+        assert db.get(ChallengeRun, run_id).status == "invalid"
