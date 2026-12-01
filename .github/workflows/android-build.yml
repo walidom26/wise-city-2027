@@ -89,7 +89,7 @@ jobs:
           echo "$HOME/godot" >> "$GITHUB_PATH"
 
       - name: Import project resources
-        run: godot --headless --editor --path . --quit
+        run: godot --headless --path . --editor --import --verbose
 
       - name: Verify main scene loads
         run: |
