@@ -1205,10 +1205,7 @@ func _on_challenge_checkpoint_reached(checkpoint_index: int) -> void:
     var err: Error = ApiClient.v50_challenge_checkpoint(active_challenge_run_id, checkpoint_index)
     if err != OK:
         challenge_course_manager.call("confirm_checkpoint", checkpoint_index, false)
-        active_challenge_run_id = 0
-        active_challenge_event_id = ""
-        active_challenge_pending_checkpoint = 0
-        _set_challenge_status("تعذر اعتماد نقطة التحقق؛ أُوقفت المحاولة.")
+        _set_challenge_status("تعذر الاتصال بالخادم؛ أعد عبور البوابة بعد عودة الاتصال.")
 
 
 
