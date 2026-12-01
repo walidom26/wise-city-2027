@@ -978,3 +978,16 @@ func v50_challenge_leave(event_id: String) -> Error:
     return _send("v50_challenge_leave", "/v50/challenges/" + clean.uri_encode() + "/leave", HTTPClient.METHOD_POST, {}, true)
 func v50_my_challenges() -> Error:
     return _send("v50_my_challenges", "/v50/challenges/me", HTTPClient.METHOD_GET, {}, true)
+
+func v50_challenge_start(event_id: String) -> Error:
+    if not ["city_sprint","desert_drift","precision_park","rooftop_parkour","team_relay","stunt_arena"].has(event_id):
+        return ERR_INVALID_PARAMETER
+    return _send("v50_challenge_start", "/v50/challenges/" + event_id.uri_encode() + "/start", HTTPClient.METHOD_POST, {}, true)
+func v50_challenge_checkpoint(run_id: int, checkpoint_index: int) -> Error:
+    if run_id <= 0 or checkpoint_index < 1 or checkpoint_index > 5:
+        return ERR_INVALID_PARAMETER
+    return _send("v50_challenge_checkpoint", "/v50/challenges/runs/%d/checkpoint" % run_id, HTTPClient.METHOD_POST, {"checkpoint_index":checkpoint_index}, true)
+func v50_challenge_leaderboard(event_id: String) -> Error:
+    if not ["city_sprint","desert_drift","precision_park","rooftop_parkour","team_relay","stunt_arena"].has(event_id):
+        return ERR_INVALID_PARAMETER
+    return _send("v50_challenge_leaderboard", "/v50/challenges/" + event_id.uri_encode() + "/leaderboard", HTTPClient.METHOD_GET, {}, false)
