@@ -133,12 +133,12 @@ func _build_ui() -> void:
     body.add_child(buyer_row)
     _buyer_account_input = LineEdit.new()
     _buyer_account_input.placeholder_text = "رقم حساب المشتري"
-    _buyer_account_input.keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    _buyer_account_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
     _buyer_account_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     buyer_row.add_child(_buyer_account_input)
     _sale_price_input = LineEdit.new()
     _sale_price_input.placeholder_text = "السعر بالدولار"
-    _sale_price_input.keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    _sale_price_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
     _sale_price_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     buyer_row.add_child(_sale_price_input)
 
@@ -168,7 +168,8 @@ func _toggle_panel() -> void:
     if _panel.visible:
         if _vehicles.is_empty():
             _load_vehicles()
-        _load_sale_offers()
+        else:
+            _load_sale_offers()
 
 func _load_vehicles() -> void:
     if not _begin_request("vehicle_mine", "جارٍ تحميل المرآب..."):
@@ -441,7 +442,8 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
             return
         _pending_operation = ""
         _set_controls_disabled(false)
-        _render_sale_offers(payload.get("items", []) if payload.get("items", null) is Array else payload.values() if false else [])
+        var rows: Variant = payload.get("items", [])
+        _render_sale_offers(rows if rows is Array else [])
         _status.text = "تم تحديث عروض البيع والشراء."
         return
     if operation in ["vehicle_sale_offer", "vehicle_sale_confirm", "vehicle_sale_cancel"]:
@@ -467,6 +469,7 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         _pending_operation = ""
         _set_controls_disabled(false)
         _render_vehicles()
+        _load_sale_offers()
         return
     if operation != _pending_operation:
         return
