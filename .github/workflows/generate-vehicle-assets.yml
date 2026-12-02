@@ -1,0 +1,36 @@
+name: Generate WISE CITY vehicle assets
+
+on:
+  push:
+    branches: [asset-realism-v49]
+    paths:
+      - "tools/blender/**"
+      - ".github/workflows/generate-vehicle-assets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+      - name: Generate original vehicle GLBs
+        run: blender --background --python tools/blender/generate_vehicle_fleet.py
+      - name: Validate generated GLB headers
+        run: python3 tools/asset_audit.py
+      - name: Commit generated models
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/models/vehicles/wise_executive_sedan.glb assets/models/vehicles/wise_luxury_suv.glb assets/models/vehicles/wise_gt_coupe.glb
+          if git diff --cached --quiet; then echo "No generated asset changes"; exit 0; fi
+          git commit -m "Generate original WISE CITY vehicle fleet"
+          git push
