@@ -181,8 +181,8 @@ func _refresh() -> void:
 
 func _on_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
     if operation == "v53_public_businesses":
-        _busy = false
         if not success:
+            _busy = false
             _status.text = "فشل تحميل المتاجر: " + str(payload.get("detail", "خطأ اتصال"))
             return
         _businesses.clear()
@@ -191,26 +191,41 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
             for item in received:
                 if item is Dictionary:
                     _businesses.append(item)
-        _status.text = "المتاجر المتاحة: " + str(_businesses.size())
-        _render_products()
+        _status.text = "المتاجر المسجلة: " + str(_businesses.size())
         ApiClient.fetch_v53_my_businesses()
-    elif operation == "v53_my_businesses" and success:
-        _owned.clear()
-        var owned_data: Variant = payload.get("owned", [])
-        if owned_data is Array:
-            for item in owned_data:
-                if item is Dictionary:
-                    _owned[int(item.get("id", 0))] = item
+    elif operation == "v53_my_businesses":
+        if success:
+            _owned.clear()
+            var owned_data: Variant = payload.get("owned", [])
+            if owned_data is Array:
+                for item in owned_data:
+                    if item is Dictionary:
+                        _owned[int(item.get("id", 0))] = item
+            ApiClient.fetch_v53_business_locations()
+        else:
+            _status.text = "تعذر تحميل بيانات ملكيتك."
+    elif operation == "v53_business_locations":
+        _busy = false
+        if not success:
+            _status.text = "تعذر تحميل مواقع الاستثمار: " + str(payload.get("detail", ""))
+            return
+        _locations.clear()
+        var received_locations: Variant = payload.get("locations", [])
+        if received_locations is Array:
+            for location in received_locations:
+                if location is Dictionary:
+                    _locations.append(location)
         _render_products()
-    elif operation in ["v53_business_purchase", "v53_business_restock"]:
+    elif operation in ["v53_business_purchase", "v53_business_restock", "v53_business_buy"]:
         _busy = false
         if success:
-            _status.text = "تم تنفيذ العملية بنجاح."
+            _status.text = "تم تنفيذ العملية بنجاح. جارٍ تحديث بيانات المحل."
             _sales_label.text = ""
             _refresh()
         else:
             _status.text = "لم تتم العملية: " + str(payload.get("detail", "يرجى المحاولة لاحقاً"))
     elif operation == "v53_business_sales":
+        _busy = false
         if not success:
             _sales_label.text = "تعذر عرض التقرير: " + str(payload.get("detail", ""))
             return
@@ -220,7 +235,7 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
             for sale in sales:
                 if sale is Dictionary:
                     total += int(sale.get("total", 0))
-        _sales_label.text = "عدد المبيعات: %d   إجمالي الإيرادات المسجلة: %d" % [sales.size() if sales is Array else 0, total]
+        _sales_label.text = "عدد آخر العمليات: %d   إجمالي قيمتها: %d" % [sales.size() if sales is Array else 0, total]
 
 func _render_products() -> void:
     for child in _products_box.get_children():
