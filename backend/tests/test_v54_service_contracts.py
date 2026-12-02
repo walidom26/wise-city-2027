@@ -69,12 +69,10 @@ def test_decline_refunds_escrow_and_auth_is_required():
 
 def test_invalid_contract_inputs_are_rejected():
     buyer = register("buyer3-v54@test.invalid","BuyerThree")
+    provider_headers = register("provider3-v54@test.invalid","ProviderThree")
     with SessionLocal() as db:
         buyer_id = db.query(Account).filter_by(email="buyer3-v54@test.invalid").one().id
         db.query(Profile).filter_by(account_id=buyer_id).one().cash = 5000
-        provider = client.post("/auth/register",json={
-            "email":"provider3-v54@test.invalid","password":"StrongPass!123","display_name":"ProviderThree"})
-        assert provider.status_code == 200
         provider_id = db.query(Account).filter_by(email="provider3-v54@test.invalid").one().id
         db.commit()
     bad = client.post("/v54/contracts",headers=buyer,json={
