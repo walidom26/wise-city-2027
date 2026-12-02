@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          lfs: true
+          lfs: false
       - name: Install Blender
         run: |
           sudo apt-get update
@@ -25,7 +25,7 @@ jobs:
       - name: Generate original vehicle GLBs
         run: blender --background --python tools/blender/generate_vehicle_fleet.py
       - name: Validate generated GLB headers
-        run: python3 tools/asset_audit.py
+        run: python3 tools/validate_generated_vehicle_glb.py
       - name: Commit generated models
         run: |
           git config user.name "github-actions[bot]"
