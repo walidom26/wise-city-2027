@@ -229,11 +229,11 @@ def register_v52(app, context: dict[str, Any]) -> None:
             raise HTTPException(429, "اجتز نقطة المسار بسرعة غير طبيعية")
         entry.last_checkpoint_at = now
         entry.next_checkpoint += 1
-        if entry.next_checkpoint == len(keys):
+        if entry.next_checkpoint == len(checkpoints):
             entry.status = "finished"
             entry.finished_at = now
         db.commit()
-        return {"accepted": True, "next_checkpoint": entry.next_checkpoint, "checkpoint_count": len(keys), "finished": entry.status == "finished", "elapsed_seconds": max(0, now - entry.started_at), "distance_to_checkpoint": round(distance, 2)}
+        return {"accepted": True, "next_checkpoint": entry.next_checkpoint, "checkpoint_count": len(checkpoints), "finished": entry.status == "finished", "elapsed_seconds": max(0, now - entry.started_at), "distance_to_checkpoint": round(distance, 2)}
 
     @app.get("/v52/races/{race_id}/leaderboard")
     def v52_race_leaderboard(race_id: int, account=Depends(current_account), db: Session = Depends(db_dep)):
