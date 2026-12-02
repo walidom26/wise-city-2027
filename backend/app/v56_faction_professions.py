@@ -33,6 +33,18 @@ FACILITIES = {
     "taxi_depot": {"faction":"taxi","name":"مركز النقل وسيارات الأجرة","scene":"taxi_depot_main","floors":[
         {"floor":0,"name":"الأسطول والانطلاق","rooms":[("driver_lounge","استراحة السائقين",1,"city_taxi"),("dispatch","مركز توزيع الرحلات",3,"city_taxi")]},
         {"floor":1,"name":"النقل التنفيذي والمطار","rooms":[("airport_desk","مكتب المطار",2,"airport"),("executive_office","النقل التنفيذي",3,"executive"),("fleet_manager","إدارة الأسطول",5,"city_taxi")]}]},
+    "government_hall": {"faction":"government","name":"القصر الإداري ومركز خدمات المواطنين","scene":"government_hall_main","floors":[
+        {"floor":0,"name":"الخدمات العامة","rooms":[("citizen_services","مركز خدمات المواطنين",1,"public"),("public_records","السجلات المدنية",2,"administration")]},
+        {"floor":1,"name":"الإدارات والمالية","rooms":[("finance_office","الإدارة المالية",5,"finance"),("department_offices","مكاتب الإدارات",3,"administration")]},
+        {"floor":2,"name":"المجلس والقيادة","rooms":[("council_chamber","قاعة المجلس",8,"general"),("executive_suite","مكتب السلطة التنفيذية",12,"general")]}]},
+    "media_center": {"faction":"media","name":"مركز الإعلام والبث","scene":"media_center_main","floors":[
+        {"floor":0,"name":"الاستقبال وغرفة الأخبار","rooms":[("press_lobby","استقبال الصحافة",1,"public"),("newsroom","غرفة الأخبار",1,"general")]},
+        {"floor":1,"name":"الإنتاج والاستوديوهات","rooms":[("studio_a","استوديو البث الرئيسي",2,"broadcast"),("editing_suite","غرفة المونتاج",3,"production")]},
+        {"floor":2,"name":"الإدارة والأرشيف","rooms":[("editor_office","مكتب رئيس التحرير",6,"general"),("archive_room","أرشيف المواد",4,"production")]}]},
+    "gang_hq": {"faction":"gang","name":"مقر العصابة","scene":"gang_hq_main","floors":[
+        {"floor":0,"name":"المقر والاستقبال","rooms":[("common_room","قاعة الأعضاء",1,"public"),("garage_control","إدارة المرآب",2,"general")]},
+        {"floor":1,"name":"التخطيط وإدارة الموارد","rooms":[("planning_room","غرفة التخطيط",3,"general"),("treasury_office","إدارة الخزينة",5,"finance")]},
+        {"floor":2,"name":"قيادة العصابة","rooms":[("leader_suite","مكتب القيادة",8,"general"),("council_room","مجلس كبار الأعضاء",6,"general")]}]},
 }
 
 COURSES = {
@@ -44,6 +56,10 @@ COURSES = {
     "armored_convoy": {"name":"قيادة المواكب والمركبات المحمية","factions":["republican_guard"],"min_rank":4,"unit":"convoy","hours":3},
     "fleet_maintenance": {"name":"سلامة وصيانة الأسطول","factions":["mechanic"],"min_rank":2,"unit":"workshop","hours":2},
     "professional_transport": {"name":"النقل التنفيذي وخدمة العملاء","factions":["taxi"],"min_rank":2,"unit":"executive","hours":2},
+    "public_administration": {"name":"الإدارة العامة وخدمة المواطنين","factions":["government"],"min_rank":2,"unit":None,"hours":3},
+    "field_reporting": {"name":"التغطية الصحفية وأخلاقيات النشر","factions":["media"],"min_rank":1,"unit":None,"hours":2},
+    "broadcast_production": {"name":"الإنتاج التلفزيوني والبث المباشر","factions":["media"],"min_rank":2,"unit":"production","hours":3},
+    "crew_leadership": {"name":"قيادة الفريق وإدارة الموارد","factions":["gang"],"min_rank":3,"unit":None,"hours":2},
 }
 
 class EnrollIn(BaseModel):
@@ -79,7 +95,7 @@ def register_v56(app, Base, engine, current_account, db_dep, FactionMembership, 
         room_key: Mapped[str] = mapped_column(String(48),index=True)
         visited_at: Mapped[int] = mapped_column(Integer,index=True)
     Base.metadata.create_all(engine,tables=[Enrollment.__table__,FacilityVisit.__table__])
-    command_rank={"police":12,"army":11,"ems":8,"republican_guard":16,"mechanic":7,"taxi":5}
+    command_rank={"police":12,"army":11,"ems":8,"republican_guard":16,"mechanic":7,"taxi":5,"government":12,"media":6,"gang":8}
     def unit_for(db, aid):
         row=db.get(FactionMemberUnit,aid)
         return row.unit_id if row else "general"
