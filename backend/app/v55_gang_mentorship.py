@@ -43,11 +43,7 @@ def register_v55_mentorship(app, Base, engine, current_account, db_dep, Profile,
         return db.execute(text(sql), params).mappings().first()
 
     def progress(db, mentorship):
-        return min(5, int(db.scalar(select(JobRun.id).where(
-            JobRun.account_id == mentorship.mentee_account_id,
-            JobRun.status == "completed",
-            JobRun.completed_at > mentorship.assigned_at
-        ).order_by(JobRun.completed_at.desc()).limit(5).count()) or 0)) if False else min(5, len(db.scalars(
+        return min(5, len(db.scalars(
             select(JobRun.id).where(
                 JobRun.account_id == mentorship.mentee_account_id,
                 JobRun.status == "completed",
@@ -82,8 +78,8 @@ def register_v55_mentorship(app, Base, engine, current_account, db_dep, Profile,
 
     @app.post("/v55/mentorship")
     def v55_assign_mentorship(data: AssignIn, account=Depends(current_account), db=Depends(db_dep)):
-        if data.mentor_account_id == data.mentee_account_id or account.id in (data.mentor_account_id, data.mentee_account_id):
-            raise HTTPException(400, "Choose two other distinct gang members")
+        if data.mentor_account_id == data.mentee_account_id:
+            raise HTTPException(400, "Mentor and trainee must be different accounts")
         leader = one(db, "SELECT gang_id,rank FROM v24_gang_members WHERE account_id=:a AND active=1", a=account.id)
         mentor = one(db, "SELECT gang_id,rank FROM v24_gang_members WHERE account_id=:a AND active=1", a=data.mentor_account_id)
         mentee = one(db, "SELECT gang_id,rank FROM v24_gang_members WHERE account_id=:a AND active=1", a=data.mentee_account_id)
@@ -91,7 +87,7 @@ def register_v55_mentorship(app, Base, engine, current_account, db_dep, Profile,
             raise HTTPException(403, "Gang leader or deputy required")
         if not mentor or not mentee or mentor["gang_id"] != leader["gang_id"] or mentee["gang_id"] != leader["gang_id"]:
             raise HTTPException(400, "Mentor and new member must belong to your gang")
-        if mentor["rank"] not in ("deputy", "officer") or mentee["rank"] != "member":
+        if mentor["rank"] not in ("leader", "deputy", "officer") or mentee["rank"] != "member":
             raise HTTPException(400, "Mentor must be deputy/officer and trainee must be a member")
         if not db.get(__import__("app.main", fromlist=["Account"]).Account, data.mentor_account_id) or not db.get(__import__("app.main", fromlist=["Account"]).Account, data.mentee_account_id):
             raise HTTPException(404, "Gang member account not found")
