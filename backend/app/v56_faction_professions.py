@@ -96,7 +96,7 @@ def register_v56(app, Base, engine, current_account, db_dep, FactionMembership, 
             for floor in facility["floors"]:
                 rooms=[]
                 for room_key,label,min_rank,unit in floor["rooms"]:
-                    allowed=bool(member and fid==facility["faction"] and member.rank>=min_rank and (unit in ("public","general") or unit_for(db,account.id)==unit))
+                    allowed=bool(member and fid==facility["faction"] and member.on_duty and member.rank>=min_rank and (unit in ("public","general") or unit_for(db,account.id)==unit))
                     rooms.append({"key":room_key,"name":label,"min_rank":min_rank,"unit":unit,"accessible":allowed})
                 floors.append({"floor":floor["floor"],"name":floor["name"],"rooms":rooms})
             result.append({"key":key,"faction":facility["faction"],"name":facility["name"],"scene_key":facility["scene"],"floors":floors})
