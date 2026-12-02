@@ -83,6 +83,7 @@ func build(origin: Vector3, ground: bool = true, blocked: Array[Vector3] = []) -
 	_build_props()
 	_build_markings()
 	_build_catalog_landmarks()
+	_build_business_storefronts()
 
 	print("[District] blocks=", _block_count, " variants=", _variants.size(),
 		" lamps_lit=", _night_lights.size())
@@ -632,6 +633,55 @@ func _build_catalog_landmarks() -> void:
 		0.0,
 		Vector3(24.0, 7.0, 18.0),
 		4.5)
+
+
+func _build_business_storefronts() -> void:
+	# Reuse the imported modular facade kit for all nine individually addressable plots.
+	var storefront_mesh := _build_shell(3, 2, 2, 0, 1)
+	var plots := [
+		{"key":"cafe_01", "type":"corner_cafe", "label":"WISE CAFE", "position":Vector3(36, 0, 36)},
+		{"key":"cafe_02", "type":"corner_cafe", "label":"WISE CAFE", "position":Vector3(-36, 0, 36)},
+		{"key":"cafe_03", "type":"corner_cafe", "label":"WISE CAFE", "position":Vector3(36, 0, -36)},
+		{"key":"detail_01", "type":"auto_detail", "label":"AUTO DETAIL", "position":Vector3(-36, 0, -36)},
+		{"key":"detail_02", "type":"auto_detail", "label":"AUTO DETAIL", "position":Vector3(84, 0, 36)},
+		{"key":"detail_03", "type":"auto_detail", "label":"AUTO DETAIL", "position":Vector3(-84, 0, 36)},
+		{"key":"market_01", "type":"market_store", "label":"CITY MARKET", "position":Vector3(84, 0, -36)},
+		{"key":"market_02", "type":"market_store", "label":"CITY MARKET", "position":Vector3(-84, 0, -36)},
+		{"key":"market_03", "type":"market_store", "label":"CITY MARKET", "position":Vector3(108, 0, 12)}
+	]
+	for plot in plots:
+		var root := Node3D.new()
+		root.name = "BusinessStorefront_" + str(plot["key"])
+		root.position = district_origin + plot["position"]
+		root.add_to_group("business_storefront")
+		root.set_meta("business_location_key", str(plot["key"]))
+		root.set_meta("business_key", str(plot["type"]))
+		root.set_meta("store_name", str(plot["label"]))
+		_static_root.add_child(root)
+		var facade := MeshInstance3D.new()
+		facade.name = "ModularCommercialFacade"
+		facade.mesh = storefront_mesh
+		root.add_child(facade)
+		var sign := Label3D.new()
+		sign.name = "StorefrontSign"
+		sign.text = str(plot["label"])
+		sign.position = Vector3(0, 5.35, 3.12)
+		sign.rotation.y = PI
+		sign.font_size = 42
+		sign.pixel_size = 0.006
+		sign.modulate = Color(0.94, 0.79, 0.43)
+		sign.outline_size = 8
+		root.add_child(sign)
+		var body := StaticBody3D.new()
+		body.name = "StorefrontCollision"
+		body.position = Vector3(0, 3.0, 0)
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(9.25, 6.1, 6.25)
+		collision.shape = shape
+		body.add_child(collision)
+		root.add_child(body)
+	print("[District] commercial storefront plots=", plots.size())
 
 
 func _add_catalog_landmark(node_name: String, scene_path: String, pos: Vector3,
