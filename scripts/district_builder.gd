@@ -492,20 +492,9 @@ func _build_lamps() -> void:
 	if lamp_mesh:
 		_add_multimesh(_inst_root, "StreetLamps", lamp_mesh, spots, 0.0, 90.0)
 
-	var head_mat := StandardMaterial3D.new()
-	head_mat.albedo_color = Color(1.0, 0.93, 0.72)
-	head_mat.emission_enabled = true
-	head_mat.emission = Color(1.0, 0.86, 0.55)
-	head_mat.emission_energy_multiplier = 0.0
-	head_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_lamp_heads.append(head_mat)
-	var hb := BoxMesh.new()
-	hb.size = Vector3(0.55, 0.18, 0.55)
-	_add_multimesh(_inst_root, "LampHeads", hb, head_spots, 0.0, 90.0, head_mat)
-	if head_spots.size() > 0 and spots.size() > 0:
-		print("[District] lamp verify: post0=", spots[0].origin, " head0=", head_spots[0].origin,
-			" head_minus_post=", snappedf(head_spots[0].origin.y - spots[0].origin.y, 0.01),
-			" model_top=", snappedf(lamp_h, 0.01))
+	# The imported lamp GLB already contains its complete luminaire.
+	# Do not add a visible BoxMesh head: it looked like a placeholder and
+	# duplicated geometry. Real OmniLights provide the night illumination.
 
 	var lit := 0
 	for i in range(head_spots.size()):
