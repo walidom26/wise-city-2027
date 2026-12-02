@@ -25,6 +25,14 @@ class VehicleAssetTests(unittest.TestCase):
             scene=trimesh.load(p,force='scene')
             self.assertGreater(len(scene.geometry),5,r['id'])
             self.assertGreater(sum(len(g.faces) for g in scene.geometry.values()),300,r['id'])
+    def test_runtime_factory_prefers_distinct_original_fleet_models(self):
+        factory=(ROOT/'scripts/vehicle_visual_factory.gd').read_text(encoding='utf-8')
+        resolver=factory.split('static func _resolve_model_path',1)[1]
+        original_check=resolver.index('if ResourceLoader.exists(original_path):')
+        catalog_check=resolver.index('var catalog_name :=')
+        self.assertLess(original_check,catalog_check)
+        self.assertIn('return original_path',resolver[:catalog_check])
+
     def test_sedan_silhouettes_are_distinct(self):
         ids=['compact_sedan','family_sedan','luxury_sedan','police_sedan','taxi_sedan','electric_sedan']
         rec={r['id']:r for r in self.records}
