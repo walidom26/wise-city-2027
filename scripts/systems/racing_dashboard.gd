@@ -117,7 +117,6 @@ func _toggle_panel() -> void:
     _panel.visible = not _panel.visible
     if _panel.visible:
         ApiClient.fetch_v52_races()
-        ApiClient.fetch_my_vehicles()
 
 func _create_race() -> void:
     var parsed: Variant = JSON.parse_string(_checkpoint_json.text)
@@ -175,6 +174,9 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
             var gold_data: Variant = payload.get("data", payload)
             if gold_data is Dictionary:
                 _set_status("رصيد الذهب: %s" % str(gold_data.get("balance", 0)))
+            ApiClient.fetch_my_vehicles()
+        else:
+            ApiClient.fetch_my_vehicles()
     elif operation == "v52_race_join":
         if success:
             _set_status("تم تسجيلك في السباق. انتظر إشارة الانطلاق وتوجه إلى نقاط المسار.")
