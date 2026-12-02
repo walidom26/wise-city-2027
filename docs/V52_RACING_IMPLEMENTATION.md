@@ -53,11 +53,11 @@ Coordinates must be measured from the actual WISE CITY map; the example values a
 
 ## Client integration
 
-The Arabic racing dashboard is instantiated by `scripts/main.gd`. It exposes race listing, join, leaderboard, admin create/start/settle controls, and submits a checkpoint when the local player/vehicle enters the checkpoint radius. While a player is registered in a race, the client attempts to save player position every 1.5 seconds so the server's 5-second freshness check can be met.
+The Arabic racing dashboard is instantiated by `scripts/main.gd`. It exposes race listing, join, leaderboard, admin create/start/settle controls, loads the player's owned vehicles from `/vehicles/mine`, and offers only healthy vehicles that are outside the garage. It submits a checkpoint when the local player/vehicle enters the checkpoint radius. While a player is registered in a race, the client attempts to save player position every 1.5 seconds so the server's 5-second freshness check can be met. Because the HTTP client allows one request at a time, race list, Gold balance, and garage requests are sequenced through request-completion callbacks.
 
 ## Important verification limits
 
-This branch has been committed to GitHub, but it has not yet been run in Godot or against a live backend. No CI workflow run was found for these commits. The player-position endpoint currently accepts client-reported coordinates; the checkpoint proximity check is therefore a useful consistency gate, not a complete anti-teleport/anti-cheat solution. Production release still requires authoritative vehicle movement validation, server integration tests, Android testing, and real checkpoint placement on the map.
+This branch has been committed to GitHub, but it has not yet been run in Godot or against a live backend. A static review found and fixed the finish-checkpoint length reference, the Arabic dashboard's garage selection now uses the actual owned-vehicle API, and its single-request HTTP calls are sequenced. No CI workflow run was found for these commits. The player-position endpoint currently accepts client-reported coordinates; the checkpoint proximity check is therefore a useful consistency gate, not a complete anti-teleport/anti-cheat solution. Production release still requires authoritative vehicle movement validation, server integration tests, Android testing, and real checkpoint placement on the map.
 
 ## Manual acceptance checklist
 
