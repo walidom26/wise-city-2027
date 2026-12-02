@@ -1131,3 +1131,14 @@ func v57_inspect_faction_vehicle(lease_token: String, fuel_percent: int, conditi
     if condition in ["minor_damage", "major_damage", "out_of_service"] and damage_note.strip_edges().length() < 8:
         return ERR_INVALID_PARAMETER
     return _send("v57_fleet_inspection", "/v57/fleet/inspection", HTTPClient.METHOD_POST, {"lease_token":lease_token,"fuel_percent":fuel_percent,"condition":condition,"damage_note":damage_note}, true)
+
+
+# V57 atomic faction vehicle return: inspection is recorded before the lease closes.
+func v57_return_faction_vehicle(lease_token: String, fuel_percent: int, condition: String, damage_note: String = "") -> Error:
+    if lease_token.strip_edges().length() < 24 or fuel_percent < 0 or fuel_percent > 100:
+        return ERR_INVALID_PARAMETER
+    if not ["excellent", "good", "minor_damage", "major_damage", "out_of_service"].has(condition):
+        return ERR_INVALID_PARAMETER
+    if condition in ["minor_damage", "major_damage", "out_of_service"] and damage_note.strip_edges().length() < 8:
+        return ERR_INVALID_PARAMETER
+    return _send("v57_fleet_return", "/v57/fleet/return", HTTPClient.METHOD_POST, {"lease_token":lease_token,"fuel_percent":fuel_percent,"condition":condition,"damage_note":damage_note}, true)
