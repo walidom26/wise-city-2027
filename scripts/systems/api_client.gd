@@ -1083,3 +1083,32 @@ func v54_dispute_contract(contract_id: int, reason: String) -> Error:
     if contract_id <= 0 or reason.strip_edges().length() < 8 or reason.length() > 300:
         return ERR_INVALID_PARAMETER
     return _send("v54_contract_dispute", "/v54/contracts/" + str(contract_id) + "/dispute", HTTPClient.METHOD_POST, {"reason":reason}, true)
+
+
+# V56 faction facilities and professional training.
+func v56_faction_facilities() -> Error:
+    return _send("v56_faction_facilities", "/v56/facilities", HTTPClient.METHOD_GET, {}, true)
+
+func v56_enter_facility_room(facility_key: String, room_key: String) -> Error:
+    if facility_key.strip_edges().is_empty() or room_key.strip_edges().is_empty():
+        return ERR_INVALID_PARAMETER
+    return _send("v56_enter_facility_room", "/v56/facilities/" + facility_key.uri_encode() + "/rooms/" + room_key.uri_encode() + "/enter", HTTPClient.METHOD_POST, {}, true)
+
+func v56_training_catalog() -> Error:
+    return _send("v56_training_catalog", "/v56/training/catalog", HTTPClient.METHOD_GET, {}, true)
+
+func v56_my_training() -> Error:
+    return _send("v56_my_training", "/v56/training/me", HTTPClient.METHOD_GET, {}, true)
+
+func v56_enroll_training(course_key: String) -> Error:
+    if course_key.strip_edges().is_empty():
+        return ERR_INVALID_PARAMETER
+    return _send("v56_enroll_training", "/v56/training/enroll", HTTPClient.METHOD_POST, {"course_key":course_key}, true)
+
+func v56_pending_training() -> Error:
+    return _send("v56_pending_training", "/v56/training/pending", HTTPClient.METHOD_GET, {}, true)
+
+func v56_review_training(enrollment_id: int, decision: String, note: String) -> Error:
+    if enrollment_id <= 0 or not ["approve", "reject"].has(decision) or note.strip_edges().length() < 5:
+        return ERR_INVALID_PARAMETER
+    return _send("v56_review_training", "/v56/training/" + str(enrollment_id) + "/review", HTTPClient.METHOD_POST, {"decision":decision,"note":note}, true)
