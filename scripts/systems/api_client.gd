@@ -1048,6 +1048,11 @@ func v54_service_catalog() -> Error:
 func v54_my_contracts() -> Error:
     return _send("v54_my_contracts", "/v54/contracts/mine", HTTPClient.METHOD_GET, {}, true)
 
+func v54_contract_detail(contract_id: int) -> Error:
+    if contract_id <= 0:
+        return ERR_INVALID_PARAMETER
+    return _send("v54_contract_detail", "/v54/contracts/" + str(contract_id), HTTPClient.METHOD_GET, {}, true)
+
 func v54_create_contract(provider_account_id: int, service_key: String, description: String, amount: int) -> Error:
     if provider_account_id <= 0 or amount < 100 or amount > 250000 or description.strip_edges().length() < 8:
         return ERR_INVALID_PARAMETER
@@ -1056,7 +1061,7 @@ func v54_create_contract(provider_account_id: int, service_key: String, descript
     return _send("v54_create_contract", "/v54/contracts", HTTPClient.METHOD_POST, {"provider_account_id":provider_account_id,"service_key":service_key,"description":description,"amount":amount}, true)
 
 func v54_contract_action(contract_id: int, action: String) -> Error:
-    if contract_id <= 0 or not ["accept", "decline", "cancel", "complete", "release", "dispute"].has(action):
+    if contract_id <= 0 or not ["accept", "decline", "cancel", "complete", "release"].has(action):
         return ERR_INVALID_PARAMETER
     return _send("v54_contract_" + action, "/v54/contracts/" + str(contract_id) + "/" + action, HTTPClient.METHOD_POST, {}, true)
 
