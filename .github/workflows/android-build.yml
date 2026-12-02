@@ -100,13 +100,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y blender
-          mkdir -p "$HOME/.config/godot"
-          cat > "$HOME/.config/godot/editor_settings-4.tres" <<'EOF'
-          [gd_resource type=EditorSettings format=3]
-
-          [resource]
-          filesystem/import/blender/blender_path = "/usr/bin/blender"
-          EOF
+          command -v blender
+          blender --version | head -n 1
 
       - name: Download Godot headless editor
         run: |
