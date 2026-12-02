@@ -1,0 +1,228 @@
+extends CanvasLayer
+## Arabic storefront and owner management overlay backed by V53 server APIs.
+var _toggle: Button
+var _panel: PanelContainer
+var _status: Label
+var _businesses: Array[Dictionary] = []
+var _owned: Dictionary = {}
+var _selected_business_id := 0
+var _products_box: VBoxContainer
+var _sales_label: Label
+var _busy := false
+
+func _ready() -> void:
+    layer = 70
+    _build_ui()
+    if not ApiClient.request_finished.is_connected(_on_request_finished):
+        ApiClient.request_finished.connect(_on_request_finished)
+
+func _build_ui() -> void:
+    _toggle = Button.new()
+    _toggle.text = "متجر المدينة"
+    _toggle.custom_minimum_size = Vector2(148, 48)
+    _toggle.anchor_left = 1.0
+    _toggle.anchor_top = 1.0
+    _toggle.anchor_right = 1.0
+    _toggle.anchor_bottom = 1.0
+    _toggle.offset_left = -166
+    _toggle.offset_top = -66
+    _toggle.offset_right = -18
+    _toggle.offset_bottom = -18
+    _toggle.pressed.connect(_toggle_panel)
+    add_child(_toggle)
+
+    _panel = PanelContainer.new()
+    _panel.visible = false
+    _panel.anchor_left = 0.5
+    _panel.anchor_top = 0.5
+    _panel.anchor_right = 0.5
+    _panel.anchor_bottom = 0.5
+    _panel.offset_left = -205
+    _panel.offset_top = -165
+    _panel.offset_right = 205
+    _panel.offset_bottom = 165
+    var style := StyleBoxFlat.new()
+    style.bg_color = Color(0.055, 0.075, 0.095, 0.97)
+    style.border_color = Color(0.68, 0.53, 0.27, 0.95)
+    style.set_border_width_all(2)
+    style.set_corner_radius_all(12)
+    style.content_margin_left = 12
+    style.content_margin_right = 12
+    style.content_margin_top = 10
+    style.content_margin_bottom = 10
+    _panel.add_theme_stylebox_override("panel", style)
+    add_child(_panel)
+
+    var root := VBoxContainer.new()
+    root.add_theme_constant_override("separation", 6)
+    _panel.add_child(root)
+    var header := HBoxContainer.new()
+    root.add_child(header)
+    var title := Label.new()
+    title.text = "إدارة المتاجر والأعمال"
+    title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    title.add_theme_font_size_override("font_size", 18)
+    header.add_child(title)
+    var close := Button.new()
+    close.text = "×"
+    close.custom_minimum_size = Vector2(38, 32)
+    close.pressed.connect(func(): _panel.visible = false)
+    header.add_child(close)
+
+    _status = Label.new()
+    _status.text = "اتصل بالخادم لعرض المتاجر."
+    _status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    root.add_child(_status)
+
+    var actions := HBoxContainer.new()
+    root.add_child(actions)
+    var refresh := Button.new()
+    refresh.text = "تحديث المتاجر"
+    refresh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    refresh.pressed.connect(_refresh)
+    actions.add_child(refresh)
+    var report := Button.new()
+    report.text = "تقرير المبيعات"
+    report.pressed.connect(_fetch_sales)
+    actions.add_child(report)
+
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    root.add_child(scroll)
+    _products_box = VBoxContainer.new()
+    _products_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(_products_box)
+    _sales_label = Label.new()
+    _sales_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    root.add_child(_sales_label)
+
+func _toggle_panel() -> void:
+    _panel.visible = not _panel.visible
+    if _panel.visible and _businesses.is_empty():
+        _refresh()
+
+func _refresh() -> void:
+    if _busy:
+        return
+    _busy = true
+    _status.text = "جارٍ تحميل المتاجر..."
+    var result: Error = ApiClient.fetch_v53_public_businesses()
+    if result != OK:
+        _busy = false
+        _status.text = "تعذر إرسال الطلب. تحقق من تسجيل الدخول والاتصال."
+
+func _on_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
+    if operation == "v53_public_businesses":
+        _busy = false
+        if not success:
+            _status.text = "فشل تحميل المتاجر: " + str(payload.get("detail", "خطأ اتصال"))
+            return
+        _businesses.clear()
+        var received: Variant = payload.get("businesses", [])
+        if received is Array:
+            for item in received:
+                if item is Dictionary:
+                    _businesses.append(item)
+        _status.text = "المتاجر المتاحة: " + str(_businesses.size())
+        _render_products()
+        ApiClient.fetch_v53_my_businesses()
+    elif operation == "v53_my_businesses" and success:
+        _owned.clear()
+        var owned_data: Variant = payload.get("owned", [])
+        if owned_data is Array:
+            for item in owned_data:
+                if item is Dictionary:
+                    _owned[int(item.get("id", 0))] = item
+        _render_products()
+    elif operation in ["v53_business_purchase", "v53_business_restock"]:
+        if success:
+            _status.text = "تم تنفيذ العملية بنجاح."
+            _sales_label.text = ""
+            _refresh()
+        else:
+            _status.text = "لم تتم العملية: " + str(payload.get("detail", "يرجى المحاولة لاحقاً"))
+    elif operation == "v53_business_sales":
+        if not success:
+            _sales_label.text = "تعذر عرض التقرير: " + str(payload.get("detail", ""))
+            return
+        var sales: Variant = payload.get("sales", [])
+        var total := 0
+        if sales is Array:
+            for sale in sales:
+                if sale is Dictionary:
+                    total += int(sale.get("total", 0))
+        _sales_label.text = "عدد المبيعات: %d   إجمالي الإيرادات المسجلة: %d" % [sales.size() if sales is Array else 0, total]
+
+func _render_products() -> void:
+    for child in _products_box.get_children():
+        child.queue_free()
+    if _businesses.is_empty():
+        var empty := Label.new()
+        empty.text = "لا توجد متاجر مسجلة حالياً."
+        _products_box.add_child(empty)
+        return
+    for business in _businesses:
+        var business_id := int(business.get("id", 0))
+        var owner := bool(business.get("is_owner", false))
+        var owned_data: Dictionary = _owned.get(business_id, {})
+        var heading := Label.new()
+        heading.text = str(business.get("name_ar", "متجر")) + ("  •  شركتك" if owner else "")
+        heading.add_theme_font_size_override("font_size", 16)
+        _products_box.add_child(heading)
+        if owner:
+            var balance := Label.new()
+            balance.text = "رصيد الشركة: " + str(owned_data.get("balance", 0))
+            _products_box.add_child(balance)
+        var products: Variant = business.get("products", [])
+        if products is Array:
+            for product in products:
+                if product is Dictionary:
+                    _add_product_row(business_id, owner, product)
+        var divider := HSeparator.new()
+        _products_box.add_child(divider)
+
+func _add_product_row(business_id: int, owner: bool, product: Dictionary) -> void:
+    var row := HBoxContainer.new()
+    _products_box.add_child(row)
+    var info := Label.new()
+    info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    info.text = "%s  |  السعر %d  |  المخزون %d" % [
+        str(product.get("name_ar", product.get("product_key", ""))),
+        int(product.get("unit_price", 0)), int(product.get("quantity", 0))
+    ]
+    row.add_child(info)
+    if owner:
+        var restock := Button.new()
+        restock.text = "توريد 5"
+        restock.pressed.connect(_restock.bind(business_id, str(product.get("product_key", ""))))
+        row.add_child(restock)
+    else:
+        var buy := Button.new()
+        buy.text = "شراء"
+        buy.disabled = int(product.get("quantity", 0)) < 1
+        buy.pressed.connect(_purchase.bind(business_id, str(product.get("product_key", ""))))
+        row.add_child(buy)
+
+func _restock(business_id: int, product_key: String) -> void:
+    var result: Error = ApiClient.v53_business_restock(business_id, product_key, 5)
+    if result != OK:
+        _status.text = "تعذر إرسال طلب التوريد."
+
+func _purchase(business_id: int, product_key: String) -> void:
+    var result: Error = ApiClient.v53_business_purchase(business_id, product_key, 1)
+    if result != OK:
+        _status.text = "تعذر إرسال طلب الشراء."
+
+func _fetch_sales() -> void:
+    if _selected_business_id <= 0:
+        for business in _businesses:
+            if bool(business.get("is_owner", false)):
+                _selected_business_id = int(business.get("id", 0))
+                break
+    if _selected_business_id <= 0:
+        _sales_label.text = "تقرير المبيعات متاح لصاحب المتجر فقط."
+        return
+    var result: Error = ApiClient.v53_business_sales(_selected_business_id, 50)
+    if result != OK:
+        _sales_label.text = "تعذر إرسال طلب التقرير."
