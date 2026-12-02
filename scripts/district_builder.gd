@@ -908,18 +908,54 @@ func _decimate(src: Mesh, grid: float) -> Mesh:
 	return out
 
 
+## Collect every renderable part of an imported GLB scene into one mesh.
+## This preserves child transforms and per-surface materials; taking only the
+## first MeshInstance silently dropped the rest of multi-part props and trees.
 func _first_mesh(scene: PackedScene) -> Mesh:
 	if scene == null:
 		return null
+	var holder := Node3D.new()
+	add_child(holder)
 	var inst := scene.instantiate()
-	var found: Mesh = null
-	for c in inst.find_children("*", "MeshInstance3D", true, false):
-		var mi := c as MeshInstance3D
-		if mi.mesh != null:
-			found = mi.mesh
-			break
-	inst.free()
-	return found
+	holder.add_child(inst)
+	var buckets: Dictionary = {}
+	var mesh_nodes: Array[MeshInstance3D] = []
+	if inst is MeshInstance3D:
+		mesh_nodes.append(inst as MeshInstance3D)
+	for node in inst.find_children("*", "MeshInstance3D", true, false):
+		mesh_nodes.append(node as MeshInstance3D)
+	var root_inverse := inst.global_transform.affine_inverse()
+	for mi in mesh_nodes:
+		if mi.mesh == null:
+			continue
+		var mesh_xf: Transform3D = root_inverse * mi.global_transform
+		for surface in range(mi.mesh.get_surface_count()):
+			var mat: Material = mi.material_override
+			if mat == null:
+				mat = mi.get_surface_override_material(surface)
+			if mat == null:
+				mat = mi.mesh.surface_get_material(surface)
+			var key: int = mat.get_instance_id() if mat != null else 0
+			if not buckets.has(key):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				buckets[key] = {"tool": st, "material": mat}
+			(buckets[key]["tool"] as SurfaceTool).append_from(
+				mi.mesh, surface, mesh_xf)
+	var combined := ArrayMesh.new()
+	for key in buckets:
+		var entry: Dictionary = buckets[key]
+		var st: SurfaceTool = entry["tool"]
+		st.index()
+		var surface_index := combined.get_surface_count()
+		combined.add_surface_from_arrays(
+			Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+		if entry["material"] != null:
+			combined.surface_set_material(surface_index, entry["material"])
+	holder.free()
+	if combined.get_surface_count() == 0:
+		return null
+	return combined
 
 
 ## Loads a saved Mesh resource (the decimated tree LOD).
