@@ -24,6 +24,7 @@ const MECHANIC_TAXI_SERVICES = preload("res://scripts/systems/mechanic_taxi.gd")
 const WORLD_AUDIO_SCRIPT = preload("res://scripts/systems/world_audio.gd")
 const JOBS_SYSTEM = preload("res://scripts/systems/jobs_system.gd")
 const RACING_DASHBOARD = preload("res://scripts/systems/racing_dashboard.gd")
+const VEHICLE_DEALERSHIP_DASHBOARD = preload("res://scripts/systems/vehicle_dealership_dashboard.gd")
 
 var player: CharacterBody3D
 var vehicle: CharacterBody3D
@@ -138,6 +139,7 @@ var hospital_points: Array[Dictionary] = []
 var nearest_hospital_point := -1
 var hospital_floor := 0
 var racing_dashboard
+var vehicle_dealership_dashboard
 var auction_list_container: VBoxContainer
 var vehicle_sale_offer_container: VBoxContainer
 
@@ -176,6 +178,10 @@ func _ready() -> void:
     racing_dashboard.name = "RacingDashboard"
     add_child(racing_dashboard)
     racing_dashboard.configure(self)
+    vehicle_dealership_dashboard = VEHICLE_DEALERSHIP_DASHBOARD.new()
+    vehicle_dealership_dashboard.name = "VehicleDealershipDashboard"
+    add_child(vehicle_dealership_dashboard)
+    vehicle_dealership_dashboard.configure(self)
     ApiClient.live_player_update.connect(_on_live_player_update)
     ApiClient.live_player_avatar.connect(_on_live_player_avatar)
     ApiClient.world_player_left.connect(_on_world_player_left)
