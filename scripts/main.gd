@@ -23,6 +23,7 @@ const MECHANIC_TAXI_SERVICES = preload("res://scripts/systems/mechanic_taxi.gd")
 const WORLD_AUDIO_SCRIPT = preload("res://scripts/systems/world_audio.gd")
 const CHALLENGE_COURSE_MANAGER = preload("res://scripts/systems/challenge_course_manager.gd")
 const JOBS_SYSTEM = preload("res://scripts/systems/jobs_system.gd")
+const WEEKLY_RACE_CLOCK_HUD = preload("res://scripts/systems/weekly_race_clock_hud.gd")
 
 var player: CharacterBody3D
 var vehicle: CharacterBody3D
@@ -135,6 +136,7 @@ var mechanic_taxi_services: CanvasLayer
 var hospital_points: Array[Dictionary] = []
 var nearest_hospital_point := -1
 var hospital_floor := 0
+var weekly_race_clock: CanvasLayer
 var challenge_panel: PanelContainer
 var challenge_status_label: Label
 var challenge_events_list: VBoxContainer
@@ -173,6 +175,9 @@ func _ready() -> void:
     if is_instance_valid(world_expansion):
         world_expansion.call("set_stream_focus", player.global_position)
     _build_hud()
+    weekly_race_clock = WEEKLY_RACE_CLOCK_HUD.new()
+    weekly_race_clock.name = "WeeklyRaceClockHUD"
+    add_child(weekly_race_clock)
     ems_hospital = EMS_HOSPITAL.new()
     ems_hospital.name = "EmsHospital"
     add_child(ems_hospital)
