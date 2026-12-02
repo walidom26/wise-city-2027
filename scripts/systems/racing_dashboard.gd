@@ -117,6 +117,7 @@ func _toggle_panel() -> void:
     _panel.visible = not _panel.visible
     if _panel.visible:
         ApiClient.fetch_v52_races()
+        ApiClient.fetch_my_vehicles()
 
 func _create_race() -> void:
     var parsed: Variant = JSON.parse_string(_checkpoint_json.text)
@@ -145,7 +146,20 @@ func _join_race(race_id: int) -> void:
         _set_status("تعذر إرسال طلب الانضمام.")
 
 func _on_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
-    if operation == "vehicle_mine":\n        if success:\n            _vehicle_ids.clear()\n            _vehicle_select.clear()\n            var rows: Array = payload.get("items", [])\n            for item in rows:\n                if item is Dictionary and not bool(item.get("stored", true)) and int(item.get("health", 0)) > 0:\n                    _vehicle_ids.append(int(item.get("id", 0)))\n                    _vehicle_select.add_item("%s | %s | %s" % [str(item.get("display_name", item.get("model_id", "سيارة"))), str(item.get("plate", "")), str(item.get("id", ""))])\n            if _vehicle_ids.is_empty():\n                _vehicle_select.add_item("لا توجد سيارة سليمة خارج المرآب")\n        else:\n            _set_status("تعذر تحميل سياراتك من السيرفر.")\n    elif operation == "v52_races":
+    if operation == "vehicle_mine":
+        if success:
+            _vehicle_ids.clear()
+            _vehicle_select.clear()
+            var rows: Array = payload.get("items", [])
+            for item in rows:
+                if item is Dictionary and not bool(item.get("stored", true)) and int(item.get("health", 0)) > 0:
+                    _vehicle_ids.append(int(item.get("id", 0)))
+                    _vehicle_select.add_item("%s | %s | %s" % [str(item.get("display_name", item.get("model_id", "سيارة"))), str(item.get("plate", "")), str(item.get("id", ""))])
+            if _vehicle_ids.is_empty():
+                _vehicle_select.add_item("لا توجد سيارة سليمة خارج المرآب")
+        else:
+            _set_status("تعذر تحميل سياراتك من السيرفر.")
+    elif operation == "v52_races":
         if success and payload.get("items", []) is Array:
             _races = payload.get("items", [])
             _render_races()
