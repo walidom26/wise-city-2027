@@ -916,7 +916,10 @@ func _first_mesh(scene: PackedScene) -> Mesh:
 		return null
 	var holder := Node3D.new()
 	add_child(holder)
-	var inst := scene.instantiate()
+	var inst := scene.instantiate() as Node3D
+	if inst == null:
+		holder.free()
+		return null
 	holder.add_child(inst)
 	var buckets: Dictionary = {}
 	var mesh_nodes: Array[MeshInstance3D] = []
