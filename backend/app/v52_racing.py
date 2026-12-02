@@ -1,4 +1,4 @@
-"""V52 server-authoritative street racing championships and premium Gold wallet."""
+"""V52 server-recorded street racing championships and premium Gold wallet."""
 from __future__ import annotations
 
 import json
@@ -10,10 +10,6 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
-
-
-class GoldWallet:
-    pass
 
 
 def register_v52(app, context: dict[str, Any]) -> None:
@@ -144,7 +140,6 @@ def register_v52(app, context: dict[str, Any]) -> None:
         existing = db.scalar(select(V52RaceEntry).where(V52RaceEntry.race_id == race_id, V52RaceEntry.account_id == account.id))
         if existing:
             return {"joined": True, "entry_id": existing.id}
-        count = db.scalar(select(V52RaceEntry.id).where(V52RaceEntry.race_id == race_id).limit(race.max_players))
         total = len(db.scalars(select(V52RaceEntry.id).where(V52RaceEntry.race_id == race_id)).all())
         if total >= race.max_players:
             raise HTTPException(409, "اكتمل العدد الأقصى للمتسابقين")
