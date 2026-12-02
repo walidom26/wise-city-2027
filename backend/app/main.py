@@ -3778,3 +3778,8 @@ register_v40(app, {"Base": Base, "engine": engine, "FactionMembership": FactionM
                    "V23FactionRecord": V23FactionRecord, "V23_FACTIONS": V23_FACTIONS,
                    "FACTION_FLEET": FACTION_FLEET, "current_account": current_account,
                    "db_dep": db_dep, "official_uniform_payload": official_uniform_payload})
+
+
+# V56: fixed weekly Friday 20:00 game-time race schedule (+01:00).
+from app.v56_weekly_race_schedule import register_v56_weekly_race
+register_v56_weekly_race(app)
