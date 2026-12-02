@@ -116,6 +116,27 @@ def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile,
     def v53_business_catalog():
         return [{"id": key, **value} for key, value in BUSINESS_CATALOG.items()]
 
+    @app.get("/v53/businesses/public")
+    def v53_public_businesses(account=Depends(current_account), db=Depends(db_dep)):
+        rows = db.scalars(select(PlayerBusiness).order_by(PlayerBusiness.id.asc())).all()
+        result = []
+        for business in rows:
+            stock_rows = db.scalars(select(BusinessInventory).where(
+                BusinessInventory.business_id == business.id
+            )).all()
+            catalog = PRODUCT_CATALOG[business.business_key]
+            result.append({
+                "id": business.id, "business_key": business.business_key,
+                "name_ar": business.name_ar, "is_owner": business.owner_account_id == account.id,
+                "products": [
+                    {"product_key": stock.product_key, "name_ar": catalog[stock.product_key]["name_ar"],
+                     "quantity": stock.quantity, "unit_price": catalog[stock.product_key]["price"],
+                     "wholesale_cost": catalog[stock.product_key]["wholesale"]}
+                    for stock in stock_rows if stock.product_key in catalog
+                ]
+            })
+        return {"businesses": result}
+
     @app.get("/v53/businesses/mine")
     def v53_my_business(account=Depends(current_account), db=Depends(db_dep)):
         rows = db.scalars(select(PlayerBusiness).where(PlayerBusiness.owner_account_id == account.id)).all()
