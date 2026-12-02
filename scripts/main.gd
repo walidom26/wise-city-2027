@@ -188,6 +188,7 @@ func _ready() -> void:
     personal_garage_dashboard.name = "PersonalGarageDashboard"
     add_child(personal_garage_dashboard)
     personal_garage_dashboard.configure(self)
+    personal_garage_dashboard.store_requested.connect(_on_personal_garage_store_requested)
     ApiClient.live_player_update.connect(_on_live_player_update)
     ApiClient.live_player_avatar.connect(_on_live_player_avatar)
     ApiClient.world_player_left.connect(_on_world_player_left)
@@ -1869,6 +1870,14 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             _online_feedback("تم تغيير حالة العالم على الخادم والمشهد.")
         "v26_incident_create": _online_feedback("تم إنشاء حادثة خادمية وستظهر للاعبين المتصلين: " + str(payload))
         _: _online_feedback("نجح الطلب: " + operation)
+
+func _on_personal_garage_store_requested(vehicle_id: int) -> void:
+    if vehicle_id <= 0 or active_server_vehicle_id != vehicle_id or active_vehicle_lease_token.is_empty():
+        _online_feedback("يجب أن تكون هذه المركبة هي المركبة النشطة التي تقودها لإرجاعها.")
+        return
+    var err := ApiClient.store_owned_vehicle(vehicle_id, active_vehicle_lease_token)
+    if err != OK:
+        _online_feedback("تعذر إرسال طلب إرجاع المركبة: " + str(err))
 
 func _on_vehicle_collision_damage(amount: int, _remaining_health: float, impact_speed: float) -> void:
     if active_server_vehicle_id <= 0 or active_vehicle_lease_token.is_empty():
