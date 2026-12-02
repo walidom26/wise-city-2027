@@ -369,8 +369,8 @@ func _v26_occupied_spots() -> Array[Vector3]:
         Vector3(82, 0, -48), Vector3(-82, 0, 48), Vector3(82, 0, 48),
         Vector3(-82, 0, -48), Vector3(165, 0, -225), Vector3(0, 0, 0),
         Vector3(36, 0, 36), Vector3(-36, 0, 36), Vector3(36, 0, -36),
-        Vector3(-36, 0, -36), Vector3(84, 0, 36), Vector3(-84, 0, 36),
-        Vector3(84, 0, -36), Vector3(-84, 0, -36), Vector3(108, 0, 12),
+        Vector3(-36, 0, -36), Vector3(84, 0, 12), Vector3(-84, 0, 12),
+        Vector3(84, 0, -12), Vector3(-84, 0, -12), Vector3(108, 0, 12),
     ]
 
 func _set_district_night(on: bool) -> void:
