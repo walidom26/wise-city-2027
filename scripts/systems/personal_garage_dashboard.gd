@@ -9,7 +9,9 @@ var _upgrade_select: OptionButton
 var _color_input: LineEdit
 var _buyer_account_input: LineEdit
 var _sale_price_input: LineEdit
+var _auction_buy_now_input: LineEdit
 var _offers_list: VBoxContainer
+var _auction_list: VBoxContainer
 var _selected_vehicle_id := 0
 var _vehicles: Array = []
 var _pending_operation := ""
@@ -151,6 +153,26 @@ func _build_ui() -> void:
     _offers_list.add_theme_constant_override("separation", 5)
     body.add_child(_offers_list)
 
+    var auction_title := Label.new()
+    auction_title.text = "مزاد السيارات المستعملة"
+    auction_title.add_theme_font_size_override("font_size", 17)
+    body.add_child(auction_title)
+    var auction_hint := Label.new()
+    auction_hint.text = "اعرض سيارتك المخزنة للمزايدة. المزايدات بالدولار وتُحجز من رصيد المزايد حتى يتجاوزها لاعب آخر."
+    auction_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    body.add_child(auction_hint)
+    _auction_buy_now_input = LineEdit.new()
+    _auction_buy_now_input.placeholder_text = "سعر الشراء الفوري بالدولار (اختياري)"
+    _auction_buy_now_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    body.add_child(_auction_buy_now_input)
+    var auction_actions := HBoxContainer.new()
+    body.add_child(auction_actions)
+    _add_action_button(auction_actions, "عرض السيارة في المزاد", _create_vehicle_auction)
+    _add_action_button(auction_actions, "تحديث المزادات", _load_vehicle_auctions)
+    _auction_list = VBoxContainer.new()
+    _auction_list.add_theme_constant_override("separation", 5)
+    body.add_child(_auction_list)
+
     var footer := HBoxContainer.new()
     body.add_child(footer)
     _add_action_button(footer, "تحديث", _load_vehicles)
@@ -170,6 +192,7 @@ func _toggle_panel() -> void:
             _load_vehicles()
         else:
             _load_sale_offers()
+            _load_vehicle_auctions()
 
 func _load_vehicles() -> void:
     if not _begin_request("vehicle_mine", "جارٍ تحميل المرآب..."):
@@ -316,6 +339,82 @@ func _load_sale_offers() -> void:
     if err != OK:
         _end_request("تعذر تحميل عروض البيع.")
 
+func _create_vehicle_auction() -> void:
+    var vehicle := _selected_vehicle()
+    if vehicle.is_empty():
+        _status.text = "اختر سيارة مملوكة لك لعرضها في المزاد."
+        return
+    if not bool(vehicle.get("stored", true)):
+        _status.text = "يجب أن تكون السيارة داخل المرآب قبل إدراجها في المزاد."
+        return
+    var start_price := int(_sale_price_input.text.strip_edges())
+    var buy_now := int(_auction_buy_now_input.text.strip_edges())
+    if start_price <= 0 or (buy_now > 0 and buy_now < start_price):
+        _status.text = "أدخل سعراً ابتدائياً صحيحاً، واجعل الشراء الفوري أعلى منه أو اتركه فارغاً."
+        return
+    var title := str(vehicle.get("display_name", vehicle.get("model_id", "سيارة"))) + " | " + str(vehicle.get("plate", ""))
+    _send_vehicle_action("vehicle_auction_create", "جارٍ إدراج السيارة في المزاد...", func(): return ApiClient.create_auction("vehicle", _selected_vehicle_id, title, start_price, buy_now, 24))
+
+func _load_vehicle_auctions() -> void:
+    if not _pending_operation.is_empty():
+        return
+    if not _begin_request("vehicle_auction_list", "جارٍ تحميل مزادات السيارات..."):
+        return
+    var err := ApiClient.fetch_auctions()
+    if err != OK:
+        _end_request("تعذر تحميل المزادات.")
+
+func _bid_vehicle_auction(listing_id: int, amount: int) -> void:
+    if listing_id <= 0 or amount <= 0:
+        return
+    _send_vehicle_action("vehicle_auction_bid", "جارٍ تسجيل مزايدتك...", func(): return ApiClient.bid_auction(listing_id, amount))
+
+func _buy_vehicle_auction_now(listing_id: int) -> void:
+    if listing_id <= 0:
+        return
+    _send_vehicle_action("vehicle_auction_buy_now", "جارٍ تنفيذ الشراء الفوري...", func(): return ApiClient.buy_auction_now(listing_id))
+
+func _render_vehicle_auctions(rows: Array) -> void:
+    for child in _auction_list.get_children():
+        child.queue_free()
+    var vehicle_rows := []
+    for row in rows:
+        if row is Dictionary and str(row.get("item_type", "")) == "vehicle":
+            vehicle_rows.append(row)
+    if vehicle_rows.is_empty():
+        var empty := Label.new()
+        empty.text = "لا توجد سيارات معروضة في المزاد حالياً."
+        _auction_list.add_child(empty)
+        return
+    for listing in vehicle_rows:
+        var listing_id := int(listing.get("id", 0))
+        var highest := int(listing.get("highest_bid", 0))
+        var start := int(listing.get("start_price", 0))
+        var minimum := maxi(start, highest + 1)
+        var buy_now := int(listing.get("buy_now_price", 0))
+        var card := PanelContainer.new()
+        _auction_list.add_child(card)
+        var content := VBoxContainer.new()
+        card.add_child(content)
+        var heading := Label.new()
+        heading.text = str(listing.get("title", "سيارة مستعملة"))
+        content.add_child(heading)
+        var info := Label.new()
+        info.text = "البائع #%d | البداية: %s$ | أعلى مزايدة: %s$" % [int(listing.get("seller_id", 0)), _format_money(start), _format_money(highest)]
+        content.add_child(info)
+        var expiry := Label.new()
+        expiry.text = "ينتهي: " + Time.get_datetime_string_from_unix_time(int(listing.get("ends_at", 0)), true)
+        content.add_child(expiry)
+        var bid_input := LineEdit.new()
+        bid_input.placeholder_text = "مزايدتك بالدولار — الحد الأدنى %d" % minimum
+        bid_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+        content.add_child(bid_input)
+        var actions := HBoxContainer.new()
+        content.add_child(actions)
+        _add_action_button(actions, "زايد", func(): _bid_vehicle_auction(listing_id, int(bid_input.text.strip_edges())))
+        if buy_now > 0:
+            _add_action_button(actions, "شراء فوري: %s$" % _format_money(buy_now), func(): _buy_vehicle_auction_now(listing_id))
+
 func _confirm_sale_offer(offer_id: int) -> void:
     if offer_id <= 0:
         return
@@ -435,6 +534,28 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
             _load_vehicles()
         else:
             _end_request("تعذر إرجاع المركبة: " + str(payload.get("detail", "تحقق من عهدة القيادة.")))
+        return
+    if operation == "vehicle_auction_list":
+        if not success:
+            _end_request("فشل تحميل المزادات: " + str(payload.get("detail", "خطأ في الاتصال")))
+            return
+        _pending_operation = ""
+        _set_controls_disabled(false)
+        var listings: Variant = payload.get("items", [])
+        _render_vehicle_auctions(listings if listings is Array else [])
+        return
+    if operation in ["vehicle_auction_create", "vehicle_auction_bid", "vehicle_auction_buy_now"]:
+        if success:
+            _pending_operation = ""
+            _set_controls_disabled(false)
+            _status.text = "تم إدراج السيارة في المزاد." if operation == "vehicle_auction_create" else "تم تسجيل العملية في المزاد."
+            if operation == "vehicle_auction_create":
+                _sale_price_input.clear()
+                _auction_buy_now_input.clear()
+                _load_vehicles()
+            _load_vehicle_auctions()
+        else:
+            _end_request("تعذرت عملية المزاد: " + str(payload.get("detail", "تحقق من الرصيد وحالة المزاد.")))
         return
     if operation == "vehicle_sale_offers":
         if not success:
