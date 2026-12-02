@@ -56,7 +56,7 @@ class ReviewIn(BaseModel):
 def register_v56(app, Base, engine, current_account, db_dep, FactionMembership, FactionMemberUnit, FactionActionLog):
     class Enrollment(Base):
         __tablename__ = "v56_training_enrollments"
-        __table_args__ = (UniqueConstraint("account_id","course_key","name":"uq_v56_account_course"),)
+        __table_args__ = (UniqueConstraint("account_id","course_key",name="uq_v56_account_course"),)
         id: Mapped[int] = mapped_column(Integer,primary_key=True)
         account_id: Mapped[int] = mapped_column(Integer,index=True)
         faction_id: Mapped[str] = mapped_column(String(32),index=True)
