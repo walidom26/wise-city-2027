@@ -25,6 +25,7 @@ const WORLD_AUDIO_SCRIPT = preload("res://scripts/systems/world_audio.gd")
 const JOBS_SYSTEM = preload("res://scripts/systems/jobs_system.gd")
 const RACING_DASHBOARD = preload("res://scripts/systems/racing_dashboard.gd")
 const VEHICLE_DEALERSHIP_DASHBOARD = preload("res://scripts/systems/vehicle_dealership_dashboard.gd")
+const PERSONAL_GARAGE_DASHBOARD = preload("res://scripts/systems/personal_garage_dashboard.gd")
 
 var player: CharacterBody3D
 var vehicle: CharacterBody3D
@@ -140,6 +141,7 @@ var nearest_hospital_point := -1
 var hospital_floor := 0
 var racing_dashboard
 var vehicle_dealership_dashboard
+var personal_garage_dashboard
 var auction_list_container: VBoxContainer
 var vehicle_sale_offer_container: VBoxContainer
 
@@ -182,6 +184,10 @@ func _ready() -> void:
     vehicle_dealership_dashboard.name = "VehicleDealershipDashboard"
     add_child(vehicle_dealership_dashboard)
     vehicle_dealership_dashboard.configure(self)
+    personal_garage_dashboard = PERSONAL_GARAGE_DASHBOARD.new()
+    personal_garage_dashboard.name = "PersonalGarageDashboard"
+    add_child(personal_garage_dashboard)
+    personal_garage_dashboard.configure(self)
     ApiClient.live_player_update.connect(_on_live_player_update)
     ApiClient.live_player_avatar.connect(_on_live_player_avatar)
     ApiClient.world_player_left.connect(_on_world_player_left)
