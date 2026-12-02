@@ -1878,7 +1878,7 @@ func _refresh_player_uniform() -> void:
     var faction := str(GameCore.profile.get("faction_id", GameCore.profile.get("faction", "Civilian"))).strip_edges().to_lower()
     var rank := int(GameCore.profile.get("faction_rank", GameCore.profile.get("rank", GameCore.profile.get("police_rank", 0))))
     var unit := str(GameCore.profile.get("faction_unit", GameCore.profile.get("unit_id", GameCore.profile.get("police_unit", "general"))))
-    var on_duty := bool(GameCore.profile.get("faction_on_duty", GameCore.profile.get("police_on_duty", false))) or ApiClient.access_token.is_empty()
+    var on_duty: bool = bool(GameCore.profile.get("faction_on_duty", GameCore.profile.get("police_on_duty", false))) or ApiClient.access_token.is_empty()
     var on_leave := bool(GameCore.profile.get("faction_on_leave", GameCore.profile.get("police_on_leave", false)))
     var uniform_data := GameCore.profile.duplicate(true)
     uniform_data["faction_id"] = faction

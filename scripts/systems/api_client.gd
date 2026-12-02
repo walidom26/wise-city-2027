@@ -1029,10 +1029,15 @@ func fetch_v53_business_catalog() -> Error:
 func fetch_v53_my_businesses() -> Error:
     return _send("v53_my_businesses", "/v53/businesses/mine", HTTPClient.METHOD_GET, {}, true)
 
-func buy_v53_business(business_key: String) -> Error:
+func buy_v53_business(business_key: String, location_key: String = "") -> Error:
     if not business_key in ["corner_cafe", "auto_detail", "market_store"]:
         return ERR_INVALID_PARAMETER
-    return _send("v53_buy_business", "/v53/businesses/buy", HTTPClient.METHOD_POST, {"business_key":business_key}, true)
+    var body := {"business_key":business_key}
+    if not location_key.strip_edges().is_empty():
+        if location_key.length() > 48:
+            return ERR_INVALID_PARAMETER
+        body["location_key"] = location_key
+    return _send("v53_buy_business", "/v53/businesses/buy", HTTPClient.METHOD_POST, body, true)
 
 func invite_v53_employee(business_id: int, employee_account_id: int) -> Error:
     if business_id <= 0 or employee_account_id <= 0:
@@ -1176,10 +1181,3 @@ func fetch_v53_public_businesses() -> Error:
 
 func fetch_v53_business_locations() -> Error:
     return _send("v53_business_locations", "/v53/businesses/locations", HTTPClient.METHOD_GET, {}, true)
-
-func buy_v53_business(business_key: String, location_key: String) -> Error:
-    if not business_key in ["corner_cafe", "auto_detail", "market_store"]:
-        return ERR_INVALID_PARAMETER
-    if location_key.strip_edges().is_empty() or location_key.length() > 48:
-        return ERR_INVALID_PARAMETER
-    return _send("v53_business_buy", "/v53/businesses/buy", HTTPClient.METHOD_POST, {"business_key":business_key,"location_key":location_key}, true)
