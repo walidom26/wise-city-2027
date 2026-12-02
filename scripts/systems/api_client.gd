@@ -964,3 +964,40 @@ func v39_taxi_complete(ride_id: int, x: float, z: float) -> Error:
     return _send("v39_taxi_complete", "/v39/taxi/rides/%d/complete" % ride_id, HTTPClient.METHOD_POST, {"x":x,"z":z}, true)
 func v39_taxi_rate(ride_id: int, rating: int) -> Error:
     return _send("v39_taxi_rate", "/v39/taxi/rides/%d/rate" % ride_id, HTTPClient.METHOD_POST, {"rating":rating}, true)
+
+# V52: server-backed street racing and separate Gold currency.
+func fetch_v52_gold_balance() -> Error:
+    return _send("v52_gold_balance", "/v52/wallet/gold", HTTPClient.METHOD_GET, {}, true)
+
+func fetch_v52_gold_ledger(limit: int = 100) -> Error:
+    return _send("v52_gold_ledger", "/v52/wallet/gold/ledger?limit=" + str(clampi(limit, 1, 200)), HTTPClient.METHOD_GET, {}, true)
+
+func fetch_v52_races() -> Error:
+    return _send("v52_races", "/v52/races", HTTPClient.METHOD_GET, {}, true)
+
+func create_v52_race(title: String, checkpoint_keys: Array[String], max_players: int = 100) -> Error:
+    var clean_title := title.strip_edges()
+    if clean_title.length() < 3 or clean_title.length() > 80 or checkpoint_keys.size() < 2 or checkpoint_keys.size() > 50:
+        return ERR_INVALID_PARAMETER
+    return _send("v52_race_create", "/v52/races", HTTPClient.METHOD_POST, {"title":clean_title,"checkpoint_keys":checkpoint_keys,"max_players":clampi(max_players, 2, 100)}, true)
+
+func join_v52_race(race_id: int) -> Error:
+    if race_id <= 0: return ERR_INVALID_PARAMETER
+    return _send("v52_race_join", "/v52/races/" + str(race_id) + "/join", HTTPClient.METHOD_POST, {}, true)
+
+func start_v52_race(race_id: int) -> Error:
+    if race_id <= 0: return ERR_INVALID_PARAMETER
+    return _send("v52_race_start", "/v52/races/" + str(race_id) + "/start", HTTPClient.METHOD_POST, {}, true)
+
+func submit_v52_race_checkpoint(race_id: int, checkpoint_key: String) -> Error:
+    var key := checkpoint_key.strip_edges()
+    if race_id <= 0 or key.is_empty() or key.length() > 64: return ERR_INVALID_PARAMETER
+    return _send("v52_race_checkpoint", "/v52/races/" + str(race_id) + "/checkpoint", HTTPClient.METHOD_POST, {"checkpoint_key":key}, true)
+
+func fetch_v52_race_leaderboard(race_id: int) -> Error:
+    if race_id <= 0: return ERR_INVALID_PARAMETER
+    return _send("v52_race_leaderboard", "/v52/races/" + str(race_id) + "/leaderboard", HTTPClient.METHOD_GET, {}, true)
+
+func settle_v52_race(race_id: int) -> Error:
+    if race_id <= 0: return ERR_INVALID_PARAMETER
+    return _send("v52_race_settle", "/v52/races/" + str(race_id) + "/settle", HTTPClient.METHOD_POST, {}, true)
