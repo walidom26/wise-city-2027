@@ -107,7 +107,15 @@ def register_v52(app, context: dict[str, Any]) -> None:
             db.flush()
         return wallet
 
-    def _race_payload(db: Session, race):
+    def _my_race_entry(db: Session, race_id: int, account_id):
+        if account_id is None:
+            return None
+        entry = db.scalar(select(V52RaceEntry).where(V52RaceEntry.race_id == race_id, V52RaceEntry.account_id == account_id))
+        if not entry:
+            return None
+        return {"id": entry.id, "status": entry.status, "next_checkpoint": entry.next_checkpoint, "vehicle_id": entry.vehicle_id}
+
+    def _race_payload(db: Session, race, account_id=None):
         entries = db.scalars(select(V52RaceEntry).where(V52RaceEntry.race_id == race.id)).all()
         return {
             "id": race.id,
@@ -115,6 +123,8 @@ def register_v52(app, context: dict[str, Any]) -> None:
             "status": race.status,
             "max_players": race.max_players,
             "checkpoint_count": len(json.loads(race.checkpoint_keys_json)),
+            "checkpoints": json.loads(race.checkpoint_keys_json),
+            "my_entry": _my_race_entry(db, race.id, account_id),
             "registered_players": len(entries),
             "finished_players": sum(1 for e in entries if e.status == "finished"),
         }
@@ -140,12 +150,12 @@ def register_v52(app, context: dict[str, Any]) -> None:
         db.add(race)
         db.commit()
         db.refresh(race)
-        return _race_payload(db, race)
+        return _race_payload(db, race, account.id)
 
     @app.get("/v52/races")
     def v52_list_races(account=Depends(current_account), db: Session = Depends(db_dep)):
         rows = db.scalars(select(V52Race).order_by(V52Race.id.desc()).limit(50)).all()
-        return [_race_payload(db, race) for race in rows]
+        return [_race_payload(db, race, account.id) for race in rows]
 
     @app.post("/v52/races/{race_id}/join")
     def v52_join_race(race_id: int, data: RaceJoinIn, account=Depends(current_account), db: Session = Depends(db_dep)):
