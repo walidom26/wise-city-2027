@@ -190,6 +190,7 @@ func _ready() -> void:
     business_dashboard = BUSINESS_DASHBOARD.new()
     business_dashboard.name = "BusinessDashboard"
     add_child(business_dashboard)
+    business_dashboard.configure(player)
     ApiClient.live_player_update.connect(_on_live_player_update)
     ApiClient.live_player_avatar.connect(_on_live_player_avatar)
     ApiClient.world_player_left.connect(_on_world_player_left)
@@ -367,6 +368,9 @@ func _v26_occupied_spots() -> Array[Vector3]:
         Vector3(62, 0, -14), Vector3(-62, 0, -14), Vector3(0, 0, 36),
         Vector3(82, 0, -48), Vector3(-82, 0, 48), Vector3(82, 0, 48),
         Vector3(-82, 0, -48), Vector3(165, 0, -225), Vector3(0, 0, 0),
+        Vector3(36, 0, 36), Vector3(-36, 0, 36), Vector3(36, 0, -36),
+        Vector3(-36, 0, -36), Vector3(84, 0, 36), Vector3(-84, 0, 36),
+        Vector3(84, 0, -36), Vector3(-84, 0, -36), Vector3(108, 0, 12),
     ]
 
 func _set_district_night(on: bool) -> void:
