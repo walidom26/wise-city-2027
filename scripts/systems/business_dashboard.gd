@@ -237,12 +237,28 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
                     total += int(sale.get("total", 0))
         _sales_label.text = "عدد آخر العمليات: %d   إجمالي قيمتها: %d" % [sales.size() if sales is Array else 0, total]
 
+func _is_visible_business(business: Dictionary) -> bool:
+    if _filter_location_key.is_empty():
+        return true
+    var location: Variant = business.get("location", {})
+    return location is Dictionary and str(location.get("key", "")) == _filter_location_key
+
+func _find_filtered_location() -> Dictionary:
+    for location in _locations:
+        if str(location.get("location_key", "")) == _filter_location_key:
+            return location
+    return {}
+
 func _render_products() -> void:
     for child in _products_box.get_children():
         child.queue_free()
     _business_select.clear()
+    var visible_count := 0
     var owner_index := 0
     for business in _businesses:
+        if not _is_visible_business(business):
+            continue
+        visible_count += 1
         if bool(business.get("is_owner", false)):
             _business_select.add_item(str(business.get("name_ar", "متجري")))
             _business_select.set_item_metadata(_business_select.item_count - 1, int(business.get("id", 0)))
@@ -256,17 +272,39 @@ func _render_products() -> void:
         _selected_business_id = 0
         _business_select.add_item("لا يوجد متجر مملوك لعرض التقرير")
         _business_select.set_item_disabled(0, true)
-    if _businesses.is_empty():
+    if visible_count == 0:
         var empty := Label.new()
-        empty.text = "لا توجد متاجر مسجلة حالياً."
+        if _filter_location_key.is_empty():
+            empty.text = "لا توجد متاجر مسجلة حالياً."
+            _products_box.add_child(empty)
+            return
+        var location := _find_filtered_location()
+        if location.is_empty():
+            empty.text = "تعذر العثور على بيانات هذا الموقع."
+            _products_box.add_child(empty)
+            return
+        empty.text = str(location.get("name_ar", "موقع تجاري")) + "\nسعر الرخصة: " + str(location.get("price", 0))
         _products_box.add_child(empty)
+        if bool(location.get("occupied", false)):
+            var occupied_label := Label.new()
+            occupied_label.text = "هذا المحل مملوك للاعب آخر."
+            _products_box.add_child(occupied_label)
+        else:
+            var buy_location := Button.new()
+            buy_location.text = "شراء هذا المحل وبدء النشاط"
+            buy_location.disabled = _busy
+            buy_location.pressed.connect(_buy_location.bind(str(location.get("business_key", "")), _filter_location_key))
+            _products_box.add_child(buy_location)
         return
     for business in _businesses:
+        if not _is_visible_business(business):
+            continue
         var business_id := int(business.get("id", 0))
         var owner := bool(business.get("is_owner", false))
         var owned_data: Dictionary = _owned.get(business_id, {})
+        var location: Dictionary = business.get("location", {})
         var heading := Label.new()
-        heading.text = str(business.get("name_ar", "متجر")) + ("  •  شركتك" if owner else "")
+        heading.text = str(business.get("name_ar", "متجر")) + "  •  " + str(location.get("name_ar", "موقع غير محدد")) + ("  •  شركتك" if owner else "")
         heading.add_theme_font_size_override("font_size", 16)
         _products_box.add_child(heading)
         if owner:
@@ -280,6 +318,16 @@ func _render_products() -> void:
                     _add_product_row(business_id, owner, product)
         var divider := HSeparator.new()
         _products_box.add_child(divider)
+
+func _buy_location(business_key: String, location_key: String) -> void:
+    if _busy:
+        return
+    var result: Error = ApiClient.buy_v53_business(business_key, location_key)
+    if result == OK:
+        _busy = true
+        _status.text = "جارٍ إتمام شراء المحل من رصيد البنك..."
+    else:
+        _status.text = "تعذر إرسال طلب شراء المحل: " + error_string(result)
 
 func _add_product_row(business_id: int, owner: bool, product: Dictionary) -> void:
     var row := HBoxContainer.new()
@@ -329,6 +377,10 @@ func _fetch_sales() -> void:
     if _selected_business_id <= 0:
         _sales_label.text = "تقرير المبيعات متاح لصاحب المتجر فقط."
         return
+    if _busy:
+        return
     var result: Error = ApiClient.v53_business_sales(_selected_business_id, 50)
-    if result != OK:
+    if result == OK:
+        _busy = true
+    else:
         _sales_label.text = "تعذر إرسال طلب التقرير."
