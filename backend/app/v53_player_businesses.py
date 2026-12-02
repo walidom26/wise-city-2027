@@ -26,8 +26,11 @@ class BusinessInviteIn(BaseModel):
 def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile, Account, WalletTransaction):
     class PlayerBusiness(Base):
         __tablename__ = "v53_player_businesses"
+        __table_args__ = (UniqueConstraint(
+            "owner_account_id", "business_key", name="uq_v53_owner_business_type"
+        ),)
         id: Mapped[int] = mapped_column(Integer, primary_key=True)
-        business_key: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+        business_key: Mapped[str] = mapped_column(String(32), index=True)
         owner_account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
         name_ar: Mapped[str] = mapped_column(String(80))
         balance: Mapped[int] = mapped_column(Integer, default=0)
@@ -92,7 +95,10 @@ def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile,
         item = BUSINESS_CATALOG.get(key)
         if not item:
             raise HTTPException(404, "Business type not found")
-        if db.scalar(select(PlayerBusiness).where(PlayerBusiness.business_key == key)):
+        if db.scalar(select(PlayerBusiness).where(
+            PlayerBusiness.owner_account_id == account.id,
+            PlayerBusiness.business_key == key
+        )):
             raise HTTPException(409, "This business location is already owned")
         profile = db.scalar(select(Profile).where(Profile.account_id == account.id).with_for_update())
         if not profile:
