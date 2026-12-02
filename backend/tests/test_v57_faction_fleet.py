@@ -75,3 +75,30 @@ def test_fleet_return_records_inspection_and_closes_lease_atomically():
         "fuel_percent":18,"condition":"good","damage_note":""
     })
     assert duplicate.status_code == 404
+
+
+def test_fleet_can_be_checked_then_returned_without_losing_checkout_inspection():
+    account_id, headers = register("v57-checkout-return@test.invalid")
+    token = "v57-checkout-return-token-01234567890123456789"
+    with SessionLocal() as db:
+        db.add(FactionMembership(account_id=account_id, faction_id="police", rank=4, on_duty=True))
+        db.add(FactionVehicleLease(account_id=account_id, faction_id="police", model_id="police_suv",
+                                   lease_token=token, active=True, expires_at=9999999999))
+        db.commit()
+    checkout = client.post("/v57/fleet/inspection", headers=headers, json={
+        "lease_token":token,"fuel_percent":96,"condition":"good","damage_note":""
+    })
+    assert checkout.status_code == 200, checkout.text
+    returned = client.post("/v57/fleet/return", headers=headers, json={
+        "lease_token":token,"fuel_percent":63,"condition":"minor_damage","damage_note":"خدش جديد في الصدام"
+    })
+    assert returned.status_code == 200, returned.text
+    assert returned.json()["returned"] is True
+    history = client.get("/v57/fleet/history", headers=headers)
+    assert history.status_code == 200
+    assert len(history.json()["returns"]) == 1
+    assert history.json()["returns"][0]["fuel_percent"] == 63
+    duplicate = client.post("/v57/fleet/return", headers=headers, json={
+        "lease_token":token,"fuel_percent":60,"condition":"good","damage_note":""
+    })
+    assert duplicate.status_code == 404
