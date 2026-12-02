@@ -3779,3 +3779,7 @@ register_v40(app, {"Base": Base, "engine": engine, "FactionMembership": FactionM
 # V52: daily objectives use authoritative completed job runs and atomic one-time rewards.
 from app.v52_daily_missions import register_v52_daily_missions
 register_v52_daily_missions(app, Base, engine, current_account, db_dep, Profile, WalletTransaction, JobRun)
+
+# V53: player-owned businesses, employee invitations and funded payroll.
+from app.v53_player_businesses import register_v53_businesses
+register_v53_businesses(app, Base, engine, current_account, db_dep, Profile, Account, WalletTransaction)
