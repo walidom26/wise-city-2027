@@ -469,12 +469,13 @@ func _build_lamps() -> void:
 	var step := 32.0
 	var extent := BLOCKS * PITCH * 0.5
 	var spots: Array[Transform3D] = []
-	var head_spots: Array[Transform3D] = []
+	var light_spots: Array[Transform3D] = []
 	var lamp_scene := _scene(LAMP_PATH)
 	var lamp_mesh := _first_mesh(lamp_scene)
-	var lamp_h := 4.2
-	if lamp_mesh:
-		lamp_h = lamp_mesh.get_aabb().end.y
+	if lamp_mesh == null:
+		push_warning("[District] street lamp GLB has no renderable mesh; skipping lamps and lights")
+		return
+	var lamp_h := lamp_mesh.get_aabb().end.y
 	print("[District] lamp model height=", snappedf(lamp_h, 0.01), " m")
 	for i in range(BLOCKS + 1):
 		var o := -extent + i * PITCH
@@ -483,7 +484,7 @@ func _build_lamps() -> void:
 			for side in [-1.0, 1.0]:
 				var p := Vector3(x, 0.14, o + side * (ROAD_W * 0.5 + 1.4))
 				spots.append(Transform3D(Basis(Vector3.UP, 0.0 if side < 0 else PI), p))
-				head_spots.append(Transform3D(Basis.IDENTITY,
+				light_spots.append(Transform3D(Basis.IDENTITY,
 					p + Vector3(0, lamp_h - 0.18, 0)))
 			x += step
 	if lamp_mesh:
@@ -494,8 +495,8 @@ func _build_lamps() -> void:
 	# duplicated geometry. Real OmniLights provide the night illumination.
 
 	var lit := 0
-	for i in range(head_spots.size()):
-		var p := head_spots[i].origin
+	for i in range(light_spots.size()):
+		var p := light_spots[i].origin
 		if Vector2(p.x, p.z).length() > 80.0:
 			continue
 		if lit >= 24:
