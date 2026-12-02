@@ -1691,7 +1691,8 @@ VEHICLE_CATEGORY_AR = {
     "economy": "اقتصادية", "family": "عائلية", "suv": "دفع رباعي", "offroad": "طرق وعرة",
     "pickup": "بيك أب", "electric": "كهربائية", "taxi": "أجرة", "delivery": "توصيل",
     "bus": "حافلة", "truck": "شاحنة", "luxury": "فاخرة", "motorcycle": "دراجة نارية",
-    "sports": "رياضية", "legendary": "أسطورية",
+    "sports": "رياضية", "legendary": "أسطورية", "police": "شرطة", "swat": "وحدات خاصة",
+    "army": "جيش", "republican_guard": "حرس جمهوري", "ambulance": "إسعاف", "fire": "إطفاء", "mechanic": "صيانة",
 }
 
 @app.get("/vehicles/catalog")
@@ -1700,9 +1701,11 @@ def vehicle_catalog():
     for key, value in VEHICLE_CATALOG.items():
         category = value.get("category", "")
         dealership_id = next((dealer_id for dealer_id, dealer in VEHICLE_DEALERSHIPS.items() if category in dealer["categories"]), "")
-        if not dealership_id:
-            continue
-        dealer = VEHICLE_DEALERSHIPS[dealership_id]
+        dealer = VEHICLE_DEALERSHIPS.get(dealership_id)
+        if dealer is None:
+            dealership_id = "fleet" if value["price"] <= 0 else "regular"
+            dealer = {"name": "أسطول الفصائل" if dealership_id == "fleet" else VEHICLE_DEALERSHIPS["regular"]["name"],
+                      "description": "مركبات مخصصة للفصائل وصلاحياتها" if dealership_id == "fleet" else VEHICLE_DEALERSHIPS["regular"]["description"]}
         rows.append({"id": key, **value, "available_to_players": value["price"] > 0,
                      "dealership_id": dealership_id, "dealership_name": dealer["name"],
                      "dealership_description": dealer["description"],
