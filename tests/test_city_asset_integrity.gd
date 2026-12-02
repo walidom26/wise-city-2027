@@ -18,7 +18,8 @@ const ASSETS := [
     ["Fire station landmark", "res://assets/models/catalog/emergency/fire-and-emergency-services-station-turn-9a0dc357-starter-scene.glb"],
     ["Cafe table", "res://assets/models/user_pack/costa_vista_cc0/models/props/cafe_table.glb"],
     ["Cafe chair", "res://assets/models/user_pack/costa_vista_cc0/models/props/cafe_chair.glb"],
-    ["Market vending machine", "res://assets/models/props/city_furniture/commerce/vending-machine.glb"]
+    ["Market vending machine", "res://assets/models/props/city_furniture/commerce/vending-machine.glb"],
+    ["CC0 bus shelter", "res://assets/models/user_pack/costa_vista_cc0/models/props/bus_shelter.glb"]
 ]
 
 func _initialize() -> void:
