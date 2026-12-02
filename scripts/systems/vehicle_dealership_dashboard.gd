@@ -177,7 +177,7 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
             _render_catalog()
         else:
             _status.text = "فشل تحميل قائمة المعارض من السيرفر."
-    elif operation == "vehicle_buy":
+    elif operation == "vehicle_buy" and not _pending_model_id.is_empty():
         var purchased_model := _pending_model_id
         _pending_model_id = ""
         if success:
