@@ -201,8 +201,12 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
                 for item in owned_data:
                     if item is Dictionary:
                         _owned[int(item.get("id", 0))] = item
-            ApiClient.fetch_v53_business_locations()
+            var locations_error: Error = ApiClient.fetch_v53_business_locations()
+            if locations_error != OK:
+                _busy = false
+                _status.text = "تعذر طلب قائمة مواقع الاستثمار."
         else:
+            _busy = false
             _status.text = "تعذر تحميل بيانات ملكيتك."
     elif operation == "v53_business_locations":
         _busy = false
@@ -255,6 +259,7 @@ func _render_products() -> void:
     _business_select.clear()
     var visible_count := 0
     var owner_index := 0
+    _selected_business_id = 0
     for business in _businesses:
         if not _is_visible_business(business):
             continue
@@ -264,7 +269,6 @@ func _render_products() -> void:
             _business_select.set_item_metadata(_business_select.item_count - 1, int(business.get("id", 0)))
             if _selected_business_id == 0:
                 _selected_business_id = int(business.get("id", 0))
-            if _selected_business_id == int(business.get("id", 0)):
                 owner_index = _business_select.item_count - 1
     if _business_select.item_count > 0:
         _business_select.select(owner_index)
