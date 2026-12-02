@@ -28,11 +28,6 @@ def register_v52_daily_missions(app, Base, engine, current_account, db_dep, Prof
         now = datetime.now(timezone.utc)
         day_start = int(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
         date_key = now.strftime("%Y-%m-%d")
-        completed = db.scalar(select(JobRun).where(
-            JobRun.account_id == account.id,
-            JobRun.status == "completed",
-            JobRun.completed_at >= day_start
-        ).with_only_columns(JobRun.id).count()) if False else None
         completed = len(db.scalars(select(JobRun.id).where(
             JobRun.account_id == account.id,
             JobRun.status == "completed",
