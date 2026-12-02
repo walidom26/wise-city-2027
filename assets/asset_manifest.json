@@ -287,7 +287,6 @@
     {
       "name": "Bus Shelter",
       "provider": "Costa Vista 3D",
-      "source_url": "https://github.com/",
       "license": "CC0 1.0 Universal",
       "license_evidence_url": "assets/models/user_pack/costa_vista_cc0/LICENSE.txt",
       "license_evidence_quote": "Creative Commons Zero v1.0 Universal (CC0 1.0)",
@@ -298,7 +297,8 @@
         "Integrated into district sidewalks with runtime scale derived from model bounds",
         "Collision derived from imported mesh bounds"
       ],
-      "used_for_player_facing": true
+      "used_for_player_facing": true,
+      "source_note": "Bundled Costa Vista CC0 add-on; see assets/models/user_pack/costa_vista_cc0/README.md and LICENSE.txt."
     }
   ],
   "included_asset_count": 13,
