@@ -307,7 +307,7 @@ func _build_variants() -> void:
 			_variants.append({
 				"lod0": _build_shell(s[0], s[1], floors, 0, 1),
 				"lod1": _build_shell(s[0], s[1], floors, 1, 2),
-				"lod2": _build_mass(s[0], s[1], floors),
+				"lod2": _build_shell(s[0], s[1], floors, 1, 1),
 			})
 	print("[District] shell variants: ", _variants.size())
 
@@ -547,7 +547,7 @@ func _build_vegetation() -> void:
 	var tree_lod := _decimate(tree_mesh, 0.06)
 	if tree_lod == null:
 		tree_lod = tree_mesh
-	var filler := _first_mesh(_scene(FILLER_TREE_PATH))
+	var filler := tree_lod
 	if tree_mesh == null:
 		return
 	var extent := BLOCKS * PITCH * 0.5
@@ -723,7 +723,7 @@ func _build_business_interior(root: Node3D, business_type: String) -> void:
 	var floor_material := StandardMaterial3D.new()
 	floor_material.albedo_color = Color(0.43, 0.40, 0.35)
 	floor_material.roughness = 0.82
-	floor_mesh.material_override = floor_material
+	floor_mesh.material_override = _mats.get("concrete", floor_material)
 	floor_mesh.position = Vector3(0, 0.23, 0)
 	root.add_child(floor_mesh)
 
@@ -758,42 +758,18 @@ func _build_business_interior(root: Node3D, business_type: String) -> void:
 					_add_business_asset(root, "CafeChair",
 						"res://assets/models/user_pack/costa_vista_cc0/models/props/cafe_chair.glb",
 						Vector3(table_x, 0.25, chair_z), PI if chair_z < 1.0 else 0.0, 1.0)
-			_add_business_asset(root, "CafeLoungeChair",
-				"res://assets/models/user_pack/hotel_interior/كرسي قرائة مريح/reading-armchair.glb",
-				Vector3(-3.1, 0.25, -1.35), PI * 0.5, 0.85)
-			_add_business_asset(root, "CafeSideCabinet",
-				"res://assets/models/user_pack/hotel_interior/خزانة ميني بار/minibar-cabinet.glb",
-				Vector3(2.9, 0.25, -2.0), 0.0, 0.85)
+
 		"market_store":
 			back_sign.text = "CITY MARKET  •  DAILY GOODS"
-			_add_business_asset(root, "MarketDisplay_01",
-				"res://assets/models/user_pack/hotel_interior/رف الامتعة/luggage-rack.glb",
-				Vector3(-2.6, 0.25, -1.7), 0.0, 1.0)
-			_add_business_asset(root, "MarketDisplay_02",
-				"res://assets/models/user_pack/hotel_interior/رف الامتعة/luggage-rack.glb",
-				Vector3(0.0, 0.25, -1.7), 0.0, 1.0)
-			_add_business_asset(root, "MarketDisplay_03",
-				"res://assets/models/user_pack/hotel_interior/رف الامتعة/luggage-rack.glb",
-				Vector3(2.6, 0.25, -1.7), 0.0, 1.0)
-			_add_business_asset(root, "MarketColdDisplay",
+			# Keep the market uncluttered until purpose-built retail shelving and checkout GLBs are licensed and imported.
+			_add_business_asset(root, "MarketVendingMachine",
 				"res://assets/models/props/city_furniture/commerce/vending-machine.glb",
-				Vector3(-3.2, 0.25, 1.0), 0.0, 0.9)
-			_add_business_asset(root, "MarketServiceCabinet",
-				"res://assets/models/user_pack/hotel_interior/خزانة ميني بار/minibar-cabinet.glb",
-				Vector3(2.6, 0.25, 1.25), PI, 0.9)
+				Vector3(-3.0, 0.25, 0.8), 0.0, 0.9)
 		"auto_detail":
 			back_sign.text = "AUTO DETAIL  •  SERVICE BAY"
 			# Existing project inventory has no verified car-lift or detailing-tool GLBs.
 			# Use actual imported workshop/garage assets only; do not fake equipment with cubes.
-			_add_business_asset(root, "DetailServiceCart",
-				"res://assets/models/user_pack/hotel_interior/عربة خدمة الغرف/room-service-cart.glb",
-				Vector3(-2.6, 0.25, -1.5), 0.0, 0.9)
-			_add_business_asset(root, "DetailWorkDesk",
-				"res://assets/models/user_pack/hotel_interior/مكتب وكرسي للكتابة/writing-desk-and-chair.glb",
-				Vector3(2.5, 0.25, -1.5), PI, 0.85)
-	_add_business_asset(root, "InteriorEntryMat",
-		"res://assets/models/user_pack/hotel_interior/ارضية من الخشب/oak-plank-floor.glb",
-		Vector3(0, 0.24, 2.1), 0.0, 0.6)
+			# Leave a clear service bay; no hotel trolley or office desk is misrepresented as workshop equipment.
 
 
 func _add_catalog_landmark(node_name: String, scene_path: String, pos: Vector3,
