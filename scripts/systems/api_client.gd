@@ -1112,3 +1112,8 @@ func v56_review_training(enrollment_id: int, decision: String, note: String) -> 
     if enrollment_id <= 0 or not ["approve", "reject"].has(decision) or note.strip_edges().length() < 5:
         return ERR_INVALID_PARAMETER
     return _send("v56_review_training", "/v56/training/" + str(enrollment_id) + "/review", HTTPClient.METHOD_POST, {"decision":decision,"note":note}, true)
+
+func v56_assess_training(enrollment_id: int, result: String, note: String) -> Error:
+    if enrollment_id <= 0 or not ["passed", "failed"].has(result) or note.strip_edges().length() < 8:
+        return ERR_INVALID_PARAMETER
+    return _send("v56_assess_training", "/v56/training/" + str(enrollment_id) + "/assess", HTTPClient.METHOD_POST, {"result":result,"note":note}, true)
