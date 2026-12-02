@@ -80,7 +80,7 @@ func _game_datetime() -> Dictionary:
 func _update_clock() -> void:
     var d := _game_datetime()
     _clock_label.text = "%02d/%02d/%04d   •   %02d:%02d:%02d" % [
-        int(d.month), int(d.day), int(d.year),
+        int(d.day), int(d.month), int(d.year),
         int(d.hour), int(d.minute), int(d.second)
     ]
 
