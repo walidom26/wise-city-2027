@@ -166,3 +166,9 @@ def test_public_business_directory_hides_financial_and_staff_private_fields():
     own_directory = client.get("/v53/businesses/public", headers=owner).json()
     own_item = next(x for x in own_directory["businesses"] if x["id"] == business_id)
     assert own_item["is_owner"] is True
+    assert len(item["products"]) == 3
+    assert all(product["quantity"] == 0 for product in item["products"])
+    forbidden_inventory = client.get(f"/v53/businesses/{business_id}/inventory", headers=visitor)
+    assert forbidden_inventory.status_code == 403
+    owner_inventory = client.get(f"/v53/businesses/{business_id}/inventory", headers=owner)
+    assert owner_inventory.status_code == 200 and len(owner_inventory.json()["items"]) == 3
