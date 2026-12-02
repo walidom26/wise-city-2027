@@ -47,4 +47,4 @@ def test_new_player_wallet_uses_usd_and_gold_as_separate_balances():
     assert data["cash"] == 2500
     assert data["bank"] == 10000
     assert data["gold"] == 0
-    assert data["currency_labels"] == {"cash": "USD", "bank": "USD", "gold": "Gold"}
+    assert data["currency_labels"] == {"cash": "$", "bank": "$", "gold": "Gold"}
