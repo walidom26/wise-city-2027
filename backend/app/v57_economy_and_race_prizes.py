@@ -77,7 +77,7 @@ def register_v57_economy(app: FastAPI, engine, SessionLocal, current_account,
                 "cash": int(profile.cash),
                 "bank": int(profile.bank),
                 "gold": int(wallet.gold),
-                "currency_labels": {"cash": "USD", "bank": "USD", "gold": "Gold"},
+                "currency_labels": {"cash": "$", "bank": "$", "gold": "Gold"},
             }
 
     @app.post("/v57/admin/races/city_sprint/award")
