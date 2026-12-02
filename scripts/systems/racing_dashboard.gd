@@ -237,8 +237,9 @@ func _render_races() -> void:
         var card := PanelContainer.new()
         var column := VBoxContainer.new()
         card.add_child(column)
+        var race_status := str(race.get("status", ""))
         var title := Label.new()
-        title.text = "%s  •  %s" % [str(race.get("title", "سباق")), str(race.get("status", ""))]
+        title.text = "%s  •  %s" % [str(race.get("title", "سباق")), race_status]
         column.add_child(title)
         var info := Label.new()
         info.text = "المتسابقون: %s/%s   |   نقاط المسار: %s" % [str(race.get("registered_players", 0)), str(race.get("max_players", 100)), str(race.get("checkpoint_count", 0))]
@@ -247,14 +248,17 @@ func _render_races() -> void:
         var race_id := int(race.get("id", 0))
         var join := Button.new()
         join.text = "انضمام"
+        join.disabled = race_status != "open" or (own_entry is Dictionary)
         join.pressed.connect(func(): _join_race(race_id))
         actions.add_child(join)
         var start := Button.new()
         start.text = "بدء"
+        start.disabled = race_status != "open"
         start.pressed.connect(func(): ApiClient.start_v52_race(race_id))
         actions.add_child(start)
         var settle := Button.new()
         settle.text = "توزيع الجوائز"
+        settle.disabled = race_status != "running"
         settle.pressed.connect(func(): ApiClient.settle_v52_race(race_id))
         actions.add_child(settle)
         var leaderboard := Button.new()
