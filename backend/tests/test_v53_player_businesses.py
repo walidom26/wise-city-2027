@@ -112,3 +112,37 @@ if __name__ == "__main__":
     test_business_purchase_staff_contract_and_payroll()
     test_business_api_requires_authentication()
     print("V53_BUSINESS_TESTS_PASSED")
+
+
+def test_business_restock_customer_purchase_and_owner_sales_history():
+    owner = register("owner-v53-sales@test.invalid", "OwnerSales")
+    buyer = register("buyer-v53-sales@test.invalid", "BuyerSales")
+    with SessionLocal() as db:
+        owner_id = db.query(Account).filter_by(email="owner-v53-sales@test.invalid").one().id
+        buyer_id = db.query(Account).filter_by(email="buyer-v53-sales@test.invalid").one().id
+        owner_profile = db.query(Profile).filter_by(account_id=owner_id).one()
+        buyer_profile = db.query(Profile).filter_by(account_id=buyer_id).one()
+        owner_profile.bank = 100000
+        buyer_profile.cash = 1000
+        db.commit()
+    bought = client.post("/v53/businesses/buy", headers=owner, json={"business_key":"corner_cafe"})
+    assert bought.status_code == 200, bought.text
+    business_id = bought.json()["business"]["id"]
+    deposit = client.post(f"/v53/businesses/{business_id}/deposit", headers=owner, json={"amount":1000})
+    assert deposit.status_code == 200, deposit.text
+    restock = client.post(f"/v53/businesses/{business_id}/restock", headers=owner,
+                          json={"product_key":"coffee","quantity":5})
+    assert restock.status_code == 200, restock.text
+    purchase = client.post(f"/v53/businesses/{business_id}/purchase", headers=buyer,
+                           json={"product_key":"coffee","quantity":2})
+    assert purchase.status_code == 200, purchase.text
+    assert purchase.json()["total"] == 50
+    assert purchase.json()["remaining_stock"] == 3
+    history = client.get(f"/v53/businesses/{business_id}/sales", headers=owner)
+    assert history.status_code == 200 and len(history.json()["sales"]) == 1
+    assert history.json()["sales"][0]["total"] == 50
+    denied = client.get(f"/v53/businesses/{business_id}/sales", headers=buyer)
+    assert denied.status_code == 403
+    empty = client.post(f"/v53/businesses/{business_id}/purchase", headers=buyer,
+                        json={"product_key":"coffee","quantity":4})
+    assert empty.status_code == 409
