@@ -49,6 +49,10 @@ def test_business_purchase_staff_contract_and_payroll():
     assert first_location["x"] == 36.0 and first_location["z"] == 36.0
     assert bought.json()["bank"] == 72000
 
+    occupied_plot = client.post("/v53/businesses/buy", headers=stranger,
+                                json={"business_key": "corner_cafe", "location_key": first_location["key"]})
+    assert occupied_plot.status_code == 409
+
     duplicate = client.post("/v53/businesses/buy", headers=owner,
                             json={"business_key": "corner_cafe"})
     assert duplicate.status_code == 409
