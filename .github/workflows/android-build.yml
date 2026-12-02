@@ -59,6 +59,16 @@ jobs:
           export_debug: true
           archive_output: false
 
+      - name: Verify and stage APK
+        run: |
+          set -euo pipefail
+          SOURCE="$HOME/.local/share/godot/builds/Android/wise_city_rp.apk"
+          test -s "$SOURCE"
+          mkdir -p export/android
+          cp "$SOURCE" export/android/wise_city_rp.apk
+          test -s export/android/wise_city_rp.apk
+          ls -lh export/android/wise_city_rp.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
