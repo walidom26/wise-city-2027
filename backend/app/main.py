@@ -1680,9 +1680,34 @@ def complete_job(data: JobCompleteIn, account: Account = Depends(current_account
     db.commit()
     return {"success":True,"reward":reward,"cash":profile.cash,"xp":profile.xp}
 
+VEHICLE_DEALERSHIPS = {
+    "regular": {"name": "المعرض العادي", "description": "سيارات المدينة والعائلة والعمل", "categories": {"economy", "family", "suv", "offroad", "pickup", "electric", "taxi", "delivery", "bus", "truck"}},
+    "luxury": {"name": "المعرض الفاخر", "description": "سيارات الرفاهية والليموزين", "categories": {"luxury"}},
+    "motorcycles": {"name": "معرض الدراجات", "description": "دراجات المدينة والطرقات الوعرة", "categories": {"motorcycle"}},
+    "sports": {"name": "معرض السيارات الرياضية", "description": "سيارات الأداء والسباقات", "categories": {"sports"}},
+    "legendary": {"name": "المعرض الأسطوري", "description": "السيارات النادرة وفائقة الأداء", "categories": {"legendary"}},
+}
+VEHICLE_CATEGORY_AR = {
+    "economy": "اقتصادية", "family": "عائلية", "suv": "دفع رباعي", "offroad": "طرق وعرة",
+    "pickup": "بيك أب", "electric": "كهربائية", "taxi": "أجرة", "delivery": "توصيل",
+    "bus": "حافلة", "truck": "شاحنة", "luxury": "فاخرة", "motorcycle": "دراجة نارية",
+    "sports": "رياضية", "legendary": "أسطورية",
+}
+
 @app.get("/vehicles/catalog")
 def vehicle_catalog():
-    return [{"id":key,**value,"available_to_players":value["price"] > 0} for key,value in VEHICLE_CATALOG.items()]
+    rows = []
+    for key, value in VEHICLE_CATALOG.items():
+        category = value.get("category", "")
+        dealership_id = next((dealer_id for dealer_id, dealer in VEHICLE_DEALERSHIPS.items() if category in dealer["categories"]), "")
+        if not dealership_id:
+            continue
+        dealer = VEHICLE_DEALERSHIPS[dealership_id]
+        rows.append({"id": key, **value, "available_to_players": value["price"] > 0,
+                     "dealership_id": dealership_id, "dealership_name": dealer["name"],
+                     "dealership_description": dealer["description"],
+                     "category_ar": VEHICLE_CATEGORY_AR.get(category, category)})
+    return rows
 
 @app.post("/vehicles/buy")
 def buy_vehicle(data: PurchaseIn, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
