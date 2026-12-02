@@ -14,7 +14,7 @@ def register_v55_mentorship(app, Base, engine, current_account, db_dep, Profile,
         id: Mapped[int] = mapped_column(Integer, primary_key=True)
         gang_id: Mapped[int] = mapped_column(Integer, index=True)
         mentor_account_id: Mapped[int] = mapped_column(Integer, index=True)
-        mentee_account_id: Mapped[int] = mapped_column(Integer, unique=True, index=True)
+        mentee_account_id: Mapped[int] = mapped_column(Integer, index=True)
         assigned_at: Mapped[int] = mapped_column(Integer)
         status: Mapped[str] = mapped_column(String(16), default="active")
 
