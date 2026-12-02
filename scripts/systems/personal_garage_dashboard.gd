@@ -250,6 +250,8 @@ func _store_selected_vehicle() -> void:
     if bool(vehicle.get("stored", true)):
         _status.text = "المركبة موجودة بالفعل داخل المرآب."
         return
+    if not _begin_request("vehicle_store", "جارٍ إرجاع المركبة إلى المرآب..."):
+        return
     store_requested.emit(_selected_vehicle_id)
 
 func _repair_vehicle() -> void:
@@ -306,6 +308,10 @@ func _change_color() -> void:
         _status.text = "أدخل اللون بصيغة HEX مثل #20252B."
         return
     _send_vehicle_action("vehicle_custom", "جارٍ تغيير لون المركبة...", func(): return ApiClient.customize_owned_vehicle(_selected_vehicle_id, {"color":color}))
+
+func store_request_failed(message: String) -> void:
+    if _pending_operation == "vehicle_store":
+        _end_request(message)
 
 func _on_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
     if operation == "vehicle_spawn":
