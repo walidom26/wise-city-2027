@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="WISE CITY RP"
-config/description="WISE CITY RP V58 — Arabic-first open-world roleplay development branch with faction systems, vehicles, business storefront APIs and an in-game Arabic business dashboard. Independent original project; not OneState assets or source."
+config/description="WISE CITY RP V59 — Arabic-first open-world roleplay development branch with faction systems, vehicles, persistent business storefront plots and walk-up Arabic commerce UI. Independent original project; not OneState assets or source."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7")
 
