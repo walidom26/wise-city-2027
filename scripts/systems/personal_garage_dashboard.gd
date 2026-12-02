@@ -7,6 +7,9 @@ var _status: Label
 var _vehicle_select: OptionButton
 var _upgrade_select: OptionButton
 var _color_input: LineEdit
+var _buyer_account_input: LineEdit
+var _sale_price_input: LineEdit
+var _offers_list: VBoxContainer
 var _selected_vehicle_id := 0
 var _vehicles: Array = []
 var _pending_operation := ""
@@ -116,6 +119,38 @@ func _build_ui() -> void:
     color_row.add_child(_color_input)
     _add_action_button(color_row, "تغيير اللون", _change_color)
 
+    var market_title := Label.new()
+    market_title.text = "سوق بيع السيارات بين اللاعبين"
+    market_title.add_theme_font_size_override("font_size", 17)
+    body.add_child(market_title)
+
+    var market_hint := Label.new()
+    market_hint.text = "يجب إيداع السيارة أولاً. البيع لا يتم إلا بعد موافقة البائع والمشتري."
+    market_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    body.add_child(market_hint)
+
+    var buyer_row := HBoxContainer.new()
+    body.add_child(buyer_row)
+    _buyer_account_input = LineEdit.new()
+    _buyer_account_input.placeholder_text = "رقم حساب المشتري"
+    _buyer_account_input.keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    _buyer_account_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    buyer_row.add_child(_buyer_account_input)
+    _sale_price_input = LineEdit.new()
+    _sale_price_input.placeholder_text = "السعر بالدولار"
+    _sale_price_input.keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    _sale_price_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    buyer_row.add_child(_sale_price_input)
+
+    var market_actions := HBoxContainer.new()
+    body.add_child(market_actions)
+    _add_action_button(market_actions, "إرسال عرض بيع", _create_sale_offer)
+    _add_action_button(market_actions, "تحديث العروض", _load_sale_offers)
+
+    _offers_list = VBoxContainer.new()
+    _offers_list.add_theme_constant_override("separation", 5)
+    body.add_child(_offers_list)
+
     var footer := HBoxContainer.new()
     body.add_child(footer)
     _add_action_button(footer, "تحديث", _load_vehicles)
@@ -130,8 +165,10 @@ func _add_action_button(parent: Node, label: String, callback: Callable) -> void
 
 func _toggle_panel() -> void:
     _panel.visible = not _panel.visible
-    if _panel.visible and _vehicles.is_empty():
-        _load_vehicles()
+    if _panel.visible:
+        if _vehicles.is_empty():
+            _load_vehicles()
+        _load_sale_offers()
 
 func _load_vehicles() -> void:
     if not _begin_request("vehicle_mine", "جارٍ تحميل المرآب..."):
@@ -254,6 +291,76 @@ func _store_selected_vehicle() -> void:
         return
     store_requested.emit(_selected_vehicle_id)
 
+func _create_sale_offer() -> void:
+    var vehicle := _selected_vehicle()
+    if vehicle.is_empty():
+        _status.text = "اختر السيارة التي تريد بيعها."
+        return
+    if not bool(vehicle.get("stored", true)):
+        _status.text = "أودع السيارة في المرآب قبل إنشاء عرض البيع."
+        return
+    var buyer_id := int(_buyer_account_input.text.strip_edges())
+    var price := int(_sale_price_input.text.strip_edges())
+    if buyer_id <= 0 or price <= 0:
+        _status.text = "أدخل رقم حساب المشتري والسعر بالدولار بشكل صحيح."
+        return
+    _send_vehicle_action("vehicle_sale_offer", "جارٍ إرسال عرض البيع للمشتري...", func(): return ApiClient.create_vehicle_sale_offer(_selected_vehicle_id, buyer_id, price))
+
+func _load_sale_offers() -> void:
+    if not _pending_operation.is_empty():
+        return
+    if not _begin_request("vehicle_sale_offers", "جارٍ تحميل عروض البيع والشراء..."):
+        return
+    var err := ApiClient.fetch_vehicle_sale_offers()
+    if err != OK:
+        _end_request("تعذر تحميل عروض البيع.")
+
+func _confirm_sale_offer(offer_id: int) -> void:
+    if offer_id <= 0:
+        return
+    _send_vehicle_action("vehicle_sale_confirm", "جارٍ تأكيد موافقتك على البيع...", func(): return ApiClient.confirm_vehicle_sale_offer(offer_id))
+
+func _cancel_sale_offer(offer_id: int) -> void:
+    if offer_id <= 0:
+        return
+    _send_vehicle_action("vehicle_sale_cancel", "جارٍ إلغاء عرض البيع...", func(): return ApiClient.cancel_vehicle_sale_offer(offer_id))
+
+func _render_sale_offers(rows: Array) -> void:
+    for child in _offers_list.get_children():
+        child.queue_free()
+    if rows.is_empty():
+        var empty := Label.new()
+        empty.text = "لا توجد عروض بيع أو شراء معلّقة."
+        _offers_list.add_child(empty)
+        return
+    for offer in rows:
+        if not offer is Dictionary:
+            continue
+        var offer_id := int(offer.get("id", 0))
+        var seller_id := int(offer.get("seller_id", 0))
+        var buyer_id := int(offer.get("buyer_id", 0))
+        var price := int(offer.get("price", 0))
+        var card := PanelContainer.new()
+        _offers_list.add_child(card)
+        var content := VBoxContainer.new()
+        card.add_child(content)
+        var heading := Label.new()
+        heading.text = "عرض #%d | السيارة #%d | %s$" % [offer_id, int(offer.get("vehicle_id", 0)), _format_money(price)]
+        content.add_child(heading)
+        var parties := Label.new()
+        parties.text = "البائع #%d — المشتري #%d" % [seller_id, buyer_id]
+        content.add_child(parties)
+        var approvals := Label.new()
+        approvals.text = "موافقة البائع: %s | موافقة المشتري: %s" % [
+            "تمت" if bool(offer.get("seller_confirmed", false)) else "بانتظار",
+            "تمت" if bool(offer.get("buyer_confirmed", false)) else "بانتظار"
+        ]
+        content.add_child(approvals)
+        var actions := HBoxContainer.new()
+        content.add_child(actions)
+        _add_action_button(actions, "موافقة", func(): _confirm_sale_offer(offer_id))
+        _add_action_button(actions, "إلغاء العرض", func(): _cancel_sale_offer(offer_id))
+
 func _repair_vehicle() -> void:
     var vehicle := _selected_vehicle()
     if bool(vehicle.get("stored", true)):
@@ -327,6 +434,29 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
             _load_vehicles()
         else:
             _end_request("تعذر إرجاع المركبة: " + str(payload.get("detail", "تحقق من عهدة القيادة.")))
+        return
+    if operation == "vehicle_sale_offers":
+        if not success:
+            _end_request("فشل تحميل العروض: " + str(payload.get("detail", "خطأ في الاتصال")))
+            return
+        _pending_operation = ""
+        _set_controls_disabled(false)
+        _render_sale_offers(payload.get("items", []) if payload.get("items", null) is Array else payload.values() if false else [])
+        _status.text = "تم تحديث عروض البيع والشراء."
+        return
+    if operation in ["vehicle_sale_offer", "vehicle_sale_confirm", "vehicle_sale_cancel"]:
+        if success:
+            _pending_operation = ""
+            _set_controls_disabled(false)
+            _status.text = "تم إرسال العرض. ينتظر موافقة الطرفين." if operation == "vehicle_sale_offer" else "تم تحديث حالة عرض البيع."
+            if operation == "vehicle_sale_offer":
+                _buyer_account_input.clear()
+                _sale_price_input.clear()
+            _load_sale_offers()
+            if operation == "vehicle_sale_confirm":
+                _load_vehicles()
+        else:
+            _end_request("لم تكتمل عملية السوق: " + str(payload.get("detail", "تحقق من حالة العرض والرصيد.")))
         return
     if operation == "vehicle_mine":
         if not success:
