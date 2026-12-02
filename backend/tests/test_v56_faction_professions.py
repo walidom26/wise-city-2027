@@ -68,3 +68,23 @@ def test_v56_training_is_rank_gated_and_command_reviewed():
     assert assessed.json()["status"]=="certified"
     mine=client.get("/v56/training/me",headers=member_headers)
     assert mine.json()["enrollments"][0]["status"]=="certified"
+
+
+def test_v56_government_media_and_gang_facilities_are_real_faction_scoped():
+    cases = [
+        ("v56-gov@test.invalid", "government", "government_hall", "citizen_services", "executive_suite", 1),
+        ("v56-media@test.invalid", "media", "media_center", "newsroom", "editor_office", 1),
+        ("v56-gang@test.invalid", "gang", "gang_hq", "common_room", "leader_suite", 1),
+    ]
+    for email, faction, facility, public_room, restricted_room, rank in cases:
+        headers = register(email, faction)
+        set_member(aid(email), faction, rank, True)
+        catalog = client.get("/v56/facilities", headers=headers)
+        assert catalog.status_code == 200
+        keys = {item["key"] for item in catalog.json()["facilities"]}
+        assert facility in keys
+        assert len(keys) == 1
+        allowed = client.post(f"/v56/facilities/{facility}/rooms/{public_room}/enter", headers=headers)
+        assert allowed.status_code == 200, allowed.text
+        denied = client.post(f"/v56/facilities/{facility}/rooms/{restricted_room}/enter", headers=headers)
+        assert denied.status_code == 403
