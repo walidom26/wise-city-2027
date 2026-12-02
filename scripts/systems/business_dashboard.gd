@@ -248,7 +248,7 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
                 lines.append("%s × %d  |  %d للوحدة  |  الإجمالي %d" % [
                     product_key, quantity, unit_price, amount
                 ])
-        var count := sales.size() if sales is Array else 0
+        var count: int = sales.size() if sales is Array else 0
         _sales_label.text = "تقرير آخر %d عملية  |  إجمالي المبيعات: %d" % [count, total]
         if not lines.is_empty():
             _sales_label.text += "\n" + "\n".join(lines)
