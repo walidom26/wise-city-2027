@@ -115,12 +115,14 @@ static func _add_headlights(parent: Node3D, width: float, height: float, length:
 		parent.add_child(light)
 
 static func _resolve_model_path(safe_id: String) -> String:
-	var catalog_name := str(CATALOG_MODEL_MAP.get(safe_id, ""))
-	if not catalog_name.is_empty():
-		var catalog_path := CATALOG_ASSET_ROOT + catalog_name
-		if ResourceLoader.exists(catalog_path):
-			return catalog_path
-	# User-supplied vehicles are kept in a separate pack and exposed through stable IDs.
+	# Prefer the individually modeled, dimensioned WISE CITY fleet asset.
+	# Previously the generic catalog was checked first, silently making several
+	# distinct fleet IDs render the same shared catalog vehicle.
+	var original_path := ASSET_ROOT + safe_id + ".glb"
+	if ResourceLoader.exists(original_path):
+		return original_path
+
+	# User-supplied vehicles are a separate pack with stable manifest IDs.
 	var user_manifest_path := "res://assets/models/user_pack/user_vehicle_manifest.json"
 	if ResourceLoader.exists(user_manifest_path):
 		var f := FileAccess.open(user_manifest_path, FileAccess.READ)
@@ -129,5 +131,14 @@ static func _resolve_model_path(safe_id: String) -> String:
 			if parsed is Dictionary:
 				for record in parsed.get("vehicles", []):
 					if str(record.get("id", "")) == safe_id:
-						return str(record.get("path", ""))
-	return ASSET_ROOT + safe_id + ".glb"
+						var user_path := str(record.get("path", ""))
+						if user_path.begins_with("res://") and ResourceLoader.exists(user_path):
+							return user_path
+
+	# Catalog models are fallback-only; they must never override the original fleet.
+	var catalog_name := str(CATALOG_MODEL_MAP.get(safe_id, ""))
+	if not catalog_name.is_empty():
+		var catalog_path := CATALOG_ASSET_ROOT + catalog_name
+		if ResourceLoader.exists(catalog_path):
+			return catalog_path
+	return original_path
