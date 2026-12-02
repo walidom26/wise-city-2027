@@ -2,7 +2,7 @@
   "schema": "wise-city-vehicle-assets-v1",
   "coordinate_system": "X width, Y up, front=-Z; metres",
   "license_policy": "Original procedural geometry generated for WISE CITY RP. No third-party mesh data.",
-  "count": 25,
+  "count": 28,
   "vehicles": [
     {
       "id": "compact_sedan",
@@ -453,6 +453,60 @@
       "geometry_count": 35,
       "faces": 1268,
       "license": "Original WISE CITY RP procedural asset; generated in-project; no third-party model source."
+    },
+    {
+      "id": "wise_executive_sedan",
+      "label_ar": "سيدان تنفيذية وايز",
+      "class": "luxury",
+      "faction": null,
+      "price": 92000,
+      "seats": 5,
+      "max_speed": 55,
+      "path": "res://assets/models/vehicles/wise_executive_sedan.glb",
+      "dimensions_m": [
+        1.88,
+        1.56,
+        4.96
+      ],
+      "geometry_count": 0,
+      "faces": 0,
+      "license": "Original WISE CITY RP Blender-generated fictional model; no third-party mesh."
+    },
+    {
+      "id": "wise_luxury_suv",
+      "label_ar": "دفع رباعي فاخر وايز",
+      "class": "luxury_suv",
+      "faction": null,
+      "price": 118000,
+      "seats": 5,
+      "max_speed": 50,
+      "path": "res://assets/models/vehicles/wise_luxury_suv.glb",
+      "dimensions_m": [
+        1.98,
+        1.78,
+        4.82
+      ],
+      "geometry_count": 0,
+      "faces": 0,
+      "license": "Original WISE CITY RP Blender-generated fictional model; no third-party mesh."
+    },
+    {
+      "id": "wise_gt_coupe",
+      "label_ar": "كوبيه GT وايز",
+      "class": "sports",
+      "faction": null,
+      "price": 145000,
+      "seats": 2,
+      "max_speed": 68,
+      "path": "res://assets/models/vehicles/wise_gt_coupe.glb",
+      "dimensions_m": [
+        1.94,
+        1.34,
+        4.55
+      ],
+      "geometry_count": 0,
+      "faces": 0,
+      "license": "Original WISE CITY RP Blender-generated fictional model; no third-party mesh."
     }
   ]
 }
