@@ -33,6 +33,9 @@ def test_business_purchase_staff_contract_and_payroll():
         owner_id = db.query(Account).filter_by(email="owner-v53@test.invalid").one().id
         profile = db.query(Profile).filter_by(account_id=owner_id).one()
         profile.bank = 100000
+        stranger_id = db.query(Account).filter_by(email="stranger-v53@test.invalid").one().id
+        stranger_profile = db.query(Profile).filter_by(account_id=stranger_id).one()
+        stranger_profile.bank = 100000
         db.commit()
 
     catalog = client.get("/v53/businesses/catalog")
@@ -46,6 +49,14 @@ def test_business_purchase_staff_contract_and_payroll():
     duplicate = client.post("/v53/businesses/buy", headers=owner,
                             json={"business_key": "corner_cafe"})
     assert duplicate.status_code == 409
+
+    # Business categories are not globally monopolized: another player may
+    # own a separate business of the same category.
+    second_owner_purchase = client.post(
+        "/v53/businesses/buy", headers=stranger,
+        json={"business_key": "corner_cafe"}
+    )
+    assert second_owner_purchase.status_code == 200, second_owner_purchase.text
 
     forbidden = client.post(f"/v53/businesses/{business_id}/employees/invite",
                             headers=stranger, json={"employee_account_id": worker_id})
