@@ -3113,7 +3113,7 @@ JOB_CATALOG_V22 = {
  "medic":("مسعف","المستشفى المركزي","المستشفى ← نقطة البلاغ",160,300,2,["استلم نداء الإسعاف","أكمل الاستجابة"]),
  "cleaner":("عامل نظافة","مستودع البلدية","ساحة البلدية ← الحديقة العامة",75,145,1,["نظّف الموقع الأول","نظّف الموقع الثاني"]),
  "farmer":("مزارع","مزارع الوادي","الحقل ← سوق المزارعين",100,205,1,["احصد المحصول","ورّد المحصول"]),
- "fisher":("صياد","ميناء الصيادين","الرصيف ← سوق السمك",85,190,1,["اجمع الصيد","سلّم الصيد"]),
+ "street_racer":("متسابق سيارات","حلبة سباقات المدينة","منطقة الفحص الفني ← بوابة الانطلاق ← نقاط المسار ← خط النهاية",140,320,2,["اجتياز فحص المركبة والسلامة","الانطلاق بعد إشارة السباق","اجتياز نقاط المسار بالترتيب","عبور خط النهاية وتسجيل الزمن"]),
  "miner":("عامل مناجم","منجم التلال","المنجم ← مصنع الصهر",155,310,2,["استخرج الخام","ورّد الخام"]),
  "builder":("عامل بناء","مكتب المقاولات","موقع البناء ← مستودع المواد",145,290,2,["استلم المواد","أنجز مرحلة البناء"]),
  "government":("موظف حكومي","مبنى البلدية","البلدية ← مكتب الخدمات",170,320,3,["استقبل معاملة","أنجز المعاملة"]),
@@ -3259,12 +3259,14 @@ def v22_start_job(account:Account=Depends(current_account),db:Session=Depends(db
     p=_v22_profile(db,account.id); jid=p.job if p.job in JOB_CATALOG_V22 else None
     if not jid: raise HTTPException(400,"Choose an eligible V22 job first")
     if db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active")): raise HTTPException(409,"A job run is already active")
+    if jid=="street_racer": raise HTTPException(409,"استخدم لوحة سباقات المدينة V50؛ لا تُحتسب مهنة السباق عبر مهام عامة")
     run=JobRun(account_id=account.id,job_id=jid,started_at=int(time.time())); db.add(run); db.commit(); db.refresh(run)
     return {"run_id":run.id,"job_id":jid,"location":JOB_CATALOG_V22[jid][1],"stages":JOB_CATALOG_V22[jid][6],"started_at":run.started_at}
 @app.post("/v22/jobs/progress")
 def v22_job_progress(data:V22JobProgressIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
     run=db.get(JobRun,data.run_id)
     if not run or run.account_id!=account.id or run.status!="active": raise HTTPException(404,"Active job run not found")
+    if run.job_id=="street_racer": raise HTTPException(409,"سباق السيارات لا يقبل مراحل الوظائف العامة؛ استخدم نقاط سباق V50")
     stages=JOB_CATALOG_V22.get(run.job_id,(None,None,None,0,0,0,[]))[6]
     done=db.scalars(select(V22JobProgress).where(V22JobProgress.run_id==run.id).order_by(V22JobProgress.id)).all()
     idx=len(done)
@@ -3278,6 +3280,7 @@ def v22_complete_job(run_id:int,account:Account=Depends(current_account),db:Sess
     run=db.scalar(select(JobRun).where(JobRun.id==run_id).with_for_update())
     if not run or run.account_id!=account.id: raise HTTPException(404,"Job run not found")
     if run.status!="active": raise HTTPException(409,"Job already completed")
+    if run.job_id=="street_racer": raise HTTPException(409,"لا تُصرف مكافأة السباق قبل التحقق الخادمي من مسار المركبة")
     cat=JOB_CATALOG_V22.get(run.job_id)
     if not cat: raise HTTPException(400,"Unsupported legacy run")
     count=db.query(V22JobProgress).filter(V22JobProgress.run_id==run.id).count()
@@ -3755,6 +3758,10 @@ register_v28(app, engine, current_account, db_dep, Profile, WalletTransaction, F
 from app.v39_services import register_v39
 register_v39(app, engine, current_account, db_dep, Profile, WalletTransaction, FactionMembership, OwnedVehicle)
 
+# V53: player-owned businesses, employee contracts, business ledger and payroll.
+from app.v53_player_businesses import register_v53_businesses
+register_v53_businesses(app, Base, engine, current_account, db_dep, Profile, Account, WalletTransaction)
+
 # V50: persistent city challenge event board (registration only; no unverified rewards).
 from app.v50_challenge_league import register_v50
 register_v50(app, engine, SessionLocal, current_account, admin_account)
@@ -3771,3 +3778,13 @@ register_v40(app, {"Base": Base, "engine": engine, "FactionMembership": FactionM
                    "V23FactionRecord": V23FactionRecord, "V23_FACTIONS": V23_FACTIONS,
                    "FACTION_FLEET": FACTION_FLEET, "current_account": current_account,
                    "db_dep": db_dep, "official_uniform_payload": official_uniform_payload})
+
+
+# V56: fixed weekly Friday 20:00 game-time race schedule (+01:00).
+from app.v56_weekly_race_schedule import register_v56_weekly_race
+register_v56_weekly_race(app)
+
+
+# V57: dual USD/Gold wallet and admin-reviewed weekly city sprint payouts.
+from app.v57_economy_and_race_prizes import register_v57_economy
+register_v57_economy(app, engine, SessionLocal, current_account, admin_account, Profile, WalletTransaction)

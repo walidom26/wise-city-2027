@@ -49,12 +49,28 @@ SEED_EVENTS = (
 )
 
 
+CITY_SPRINT_PRIZES = {
+    1: {"cash": 1_000_000, "gold": 15},
+    2: {"cash": 700_000, "gold": 10},
+    3: {"cash": 400_000, "gold": 5},
+    4: {"cash": 200_000, "gold": 0},
+    5: {"cash": 100_000, "gold": 0},
+    6: {"cash": 50_000, "gold": 0},
+    7: {"cash": 28_000, "gold": 0},
+    8: {"cash": 14_000, "gold": 0},
+    9: {"cash": 7_000, "gold": 0},
+    10: {"cash": 5_000, "gold": 0},
+}
+
+
 def _event_payload(row: ChallengeEvent) -> dict:
     return {
         "id": row.event_id, "name": row.name_ar, "category": row.category,
         "description": row.description_ar, "capacity": row.capacity,
         "registered": row.registered_count, "seats_left": max(0, row.capacity - row.registered_count),
         "active": row.active,
+        "max_participants": 100 if row.event_id == "city_sprint" else row.capacity,
+        "prizes": [{"rank": rank, **prize} for rank, prize in CITY_SPRINT_PRIZES.items()] if row.event_id == "city_sprint" else [],
     }
 
 
@@ -62,10 +78,15 @@ def register_v50(app, engine, SessionLocal, current_account, admin_account):
     LeagueBase.metadata.create_all(engine)
     with SessionLocal() as db:
         for event_id, name, category, description in SEED_EVENTS:
-            if db.get(ChallengeEvent, event_id) is None:
+            existing_event = db.get(ChallengeEvent, event_id)
+            if existing_event is None:
                 db.add(ChallengeEvent(event_id=event_id, name_ar=name, category=category,
-                                      description_ar=description, capacity=32,
+                                      description_ar=description, capacity=100 if event_id == "city_sprint" else 32,
                                       registered_count=0, active=True, updated_at=int(time.time())))
+            elif event_id == "city_sprint":
+                # Upgrade existing installations without resetting current registrations.
+                existing_event.capacity = 100
+                existing_event.updated_at = int(time.time())
         db.commit()
 
     @app.get("/v50/challenges")

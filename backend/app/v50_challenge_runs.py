@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 from app.v50_challenge_league import ChallengeRegistration, ChallengeEvent
+from app.v56_weekly_race_schedule import weekly_race_schedule
 
 
 class ChallengeRunBase(DeclarativeBase):
@@ -78,6 +79,8 @@ def register_v50_runs(app, engine, SessionLocal, current_account, Profile):
     def v50_challenge_start(event_id: str, account=Depends(current_account)):
         if event_id not in EVENT_RULES:
             raise HTTPException(404, "الفعالية غير موجودة")
+        if event_id == "city_sprint" and not weekly_race_schedule()["event_window"]:
+            raise HTTPException(409, "سباق المدينة الأسبوعي يبدأ تلقائياً يوم الجمعة الساعة 20:00 حسب ساعة اللعبة")
         with SessionLocal() as db:
             event = db.get(ChallengeEvent, event_id)
             if not event or not event.active:
@@ -154,7 +157,7 @@ def register_v50_runs(app, engine, SessionLocal, current_account, Profile):
                     run.status = "invalid"
                     db.commit()
                     raise HTTPException(422, "زمن المحاولة أقل من الحد الواقعي المسموح")
-                run.status = "completed"
+                run.status = "provisional"
                 run.finished_at = now
                 run.elapsed_ms = elapsed * 1000
             db.commit()
@@ -167,10 +170,10 @@ def register_v50_runs(app, engine, SessionLocal, current_account, Profile):
         with SessionLocal() as db:
             rows = db.scalars(select(ChallengeRun).where(
                 ChallengeRun.event_id == event_id,
-                ChallengeRun.status == "completed",
+                ChallengeRun.status == "verified",
             ).order_by(ChallengeRun.elapsed_ms.asc(), ChallengeRun.finished_at.asc()).limit(20)).all()
             return {"event_id": event_id, "results": [
                 {"rank": index + 1, "player": row.player_name,
                  "elapsed_ms": row.elapsed_ms, "finished_at": row.finished_at}
                 for index, row in enumerate(rows)
-            ], "notice": "ترتيب زمني مبدئي؛ لا تُمنح مكافآت قبل اعتماد تحقق الحركة ومكافحة الغش."}
+            ], "notice": "لا تظهر في الترتيب إلا النتائج المعتمدة بحالة verified؛ إكمال نقاط العميل وحده يسجل provisional ولا يثبت موقع المركبة."}
