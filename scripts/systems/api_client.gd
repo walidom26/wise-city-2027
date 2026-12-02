@@ -1006,3 +1006,36 @@ func claim_v52_daily_mission(mission_key: String) -> Error:
     if not mission_key in ["two_civilian_jobs"]:
         return ERR_INVALID_PARAMETER
     return _send("v52_daily_mission_claim", "/v52/daily-missions/" + mission_key + "/claim", HTTPClient.METHOD_POST, {}, true)
+
+
+# V53 player-owned businesses and staff management.
+func fetch_v53_business_catalog() -> Error:
+    return _send("v53_business_catalog", "/v53/businesses/catalog", HTTPClient.METHOD_GET, {}, false)
+
+func fetch_v53_my_businesses() -> Error:
+    return _send("v53_my_businesses", "/v53/businesses/mine", HTTPClient.METHOD_GET, {}, true)
+
+func buy_v53_business(business_key: String) -> Error:
+    if not business_key in ["corner_cafe", "auto_detail", "market_store"]:
+        return ERR_INVALID_PARAMETER
+    return _send("v53_buy_business", "/v53/businesses/buy", HTTPClient.METHOD_POST, {"business_key":business_key}, true)
+
+func invite_v53_employee(business_id: int, employee_account_id: int) -> Error:
+    if business_id <= 0 or employee_account_id <= 0:
+        return ERR_INVALID_PARAMETER
+    return _send("v53_invite_employee", "/v53/businesses/" + str(business_id) + "/employees/invite", HTTPClient.METHOD_POST, {"employee_account_id":employee_account_id}, true)
+
+func accept_v53_business_invite(invitation_id: int) -> Error:
+    if invitation_id <= 0:
+        return ERR_INVALID_PARAMETER
+    return _send("v53_accept_business_invite", "/v53/businesses/invitations/" + str(invitation_id) + "/accept", HTTPClient.METHOD_POST, {}, true)
+
+func deposit_v53_business_funds(business_id: int, amount: int) -> Error:
+    if business_id <= 0 or amount <= 0:
+        return ERR_INVALID_PARAMETER
+    return _send("v53_business_deposit", "/v53/businesses/" + str(business_id) + "/deposit", HTTPClient.METHOD_POST, {"amount":amount}, true)
+
+func run_v53_business_payroll(business_id: int) -> Error:
+    if business_id <= 0:
+        return ERR_INVALID_PARAMETER
+    return _send("v53_business_payroll", "/v53/businesses/" + str(business_id) + "/payroll", HTTPClient.METHOD_POST, {}, true)
