@@ -3783,3 +3783,8 @@ register_v52_daily_missions(app, Base, engine, current_account, db_dep, Profile,
 # V53: player-owned businesses, employee invitations and funded payroll.
 from app.v53_player_businesses import register_v53_businesses
 register_v53_businesses(app, Base, engine, current_account, db_dep, Profile, Account, WalletTransaction)
+
+
+# V54: escrow-backed player-to-player service contracts.
+from app.v54_service_contracts import register_v54_contracts
+register_v54_contracts(app, Base, engine, current_account, db_dep, Profile, Account, WalletTransaction)
