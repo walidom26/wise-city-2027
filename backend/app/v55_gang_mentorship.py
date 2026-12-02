@@ -9,6 +9,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
 
+class V55AssignIn(BaseModel):
+    mentor_account_id: int = Field(gt=0)
+    mentee_account_id: int = Field(gt=0)
+
+
 def register_v55_mentorship(app, Base, engine, current_account, db_dep, Profile, WalletTransaction, JobRun):
     class Mentorship(Base):
         __tablename__ = "v55_gang_mentorships"
@@ -32,10 +37,6 @@ def register_v55_mentorship(app, Base, engine, current_account, db_dep, Profile,
         claimed_at: Mapped[int] = mapped_column(Integer)
 
     Base.metadata.create_all(engine, tables=[Mentorship.__table__, MentorshipClaim.__table__])
-
-    class AssignIn(BaseModel):
-        mentor_account_id: int = Field(gt=0)
-        mentee_account_id: int = Field(gt=0)
 
     milestones = {1: {"mentee": (100, 15), "mentor": (75, 10)},
                   3: {"mentee": (200, 30), "mentor": (150, 20)},
@@ -79,7 +80,7 @@ def register_v55_mentorship(app, Base, engine, current_account, db_dep, Profile,
         return {"version": "V55", "mentorships": [payload(db, row, account.id) for row in rows]}
 
     @app.post("/v55/mentorship")
-    def v55_assign_mentorship(data: AssignIn, account=Depends(current_account), db=Depends(db_dep)):
+    def v55_assign_mentorship(data: V55AssignIn, account=Depends(current_account), db=Depends(db_dep)):
         if data.mentor_account_id == data.mentee_account_id:
             raise HTTPException(400, "Mentor and trainee must be different accounts")
         leader = one(db, "SELECT gang_id,rank FROM v24_gang_members WHERE account_id=:a AND active=1", a=account.id)
