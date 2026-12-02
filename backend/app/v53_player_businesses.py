@@ -7,7 +7,7 @@ from typing import Optional
 
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import Integer, String, DateTime, ForeignKey, UniqueConstraint, select
+from sqlalchemy import Integer, String, DateTime, ForeignKey, UniqueConstraint, select, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -38,6 +38,20 @@ PRODUCT_CATALOG = {
 }
 
 
+# Fixed downtown plots also used by the Godot storefront builder.
+BUSINESS_LOCATIONS = {
+    "cafe_01": {"business_key": "corner_cafe", "name_ar": "مقهى الحي — شارع النخيل", "x": 36.0, "z": 36.0},
+    "cafe_02": {"business_key": "corner_cafe", "name_ar": "مقهى الحي — الحي الغربي", "x": -36.0, "z": 36.0},
+    "cafe_03": {"business_key": "corner_cafe", "name_ar": "مقهى الحي — شارع الحدائق", "x": 36.0, "z": -36.0},
+    "detail_01": {"business_key": "auto_detail", "name_ar": "مركز العناية — شارع الورش", "x": -36.0, "z": -36.0},
+    "detail_02": {"business_key": "auto_detail", "name_ar": "مركز العناية — الحي الشرقي", "x": 84.0, "z": 36.0},
+    "detail_03": {"business_key": "auto_detail", "name_ar": "مركز العناية — الطريق الغربي", "x": -84.0, "z": 36.0},
+    "market_01": {"business_key": "market_store", "name_ar": "متجر التموين — الساحة التجارية", "x": 84.0, "z": -36.0},
+    "market_02": {"business_key": "market_store", "name_ar": "متجر التموين — الحي الجنوبي", "x": -84.0, "z": -36.0},
+    "market_03": {"business_key": "market_store", "name_ar": "متجر التموين — المدخل الشرقي", "x": 108.0, "z": 12.0}
+}
+
+
 class BusinessInviteIn(BaseModel):
     employee_account_id: int = Field(gt=0)
 
@@ -45,13 +59,15 @@ class BusinessInviteIn(BaseModel):
 def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile, Account, WalletTransaction):
     class PlayerBusiness(Base):
         __tablename__ = "v53_player_businesses"
-        __table_args__ = (UniqueConstraint(
-            "owner_account_id", "business_key", name="uq_v53_owner_business_type"
-        ),)
+        __table_args__ = (
+            UniqueConstraint("owner_account_id", "business_key", name="uq_v53_owner_business_type"),
+            UniqueConstraint("location_key", name="uq_v53_business_location_key"),
+        )
         id: Mapped[int] = mapped_column(Integer, primary_key=True)
         business_key: Mapped[str] = mapped_column(String(32), index=True)
         owner_account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
         name_ar: Mapped[str] = mapped_column(String(80))
+        location_key: Mapped[Optional[str]] = mapped_column(String(48), nullable=True)
         balance: Mapped[int] = mapped_column(Integer, default=0)
         created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
@@ -99,13 +115,46 @@ def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile,
         BusinessInventory.__table__, BusinessSale.__table__
     ])
 
+    # create_all does not add columns to existing installations; migrate in place.
+    columns = {column["name"] for column in inspect(engine).get_columns("v53_player_businesses")}
+    if "location_key" not in columns:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE v53_player_businesses ADD COLUMN location_key VARCHAR(48)"))
+    with engine.begin() as connection:
+        connection.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_v53_business_location_key "
+            "ON v53_player_businesses (location_key)"
+        ))
+        existing = connection.execute(text(
+            "SELECT id, business_key FROM v53_player_businesses "
+            "WHERE location_key IS NULL ORDER BY id"
+        )).all()
+        occupied = {
+            row[0] for row in connection.execute(text(
+                "SELECT location_key FROM v53_player_businesses WHERE location_key IS NOT NULL"
+            )).all()
+        }
+        for business_id, business_key in existing:
+            available = next((
+                key for key, value in BUSINESS_LOCATIONS.items()
+                if value["business_key"] == business_key and key not in occupied
+            ), None)
+            if available is not None:
+                connection.execute(text(
+                    "UPDATE v53_player_businesses SET location_key = :location_key WHERE id = :business_id"
+                ), {"location_key": available, "business_id": business_id})
+                occupied.add(available)
+
     def business_payload(row, db):
         staff = db.scalars(select(BusinessEmployee).where(
             BusinessEmployee.business_id == row.id,
             BusinessEmployee.status == "active"
         )).all()
+        location = BUSINESS_LOCATIONS.get(row.location_key or "", {})
         return {
             "id": row.id, "business_key": row.business_key, "name_ar": row.name_ar,
+            "location": {"key": row.location_key, "name_ar": location.get("name_ar", "موقع غير محدد"),
+                         "x": location.get("x"), "z": location.get("z")},
             "balance": row.balance, "owner_account_id": row.owner_account_id,
             "employees": [{"account_id": x.employee_account_id, "status": x.status} for x in staff],
             "max_employees": BUSINESS_CATALOG[row.business_key]["max_employees"],
@@ -128,6 +177,10 @@ def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile,
             result.append({
                 "id": business.id, "business_key": business.business_key,
                 "name_ar": business.name_ar, "is_owner": business.owner_account_id == account.id,
+                "location": {"key": business.location_key,
+                             "name_ar": BUSINESS_LOCATIONS.get(business.location_key or "", {}).get("name_ar", "موقع غير محدد"),
+                             "x": BUSINESS_LOCATIONS.get(business.location_key or "", {}).get("x"),
+                             "z": BUSINESS_LOCATIONS.get(business.location_key or "", {}).get("z")},
                 "products": [
                     {"product_key": key, "name_ar": item["name_ar"],
                      "quantity": {**{stock.product_key: stock.quantity for stock in stock_rows}}.get(key, 0),
@@ -159,14 +212,35 @@ def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile,
             PlayerBusiness.owner_account_id == account.id,
             PlayerBusiness.business_key == key
         )):
-            raise HTTPException(409, "This business location is already owned")
+            raise HTTPException(409, "This business type is already owned by your account")
+        requested_location = str(data.get("location_key", "")).strip()
+        valid_locations = {
+            location_key for location_key, location in BUSINESS_LOCATIONS.items()
+            if location["business_key"] == key
+        }
+        if requested_location and requested_location not in valid_locations:
+            raise HTTPException(400, "Location does not belong to this business type")
+        selected_location = requested_location
+        if not selected_location:
+            for candidate in sorted(valid_locations):
+                occupied_location = db.scalar(select(PlayerBusiness.id).where(
+                    PlayerBusiness.location_key == candidate
+                ))
+                if not occupied_location:
+                    selected_location = candidate
+                    break
+        if not selected_location:
+            raise HTTPException(409, "No vacant storefront is available for this business type")
+        if db.scalar(select(PlayerBusiness.id).where(PlayerBusiness.location_key == selected_location)):
+            raise HTTPException(409, "This storefront is already occupied")
         profile = db.scalar(select(Profile).where(Profile.account_id == account.id).with_for_update())
         if not profile:
             raise HTTPException(404, "Profile missing")
         if profile.bank < item["price"]:
             raise HTTPException(400, "Insufficient bank balance")
         profile.bank -= item["price"]
-        row = PlayerBusiness(business_key=key, owner_account_id=account.id, name_ar=item["name_ar"], balance=0)
+        row = PlayerBusiness(business_key=key, owner_account_id=account.id,
+                             name_ar=item["name_ar"], location_key=selected_location, balance=0)
         db.add(row)
         db.add(WalletTransaction(account_id=account.id, amount=-item["price"],
                                  kind="business_buy", reason="V53:" + key))
