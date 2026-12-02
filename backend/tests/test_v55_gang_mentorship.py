@@ -23,7 +23,7 @@ def setup_gang(suffix):
     leader_id, leader = register(f"leader-{suffix}-v55@test.invalid", "Leader")
     mentor_id, mentor = register(f"mentor-{suffix}-v55@test.invalid", "Mentor")
     mentee_id, mentee = register(f"mentee-{suffix}-v55@test.invalid", "Mentee")
-    assert client.post("/v24/gangs", headers=leader, json={"name":"V55 Mentors","tag":"M55"}).status_code == 200
+    assert client.post("/v24/gangs", headers=leader, json={"name":f"V55 Mentors {suffix}","tag":"M" + suffix.upper()}).status_code == 200
     invite = client.post("/v24/gangs/invites", headers=leader, json={"account_id":mentor_id})
     assert invite.status_code == 200, invite.text
     invite_id = client.get("/v24/gangs/invites", headers=mentor).json()[0]["id"]
