@@ -1,0 +1,28 @@
+name: 3D Asset Integrity Audit
+
+on:
+  pull_request:
+    paths:
+      - "assets/**"
+      - "scripts/**"
+      - "LICENSES/**"
+      - ".github/workflows/asset-integrity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with LFS objects
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate model files and manifests
+        run: python3 tools/asset_audit.py
