@@ -999,6 +999,20 @@ func v51_activity_board() -> Error:
 
 
 # V52: server-verified daily missions; rewards are never calculated by the client.
+
+func fetch_v55_gang_mentorships() -> Error:
+    return _send("v55_mentorships", "/v55/mentorship", HTTPClient.METHOD_GET, {}, true)
+
+func assign_v55_gang_mentor(mentor_account_id: int, mentee_account_id: int) -> Error:
+    if mentor_account_id <= 0 or mentee_account_id <= 0 or mentor_account_id == mentee_account_id:
+        return ERR_INVALID_PARAMETER
+    return _send("v55_mentorship_assign", "/v55/mentorship", HTTPClient.METHOD_POST, {"mentor_account_id":mentor_account_id,"mentee_account_id":mentee_account_id}, true)
+
+func claim_v55_gang_mentorship_reward(mentorship_id: int, milestone: int) -> Error:
+    if mentorship_id <= 0 or not milestone in [1, 3, 5]:
+        return ERR_INVALID_PARAMETER
+    return _send("v55_mentorship_claim", "/v55/mentorship/" + str(mentorship_id) + "/claim/" + str(milestone), HTTPClient.METHOD_POST, {}, true)
+
 func fetch_v52_daily_missions() -> Error:
     return _send("v52_daily_missions", "/v52/daily-missions", HTTPClient.METHOD_GET, {}, true)
 
