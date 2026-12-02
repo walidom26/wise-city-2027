@@ -21,7 +21,7 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
       - name: Generate original vehicle GLBs
         run: blender --background --python tools/blender/generate_vehicle_fleet.py
       - name: Validate generated GLB headers
