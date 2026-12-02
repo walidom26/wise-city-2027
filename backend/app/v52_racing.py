@@ -196,8 +196,9 @@ def register_v52(app, context: dict[str, Any]) -> None:
         for entry in entries:
             entry.status = "registered"
             entry.next_checkpoint = 0
-            entry.started_at = 0
+            entry.started_at = race.started_at
             entry.finished_at = 0
+            entry.status = "racing"
             entry.last_checkpoint_at = 0
         db.commit()
         return _race_payload(db, race)
@@ -222,12 +223,9 @@ def register_v52(app, context: dict[str, Any]) -> None:
         distance = math.sqrt((state.x - point["x"]) ** 2 + (state.y - point["y"]) ** 2 + (state.z - point["z"]) ** 2)
         if distance > float(point.get("radius", 12.0)):
             raise HTTPException(409, "لم تصل إلى منطقة نقطة التفتيش بعد")
-        if entry.started_at == 0:
-            if now - race.started_at < 3:
-                raise HTTPException(429, "انتظر اكتمال انطلاق السباق")
-            entry.started_at = now
-            entry.status = "racing"
-        elif now - entry.last_checkpoint_at < 2:
+        if expected_index == 0 and now - race.started_at < 3:
+            raise HTTPException(429, "انتظر اكتمال انطلاق السباق")
+        if entry.last_checkpoint_at and now - entry.last_checkpoint_at < 2:
             raise HTTPException(429, "اجتز نقطة المسار بسرعة غير طبيعية")
         entry.last_checkpoint_at = now
         entry.next_checkpoint += 1
