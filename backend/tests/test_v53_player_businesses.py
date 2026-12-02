@@ -146,3 +146,23 @@ def test_business_restock_customer_purchase_and_owner_sales_history():
     empty = client.post(f"/v53/businesses/{business_id}/purchase", headers=buyer,
                         json={"product_key":"coffee","quantity":4})
     assert empty.status_code == 409
+
+
+def test_public_business_directory_hides_financial_and_staff_private_fields():
+    owner = register("owner-v53-directory@test.invalid", "DirectoryOwner")
+    visitor = register("visitor-v53-directory@test.invalid", "DirectoryVisitor")
+    with SessionLocal() as db:
+        owner_id = db.query(Account).filter_by(email="owner-v53-directory@test.invalid").one().id
+        db.query(Profile).filter_by(account_id=owner_id).one().bank = 100000
+        db.commit()
+    bought = client.post("/v53/businesses/buy", headers=owner, json={"business_key":"market_store"})
+    assert bought.status_code == 200, bought.text
+    business_id = bought.json()["business"]["id"]
+    directory = client.get("/v53/businesses/public", headers=visitor)
+    assert directory.status_code == 200, directory.text
+    item = next(x for x in directory.json()["businesses"] if x["id"] == business_id)
+    assert item["is_owner"] is False
+    assert "balance" not in item and "owner_account_id" not in item and "employees" not in item
+    own_directory = client.get("/v53/businesses/public", headers=owner).json()
+    own_item = next(x for x in own_directory["businesses"] if x["id"] == business_id)
+    assert own_item["is_owner"] is True
