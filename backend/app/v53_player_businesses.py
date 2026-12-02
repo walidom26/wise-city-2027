@@ -336,6 +336,8 @@ def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile,
         business = db.get(PlayerBusiness, business_id)
         if not business:
             raise HTTPException(404, "Business not found")
+        if business.owner_account_id != account.id:
+            raise HTTPException(403, "Only the owner can view wholesale inventory")
         rows = db.scalars(select(BusinessInventory).where(BusinessInventory.business_id == business_id)).all()
         products = PRODUCT_CATALOG[business.business_key]
         stock_by_key = {row.product_key: row.quantity for row in rows}
