@@ -49,6 +49,39 @@ def register_v57_fleet(app, Base, engine, current_account, db_dep,
             }
         }}
 
+    @app.post("/v57/fleet/return")
+    def v57_return_fleet(data: FleetInspectionIn, account=Depends(current_account), db=Depends(db_dep)):
+        """Record the end-of-shift condition and atomically return the issued vehicle."""
+        lease = db.scalar(select(FactionVehicleLease).where(
+            FactionVehicleLease.lease_token == data.lease_token,
+            FactionVehicleLease.account_id == account.id,
+            FactionVehicleLease.active == True
+        ).with_for_update())
+        if not lease:
+            raise HTTPException(404, "Active faction vehicle lease not found")
+        member = db.get(FactionMembership, account.id)
+        if not member or member.faction_id != lease.faction_id:
+            raise HTTPException(403, "Faction membership does not match this vehicle lease")
+        if data.condition in ("minor_damage", "major_damage", "out_of_service") and len(data.damage_note.strip()) < 8:
+            raise HTTPException(422, "Describe the vehicle damage (at least 8 characters)")
+        existing = db.scalar(select(FleetInspection.id).where(FleetInspection.lease_id == lease.id))
+        if existing:
+            raise HTTPException(409, "This vehicle lease has already been inspected")
+        now = int(time.time())
+        row = FleetInspection(lease_id=lease.id, account_id=account.id, faction_id=lease.faction_id,
+                              model_id=lease.model_id, fuel_percent=data.fuel_percent,
+                              condition=data.condition, damage_note=data.damage_note.strip(),
+                              inspected_at=now)
+        lease.active = False
+        db.add(row)
+        db.add(FactionActionLog(account_id=account.id, faction_id=lease.faction_id,
+                                action_key="fleet.return",
+                                details=f"{lease.model_id}:fuel={data.fuel_percent};condition={data.condition};note={data.damage_note.strip()}"))
+        db.commit()
+        return {"success": True, "returned": True, "lease_id": lease.id, "model_id": lease.model_id,
+                "fuel_percent": row.fuel_percent, "condition": row.condition,
+                "inspection_id": row.id, "returned_at": now}
+
     @app.post("/v57/fleet/inspection")
     def v57_inspect_fleet(data: FleetInspectionIn, account=Depends(current_account), db=Depends(db_dep)):
         lease = db.scalar(select(FactionVehicleLease).where(
