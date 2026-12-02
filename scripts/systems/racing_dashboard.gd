@@ -231,6 +231,9 @@ func _render_races() -> void:
     for race in _races:
         if not race is Dictionary:
             continue
+        var own_entry: Variant = race.get("my_entry")
+        if own_entry is Dictionary and str(own_entry.get("status", "")) in ["registered", "racing"]:
+            _active_race_id = int(race.get("id", 0))
         var card := PanelContainer.new()
         var column := VBoxContainer.new()
         card.add_child(column)
