@@ -3755,6 +3755,10 @@ register_v28(app, engine, current_account, db_dep, Profile, WalletTransaction, F
 from app.v39_services import register_v39
 register_v39(app, engine, current_account, db_dep, Profile, WalletTransaction, FactionMembership, OwnedVehicle)
 
+# V53: player-owned businesses, employee contracts, business ledger and payroll.
+from app.v53_player_businesses import register_v53_businesses
+register_v53_businesses(app, Base, engine, current_account, db_dep, Profile, Account, WalletTransaction)
+
 # V50: persistent city challenge event board (registration only; no unverified rewards).
 from app.v50_challenge_league import register_v50
 register_v50(app, engine, SessionLocal, current_account, admin_account)
