@@ -1148,16 +1148,24 @@ func v57_faction_fleet_history(limit: int = 50) -> Error:
     return _send("v57_fleet_history", "/v57/fleet/history?limit=" + str(clampi(limit, 1, 100)), HTTPClient.METHOD_GET, {}, true)
 
 
-func v53_business_inventory(business_id: int) -> Dictionary:
-    return await _request("GET", "/v53/businesses/%d/inventory" % business_id)
 
-func v53_business_restock(business_id: int, product_key: String, quantity: int) -> Dictionary:
-    return await _request("POST", "/v53/businesses/%d/restock" % business_id,
-        {"product_key": product_key, "quantity": quantity})
+# V53 business storefront: stock, customer purchases, and owner sales reports.
+func v53_business_inventory(business_id: int) -> Error:
+    if business_id <= 0:
+        return ERR_INVALID_PARAMETER
+    return _send("v53_business_inventory", "/v53/businesses/" + str(business_id) + "/inventory", HTTPClient.METHOD_GET, {}, true)
 
-func v53_business_purchase(business_id: int, product_key: String, quantity: int = 1) -> Dictionary:
-    return await _request("POST", "/v53/businesses/%d/purchase" % business_id,
-        {"product_key": product_key, "quantity": quantity})
+func v53_business_restock(business_id: int, product_key: String, quantity: int) -> Error:
+    if business_id <= 0 or quantity < 1 or quantity > 100:
+        return ERR_INVALID_PARAMETER
+    return _send("v53_business_restock", "/v53/businesses/" + str(business_id) + "/restock", HTTPClient.METHOD_POST, {"product_key":product_key,"quantity":quantity}, true)
 
-func v53_business_sales(business_id: int, limit: int = 50) -> Dictionary:
-    return await _request("GET", "/v53/businesses/%d/sales?limit=%d" % [business_id, clampi(limit, 1, 100)])
+func v53_business_purchase(business_id: int, product_key: String, quantity: int = 1) -> Error:
+    if business_id <= 0 or quantity < 1 or quantity > 10:
+        return ERR_INVALID_PARAMETER
+    return _send("v53_business_purchase", "/v53/businesses/" + str(business_id) + "/purchase", HTTPClient.METHOD_POST, {"product_key":product_key,"quantity":quantity}, true)
+
+func v53_business_sales(business_id: int, limit: int = 50) -> Error:
+    if business_id <= 0:
+        return ERR_INVALID_PARAMETER
+    return _send("v53_business_sales", "/v53/businesses/" + str(business_id) + "/sales?limit=" + str(clampi(limit, 1, 100)), HTTPClient.METHOD_GET, {}, true)
