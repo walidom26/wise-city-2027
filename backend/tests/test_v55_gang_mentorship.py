@@ -19,10 +19,10 @@ def register(email, name):
     return response.json()["account_id"], {"Authorization": "Bearer " + response.json()["access_token"]}
 
 
-def setup_gang():
-    leader_id, leader = register("leader-v55@test.invalid", "Leader")
-    mentor_id, mentor = register("mentor-v55@test.invalid", "Mentor")
-    mentee_id, mentee = register("mentee-v55@test.invalid", "Mentee")
+def setup_gang(suffix):
+    leader_id, leader = register(f"leader-{suffix}-v55@test.invalid", "Leader")
+    mentor_id, mentor = register(f"mentor-{suffix}-v55@test.invalid", "Mentor")
+    mentee_id, mentee = register(f"mentee-{suffix}-v55@test.invalid", "Mentee")
     assert client.post("/v24/gangs", headers=leader, json={"name":"V55 Mentors","tag":"M55"}).status_code == 200
     invite = client.post("/v24/gangs/invites", headers=leader, json={"account_id":mentor_id})
     assert invite.status_code == 200, invite.text
@@ -39,7 +39,7 @@ def setup_gang():
 
 
 def test_mentorship_rewards_require_verified_jobs_and_pay_both_roles():
-    _, leader, mentor_id, mentor, mentee_id, mentee = setup_gang()
+    _, leader, mentor_id, mentor, mentee_id, mentee = setup_gang("one")
     assigned = client.post("/v55/mentorship", headers=leader, json={"mentor_account_id":mentor_id,"mentee_account_id":mentee_id})
     assert assigned.status_code == 200, assigned.text
     mentorship_id = assigned.json()["mentorship"]["id"]
@@ -61,7 +61,7 @@ def test_mentorship_rewards_require_verified_jobs_and_pay_both_roles():
 
 
 def test_mentorship_rejects_non_leader_and_non_member():
-    _, leader, mentor_id, mentor, mentee_id, mentee = setup_gang()
+    _, leader, mentor_id, mentor, mentee_id, mentee = setup_gang("two")
     # The mentor cannot assign another mentor: only leader/deputy may manage onboarding.
     bad = client.post("/v55/mentorship", headers=mentor, json={"mentor_account_id":mentor_id,"mentee_account_id":mentee_id})
     assert bad.status_code == 403
