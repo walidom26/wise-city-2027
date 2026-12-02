@@ -137,7 +137,7 @@ var mechanic_taxi_services: CanvasLayer
 var hospital_points: Array[Dictionary] = []
 var nearest_hospital_point := -1
 var hospital_floor := 0
-var racing_dashboard: CanvasLayer
+var racing_dashboard
 var auction_list_container: VBoxContainer
 var vehicle_sale_offer_container: VBoxContainer
 
