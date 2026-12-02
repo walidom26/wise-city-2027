@@ -1037,7 +1037,7 @@ func buy_v53_business(business_key: String, location_key: String = "") -> Error:
         if location_key.length() > 48:
             return ERR_INVALID_PARAMETER
         body["location_key"] = location_key
-    return _send("v53_buy_business", "/v53/businesses/buy", HTTPClient.METHOD_POST, body, true)
+    return _send("v53_business_buy", "/v53/businesses/buy", HTTPClient.METHOD_POST, body, true)
 
 func invite_v53_employee(business_id: int, employee_account_id: int) -> Error:
     if business_id <= 0 or employee_account_id <= 0:
