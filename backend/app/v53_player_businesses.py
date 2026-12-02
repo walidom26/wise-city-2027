@@ -231,11 +231,18 @@ def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile,
         )).all()
         if recent:
             raise HTTPException(409, "Payroll was already processed recently")
-        business.balance -= total
+        # Resolve and lock every employee wallet before mutating any balance.
+        # Missing profiles abort the whole payroll; never charge the business and skip a worker.
+        employee_profiles = []
         for employee in employees:
-            profile = db.scalar(select(Profile).where(Profile.account_id == employee.employee_account_id).with_for_update())
+            profile = db.scalar(select(Profile).where(
+                Profile.account_id == employee.employee_account_id
+            ).with_for_update())
             if not profile:
-                continue
+                raise HTTPException(409, "An active employee profile is missing")
+            employee_profiles.append((employee, profile))
+        business.balance -= total
+        for employee, profile in employee_profiles:
             profile.cash += rate
             db.add(WalletTransaction(account_id=employee.employee_account_id, amount=rate,
                                      kind="business_payroll", reason=f"V53:business:{business_id}"))
