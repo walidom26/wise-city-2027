@@ -28,6 +28,7 @@ def test_client_checkpoints_remain_provisional_and_hidden_from_leaderboard(monke
 
     clock = {"now": 2_000_000_000}
     monkeypatch.setattr(challenge_runs.time, "time", lambda: clock["now"])
+    monkeypatch.setattr(challenge_runs, "weekly_race_schedule", lambda: {"event_window": True})
     started = client.post("/v50/challenges/city_sprint/start", headers=headers)
     assert started.status_code == 200, started.text
     run_id = started.json()["run_id"]
