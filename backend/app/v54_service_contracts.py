@@ -75,6 +75,9 @@ def register_v54_contracts(app, Base, engine, current_account, db_dep, Profile, 
     def v54_create_contract(data: ContractCreateIn, account=Depends(current_account), db=Depends(db_dep)):
         if data.service_key not in SERVICE_CATALOG:
             raise HTTPException(404, "Service category not found")
+        clean_description = data.description.strip()
+        if len(clean_description) < 8:
+            raise HTTPException(400, "Description must contain at least 8 non-space characters")
         if data.provider_account_id == account.id:
             raise HTTPException(400, "Buyer and provider must be different players")
         provider = db.get(Account, data.provider_account_id)
@@ -87,7 +90,7 @@ def register_v54_contracts(app, Base, engine, current_account, db_dep, Profile, 
             raise HTTPException(400, "Insufficient cash for escrow")
         buyer.cash -= data.amount
         row = ServiceContract(buyer_id=account.id, provider_id=data.provider_account_id,
-                              service_key=data.service_key, description=data.description.strip(),
+                              service_key=data.service_key, description=clean_description,
                               amount=data.amount, status="pending", expires_at=int(time.time()) + 86400)
         db.add(row)
         db.flush()
@@ -103,6 +106,14 @@ def register_v54_contracts(app, Base, engine, current_account, db_dep, Profile, 
         rows = db.scalars(select(ServiceContract).where(
             (ServiceContract.buyer_id == account.id) | (ServiceContract.provider_id == account.id)
         ).order_by(ServiceContract.id.desc()).limit(100)).all()
+        # Release stale pending invitations on participant access so escrow cannot
+        # remain locked forever when a provider never responds.
+        now = int(time.time())
+        expired = [row for row in rows if row.status == "pending" and row.expires_at <= now]
+        for row in expired:
+            refund(db, row, account, "Invitation expired")
+        if expired:
+            db.commit()
         return [payload(row) for row in rows]
 
     @app.get("/v54/contracts/{contract_id}")
