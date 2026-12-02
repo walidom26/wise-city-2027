@@ -235,11 +235,23 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
             return
         var sales: Variant = payload.get("sales", [])
         var total := 0
+        var lines: PackedStringArray = []
         if sales is Array:
             for sale in sales:
-                if sale is Dictionary:
-                    total += int(sale.get("total", 0))
-        _sales_label.text = "عدد آخر العمليات: %d   إجمالي قيمتها: %d" % [sales.size() if sales is Array else 0, total]
+                if not sale is Dictionary:
+                    continue
+                var amount := int(sale.get("total", 0))
+                total += amount
+                var product_key := str(sale.get("product_key", "منتج"))
+                var quantity := int(sale.get("quantity", 0))
+                var unit_price := int(sale.get("unit_price", 0))
+                lines.append("%s × %d  |  %d للوحدة  |  الإجمالي %d" % [
+                    product_key, quantity, unit_price, amount
+                ])
+        var count := sales.size() if sales is Array else 0
+        _sales_label.text = "تقرير آخر %d عملية  |  إجمالي المبيعات: %d" % [count, total]
+        if not lines.is_empty():
+            _sales_label.text += "\\n" + "\\n".join(lines)
 
 func _is_visible_business(business: Dictionary) -> bool:
     if _filter_location_key.is_empty():
