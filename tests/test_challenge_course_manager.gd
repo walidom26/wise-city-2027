@@ -12,7 +12,7 @@ func _run() -> void:
     if manager_script == null:
         _finish()
         return
-    var manager := manager_script.new()
+    var manager: Node = manager_script.new()
     root.add_child(manager)
     await process_frame
     var player := CharacterBody3D.new()
