@@ -8,6 +8,7 @@ var _owned: Dictionary = {}
 var _selected_business_id := 0
 var _products_box: VBoxContainer
 var _sales_label: Label
+var _business_select: OptionButton
 var _busy := false
 
 func _ready() -> void:
@@ -37,10 +38,13 @@ func _build_ui() -> void:
     _panel.anchor_top = 0.5
     _panel.anchor_right = 0.5
     _panel.anchor_bottom = 0.5
-    _panel.offset_left = -205
-    _panel.offset_top = -165
-    _panel.offset_right = 205
-    _panel.offset_bottom = 165
+    var viewport_size := get_viewport().get_visible_rect().size
+    var panel_width := minf(410.0, maxf(280.0, viewport_size.x - 20.0))
+    var panel_height := minf(330.0, maxf(220.0, viewport_size.y - 20.0))
+    _panel.offset_left = -panel_width * 0.5
+    _panel.offset_top = -panel_height * 0.5
+    _panel.offset_right = panel_width * 0.5
+    _panel.offset_bottom = panel_height * 0.5
     var style := StyleBoxFlat.new()
     style.bg_color = Color(0.055, 0.075, 0.095, 0.97)
     style.border_color = Color(0.68, 0.53, 0.27, 0.95)
@@ -54,6 +58,7 @@ func _build_ui() -> void:
     add_child(_panel)
 
     var root := VBoxContainer.new()
+    root.layout_direction = Control.LAYOUT_DIRECTION_RTL
     root.add_theme_constant_override("separation", 6)
     _panel.add_child(root)
     var header := HBoxContainer.new()
@@ -85,6 +90,10 @@ func _build_ui() -> void:
     report.text = "تقرير المبيعات"
     report.pressed.connect(_fetch_sales)
     actions.add_child(report)
+
+    _business_select = OptionButton.new()
+    _business_select.item_selected.connect(_on_business_selected)
+    root.add_child(_business_select)
 
     var scroll := ScrollContainer.new()
     scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -156,6 +165,22 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
 func _render_products() -> void:
     for child in _products_box.get_children():
         child.queue_free()
+    _business_select.clear()
+    var owner_index := 0
+    for business in _businesses:
+        if bool(business.get("is_owner", false)):
+            _business_select.add_item(str(business.get("name_ar", "متجري")))
+            _business_select.set_item_metadata(_business_select.item_count - 1, int(business.get("id", 0)))
+            if _selected_business_id == 0:
+                _selected_business_id = int(business.get("id", 0))
+            if _selected_business_id == int(business.get("id", 0)):
+                owner_index = _business_select.item_count - 1
+    if _business_select.item_count > 0:
+        _business_select.select(owner_index)
+    else:
+        _selected_business_id = 0
+        _business_select.add_item("لا يوجد متجر مملوك لعرض التقرير")
+        _business_select.set_item_disabled(0, true)
     if _businesses.is_empty():
         var empty := Label.new()
         empty.text = "لا توجد متاجر مسجلة حالياً."
@@ -214,12 +239,11 @@ func _purchase(business_id: int, product_key: String) -> void:
     if result != OK:
         _status.text = "تعذر إرسال طلب الشراء."
 
+func _on_business_selected(index: int) -> void:
+    if index >= 0 and index < _business_select.item_count:
+        _selected_business_id = int(_business_select.get_item_metadata(index))
+
 func _fetch_sales() -> void:
-    if _selected_business_id <= 0:
-        for business in _businesses:
-            if bool(business.get("is_owner", false)):
-                _selected_business_id = int(business.get("id", 0))
-                break
     if _selected_business_id <= 0:
         _sales_label.text = "تقرير المبيعات متاح لصاحب المتجر فقط."
         return
