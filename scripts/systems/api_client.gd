@@ -975,15 +975,18 @@ func fetch_v52_gold_ledger(limit: int = 100) -> Error:
 func fetch_v52_races() -> Error:
     return _send("v52_races", "/v52/races", HTTPClient.METHOD_GET, {}, true)
 
-func create_v52_race(title: String, checkpoint_keys: Array[String], max_players: int = 100) -> Error:
+func create_v52_race(title: String, checkpoints: Array[Dictionary], max_players: int = 100) -> Error:
     var clean_title := title.strip_edges()
-    if clean_title.length() < 3 or clean_title.length() > 80 or checkpoint_keys.size() < 2 or checkpoint_keys.size() > 50:
+    if clean_title.length() < 3 or clean_title.length() > 80 or checkpoints.size() < 2 or checkpoints.size() > 50:
         return ERR_INVALID_PARAMETER
-    return _send("v52_race_create", "/v52/races", HTTPClient.METHOD_POST, {"title":clean_title,"checkpoint_keys":checkpoint_keys,"max_players":clampi(max_players, 2, 100)}, true)
+    for point in checkpoints:
+        if not point.has_all(["key", "x", "y", "z"]):
+            return ERR_INVALID_DATA
+    return _send("v52_race_create", "/v52/races", HTTPClient.METHOD_POST, {"title":clean_title,"checkpoints":checkpoints,"max_players":clampi(max_players, 2, 100)}, true)
 
-func join_v52_race(race_id: int) -> Error:
-    if race_id <= 0: return ERR_INVALID_PARAMETER
-    return _send("v52_race_join", "/v52/races/" + str(race_id) + "/join", HTTPClient.METHOD_POST, {}, true)
+func join_v52_race(race_id: int, vehicle_id: int) -> Error:
+    if race_id <= 0 or vehicle_id <= 0: return ERR_INVALID_PARAMETER
+    return _send("v52_race_join", "/v52/races/" + str(race_id) + "/join", HTTPClient.METHOD_POST, {"vehicle_id":vehicle_id}, true)
 
 func start_v52_race(race_id: int) -> Error:
     if race_id <= 0: return ERR_INVALID_PARAMETER
