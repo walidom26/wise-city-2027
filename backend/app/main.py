@@ -1949,10 +1949,88 @@ def auction_create(data:AuctionCreateIn,account:Account=Depends(current_account)
     row=AuctionListing(seller_id=account.id,item_type=data.item_type,item_ref=ref,title=data.title.strip(),start_price=data.start_price,buy_now_price=data.buy_now_price,ends_at=int(time.time())+data.duration_hours*3600)
     db.add(row); db.commit(); db.refresh(row); return {"success":True,"listing_id":row.id,"ends_at":row.ends_at}
 
+def _settle_expired_auction(db: Session, row: AuctionListing, now: int) -> dict:
+    """Settle one expired listing exactly once; bids are already held in bank escrow."""
+    if row.status != "open":
+        return {"settled": False, "status": row.status}
+    if row.ends_at > now:
+        return {"settled": False, "status": "open"}
+    vehicle = None
+    prop = None
+    if row.item_type == "vehicle":
+        try:
+            vehicle_id = int(row.item_ref)
+        except (TypeError, ValueError):
+            raise HTTPException(409, "Auction vehicle reference is invalid")
+        vehicle = db.scalar(select(OwnedVehicle).where(OwnedVehicle.id == vehicle_id).with_for_update())
+        if not vehicle or vehicle.owner_account_id != row.seller_id or vehicle.stored or vehicle.lease_token or vehicle.lease_until > now:
+            raise HTTPException(409, "Expired auction vehicle is not safely held by its seller")
+    elif row.item_type == "property":
+        try:
+            property_id = int(row.item_ref)
+        except (TypeError, ValueError):
+            raise HTTPException(409, "Auction property reference is invalid")
+        prop = db.scalar(select(OwnedProperty).where(OwnedProperty.id == property_id).with_for_update())
+        if not prop or prop.owner_account_id != row.seller_id:
+            raise HTTPException(409, "Auction property is no longer owned by its seller")
+    else:
+        raise HTTPException(409, "Unsupported auction item type")
+
+    if row.highest_bidder_id and row.highest_bid > 0:
+        seller = db.scalar(select(Profile).where(Profile.account_id == row.seller_id).with_for_update())
+        winner = db.scalar(select(Profile).where(Profile.account_id == row.highest_bidder_id).with_for_update())
+        if not seller or not winner:
+            raise HTTPException(409, "Auction settlement requires both seller and winner profiles")
+        # The winning bid was debited when placed. Do not debit the winner a second time.
+        seller.bank += row.highest_bid
+        if vehicle:
+            vehicle.owner_account_id = row.highest_bidder_id
+            vehicle.stored = True
+            vehicle.locked = True
+            vehicle.lease_token = None
+            vehicle.lease_until = 0
+        if prop:
+            prop.owner_account_id = row.highest_bidder_id
+        db.add(WalletTransaction(account_id=row.seller_id, amount=row.highest_bid, kind="auction_sale", reason=f"Auction #{row.id} settled"))
+        row.status = "sold"
+        return {"settled": True, "status": "sold", "winner_id": row.highest_bidder_id, "price": row.highest_bid}
+
+    # No bids: close the listing and return a vehicle to the seller's garage.
+    if vehicle:
+        vehicle.stored = True
+        vehicle.locked = True
+        vehicle.lease_token = None
+        vehicle.lease_until = 0
+    row.status = "expired"
+    return {"settled": True, "status": "expired", "returned_to_seller": True}
+
+
 @app.get("/auction/listings")
 def auction_list(db:Session=Depends(db_dep)):
-    rows=db.scalars(select(AuctionListing).where(AuctionListing.status=="open",AuctionListing.ends_at>int(time.time())).order_by(AuctionListing.id.desc()).limit(100)).all()
+    now = int(time.time())
+    expired = db.scalars(select(AuctionListing).where(
+        AuctionListing.status == "open", AuctionListing.ends_at <= now
+    ).order_by(AuctionListing.id.asc()).limit(100).with_for_update()).all()
+    for listing in expired:
+        _settle_expired_auction(db, listing, now)
+    if expired:
+        db.commit()
+    rows=db.scalars(select(AuctionListing).where(AuctionListing.status=="open",AuctionListing.ends_at>now).order_by(AuctionListing.id.desc()).limit(100)).all()
     return [{"id":r.id,"seller_id":r.seller_id,"item_type":r.item_type,"title":r.title,"start_price":r.start_price,"highest_bid":r.highest_bid,"buy_now_price":r.buy_now_price,"ends_at":r.ends_at} for r in rows]
+
+
+@app.post("/auction/listings/{listing_id}/settle")
+def auction_settle(listing_id:int,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+    row=db.scalar(select(AuctionListing).where(AuctionListing.id==listing_id).with_for_update())
+    if not row:
+        raise HTTPException(404, "Auction listing not found")
+    if row.status != "open":
+        return {"success":True,"settled":False,"status":row.status}
+    if row.ends_at > int(time.time()):
+        raise HTTPException(409, "Auction has not ended yet")
+    result = _settle_expired_auction(db, row, int(time.time()))
+    db.commit()
+    return {"success":True, **result}
 
 @app.post("/auction/listings/{listing_id}/bid")
 def auction_bid(listing_id:int,data:AuctionBidIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
