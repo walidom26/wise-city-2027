@@ -55,7 +55,7 @@ func _build_ui() -> void:
     body.add_child(heading)
 
     var subtitle := Label.new()
-    subtitle.text = "حتى 100 متسابق • جوائز بالدولار والذهب"
+    subtitle.text = "100 متسابق كحد أقصى | 1,000,000$ + 15 ذهب للأول | 700,000$ + 10 ذهب للثاني | 400,000$ + 5 ذهب للثالث"
     subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     body.add_child(subtitle)
 
@@ -76,7 +76,7 @@ func _build_ui() -> void:
     _vehicle_id = LineEdit.new()
     _vehicle_id.placeholder_text = "معرّف السيارة المملوكة"
     _vehicle_id.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _vehicle_id.keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    _vehicle_id.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
     vehicle_row.add_child(_vehicle_id)
     body.add_child(vehicle_row)
 
@@ -112,7 +112,6 @@ func _toggle_panel() -> void:
     _panel.visible = not _panel.visible
     if _panel.visible:
         ApiClient.fetch_v52_races()
-        ApiClient.fetch_v52_gold_balance()
 
 func _create_race() -> void:
     var parsed: Variant = JSON.parse_string(_checkpoint_json.text)
@@ -145,9 +144,11 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         if success and payload.get("items", []) is Array:
             _races = payload.get("items", [])
             _render_races()
+            ApiClient.fetch_v52_gold_balance()
         elif success and payload.get("races", []) is Array:
             _races = payload.get("races", [])
             _render_races()
+            ApiClient.fetch_v52_gold_balance()
         elif not success:
             _set_status("تعذر تحميل السباقات. تحقق من تسجيل الدخول واتصال السيرفر.")
     elif operation == "v52_gold_balance":
@@ -182,6 +183,13 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
             ApiClient.fetch_v52_races()
         else:
             _set_status("لم يسمح السيرفر ببدء السباق.")
+    elif operation == "v52_race_leaderboard":
+        if success:
+            var rows: Array = payload.get("items", [])
+            var lines: PackedStringArray = []
+            for row in rows:
+                lines.append("%s. %s — %s ثانية" % [str(row.get("place", 0)), str(row.get("display_name", "Player")), str(row.get("elapsed_seconds", 0))])
+            _set_status("ترتيب السباق:\n" + ("\n".join(lines) if not lines.is_empty() else "لا توجد نتائج نهائية بعد."))
     elif operation == "v52_race_settle":
         if success:
             _active_race_id = 0
