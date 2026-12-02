@@ -26,6 +26,7 @@ func _build_ui() -> void:
     var root := Control.new()
     root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    root.layout_direction = Control.LAYOUT_DIRECTION_RTL
     add_child(root)
 
     var toggle := Button.new()
@@ -37,7 +38,9 @@ func _build_ui() -> void:
 
     _panel = PanelContainer.new()
     _panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-    _panel.offset_left = -460
+    var viewport_width := get_viewport().get_visible_rect().size.x
+    var panel_width := minf(460.0, maxf(300.0, viewport_width - 24.0))
+    _panel.offset_left = -panel_width
     _panel.offset_top = 72
     _panel.offset_right = -12
     _panel.offset_bottom = 720
