@@ -4,13 +4,15 @@ from __future__ import annotations
 import time
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import Integer, String, UniqueConstraint, select, text
+from sqlalchemy import Index, Integer, String, UniqueConstraint, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
 
 def register_v55_mentorship(app, Base, engine, current_account, db_dep, Profile, WalletTransaction, JobRun):
     class Mentorship(Base):
         __tablename__ = "v55_gang_mentorships"
+        __table_args__ = (Index("uq_v55_active_mentee", "mentee_account_id", unique=True, sqlite_where=text("status = 'active'"), postgresql_where=text("status = 'active'")),)
         id: Mapped[int] = mapped_column(Integer, primary_key=True)
         gang_id: Mapped[int] = mapped_column(Integer, index=True)
         mentor_account_id: Mapped[int] = mapped_column(Integer, index=True)
@@ -98,8 +100,11 @@ def register_v55_mentorship(app, Base, engine, current_account, db_dep, Profile,
         row = Mentorship(gang_id=leader["gang_id"], mentor_account_id=data.mentor_account_id,
                          mentee_account_id=data.mentee_account_id, assigned_at=int(time.time()), status="active")
         db.add(row)
-        db.flush()
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(409, "New member already has an active mentor")
         return {"success": True, "mentorship": payload(db, row, account.id)}
 
     @app.post("/v55/mentorship/{mentorship_id}/claim/{milestone}")
@@ -130,7 +135,11 @@ def register_v55_mentorship(app, Base, engine, current_account, db_dep, Profile,
                                  reason=f"V55 mentorship {row.id} milestone {milestone} ({role})"))
         if milestone == 5:
             row.status = "completed"
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(409, "Milestone reward already claimed")
         return {"success": True, "mentorship_id": row.id, "milestone": milestone,
                 "role": role, "reward": {"cash": cash, "xp": xp},
                 "cash": profile.cash, "xp": profile.xp}
