@@ -996,3 +996,13 @@ func v50_challenge_leaderboard(event_id: String) -> Error:
 # and city challenges; joining is handled by each source service.
 func v51_activity_board() -> Error:
     return _send("v51_activity_board", "/v51/activity-board", HTTPClient.METHOD_GET, {}, true)
+
+
+# V52: server-verified daily missions; rewards are never calculated by the client.
+func fetch_v52_daily_missions() -> Error:
+    return _send("v52_daily_missions", "/v52/daily-missions", HTTPClient.METHOD_GET, {}, true)
+
+func claim_v52_daily_mission(mission_key: String) -> Error:
+    if not mission_key in ["two_civilian_jobs"]:
+        return ERR_INVALID_PARAMETER
+    return _send("v52_daily_mission_claim", "/v52/daily-missions/" + mission_key + "/claim", HTTPClient.METHOD_POST, {}, true)
