@@ -1873,10 +1873,12 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
 
 func _on_personal_garage_store_requested(vehicle_id: int) -> void:
     if vehicle_id <= 0 or active_server_vehicle_id != vehicle_id or active_vehicle_lease_token.is_empty():
+        personal_garage_dashboard.store_request_failed("هذه ليست المركبة النشطة حالياً أو انتهت عهدة القيادة.")
         _online_feedback("يجب أن تكون هذه المركبة هي المركبة النشطة التي تقودها لإرجاعها.")
         return
     var err := ApiClient.store_owned_vehicle(vehicle_id, active_vehicle_lease_token)
     if err != OK:
+        personal_garage_dashboard.store_request_failed("تعذر إرسال طلب الإرجاع: " + str(err))
         _online_feedback("تعذر إرسال طلب إرجاع المركبة: " + str(err))
 
 func _on_vehicle_collision_damage(amount: int, _remaining_health: float, impact_speed: float) -> void:
