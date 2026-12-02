@@ -47,3 +47,25 @@ def test_client_checkpoints_remain_provisional_and_hidden_from_leaderboard(monke
     assert leaderboard.status_code == 200
     assert leaderboard.json()["results"] == []
     assert "verified" in leaderboard.json()["notice"]
+
+
+
+def test_city_sprint_start_is_closed_outside_the_weekly_window(monkeypatch):
+    response = client.post("/auth/register", json={
+        "email": "v56-schedule@test.invalid",
+        "password": "StrongPass!123",
+        "display_name": "Schedule"
+    })
+    assert response.status_code == 200, response.text
+    headers = {"Authorization": "Bearer " + response.json()["access_token"]}
+    joined = client.post("/v50/challenges/city_sprint/join", headers=headers)
+    assert joined.status_code == 200, joined.text
+
+    monkeypatch.setattr(challenge_runs, "weekly_race_schedule", lambda: {"event_window": False})
+    closed = client.post("/v50/challenges/city_sprint/start", headers=headers)
+    assert closed.status_code == 409
+    assert "الجمعة" in closed.text
+
+    monkeypatch.setattr(challenge_runs, "weekly_race_schedule", lambda: {"event_window": True})
+    opened = client.post("/v50/challenges/city_sprint/start", headers=headers)
+    assert opened.status_code == 200, opened.text
