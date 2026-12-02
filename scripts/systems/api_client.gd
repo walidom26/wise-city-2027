@@ -1169,3 +1169,7 @@ func v53_business_sales(business_id: int, limit: int = 50) -> Error:
     if business_id <= 0:
         return ERR_INVALID_PARAMETER
     return _send("v53_business_sales", "/v53/businesses/" + str(business_id) + "/sales?limit=" + str(clampi(limit, 1, 100)), HTTPClient.METHOD_GET, {}, true)
+
+
+func fetch_v53_public_businesses() -> Error:
+    return _send("v53_public_businesses", "/v53/businesses/public", HTTPClient.METHOD_GET, {}, true)
