@@ -11,9 +11,8 @@ os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "v53_businesse
 os.environ["JWT_SECRET"] = "test-only-v53-business-secret-not-for-production"
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, text
 from app.main import app, Account, Profile, SessionLocal
-from app.v53_player_businesses import PlayerBusiness, BusinessEmployee, BusinessLedger
 
 client = TestClient(app)
 
@@ -100,12 +99,15 @@ def test_player_business_purchase_staff_deposit_payroll_and_persistence():
 
     with SessionLocal() as db:
         employee_profile = db.scalar(select(Profile).where(Profile.account_id == employee_id))
-        business = db.get(PlayerBusiness, business_id)
-        staff = db.scalar(select(BusinessEmployee).where(
-            BusinessEmployee.business_id == business_id,
-            BusinessEmployee.employee_account_id == employee_id))
-        ledger = db.scalars(select(BusinessLedger).where(
-            BusinessLedger.business_id == business_id).order_by(BusinessLedger.id.asc())).all()
+        business = db.execute(text(
+            "SELECT balance FROM v53_player_businesses WHERE id = :id"
+        ), {"id": business_id}).one()
+        staff = db.execute(text(
+            "SELECT status FROM v53_business_employees WHERE business_id = :business_id AND employee_account_id = :employee_id"
+        ), {"business_id": business_id, "employee_id": employee_id}).one()
+        ledger = db.execute(text(
+            "SELECT entry_type FROM v53_business_ledger WHERE business_id = :id ORDER BY id"
+        ), {"id": business_id}).all()
         assert employee_profile.cash == employee_start_cash + 450
         assert business.balance == 550
         assert staff.status == "ended"
