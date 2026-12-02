@@ -9,7 +9,13 @@ var _selected_business_id := 0
 var _products_box: VBoxContainer
 var _sales_label: Label
 var _business_select: OptionButton
+var _nearby_button: Button
+var _player: Node3D
+var _locations: Array[Dictionary] = []
+var _nearby_location_key := ""
+var _filter_location_key := ""
 var _busy := false
+var _proximity_elapsed := 0.0
 
 func _ready() -> void:
     layer = 70
@@ -31,6 +37,20 @@ func _build_ui() -> void:
     _toggle.offset_bottom = -18
     _toggle.pressed.connect(_toggle_panel)
     add_child(_toggle)
+    _nearby_button = Button.new()
+    _nearby_button.text = "تفاعل مع المحل"
+    _nearby_button.custom_minimum_size = Vector2(180, 44)
+    _nearby_button.anchor_left = 1.0
+    _nearby_button.anchor_top = 1.0
+    _nearby_button.anchor_right = 1.0
+    _nearby_button.anchor_bottom = 1.0
+    _nearby_button.offset_left = -198
+    _nearby_button.offset_top = -120
+    _nearby_button.offset_right = -18
+    _nearby_button.offset_bottom = -76
+    _nearby_button.visible = false
+    _nearby_button.pressed.connect(_open_nearby_store)
+    add_child(_nearby_button)
 
     _panel = PanelContainer.new()
     _panel.visible = false
@@ -105,10 +125,49 @@ func _build_ui() -> void:
     _sales_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     root.add_child(_sales_label)
 
+func configure(player: Node3D) -> void:
+    _player = player
+
+func _process(delta: float) -> void:
+    _proximity_elapsed += delta
+    if _proximity_elapsed < 0.2 or not is_instance_valid(_player):
+        return
+    _proximity_elapsed = 0.0
+    var closest_distance := 7.5
+    var closest_store: Node3D
+    for node in get_tree().get_nodes_in_group("business_storefront"):
+        if not node is Node3D:
+            continue
+        var store := node as Node3D
+        var entrance := store.global_position + Vector3(0, 0, 4.5)
+        var distance := _player.global_position.distance_to(entrance)
+        if distance < closest_distance:
+            closest_distance = distance
+            closest_store = store
+    if is_instance_valid(closest_store):
+        _nearby_location_key = str(closest_store.get_meta("business_location_key", ""))
+        _nearby_button.text = "تفاعل: " + str(closest_store.get_meta("store_name", "المحل"))
+        _nearby_button.visible = true
+    else:
+        _nearby_location_key = ""
+        _nearby_button.visible = false
+
+func _open_nearby_store() -> void:
+    if _nearby_location_key.is_empty():
+        return
+    _filter_location_key = _nearby_location_key
+    _panel.visible = true
+    _status.text = "جارٍ التحقق من ملكية ومخزون هذا المحل..."
+    _refresh()
+
 func _toggle_panel() -> void:
     _panel.visible = not _panel.visible
-    if _panel.visible and _businesses.is_empty():
-        _refresh()
+    if _panel.visible:
+        _filter_location_key = ""
+        if _businesses.is_empty():
+            _refresh()
+        else:
+            _render_products()
 
 func _refresh() -> void:
     if _busy:
