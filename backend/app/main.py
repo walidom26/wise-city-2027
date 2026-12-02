@@ -3796,3 +3796,8 @@ register_v55_mentorship(app, Base, engine, current_account, db_dep, Profile, Wal
 # V56: faction-specific facilities, rank/unit room access and command-reviewed training certifications.
 from app.v56_faction_professions import register_v56
 register_v56(app, Base, engine, current_account, db_dep, FactionMembership, FactionMemberUnit, FactionActionLog)
+
+
+# V57: faction vehicle return inspections and fleet accountability.
+from app.v57_faction_fleet import register_v57_fleet
+register_v57_fleet(app, Base, engine, current_account, db_dep, FactionMembership, FactionVehicleLease, FactionActionLog)
