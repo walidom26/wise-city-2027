@@ -1142,3 +1142,7 @@ func v57_return_faction_vehicle(lease_token: String, fuel_percent: int, conditio
     if condition in ["minor_damage", "major_damage", "out_of_service"] and damage_note.strip_edges().length() < 8:
         return ERR_INVALID_PARAMETER
     return _send("v57_fleet_return", "/v57/fleet/return", HTTPClient.METHOD_POST, {"lease_token":lease_token,"fuel_percent":fuel_percent,"condition":condition,"damage_note":damage_note}, true)
+
+
+func v57_faction_fleet_history(limit: int = 50) -> Error:
+    return _send("v57_fleet_history", "/v57/fleet/history?limit=" + str(clampi(limit, 1, 100)), HTTPClient.METHOD_GET, {}, true)
