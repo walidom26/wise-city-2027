@@ -3783,3 +3783,8 @@ register_v40(app, {"Base": Base, "engine": engine, "FactionMembership": FactionM
 # V56: fixed weekly Friday 20:00 game-time race schedule (+01:00).
 from app.v56_weekly_race_schedule import register_v56_weekly_race
 register_v56_weekly_race(app)
+
+
+# V57: dual USD/Gold wallet and admin-reviewed weekly city sprint payouts.
+from app.v57_economy_and_race_prizes import register_v57_economy
+register_v57_economy(app, engine, SessionLocal, current_account, admin_account, Profile, WalletTransaction)
