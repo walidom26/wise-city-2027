@@ -44,6 +44,9 @@ def test_business_purchase_staff_contract_and_payroll():
                          json={"business_key": "corner_cafe"})
     assert bought.status_code == 200, bought.text
     business_id = bought.json()["business"]["id"]
+    first_location = bought.json()["business"]["location"]
+    assert first_location["key"] == "cafe_01"
+    assert first_location["x"] == 36.0 and first_location["z"] == 36.0
     assert bought.json()["bank"] == 72000
 
     duplicate = client.post("/v53/businesses/buy", headers=owner,
@@ -57,6 +60,19 @@ def test_business_purchase_staff_contract_and_payroll():
         json={"business_key": "corner_cafe"}
     )
     assert second_owner_purchase.status_code == 200, second_owner_purchase.text
+    second_location = second_owner_purchase.json()["business"]["location"]
+    assert second_location["key"] == "cafe_02"
+    assert second_location["key"] != first_location["key"]
+    locations = client.get("/v53/businesses/locations", headers=owner)
+    assert locations.status_code == 200, locations.text
+    cafe_plots = [x for x in locations.json()["locations"] if x["business_key"] == "corner_cafe"]
+    assert len(cafe_plots) == 3
+    assert sum(1 for x in cafe_plots if x["occupied"]) == 2
+    assert any(x["owned_by_you"] and x["location_key"] == first_location["key"] for x in cafe_plots)
+    public = client.get("/v53/businesses/public", headers=worker)
+    assert public.status_code == 200
+    public_first = next(x for x in public.json()["businesses"] if x["id"] == business_id)
+    assert public_first["location"]["key"] == first_location["key"]
 
     forbidden = client.post(f"/v53/businesses/{business_id}/employees/invite",
                             headers=stranger, json={"employee_account_id": worker_id})
