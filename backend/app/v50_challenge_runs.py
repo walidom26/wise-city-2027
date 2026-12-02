@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 from app.v50_challenge_league import ChallengeRegistration, ChallengeEvent
+from app.v56_weekly_race_schedule import weekly_race_schedule
 
 
 class ChallengeRunBase(DeclarativeBase):
@@ -78,6 +79,8 @@ def register_v50_runs(app, engine, SessionLocal, current_account, Profile):
     def v50_challenge_start(event_id: str, account=Depends(current_account)):
         if event_id not in EVENT_RULES:
             raise HTTPException(404, "الفعالية غير موجودة")
+        if event_id == "city_sprint" and not weekly_race_schedule()["event_window"]:
+            raise HTTPException(409, "سباق المدينة الأسبوعي يبدأ تلقائياً يوم الجمعة الساعة 20:00 حسب ساعة اللعبة")
         with SessionLocal() as db:
             event = db.get(ChallengeEvent, event_id)
             if not event or not event.active:
