@@ -1039,3 +1039,28 @@ func run_v53_business_payroll(business_id: int) -> Error:
     if business_id <= 0:
         return ERR_INVALID_PARAMETER
     return _send("v53_business_payroll", "/v53/businesses/" + str(business_id) + "/payroll", HTTPClient.METHOD_POST, {}, true)
+
+
+# V54 service contracts: client funds stay escrowed until buyer approval or admin dispute resolution.
+func v54_service_catalog() -> Error:
+    return _send("v54_service_catalog", "/v54/contracts/catalog", HTTPClient.METHOD_GET, {}, false)
+
+func v54_my_contracts() -> Error:
+    return _send("v54_my_contracts", "/v54/contracts/mine", HTTPClient.METHOD_GET, {}, true)
+
+func v54_create_contract(provider_account_id: int, service_key: String, description: String, amount: int) -> Error:
+    if provider_account_id <= 0 or amount < 100 or amount > 250000 or description.strip_edges().length() < 8:
+        return ERR_INVALID_PARAMETER
+    if not ["mechanic", "transport", "security", "medical", "construction", "design"].has(service_key):
+        return ERR_INVALID_PARAMETER
+    return _send("v54_create_contract", "/v54/contracts", HTTPClient.METHOD_POST, {"provider_account_id":provider_account_id,"service_key":service_key,"description":description,"amount":amount}, true)
+
+func v54_contract_action(contract_id: int, action: String) -> Error:
+    if contract_id <= 0 or not ["accept", "decline", "cancel", "complete", "release", "dispute"].has(action):
+        return ERR_INVALID_PARAMETER
+    return _send("v54_contract_" + action, "/v54/contracts/" + str(contract_id) + "/" + action, HTTPClient.METHOD_POST, {}, true)
+
+func v54_dispute_contract(contract_id: int, reason: String) -> Error:
+    if contract_id <= 0 or reason.strip_edges().length() < 8 or reason.length() > 300:
+        return ERR_INVALID_PARAMETER
+    return _send("v54_contract_dispute", "/v54/contracts/" + str(contract_id) + "/dispute", HTTPClient.METHOD_POST, {"reason":reason}, true)
