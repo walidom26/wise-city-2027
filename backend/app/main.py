@@ -3763,6 +3763,10 @@ register_v50(app, engine, SessionLocal, current_account, admin_account)
 from app.v50_challenge_runs import register_v50_runs
 register_v50_runs(app, engine, SessionLocal, current_account, Profile)
 
+# V51: unified activity board over the existing V26/V50 event systems.
+from app.v51_activity_board import register_v51_activity_board
+register_v51_activity_board(app, engine, current_account)
+
 # V40: one authoritative command/uniform contract for the four main factions.
 from app.faction_command_v40 import register_v40
 register_v40(app, {"Base": Base, "engine": engine, "FactionMembership": FactionMembership,
@@ -3771,3 +3775,11 @@ register_v40(app, {"Base": Base, "engine": engine, "FactionMembership": FactionM
                    "V23FactionRecord": V23FactionRecord, "V23_FACTIONS": V23_FACTIONS,
                    "FACTION_FLEET": FACTION_FLEET, "current_account": current_account,
                    "db_dep": db_dep, "official_uniform_payload": official_uniform_payload})
+
+# V52: daily objectives use authoritative completed job runs and atomic one-time rewards.
+from app.v52_daily_missions import register_v52_daily_missions
+register_v52_daily_missions(app, Base, engine, current_account, db_dep, Profile, WalletTransaction, JobRun)
+
+# V53: player-owned businesses, employee invitations and funded payroll.
+from app.v53_player_businesses import register_v53_businesses
+register_v53_businesses(app, Base, engine, current_account, db_dep, Profile, Account, WalletTransaction)
