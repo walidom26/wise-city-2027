@@ -142,10 +142,23 @@ def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile,
             BusinessEmployee.status.in_(["pending", "active"])
         )):
             raise HTTPException(409, "Player already has a pending or active employment")
-        invite = BusinessEmployee(business_id=business_id,
-                                  employee_account_id=data.employee_account_id,
-                                  status="pending", invited_at=int(time.time()))
-        db.add(invite)
+        # The employee account has a unique row for its employment history.
+        # Reuse a previously ended row when the player is rehired.
+        invite = db.scalar(select(BusinessEmployee).where(
+            BusinessEmployee.employee_account_id == data.employee_account_id
+        ).with_for_update())
+        if invite:
+            if invite.status in ("pending", "active"):
+                raise HTTPException(409, "Player already has a pending or active employment")
+            invite.business_id = business_id
+            invite.status = "pending"
+            invite.invited_at = int(time.time())
+            invite.accepted_at = 0
+        else:
+            invite = BusinessEmployee(business_id=business_id,
+                                      employee_account_id=data.employee_account_id,
+                                      status="pending", invited_at=int(time.time()))
+            db.add(invite)
         try:
             db.commit()
         except IntegrityError:
