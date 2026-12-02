@@ -3825,3 +3825,9 @@ register_v40(app, {"Base": Base, "engine": engine, "FactionMembership": FactionM
                    "V23FactionRecord": V23FactionRecord, "V23_FACTIONS": V23_FACTIONS,
                    "FACTION_FLEET": FACTION_FLEET, "current_account": current_account,
                    "db_dep": db_dep, "official_uniform_payload": official_uniform_payload})
+
+# V52: 100-player racing championships and a separate Gold wallet.
+from app.v52_racing import register_v52
+register_v52(app, {"Base": Base, "engine": engine, "Account": Account, "Profile": Profile,
+                   "WalletTransaction": WalletTransaction, "current_account": current_account,
+                   "admin_account": admin_account, "db_dep": db_dep})
