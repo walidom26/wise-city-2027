@@ -47,9 +47,9 @@ def test_mentorship_rewards_require_verified_jobs_and_pay_both_roles():
     assert locked.status_code == 409
     with SessionLocal() as db:
         now = int(time.time())
-        db.execute(__import__("sqlalchemy").text("UPDATE v55_gang_mentorships SET assigned_at=:assigned WHERE id=:mid"), {"assigned": now - 1, "mid": mentorship_id})
+        db.execute(__import__("sqlalchemy").text("UPDATE v55_gang_mentorships SET assigned_at=:assigned WHERE id=:mid"), {"assigned": now - 120, "mid": mentorship_id})
         db.add_all([JobRun(account_id=mentee_id, job_id=f"civilian_{i}", started_at=now-60,
-                           completed_at=now+i, reward=10, status="completed") for i in range(5)])
+                           completed_at=now+10+i, reward=10, status="completed") for i in range(5)])
         db.commit()
     state = client.get("/v55/mentorship", headers=mentee).json()["mentorships"][0]
     assert state["progress"] == 5
