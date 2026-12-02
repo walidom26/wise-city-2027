@@ -10,6 +10,7 @@ var _color_input: LineEdit
 var _selected_vehicle_id := 0
 var _vehicles: Array = []
 var _pending_operation := ""
+signal store_requested(vehicle_id: int)
 
 func configure(_main_node: Node3D) -> void:
     if not ApiClient.request_finished.is_connected(_on_request_finished):
@@ -74,6 +75,11 @@ func _build_ui() -> void:
     _list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _list.add_theme_constant_override("separation", 5)
     scroll.add_child(_list)
+
+    var driving_row := HBoxContainer.new()
+    body.add_child(driving_row)
+    _add_action_button(driving_row, "إخراج للقيادة", _spawn_selected_vehicle)
+    _add_action_button(driving_row, "إرجاع للمرآب", _store_selected_vehicle)
 
     var service_title := Label.new()
     service_title.text = "الخدمات"
@@ -226,6 +232,26 @@ func _send_vehicle_action(operation: String, message: String, callback: Callable
     if err != OK:
         _end_request("تعذر إرسال العملية. تحقق من الاتصال وحاول مجدداً.")
 
+func _spawn_selected_vehicle() -> void:
+    var vehicle := _selected_vehicle()
+    if vehicle.is_empty():
+        _status.text = "لا توجد مركبة محددة. اشترِ مركبة أولاً من المعرض."
+        return
+    if not bool(vehicle.get("stored", true)):
+        _status.text = "هذه المركبة خارج المرآب بالفعل."
+        return
+    _send_vehicle_action("vehicle_spawn", "جارٍ إخراج المركبة للقيادة...", func(): return ApiClient.spawn_owned_vehicle(_selected_vehicle_id))
+
+func _store_selected_vehicle() -> void:
+    var vehicle := _selected_vehicle()
+    if vehicle.is_empty():
+        _status.text = "اختر مركبة أولاً."
+        return
+    if bool(vehicle.get("stored", true)):
+        _status.text = "المركبة موجودة بالفعل داخل المرآب."
+        return
+    store_requested.emit(_selected_vehicle_id)
+
 func _repair_vehicle() -> void:
     var vehicle := _selected_vehicle()
     if bool(vehicle.get("stored", true)):
@@ -282,6 +308,24 @@ func _change_color() -> void:
     _send_vehicle_action("vehicle_custom", "جارٍ تغيير لون المركبة...", func(): return ApiClient.customize_owned_vehicle(_selected_vehicle_id, {"color":color}))
 
 func _on_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
+    if operation == "vehicle_spawn":
+        if success:
+            _pending_operation = ""
+            _set_controls_disabled(false)
+            _status.text = "تم إخراج المركبة. اقترب منها واضغط زر التفاعل للدخول والقيادة."
+            _load_vehicles()
+        else:
+            _end_request("تعذر إخراج المركبة: " + str(payload.get("detail", "تحقق من حالتها.")))
+        return
+    if operation == "vehicle_store":
+        if success:
+            _pending_operation = ""
+            _set_controls_disabled(false)
+            _status.text = "تم إرجاع المركبة وحفظها في المرآب."
+            _load_vehicles()
+        else:
+            _end_request("تعذر إرجاع المركبة: " + str(payload.get("detail", "تحقق من عهدة القيادة.")))
+        return
     if operation == "vehicle_mine":
         if not success:
             _end_request("فشل تحميل المرآب: " + str(payload.get("detail", "خطأ في الاتصال")))
