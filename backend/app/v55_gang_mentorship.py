@@ -14,7 +14,7 @@ class V55AssignIn(BaseModel):
     mentee_account_id: int = Field(gt=0)
 
 
-def register_v55_mentorship(app, Base, engine, current_account, db_dep, Profile, WalletTransaction, JobRun):
+def register_v55_mentorship(app, Base, engine, current_account, db_dep, Profile, WalletTransaction, JobRun, civilian_job_catalog):
     class Mentorship(Base):
         __tablename__ = "v55_gang_mentorships"
         __table_args__ = (Index("uq_v55_active_mentee", "mentee_account_id", unique=True, sqlite_where=text("status = 'active'"), postgresql_where=text("status = 'active'")),)
@@ -45,11 +45,16 @@ def register_v55_mentorship(app, Base, engine, current_account, db_dep, Profile,
     def one(db, sql, **params):
         return db.execute(text(sql), params).mappings().first()
 
+    civilian_job_ids = tuple(key for key in civilian_job_catalog if key != "fisher")
+
     def progress(db, mentorship):
+        if not civilian_job_ids:
+            return 0
         return min(5, len(db.scalars(
             select(JobRun.id).where(
                 JobRun.account_id == mentorship.mentee_account_id,
                 JobRun.status == "completed",
+                JobRun.job_id.in_(civilian_job_ids),
                 JobRun.completed_at > mentorship.assigned_at
             ).limit(5)
         ).all()))
