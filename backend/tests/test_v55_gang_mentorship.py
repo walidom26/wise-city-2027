@@ -72,3 +72,23 @@ if __name__ == "__main__":
     test_mentorship_rewards_require_verified_jobs_and_pay_both_roles()
     test_mentorship_rejects_non_leader_and_non_member()
     print("V55_MENTORSHIP_TESTS_PASSED")
+
+def test_faction_duty_does_not_count_as_civilian_mentorship_progress():
+    _, leader, mentor_id, _, mentee_id, mentee = setup_gang("three")
+    assigned = client.post("/v55/mentorship", headers=leader, json={
+        "mentor_account_id":mentor_id,"mentee_account_id":mentee_id
+    })
+    assert assigned.status_code == 200, assigned.text
+    mentorship_id = assigned.json()["mentorship"]["id"]
+    with SessionLocal() as db:
+        now = int(time.time())
+        db.execute(__import__("sqlalchemy").text(
+            "UPDATE v55_gang_mentorships SET assigned_at=:assigned WHERE id=:mid"
+        ), {"assigned":now-120,"mid":mentorship_id})
+        db.add_all([
+            JobRun(account_id=mentee_id, job_id="taxi_driver", started_at=now-60, completed_at=now, reward=10, status="completed"),
+            JobRun(account_id=mentee_id, job_id="police_patrol", started_at=now-60, completed_at=now, reward=0, status="completed")
+        ])
+        db.commit()
+    state = client.get("/v55/mentorship", headers=mentee).json()["mentorships"][0]
+    assert state["progress"] == 1
