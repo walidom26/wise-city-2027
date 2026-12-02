@@ -142,8 +142,8 @@ func _join_race(race_id: int) -> void:
 
 func _on_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
     if operation == "v52_races":
-        if success and payload.get("data", []) is Array:
-            _races = payload.get("data", [])
+        if success and payload.get("items", []) is Array:
+            _races = payload.get("items", [])
             _render_races()
         elif success and payload.get("races", []) is Array:
             _races = payload.get("races", [])
@@ -238,7 +238,7 @@ func update_local_position(position: Vector3) -> void:
         if not race is Dictionary or int(race.get("id", 0)) != _active_race_id:
             continue
         var entry: Variant = race.get("my_entry")
-        if not entry is Dictionary or not str(entry.get("status", "")). in ["registered", "racing"]:
+        if not entry is Dictionary or not str(entry.get("status", "")) in ["registered", "racing"]:
             return
         var points: Variant = race.get("checkpoints", [])
         var index := int(entry.get("next_checkpoint", 0))
