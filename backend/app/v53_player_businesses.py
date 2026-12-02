@@ -129,10 +129,10 @@ def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile,
                 "id": business.id, "business_key": business.business_key,
                 "name_ar": business.name_ar, "is_owner": business.owner_account_id == account.id,
                 "products": [
-                    {"product_key": stock.product_key, "name_ar": catalog[stock.product_key]["name_ar"],
-                     "quantity": stock.quantity, "unit_price": catalog[stock.product_key]["price"],
-                     "wholesale_cost": catalog[stock.product_key]["wholesale"]}
-                    for stock in stock_rows if stock.product_key in catalog
+                    {"product_key": key, "name_ar": item["name_ar"],
+                     "quantity": {**{stock.product_key: stock.quantity for stock in stock_rows}}.get(key, 0),
+                     "unit_price": item["price"]}
+                    for key, item in catalog.items()
                 ]
             })
         return {"businesses": result}
@@ -338,11 +338,12 @@ def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile,
             raise HTTPException(404, "Business not found")
         rows = db.scalars(select(BusinessInventory).where(BusinessInventory.business_id == business_id)).all()
         products = PRODUCT_CATALOG[business.business_key]
+        stock_by_key = {row.product_key: row.quantity for row in rows}
         return {"business_id": business_id, "items": [
-            {"product_key": row.product_key, "name_ar": products[row.product_key]["name_ar"],
-             "quantity": row.quantity, "unit_price": products[row.product_key]["price"],
-             "wholesale_cost": products[row.product_key]["wholesale"]}
-            for row in rows if row.product_key in products
+            {"product_key": key, "name_ar": item["name_ar"],
+             "quantity": stock_by_key.get(key, 0), "unit_price": item["price"],
+             "wholesale_cost": item["wholesale"]}
+            for key, item in products.items()
         ]}
 
     @app.post("/v53/businesses/{business_id}/restock")
