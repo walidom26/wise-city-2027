@@ -30,7 +30,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin asset-realism-v49
+          git rebase origin/asset-realism-v49
           git add assets/models/vehicles/wise_executive_sedan.glb assets/models/vehicles/wise_luxury_suv.glb assets/models/vehicles/wise_gt_coupe.glb
           if git diff --cached --quiet; then echo "No generated asset changes"; exit 0; fi
           git commit -m "Generate original WISE CITY vehicle fleet"
-          git push
+          git push origin HEAD:asset-realism-v49
