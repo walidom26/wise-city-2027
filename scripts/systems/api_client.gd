@@ -1146,3 +1146,18 @@ func v57_return_faction_vehicle(lease_token: String, fuel_percent: int, conditio
 
 func v57_faction_fleet_history(limit: int = 50) -> Error:
     return _send("v57_fleet_history", "/v57/fleet/history?limit=" + str(clampi(limit, 1, 100)), HTTPClient.METHOD_GET, {}, true)
+
+
+func v53_business_inventory(business_id: int) -> Dictionary:
+    return await _request("GET", "/v53/businesses/%d/inventory" % business_id)
+
+func v53_business_restock(business_id: int, product_key: String, quantity: int) -> Dictionary:
+    return await _request("POST", "/v53/businesses/%d/restock" % business_id,
+        {"product_key": product_key, "quantity": quantity})
+
+func v53_business_purchase(business_id: int, product_key: String, quantity: int = 1) -> Dictionary:
+    return await _request("POST", "/v53/businesses/%d/purchase" % business_id,
+        {"product_key": product_key, "quantity": quantity})
+
+func v53_business_sales(business_id: int, limit: int = 50) -> Dictionary:
+    return await _request("GET", "/v53/businesses/%d/sales?limit=%d" % [business_id, clampi(limit, 1, 100)])
