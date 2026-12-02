@@ -3788,3 +3788,6 @@ register_v53_businesses(app, Base, engine, current_account, db_dep, Profile, Acc
 # V54: escrow-backed player-to-player service contracts.
 from app.v54_service_contracts import register_v54_contracts
 register_v54_contracts(app, Base, engine, current_account, db_dep, Profile, Account, WalletTransaction)
+
+from app.v55_gang_mentorship import register_v55_mentorship
+register_v55_mentorship(app, Base, engine, current_account, db_dep, Profile, WalletTransaction, JobRun)
