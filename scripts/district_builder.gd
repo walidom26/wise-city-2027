@@ -672,16 +672,113 @@ func _build_business_storefronts() -> void:
 		sign.modulate = Color(0.94, 0.79, 0.43)
 		sign.outline_size = 8
 		root.add_child(sign)
+		# Keep the entrance clear: collision is split into side, rear and front jambs.
+		_add_store_collision(root, "SideLeft", Vector3(-4.48, 3.0, 0.0), Vector3(0.28, 6.0, 5.8))
+		_add_store_collision(root, "SideRight", Vector3(4.48, 3.0, 0.0), Vector3(0.28, 6.0, 5.8))
+		_add_store_collision(root, "RearWall", Vector3(0.0, 3.0, -2.92), Vector3(8.8, 6.0, 0.28))
+		_add_store_collision(root, "FrontLeftJamb", Vector3(-3.25, 3.0, 2.92), Vector3(2.35, 6.0, 0.28))
+		_add_store_collision(root, "FrontRightJamb", Vector3(3.25, 3.0, 2.92), Vector3(2.35, 6.0, 0.28))
+		_build_business_interior(root, str(plot["type"]))
+	print("[District] commercial storefront plots=", plots.size(), " interiors=", plots.size())
+
+
+func _add_store_collision(parent: Node3D, node_name: String, pos: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.name = "StoreCollision_" + node_name
+	body.position = pos
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
+	parent.add_child(body)
+
+
+func _add_store_box(parent: Node3D, node_name: String, pos: Vector3, size: Vector3,
+		color: Color, solid: bool = true) -> void:
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = node_name
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh_instance.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.78
+	mesh_instance.material_override = material
+	mesh_instance.position = pos
+	parent.add_child(mesh_instance)
+	if solid:
 		var body := StaticBody3D.new()
-		body.name = "StorefrontCollision"
-		body.position = Vector3(0, 3.0, 0)
+		body.name = node_name + "Collision"
+		body.position = pos
 		var collision := CollisionShape3D.new()
 		var shape := BoxShape3D.new()
-		shape.size = Vector3(9.25, 6.1, 6.25)
+		shape.size = size
 		collision.shape = shape
 		body.add_child(collision)
-		root.add_child(body)
-	print("[District] commercial storefront plots=", plots.size())
+		parent.add_child(body)
+
+
+func _build_business_interior(root: Node3D, business_type: String) -> void:
+	# Shared finished floor and warm ceiling lights make each shell a usable room.
+	_add_store_box(root, "InteriorFloor", Vector3(0, 0.13, 0), Vector3(8.45, 0.18, 5.55),
+		Color(0.43, 0.40, 0.35), false)
+	var light := OmniLight3D.new()
+	light.name = "InteriorWarmLight"
+	light.position = Vector3(0, 4.8, -0.3)
+	light.light_color = Color(1.0, 0.82, 0.61)
+	light.light_energy = 1.15
+	light.omni_range = 9.0
+	root.add_child(light)
+	var back_sign := Label3D.new()
+	back_sign.name = "InteriorBrandSign"
+	back_sign.position = Vector3(0, 2.5, -2.55)
+	back_sign.rotation.y = PI
+	back_sign.font_size = 26
+	back_sign.pixel_size = 0.008
+	back_sign.modulate = Color(0.95, 0.78, 0.43)
+	root.add_child(back_sign)
+
+	match business_type:
+		"corner_cafe":
+			back_sign.text = "WISE CAFE  •  COFFEE"
+			_add_store_box(root, "CafeServiceCounter", Vector3(0, 0.72, -1.35),
+				Vector3(4.8, 1.05, 0.75), Color(0.27, 0.17, 0.11))
+			_add_store_box(root, "CafeCounterTop", Vector3(0, 1.30, -1.35),
+				Vector3(4.95, 0.12, 0.82), Color(0.68, 0.55, 0.39), false)
+			for x in [-2.7, 2.7]:
+				_add_store_box(root, "CafeDisplayShelf", Vector3(x, 1.25, -2.45),
+					Vector3(1.05, 1.9, 0.32), Color(0.34, 0.23, 0.15))
+			for x in [-2.0, 0.0, 2.0]:
+				_add_store_box(root, "CafeTable", Vector3(x, 0.58, 1.15),
+					Vector3(0.95, 0.12, 0.72), Color(0.48, 0.31, 0.19))
+				_add_store_box(root, "CafeTablePedestal", Vector3(x, 0.34, 1.15),
+					Vector3(0.16, 0.48, 0.16), Color(0.19, 0.20, 0.21))
+		"market_store":
+			back_sign.text = "CITY MARKET  •  DAILY GOODS"
+			for x in [-2.65, 0.0, 2.65]:
+				_add_store_box(root, "MarketShelf", Vector3(x, 1.15, -1.65),
+					Vector3(1.25, 2.0, 0.62), Color(0.30, 0.34, 0.31))
+				for y in [0.65, 1.2, 1.75]:
+					_add_store_box(root, "MarketProductRow", Vector3(x, y, -1.28),
+						Vector3(0.98, 0.18, 0.12), Color(0.77, 0.55, 0.29), false)
+			_add_store_box(root, "MarketCheckout", Vector3(0, 0.68, 1.35),
+				Vector3(2.35, 0.95, 0.72), Color(0.28, 0.25, 0.20))
+			_add_store_box(root, "MarketCheckoutTop", Vector3(0, 1.2, 1.35),
+				Vector3(2.5, 0.12, 0.82), Color(0.65, 0.61, 0.51), false)
+		"auto_detail":
+			back_sign.text = "AUTO DETAIL  •  SERVICE BAY"
+			_add_store_box(root, "DetailWorkBench", Vector3(0, 0.68, -1.95),
+				Vector3(4.8, 0.95, 0.72), Color(0.20, 0.24, 0.28))
+			_add_store_box(root, "DetailToolWall", Vector3(0, 1.8, -2.55),
+				Vector3(4.4, 1.25, 0.12), Color(0.16, 0.19, 0.22), false)
+			_add_store_box(root, "DetailServicePlatform", Vector3(0, 0.22, 0.55),
+				Vector3(3.1, 0.22, 3.0), Color(0.26, 0.29, 0.31), false)
+			for x in [-1.9, 1.9]:
+				_add_store_box(root, "DetailEquipmentCabinet", Vector3(x, 1.0, 0.75),
+					Vector3(0.72, 1.65, 0.62), Color(0.24, 0.29, 0.32))
+		_add_store_box(root, "InteriorEntryMat", Vector3(0, 0.25, 2.15),
+			Vector3(2.0, 0.06, 0.75), Color(0.12, 0.15, 0.17), false)
 
 
 func _add_catalog_landmark(node_name: String, scene_path: String, pos: Vector3,
