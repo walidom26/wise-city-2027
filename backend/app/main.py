@@ -3259,12 +3259,14 @@ def v22_start_job(account:Account=Depends(current_account),db:Session=Depends(db
     p=_v22_profile(db,account.id); jid=p.job if p.job in JOB_CATALOG_V22 else None
     if not jid: raise HTTPException(400,"Choose an eligible V22 job first")
     if db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active")): raise HTTPException(409,"A job run is already active")
+    if jid=="street_racer": raise HTTPException(409,"استخدم لوحة سباقات المدينة V50؛ لا تُحتسب مهنة السباق عبر مهام عامة")
     run=JobRun(account_id=account.id,job_id=jid,started_at=int(time.time())); db.add(run); db.commit(); db.refresh(run)
     return {"run_id":run.id,"job_id":jid,"location":JOB_CATALOG_V22[jid][1],"stages":JOB_CATALOG_V22[jid][6],"started_at":run.started_at}
 @app.post("/v22/jobs/progress")
 def v22_job_progress(data:V22JobProgressIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
     run=db.get(JobRun,data.run_id)
     if not run or run.account_id!=account.id or run.status!="active": raise HTTPException(404,"Active job run not found")
+    if run.job_id=="street_racer": raise HTTPException(409,"سباق السيارات لا يقبل مراحل الوظائف العامة؛ استخدم نقاط سباق V50")
     stages=JOB_CATALOG_V22.get(run.job_id,(None,None,None,0,0,0,[]))[6]
     done=db.scalars(select(V22JobProgress).where(V22JobProgress.run_id==run.id).order_by(V22JobProgress.id)).all()
     idx=len(done)
@@ -3278,6 +3280,7 @@ def v22_complete_job(run_id:int,account:Account=Depends(current_account),db:Sess
     run=db.scalar(select(JobRun).where(JobRun.id==run_id).with_for_update())
     if not run or run.account_id!=account.id: raise HTTPException(404,"Job run not found")
     if run.status!="active": raise HTTPException(409,"Job already completed")
+    if run.job_id=="street_racer": raise HTTPException(409,"لا تُصرف مكافأة السباق قبل التحقق الخادمي من مسار المركبة")
     cat=JOB_CATALOG_V22.get(run.job_id)
     if not cat: raise HTTPException(400,"Unsupported legacy run")
     count=db.query(V22JobProgress).filter(V22JobProgress.run_id==run.id).count()
