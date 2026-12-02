@@ -1961,26 +1961,32 @@ def _settle_expired_auction(db: Session, row: AuctionListing, now: int) -> dict:
         try:
             vehicle_id = int(row.item_ref)
         except (TypeError, ValueError):
-            raise HTTPException(409, "Auction vehicle reference is invalid")
+            row.status = "review"
+            return {"settled": True, "status": "review", "reason": "invalid_vehicle_reference"}
         vehicle = db.scalar(select(OwnedVehicle).where(OwnedVehicle.id == vehicle_id).with_for_update())
         if not vehicle or vehicle.owner_account_id != row.seller_id or vehicle.stored or vehicle.lease_token or vehicle.lease_until > now:
-            raise HTTPException(409, "Expired auction vehicle is not safely held by its seller")
+            row.status = "review"
+            return {"settled": True, "status": "review", "reason": "vehicle_state_conflict"}
     elif row.item_type == "property":
         try:
             property_id = int(row.item_ref)
         except (TypeError, ValueError):
-            raise HTTPException(409, "Auction property reference is invalid")
+            row.status = "review"
+            return {"settled": True, "status": "review", "reason": "invalid_property_reference"}
         prop = db.scalar(select(OwnedProperty).where(OwnedProperty.id == property_id).with_for_update())
         if not prop or prop.owner_account_id != row.seller_id:
-            raise HTTPException(409, "Auction property is no longer owned by its seller")
+            row.status = "review"
+            return {"settled": True, "status": "review", "reason": "property_state_conflict"}
     else:
-        raise HTTPException(409, "Unsupported auction item type")
+        row.status = "review"
+        return {"settled": True, "status": "review", "reason": "unsupported_item_type"}
 
     if row.highest_bidder_id and row.highest_bid > 0:
         seller = db.scalar(select(Profile).where(Profile.account_id == row.seller_id).with_for_update())
         winner = db.scalar(select(Profile).where(Profile.account_id == row.highest_bidder_id).with_for_update())
         if not seller or not winner:
-            raise HTTPException(409, "Auction settlement requires both seller and winner profiles")
+            row.status = "review"
+            return {"settled": True, "status": "review", "reason": "missing_financial_profile"}
         # The winning bid was debited when placed. Do not debit the winner a second time.
         seller.bank += row.highest_bid
         if vehicle:
