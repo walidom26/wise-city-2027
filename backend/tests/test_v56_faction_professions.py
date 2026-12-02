@@ -62,6 +62,9 @@ def test_v56_training_is_rank_gated_and_command_reviewed():
     assert pending.status_code==200 and pending.json()["requests"][0]["id"]==enrollment_id
     approved=client.post(f"/v56/training/{enrollment_id}/review",headers=leader_headers,json={"decision":"approve","note":"اجتاز التدريب العملي"})
     assert approved.status_code==200,approved.text
-    assert approved.json()["status"]=="approved"
+    assert approved.json()["status"]=="scheduled"
+    assessed=client.post(f"/v56/training/{enrollment_id}/assess",headers=leader_headers,json={"result":"passed","note":"اجتاز الاختبار النظري والتطبيقي"})
+    assert assessed.status_code==200,assessed.text
+    assert assessed.json()["status"]=="certified"
     mine=client.get("/v56/training/me",headers=member_headers)
-    assert mine.json()["enrollments"][0]["status"]=="approved"
+    assert mine.json()["enrollments"][0]["status"]=="certified"
