@@ -80,6 +80,7 @@ func build(origin: Vector3, ground: bool = true, blocked: Array[Vector3] = []) -
 	_build_lamps()
 	_build_vegetation()
 	_build_props()
+	_build_transit_shelters()
 	_build_markings()
 	_build_catalog_landmarks()
 	_build_business_storefronts()
@@ -655,6 +656,53 @@ func _build_business_storefronts() -> void:
 		_add_store_collision(root, "FrontRightJamb", Vector3(3.25, 3.0, 2.92), Vector3(2.35, 6.0, 0.28))
 		_build_business_interior(root, str(plot["type"]))
 	print("[District] commercial storefront plots=", plots.size(), " interiors=", plots.size())
+
+
+## V63.6: real CC0 bus shelters on the district sidewalks.
+## The model's own bounds drive placement and collision so the prop is not
+## represented by a visible primitive placeholder.
+func _build_transit_shelters() -> void:
+	const SHELTER_PATH := "res://assets/models/user_pack/costa_vista_cc0/models/props/bus_shelter.glb"
+	var shelter_mesh := _first_mesh(_scene(SHELTER_PATH))
+	if shelter_mesh == null:
+		push_warning("[District] CC0 bus shelter model unavailable; skipping transit shelters")
+		return
+	var bounds := shelter_mesh.get_aabb()
+	var horizontal := maxf(bounds.size.x, bounds.size.z)
+	if horizontal <= 0.01 or bounds.size.y <= 0.01:
+		push_warning("[District] bus shelter has invalid model bounds; skipping")
+		return
+	var scale_factor := clampf(3.8 / horizontal, 0.5, 2.0)
+	var extent := BLOCKS * PITCH * 0.5
+	var placed := 0
+	for i in range(1, BLOCKS, 2):
+		var road_x := -extent + i * PITCH
+		var along_z := -extent + PITCH * (i + 0.5)
+		for side in [-1.0, 1.0]:
+			var shelter := Node3D.new()
+			shelter.name = "TransitShelter_%02d_%s" % [i, "East" if side > 0.0 else "West"]
+			shelter.position = district_origin + Vector3(road_x + side * (ROAD_W * 0.5 + 1.5), 0.14, along_z)
+			shelter.rotation.y = -PI * 0.5 if side > 0.0 else PI * 0.5
+			shelter.scale = Vector3.ONE * scale_factor
+			shelter.set_meta("asset_license", "CC0 1.0 - Costa Vista 3D")
+			_prop_root.add_child(shelter)
+			var model := MeshInstance3D.new()
+			model.name = "ImportedBusShelter"
+			model.mesh = shelter_mesh
+			model.position = Vector3(-bounds.position.x - bounds.size.x * 0.5,
+				-bounds.position.y, -bounds.position.z - bounds.size.z * 0.5)
+			shelter.add_child(model)
+			var body := StaticBody3D.new()
+			body.name = "ShelterCollision"
+			var collision := CollisionShape3D.new()
+			var shape := BoxShape3D.new()
+			shape.size = bounds.size
+			collision.shape = shape
+			collision.position = Vector3(0.0, bounds.size.y * 0.5, 0.0)
+			body.add_child(collision)
+			shelter.add_child(body)
+			placed += 1
+	print("[District] imported CC0 transit shelters=", placed, " scale=", snappedf(scale_factor, 0.01))
 
 
 func _add_store_collision(parent: Node3D, node_name: String, pos: Vector3, size: Vector3) -> void:
