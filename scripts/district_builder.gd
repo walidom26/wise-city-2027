@@ -221,14 +221,17 @@ func _build_shell(bx: int, bz: int, floors: int, detail: int = 0, stride: int = 
 			3: yaw = -PI * 0.5
 		var count := bx if f % 2 == 0 else bz
 		var span := width if f % 2 == 0 else depth
-		var slot := MODULE * float(stride)
 		for i in range(0, count, stride):
-			var t := -span * 0.5 + slot * (float(i) / float(stride) + 0.5)
+			var slot_modules := mini(stride, count - i)
+			var slot := MODULE * float(slot_modules)
+			var t := -span * 0.5 + MODULE * (float(i) + float(slot_modules) * 0.5)
 			add.call("base_standard_01", _wall_pos(f, t, width, depth, 0.0), yaw, slot)
 		for fl in range(1, floors + 1):
 			var y := 0.75 + (fl - 1) * STOREY
 			for i in range(0, count, stride):
-				var t := -span * 0.5 + slot * (float(i) / float(stride) + 0.5)
+				var slot_modules := mini(stride, count - i)
+				var slot := MODULE * float(slot_modules)
+				var t := -span * 0.5 + MODULE * (float(i) + float(slot_modules) * 0.5)
 				var nm := "wall_window_centered_large_01"
 				if detail >= 1:
 					nm = "wall_standard_standard_01"
@@ -239,13 +242,17 @@ func _build_shell(bx: int, bz: int, floors: int, detail: int = 0, stride: int = 
 				add.call(nm, _wall_pos(f, t, width, depth, y), yaw, slot)
 			if detail == 0:
 				for i in range(0, count, stride):
-					var t2 := -span * 0.5 + slot * (float(i) / float(stride) + 0.5)
+					var cornice_modules := mini(stride, count - i)
+					var cornice_slot := MODULE * float(cornice_modules)
+					var t2 := -span * 0.5 + MODULE * (float(i) + float(cornice_modules) * 0.5)
 					add.call("cornice_standard_standard_01",
-						_wall_pos(f, t2, width, depth, y + STOREY - 0.2), yaw, slot)
+						_wall_pos(f, t2, width, depth, y + STOREY - 0.2), yaw, cornice_slot)
 		var top := 0.75 + floors * STOREY
 		for i in range(0, count, stride):
-			var t := -span * 0.5 + slot * (float(i) / float(stride) + 0.5)
-			add.call("crown_standard_standard_01", _wall_pos(f, t, width, depth, top), yaw, slot)
+			var crown_modules := mini(stride, count - i)
+			var crown_slot := MODULE * float(crown_modules)
+			var t := -span * 0.5 + MODULE * (float(i) + float(crown_modules) * 0.5)
+			add.call("crown_standard_standard_01", _wall_pos(f, t, width, depth, top), yaw, crown_slot)
 
 	var mesh := ArrayMesh.new()
 	for key in buckets:
@@ -281,25 +288,6 @@ func _wall_pos(face: int, t: float, width: float, depth: float, y: float) -> Vec
 		_: return Vector3(-width * 0.5, y, t)
 
 
-## Distant building LOD: one textured box, no facade geometry at all.
-func _build_mass(bx: int, bz: int, floors: int) -> ArrayMesh:
-	var width := bx * MODULE
-	var depth := bz * MODULE
-	var height := 0.75 + floors * STOREY + 0.5
-	var bm := BoxMesh.new()
-	bm.size = Vector3(width, height, depth)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.append_from(bm, 0, Transform3D(Basis.IDENTITY, Vector3(0, height * 0.5, 0)))
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.63, 0.59, 0.53)
-	mat.roughness = 0.9
-	mesh.surface_set_material(0, mat)
-	return mesh
-
-
 func _build_variants() -> void:
 	var shapes := [[2, 2], [3, 2], [2, 3], [3, 3]]
 	for s in shapes:
@@ -307,7 +295,7 @@ func _build_variants() -> void:
 			_variants.append({
 				"lod0": _build_shell(s[0], s[1], floors, 0, 1),
 				"lod1": _build_shell(s[0], s[1], floors, 1, 2),
-				"lod2": _build_shell(s[0], s[1], floors, 1, 1),
+				"lod2": _build_shell(s[0], s[1], floors, 1, 3),
 			})
 	print("[District] shell variants: ", _variants.size())
 
