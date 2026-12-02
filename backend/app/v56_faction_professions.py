@@ -53,6 +53,10 @@ class ReviewIn(BaseModel):
     decision: str = Field(pattern="^(approve|reject)$")
     note: str = Field(min_length=5,max_length=300)
 
+class AssessmentIn(BaseModel):
+    result: str = Field(pattern="^(passed|failed)$")
+    note: str = Field(min_length=8,max_length=300)
+
 def register_v56(app, Base, engine, current_account, db_dep, FactionMembership, FactionMemberUnit, FactionActionLog):
     class Enrollment(Base):
         __tablename__ = "v56_training_enrollments"
@@ -137,7 +141,7 @@ def register_v56(app, Base, engine, current_account, db_dep, FactionMembership, 
         if not member or not cfg or member.faction_id not in cfg["factions"]: raise HTTPException(404,"Course unavailable to your faction")
         if member.rank<cfg["min_rank"] or (cfg["unit"] and unit_for(db,account.id)!=cfg["unit"]): raise HTTPException(403,"رتبتك أو تخصصك لا يسمح بالتسجيل في هذه الدورة")
         existing=db.scalar(select(Enrollment).where(Enrollment.account_id==account.id,Enrollment.course_key==data.course_key))
-        if existing and existing.status in ("pending","approved"): raise HTTPException(409,"لديك طلب قائم أو شهادة معتمدة لهذه الدورة")
+        if existing and existing.status in ("pending","scheduled","certified"): raise HTTPException(409,"لديك طلب قائم أو شهادة معتمدة لهذه الدورة")
         if existing: existing.status="pending"; existing.reviewer_id=None; existing.review_note=""; existing.created_at=int(time.time()); existing.reviewed_at=0; row=existing
         else:
             row=Enrollment(account_id=account.id,faction_id=member.faction_id,course_key=data.course_key,status="pending",created_at=int(time.time()))
@@ -157,6 +161,17 @@ def register_v56(app, Base, engine, current_account, db_dep, FactionMembership, 
         row=db.get(Enrollment,enrollment_id)
         if not row or row.faction_id!=actor.faction_id or row.status!="pending": raise HTTPException(404,"Training request not found")
         if row.account_id==account.id: raise HTTPException(403,"لا يمكنك اعتماد شهادتك بنفسك")
-        row.status="approved" if data.decision=="approve" else "rejected"; row.reviewer_id=account.id; row.review_note=data.note.strip(); row.reviewed_at=int(time.time())
+        row.status="scheduled" if data.decision=="approve" else "rejected"; row.reviewer_id=account.id; row.review_note=data.note.strip(); row.reviewed_at=int(time.time())
         db.add(FactionActionLog(account_id=account.id,faction_id=actor.faction_id,action_key="training."+row.status,target_account_id=row.account_id,details=f"{row.course_key}:{row.review_note}")); db.commit()
+        return {"success":True,"enrollment_id":row.id,"status":row.status,"reviewer_id":row.reviewer_id}
+    @app.post("/v56/training/{enrollment_id}/assess")
+    def v56_training_assess(enrollment_id:int,data:AssessmentIn,account=Depends(current_account),db=Depends(db_dep)):
+        actor=db.get(FactionMembership,account.id)
+        if not actor or not actor.on_duty or actor.rank<command_rank.get(actor.faction_id,999): raise HTTPException(403,"تتطلب نتيجة التقييم قيادة الفصيل أثناء الدوام")
+        row=db.get(Enrollment,enrollment_id)
+        if not row or row.faction_id!=actor.faction_id or row.status!="scheduled": raise HTTPException(404,"Scheduled training request not found")
+        if row.account_id==account.id: raise HTTPException(403,"لا يمكنك تقييم نفسك")
+        row.status="certified" if data.result=="passed" else "failed"
+        row.reviewer_id=account.id; row.review_note=data.note.strip(); row.reviewed_at=int(time.time())
+        db.add(FactionActionLog(account_id=account.id,faction_id=actor.faction_id,action_key="training.assessment_"+row.status,target_account_id=row.account_id,details=f"{row.course_key}:{row.review_note}")); db.commit()
         return {"success":True,"enrollment_id":row.id,"status":row.status,"reviewer_id":row.reviewer_id}
