@@ -48,3 +48,30 @@ def test_fleet_inspection_requires_owned_active_lease_and_records_condition():
         "lease_token":token,"fuel_percent":40,"condition":"good","damage_note":""
     })
     assert duplicate.status_code == 409
+
+
+def test_fleet_return_records_inspection_and_closes_lease_atomically():
+    account_id, headers = register("v57-return@test.invalid")
+    with SessionLocal() as db:
+        db.add(FactionMembership(account_id=account_id, faction_id="republican_guard", rank=4, on_duty=True))
+        lease = FactionVehicleLease(account_id=account_id, faction_id="republican_guard", model_id="guard_suv",
+                                    lease_token="v57-return-token-01234567890123456789",
+                                    active=True, expires_at=9999999999)
+        db.add(lease); db.commit()
+        lease_id = lease.id
+    response = client.post("/v57/fleet/return", headers=headers, json={
+        "lease_token":"v57-return-token-01234567890123456789",
+        "fuel_percent":18,"condition":"major_damage","damage_note":"اصطدام في الباب الخلفي"
+    })
+    assert response.status_code == 200, response.text
+    assert response.json()["returned"] is True
+    with SessionLocal() as db:
+        lease = db.get(FactionVehicleLease, lease_id)
+        assert lease.active is False
+    active = client.get("/v57/fleet/active", headers=headers)
+    assert active.status_code == 200 and active.json()["active"] is False
+    duplicate = client.post("/v57/fleet/return", headers=headers, json={
+        "lease_token":"v57-return-token-01234567890123456789",
+        "fuel_percent":18,"condition":"good","damage_note":""
+    })
+    assert duplicate.status_code == 404
