@@ -144,6 +144,7 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
                     _owned[int(item.get("id", 0))] = item
         _render_products()
     elif operation in ["v53_business_purchase", "v53_business_restock"]:
+        _busy = false
         if success:
             _status.text = "تم تنفيذ العملية بنجاح."
             _sales_label.text = ""
@@ -230,15 +231,22 @@ func _add_product_row(business_id: int, owner: bool, product: Dictionary) -> voi
         row.add_child(buy)
 
 func _restock(business_id: int, product_key: String) -> void:
+    if _busy:
+        return
     var result: Error = ApiClient.v53_business_restock(business_id, product_key, 5)
-    if result != OK:
+    if result == OK:
+        _busy = true
+    else:
         _status.text = "تعذر إرسال طلب التوريد."
 
 func _purchase(business_id: int, product_key: String) -> void:
+    if _busy:
+        return
     var result: Error = ApiClient.v53_business_purchase(business_id, product_key, 1)
-    if result != OK:
+    if result == OK:
+        _busy = true
+    else:
         _status.text = "تعذر إرسال طلب الشراء."
-
 func _on_business_selected(index: int) -> void:
     if index >= 0 and index < _business_select.item_count:
         _selected_business_id = int(_business_select.get_item_metadata(index))
