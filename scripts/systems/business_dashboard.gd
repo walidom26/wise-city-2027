@@ -278,27 +278,27 @@ func _render_products() -> void:
         _business_select.set_item_disabled(0, true)
     if visible_count == 0:
         var empty := Label.new()
-        if _filter_location_key.is_empty():
+        if _filter_vacant_location_key.is_empty():
             empty.text = "لا توجد متاجر مسجلة حالياً."
             _products_box.add_child(empty)
             return
-        var location := _find_filtered_location()
-        if location.is_empty():
+        var vacant_location := _find_filtered_vacant_location()
+        if vacant_location.is_empty():
             empty.text = "تعذر العثور على بيانات هذا الموقع."
             _products_box.add_child(empty)
             return
-        empty.text = str(location.get("name_ar", "موقع تجاري")) + "\nسعر الرخصة: " + str(location.get("price", 0))
+        empty.text = str(vacant_location.get("name_ar", "موقع تجاري")) + "\nسعر الرخصة: " + str(vacant_location.get("price", 0))
         _products_box.add_child(empty)
-        if bool(location.get("occupied", false)):
+        if bool(vacant_location.get("occupied", false)):
             var occupied_label := Label.new()
             occupied_label.text = "هذا المحل مملوك للاعب آخر."
             _products_box.add_child(occupied_label)
         else:
-            var buy_location := Button.new()
-            buy_location.text = "شراء هذا المحل وبدء النشاط"
-            buy_location.disabled = _busy
-            buy_location.pressed.connect(_buy_location.bind(str(location.get("business_key", "")), _filter_location_key))
-            _products_box.add_child(buy_location)
+            var buy_vacant_location := Button.new()
+            buy_vacant_location.text = "شراء هذا المحل وبدء النشاط"
+            buy_vacant_location.disabled = _busy
+            buy_vacant_location.pressed.connect(_buy_vacant_location.bind(str(vacant_location.get("business_key", "")), _filter_vacant_location_key))
+            _products_box.add_child(buy_vacant_location)
         return
     for business in _businesses:
         if not _is_visible_business(business):
@@ -306,9 +306,9 @@ func _render_products() -> void:
         var business_id := int(business.get("id", 0))
         var owner := bool(business.get("is_owner", false))
         var owned_data: Dictionary = _owned.get(business_id, {})
-        var location: Dictionary = business.get("location", {})
+        var business_location: Dictionary = business.get("location", {})
         var heading := Label.new()
-        heading.text = str(business.get("name_ar", "متجر")) + "  •  " + str(location.get("name_ar", "موقع غير محدد")) + ("  •  شركتك" if owner else "")
+        heading.text = str(business.get("name_ar", "متجر")) + "  •  " + str(business_location.get("name_ar", "موقع غير محدد")) + ("  •  شركتك" if owner else "")
         heading.add_theme_font_size_override("font_size", 16)
         _products_box.add_child(heading)
         if owner:
