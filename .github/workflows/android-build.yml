@@ -120,6 +120,9 @@ jobs:
       - name: Import project resources
         run: godot --headless --path . --editor --import --verbose
 
+      - name: Verify player-facing city GLB assets
+        run: godot --headless --path . --script tests/test_city_asset_integrity.gd
+
       - name: Verify challenge course gates
         run: godot --headless --path . --script tests/test_challenge_course_manager.gd
 
