@@ -275,11 +275,7 @@ func _claim_insurance() -> void:
     _send_vehicle_action("vehicle_insurance", "جارٍ إرسال مطالبة التأمين...", func(): return ApiClient.insure_owned_vehicle(_selected_vehicle_id, "claim"))
 
 func _store_vehicle() -> void:
-    var vehicle := _selected_vehicle()
-    if bool(vehicle.get("stored", true)):
-        _status.text = "هذه المركبة موجودة بالفعل داخل المرآب."
-        return
-    _send_vehicle_action("vehicle_garage", "جارٍ إيداع المركبة...", func(): return ApiClient.set_vehicle_garage(_selected_vehicle_id, true))
+    _store_selected_vehicle()
 
 func _toggle_lock() -> void:
     var vehicle := _selected_vehicle()
