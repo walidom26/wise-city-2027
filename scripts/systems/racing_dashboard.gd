@@ -1,0 +1,257 @@
+extends CanvasLayer
+## Arabic-first live racing dashboard. Server remains authoritative for race state and prizes.
+
+var _main: Node3D
+var _races: Array = []
+var _active_race_id := 0
+var _checkpoint_pending := false
+var _panel: PanelContainer
+var _race_list: VBoxContainer
+var _status: Label
+var _vehicle_id: LineEdit
+var _race_title: LineEdit
+var _checkpoint_json: TextEdit
+
+func configure(main_node: Node3D) -> void:
+    _main = main_node
+    if not ApiClient.request_finished.is_connected(_on_request_finished):
+        ApiClient.request_finished.connect(_on_request_finished)
+    _build_ui()
+    visible = true
+
+func is_live_racing() -> bool:
+    return _active_race_id > 0
+
+func _build_ui() -> void:
+    var root := Control.new()
+    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(root)
+
+    var toggle := Button.new()
+    toggle.text = "سباقات السيارات"
+    toggle.position = Vector2(18, 150)
+    toggle.custom_minimum_size = Vector2(180, 48)
+    toggle.pressed.connect(_toggle_panel)
+    root.add_child(toggle)
+
+    _panel = PanelContainer.new()
+    _panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    _panel.offset_left = -460
+    _panel.offset_top = 72
+    _panel.offset_right = -12
+    _panel.offset_bottom = 720
+    _panel.visible = false
+    root.add_child(_panel)
+
+    var body := VBoxContainer.new()
+    body.add_theme_constant_override("separation", 8)
+    _panel.add_child(body)
+
+    var heading := Label.new()
+    heading.text = "مركز سباقات WISE CITY"
+    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    heading.add_theme_font_size_override("font_size", 22)
+    body.add_child(heading)
+
+    var subtitle := Label.new()
+    subtitle.text = "حتى 100 متسابق • جوائز بالدولار والذهب"
+    subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    body.add_child(subtitle)
+
+    var refresh := Button.new()
+    refresh.text = "تحديث السباقات"
+    refresh.pressed.connect(func(): ApiClient.fetch_v52_races())
+    body.add_child(refresh)
+
+    _status = Label.new()
+    _status.text = "اتصل بالسيرفر لعرض السباقات."
+    _status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    body.add_child(_status)
+
+    var vehicle_row := HBoxContainer.new()
+    var vehicle_label := Label.new()
+    vehicle_label.text = "رقم سيارتك:"
+    vehicle_row.add_child(vehicle_label)
+    _vehicle_id = LineEdit.new()
+    _vehicle_id.placeholder_text = "معرّف السيارة المملوكة"
+    _vehicle_id.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _vehicle_id.keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    vehicle_row.add_child(_vehicle_id)
+    body.add_child(vehicle_row)
+
+    var scroll := ScrollContainer.new()
+    scroll.custom_minimum_size = Vector2(0, 230)
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    body.add_child(scroll)
+    _race_list = VBoxContainer.new()
+    _race_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(_race_list)
+
+    var admin_title := Label.new()
+    admin_title.text = "إنشاء مسار جديد (للإدارة)"
+    body.add_child(admin_title)
+    _race_title = LineEdit.new()
+    _race_title.placeholder_text = "اسم السباق"
+    body.add_child(_race_title)
+    _checkpoint_json = TextEdit.new()
+    _checkpoint_json.custom_minimum_size = Vector2(0, 100)
+    _checkpoint_json.placeholder_text = "[{\"key\":\"start\",\"x\":0,\"y\":0,\"z\":0,\"radius\":12},{\"key\":\"finish\",\"x\":100,\"y\":0,\"z\":100,\"radius\":12}]"
+    body.add_child(_checkpoint_json)
+    var create := Button.new()
+    create.text = "إنشاء السباق"
+    create.pressed.connect(_create_race)
+    body.add_child(create)
+
+    var close := Button.new()
+    close.text = "إغلاق"
+    close.pressed.connect(func(): _panel.visible = false)
+    body.add_child(close)
+
+func _toggle_panel() -> void:
+    _panel.visible = not _panel.visible
+    if _panel.visible:
+        ApiClient.fetch_v52_races()
+        ApiClient.fetch_v52_gold_balance()
+
+func _create_race() -> void:
+    var parsed: Variant = JSON.parse_string(_checkpoint_json.text)
+    if not parsed is Array or parsed.size() < 2:
+        _set_status("أدخل نقاط مسار صحيحة بصيغة JSON.")
+        return
+    var points: Array[Dictionary] = []
+    for item in parsed:
+        if not item is Dictionary:
+            _set_status("كل نقطة يجب أن تكون كائناً يحتوي key و x و y و z.")
+            return
+        points.append(item)
+    var err := ApiClient.create_v52_race(_race_title.text, points, 100)
+    if err != OK:
+        _set_status("تعذر إرسال طلب إنشاء السباق. تحقق من البيانات والاتصال.")
+
+func _join_race(race_id: int) -> void:
+    var vehicle_id := int(_vehicle_id.text)
+    if vehicle_id <= 0:
+        _set_status("أدخل رقم سيارة مملوكة لك، سليمة وخارج المرآب.")
+        return
+    _active_race_id = race_id
+    var err := ApiClient.join_v52_race(race_id, vehicle_id)
+    if err != OK:
+        _active_race_id = 0
+        _set_status("تعذر إرسال طلب الانضمام.")
+
+func _on_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
+    if operation == "v52_races":
+        if success and payload.get("data", []) is Array:
+            _races = payload.get("data", [])
+            _render_races()
+        elif success and payload.get("races", []) is Array:
+            _races = payload.get("races", [])
+            _render_races()
+        elif not success:
+            _set_status("تعذر تحميل السباقات. تحقق من تسجيل الدخول واتصال السيرفر.")
+    elif operation == "v52_gold_balance":
+        if success:
+            var gold_data: Variant = payload.get("data", payload)
+            if gold_data is Dictionary:
+                _set_status("رصيد الذهب: %s" % str(gold_data.get("balance", 0)))
+    elif operation == "v52_race_join":
+        if success:
+            _set_status("تم تسجيلك. اختر سيارتك وتأكد من تحديث موقعك أثناء السباق.")
+            ApiClient.fetch_v52_races()
+        else:
+            _active_race_id = 0
+            _set_status("رفض السيرفر الانضمام: تحقق من رخصة القيادة والسيارة.")
+    elif operation == "v52_race_checkpoint":
+        _checkpoint_pending = false
+        if success:
+            if bool(payload.get("finished", false)):
+                _set_status("وصلت إلى خط النهاية! يتم ترتيب النتائج من السيرفر.")
+            ApiClient.fetch_v52_races()
+        else:
+            _set_status("لم تُقبل نقطة المسار بعد. اقترب من العلامة وتأكد من اتصالك.")
+    elif operation == "v52_race_create":
+        if success:
+            _set_status("تم إنشاء السباق.")
+            ApiClient.fetch_v52_races()
+        else:
+            _set_status("تعذر إنشاء السباق. قد تحتاج صلاحية إدارة.")
+    elif operation == "v52_race_start":
+        if success:
+            _set_status("بدأ السباق.")
+            ApiClient.fetch_v52_races()
+        else:
+            _set_status("لم يسمح السيرفر ببدء السباق.")
+    elif operation == "v52_race_settle":
+        if success:
+            _active_race_id = 0
+            _set_status("تم تسجيل الجوائز في سجلات الدولار والذهب.")
+            ApiClient.fetch_v52_races()
+        else:
+            _set_status("تعذر توزيع الجوائز.")
+
+func _render_races() -> void:
+    for child in _race_list.get_children():
+        child.queue_free()
+    if _races.is_empty():
+        var empty := Label.new()
+        empty.text = "لا توجد سباقات حالياً."
+        _race_list.add_child(empty)
+        return
+    for race in _races:
+        if not race is Dictionary:
+            continue
+        var card := PanelContainer.new()
+        var column := VBoxContainer.new()
+        card.add_child(column)
+        var title := Label.new()
+        title.text = "%s  •  %s" % [str(race.get("title", "سباق")), str(race.get("status", ""))]
+        column.add_child(title)
+        var info := Label.new()
+        info.text = "المتسابقون: %s/%s   |   نقاط المسار: %s" % [str(race.get("registered_players", 0)), str(race.get("max_players", 100)), str(race.get("checkpoint_count", 0))]
+        column.add_child(info)
+        var actions := HBoxContainer.new()
+        var race_id := int(race.get("id", 0))
+        var join := Button.new()
+        join.text = "انضمام"
+        join.pressed.connect(func(): _join_race(race_id))
+        actions.add_child(join)
+        var start := Button.new()
+        start.text = "بدء"
+        start.pressed.connect(func(): ApiClient.start_v52_race(race_id))
+        actions.add_child(start)
+        var settle := Button.new()
+        settle.text = "توزيع الجوائز"
+        settle.pressed.connect(func(): ApiClient.settle_v52_race(race_id))
+        actions.add_child(settle)
+        var leaderboard := Button.new()
+        leaderboard.text = "الترتيب"
+        leaderboard.pressed.connect(func(): ApiClient.fetch_v52_race_leaderboard(race_id))
+        actions.add_child(leaderboard)
+        column.add_child(actions)
+        _race_list.add_child(card)
+
+func update_local_position(position: Vector3) -> void:
+    if _active_race_id <= 0 or _checkpoint_pending:
+        return
+    for race in _races:
+        if not race is Dictionary or int(race.get("id", 0)) != _active_race_id:
+            continue
+        var entry: Variant = race.get("my_entry")
+        if not entry is Dictionary or not str(entry.get("status", "")). in ["registered", "racing"]:
+            return
+        var points: Variant = race.get("checkpoints", [])
+        var index := int(entry.get("next_checkpoint", 0))
+        if not points is Array or index < 0 or index >= points.size():
+            return
+        var point: Dictionary = points[index]
+        var target := Vector3(float(point.get("x", 0.0)), float(point.get("y", 0.0)), float(point.get("z", 0.0)))
+        var radius := float(point.get("radius", 12.0))
+        if position.distance_to(target) <= radius:
+            _checkpoint_pending = true
+            ApiClient.submit_v52_race_checkpoint(_active_race_id, str(point.get("key", "")))
+        return
+
+func _set_status(message: String) -> void:
+    if is_instance_valid(_status):
+        _status.text = message
