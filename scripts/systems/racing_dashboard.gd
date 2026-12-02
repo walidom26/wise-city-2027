@@ -167,6 +167,7 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         _checkpoint_pending = false
         if success:
             if bool(payload.get("finished", false)):
+                _active_race_id = 0
                 _set_status("وصلت إلى خط النهاية! يتم ترتيب النتائج من السيرفر.")
             ApiClient.fetch_v52_races()
         else:
@@ -257,7 +258,9 @@ func update_local_position(position: Vector3) -> void:
         var radius := float(point.get("radius", 12.0))
         if position.distance_to(target) <= radius:
             _checkpoint_pending = true
-            ApiClient.submit_v52_race_checkpoint(_active_race_id, str(point.get("key", "")))
+            var request_error := ApiClient.submit_v52_race_checkpoint(_active_race_id, str(point.get("key", "")))
+            if request_error != OK:
+                _checkpoint_pending = false
         return
 
 func _set_status(message: String) -> void:
