@@ -44,10 +44,10 @@ BUSINESS_LOCATIONS = {
     "cafe_02": {"business_key": "corner_cafe", "name_ar": "مقهى الحي — الحي الغربي", "x": -36.0, "z": 36.0},
     "cafe_03": {"business_key": "corner_cafe", "name_ar": "مقهى الحي — شارع الحدائق", "x": 36.0, "z": -36.0},
     "detail_01": {"business_key": "auto_detail", "name_ar": "مركز العناية — شارع الورش", "x": -36.0, "z": -36.0},
-    "detail_02": {"business_key": "auto_detail", "name_ar": "مركز العناية — الحي الشرقي", "x": 84.0, "z": 36.0},
-    "detail_03": {"business_key": "auto_detail", "name_ar": "مركز العناية — الطريق الغربي", "x": -84.0, "z": 36.0},
-    "market_01": {"business_key": "market_store", "name_ar": "متجر التموين — الساحة التجارية", "x": 84.0, "z": -36.0},
-    "market_02": {"business_key": "market_store", "name_ar": "متجر التموين — الحي الجنوبي", "x": -84.0, "z": -36.0},
+    "detail_02": {"business_key": "auto_detail", "name_ar": "مركز العناية — الحي الشرقي", "x": 84.0, "z": 12.0},
+    "detail_03": {"business_key": "auto_detail", "name_ar": "مركز العناية — الطريق الغربي", "x": -84.0, "z": 12.0},
+    "market_01": {"business_key": "market_store", "name_ar": "متجر التموين — الساحة التجارية", "x": 84.0, "z": -12.0},
+    "market_02": {"business_key": "market_store", "name_ar": "متجر التموين — الحي الجنوبي", "x": -84.0, "z": -12.0},
     "market_03": {"business_key": "market_store", "name_ar": "متجر التموين — المدخل الشرقي", "x": 108.0, "z": 12.0}
 }
 
