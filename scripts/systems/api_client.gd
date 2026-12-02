@@ -1173,3 +1173,13 @@ func v53_business_sales(business_id: int, limit: int = 50) -> Error:
 
 func fetch_v53_public_businesses() -> Error:
     return _send("v53_public_businesses", "/v53/businesses/public", HTTPClient.METHOD_GET, {}, true)
+
+func fetch_v53_business_locations() -> Error:
+    return _send("v53_business_locations", "/v53/businesses/locations", HTTPClient.METHOD_GET, {}, true)
+
+func buy_v53_business(business_key: String, location_key: String) -> Error:
+    if not business_key in ["corner_cafe", "auto_detail", "market_store"]:
+        return ERR_INVALID_PARAMETER
+    if location_key.strip_edges().is_empty() or location_key.length() > 48:
+        return ERR_INVALID_PARAMETER
+    return _send("v53_business_buy", "/v53/businesses/buy", HTTPClient.METHOD_POST, {"business_key":business_key,"location_key":location_key}, true)
