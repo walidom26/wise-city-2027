@@ -643,10 +643,10 @@ func _build_business_storefronts() -> void:
 		{"key":"cafe_02", "type":"corner_cafe", "label":"WISE CAFE", "position":Vector3(-36, 0, 36)},
 		{"key":"cafe_03", "type":"corner_cafe", "label":"WISE CAFE", "position":Vector3(36, 0, -36)},
 		{"key":"detail_01", "type":"auto_detail", "label":"AUTO DETAIL", "position":Vector3(-36, 0, -36)},
-		{"key":"detail_02", "type":"auto_detail", "label":"AUTO DETAIL", "position":Vector3(84, 0, 36)},
-		{"key":"detail_03", "type":"auto_detail", "label":"AUTO DETAIL", "position":Vector3(-84, 0, 36)},
-		{"key":"market_01", "type":"market_store", "label":"CITY MARKET", "position":Vector3(84, 0, -36)},
-		{"key":"market_02", "type":"market_store", "label":"CITY MARKET", "position":Vector3(-84, 0, -36)},
+		{"key":"detail_02", "type":"auto_detail", "label":"AUTO DETAIL", "position":Vector3(84, 0, 12)},
+		{"key":"detail_03", "type":"auto_detail", "label":"AUTO DETAIL", "position":Vector3(-84, 0, 12)},
+		{"key":"market_01", "type":"market_store", "label":"CITY MARKET", "position":Vector3(84, 0, -12)},
+		{"key":"market_02", "type":"market_store", "label":"CITY MARKET", "position":Vector3(-84, 0, -12)},
 		{"key":"market_03", "type":"market_store", "label":"CITY MARKET", "position":Vector3(108, 0, 12)}
 	]
 	for plot in plots:
