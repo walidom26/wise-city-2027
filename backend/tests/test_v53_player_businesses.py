@@ -56,14 +56,22 @@ def test_business_purchase_staff_contract_and_payroll():
     assert invite.status_code == 200, invite.text
     invitation_id = invite.json()["invitation_id"]
 
+    # A pending invitation is not payroll-eligible yet.
+    payroll_without_active_staff = client.post(
+        f"/v53/businesses/{business_id}/payroll", headers=owner
+    )
+    assert payroll_without_active_staff.status_code == 409
+
+    accepted = client.post(f"/v53/businesses/invitations/{invitation_id}/accept", headers=worker)
+    assert accepted.status_code == 200, accepted.text
+
+    # Once staff is active, payroll must reject an underfunded business.
     payroll_before_funding = client.post(f"/v53/businesses/{business_id}/payroll", headers=owner)
     assert payroll_before_funding.status_code == 400
 
     deposited = client.post(f"/v53/businesses/{business_id}/deposit",
                             headers=owner, json={"amount": 2000})
     assert deposited.status_code == 200
-    accepted = client.post(f"/v53/businesses/invitations/{invitation_id}/accept", headers=worker)
-    assert accepted.status_code == 200, accepted.text
 
     paid = client.post(f"/v53/businesses/{business_id}/payroll", headers=owner)
     assert paid.status_code == 200, paid.text
