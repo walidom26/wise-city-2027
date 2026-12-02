@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import json
+import math
 import uuid
 from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, select
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, select, text
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 
@@ -18,6 +19,8 @@ def register_v52(app, context: dict[str, Any]) -> None:
     Account = context["Account"]
     Profile = context["Profile"]
     WalletTransaction = context["WalletTransaction"]
+    OwnedVehicle = context["OwnedVehicle"]
+    PlayerState = context["PlayerState"]
     current_account = context["current_account"]
     admin_account = context["admin_account"]
     db_dep = context["db_dep"]
@@ -57,6 +60,7 @@ def register_v52(app, context: dict[str, Any]) -> None:
         race_id: Mapped[int] = mapped_column(ForeignKey("v52_races.id"), index=True)
         account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
         display_name: Mapped[str] = mapped_column(String(24))
+        vehicle_id: Mapped[int] = mapped_column(ForeignKey("owned_vehicles.id"))
         status: Mapped[str] = mapped_column(String(16), default="registered")
         next_checkpoint: Mapped[int] = mapped_column(Integer, default=0)
         started_at: Mapped[int] = mapped_column(Integer, default=0)
@@ -77,10 +81,20 @@ def register_v52(app, context: dict[str, Any]) -> None:
 
     Base.metadata.create_all(bind=engine)
 
+    class CheckpointDefinition(BaseModel):
+        key: str = Field(min_length=1, max_length=64)
+        x: float = Field(ge=-10000, le=10000)
+        y: float = Field(ge=-1000, le=10000)
+        z: float = Field(ge=-10000, le=10000)
+        radius: float = Field(default=12.0, ge=3.0, le=40.0)
+
     class RaceCreateIn(BaseModel):
         title: str = Field(min_length=3, max_length=80)
-        checkpoint_keys: list[str] = Field(min_length=2, max_length=50)
+        checkpoints: list[CheckpointDefinition] = Field(min_length=2, max_length=50)
         max_players: int = Field(default=100, ge=2, le=100)
+
+    class RaceJoinIn(BaseModel):
+        vehicle_id: int = Field(gt=0)
 
     class CheckpointIn(BaseModel):
         checkpoint_key: str = Field(min_length=1, max_length=64)
@@ -118,10 +132,11 @@ def register_v52(app, context: dict[str, Any]) -> None:
 
     @app.post("/v52/races")
     def v52_create_race(data: RaceCreateIn, account=Depends(admin_account), db: Session = Depends(db_dep)):
-        keys = [k.strip() for k in data.checkpoint_keys]
+        checkpoints = [item.model_dump() for item in data.checkpoints]
+        keys = [item["key"].strip() for item in checkpoints]
         if any(not k or len(k) > 64 for k in keys) or len(set(keys)) != len(keys):
             raise HTTPException(400, "نقاط المسار غير صالحة أو مكررة")
-        race = V52Race(title=data.title.strip(), checkpoint_keys_json=json.dumps(keys), max_players=data.max_players, created_by=account.id)
+        race = V52Race(title=data.title.strip(), checkpoint_keys_json=json.dumps(checkpoints), max_players=data.max_players, created_by=account.id)
         db.add(race)
         db.commit()
         db.refresh(race)
@@ -133,7 +148,7 @@ def register_v52(app, context: dict[str, Any]) -> None:
         return [_race_payload(db, race) for race in rows]
 
     @app.post("/v52/races/{race_id}/join")
-    def v52_join_race(race_id: int, account=Depends(current_account), db: Session = Depends(db_dep)):
+    def v52_join_race(race_id: int, data: RaceJoinIn, account=Depends(current_account), db: Session = Depends(db_dep)):
         race = db.scalar(select(V52Race).where(V52Race.id == race_id).with_for_update())
         if not race or race.status != "open":
             raise HTTPException(404, "السباق غير متاح للتسجيل")
@@ -146,7 +161,13 @@ def register_v52(app, context: dict[str, Any]) -> None:
         profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
         if not profile:
             raise HTTPException(404, "ملف اللاعب غير موجود")
-        entry = V52RaceEntry(race_id=race_id, account_id=account.id, display_name=profile.display_name)
+        vehicle = db.scalar(select(OwnedVehicle).where(OwnedVehicle.id == data.vehicle_id, OwnedVehicle.owner_account_id == account.id))
+        if not vehicle or vehicle.stored or vehicle.health <= 0:
+            raise HTTPException(409, "يجب اختيار سيارة سليمة ومملوكة لك وخارج المرآب")
+        license_row = db.execute(text("SELECT id FROM v28_license_applications WHERE account_id=:a AND license_type='car' AND status='active' AND expires_at>:n ORDER BY id DESC LIMIT 1"), {"a": account.id, "n": int(datetime.now(timezone.utc).timestamp())}).first()
+        if not license_row:
+            raise HTTPException(403, "تحتاج إلى رخصة قيادة سارية للمشاركة في السباق")
+        entry = V52RaceEntry(race_id=race_id, account_id=account.id, display_name=profile.display_name, vehicle_id=vehicle.id)
         db.add(entry)
         db.commit()
         db.refresh(entry)
@@ -161,6 +182,13 @@ def register_v52(app, context: dict[str, Any]) -> None:
             raise HTTPException(409, "لا يوجد متسابقون مسجلون")
         race.status = "running"
         race.started_at = int(datetime.now(timezone.utc).timestamp())
+        entries = db.scalars(select(V52RaceEntry).where(V52RaceEntry.race_id == race_id)).all()
+        for entry in entries:
+            entry.status = "registered"
+            entry.next_checkpoint = 0
+            entry.started_at = 0
+            entry.finished_at = 0
+            entry.last_checkpoint_at = 0
         db.commit()
         return _race_payload(db, race)
 
@@ -172,12 +200,21 @@ def register_v52(app, context: dict[str, Any]) -> None:
         entry = db.scalar(select(V52RaceEntry).where(V52RaceEntry.race_id == race_id, V52RaceEntry.account_id == account.id).with_for_update())
         if not entry or entry.status not in ("registered", "racing"):
             raise HTTPException(403, "لست مسجلاً في هذا السباق")
-        keys = json.loads(race.checkpoint_keys_json)
+        checkpoints = json.loads(race.checkpoint_keys_json)
         expected_index = entry.next_checkpoint
-        if expected_index >= len(keys) or data.checkpoint_key != keys[expected_index]:
+        if expected_index >= len(checkpoints) or data.checkpoint_key != checkpoints[expected_index]["key"]:
             raise HTTPException(409, "يجب اجتياز نقاط المسار بالترتيب")
         now = int(datetime.now(timezone.utc).timestamp())
+        state = db.get(PlayerState, account.id)
+        if not state or (now - int(state.updated_at.timestamp())) > 5:
+            raise HTTPException(409, "يجب تحديث موقعك المباشر قبل تسجيل نقطة السباق")
+        point = checkpoints[expected_index]
+        distance = math.sqrt((state.x - point["x"]) ** 2 + (state.y - point["y"]) ** 2 + (state.z - point["z"]) ** 2)
+        if distance > float(point.get("radius", 12.0)):
+            raise HTTPException(409, "لم تصل إلى منطقة نقطة التفتيش بعد")
         if entry.started_at == 0:
+            if now - race.started_at < 3:
+                raise HTTPException(429, "انتظر اكتمال انطلاق السباق")
             entry.started_at = now
             entry.status = "racing"
         elif now - entry.last_checkpoint_at < 2:
@@ -188,7 +225,7 @@ def register_v52(app, context: dict[str, Any]) -> None:
             entry.status = "finished"
             entry.finished_at = now
         db.commit()
-        return {"accepted": True, "next_checkpoint": entry.next_checkpoint, "checkpoint_count": len(keys), "finished": entry.status == "finished", "elapsed_seconds": max(0, now - entry.started_at)}
+        return {"accepted": True, "next_checkpoint": entry.next_checkpoint, "checkpoint_count": len(keys), "finished": entry.status == "finished", "elapsed_seconds": max(0, now - entry.started_at), "distance_to_checkpoint": round(distance, 2)}
 
     @app.get("/v52/races/{race_id}/leaderboard")
     def v52_race_leaderboard(race_id: int, account=Depends(current_account), db: Session = Depends(db_dep)):
