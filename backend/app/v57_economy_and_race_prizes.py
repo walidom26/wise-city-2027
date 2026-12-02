@@ -107,8 +107,13 @@ def register_v57_economy(app: FastAPI, engine, SessionLocal, current_account,
             for rank, run in enumerate(runs, start=1):
                 prize = RACE_PRIZES[rank]
                 reference = f"city_sprint:{week_key}:run:{run.id}"
-                if db.scalar(select(EconomyLedger).where(EconomyLedger.reference == reference)):
-                    raise HTTPException(409, "تم صرف جائزة إحدى هذه المحاولات سابقاً")
+                prior_week_award = db.scalar(select(EconomyLedger).where(
+                    EconomyLedger.account_id == run.account_id,
+                    EconomyLedger.reason.like("city_sprint_rank_%"),
+                    EconomyLedger.reference.like(f"city_sprint:{week_key}:%"),
+                ))
+                if prior_week_award or db.scalar(select(EconomyLedger).where(EconomyLedger.reference == reference)):
+                    raise HTTPException(409, "لا يمكن للاعب الحصول على أكثر من جائزة واحدة في سباق الجمعة نفسه")
                 profile = db.scalar(select(Profile).where(Profile.account_id == run.account_id).with_for_update())
                 if profile is None:
                     raise HTTPException(404, "ملف أحد الفائزين غير موجود")
