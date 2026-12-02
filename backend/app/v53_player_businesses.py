@@ -190,6 +190,25 @@ def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile,
             })
         return {"businesses": result}
 
+    @app.get("/v53/businesses/locations")
+    def v53_business_locations(account=Depends(current_account), db=Depends(db_dep)):
+        occupied_rows = db.scalars(select(PlayerBusiness)).all()
+        occupied_by_key = {row.location_key: row for row in occupied_rows if row.location_key}
+        result = []
+        for location_key, location in BUSINESS_LOCATIONS.items():
+            business = occupied_by_key.get(location_key)
+            catalog = BUSINESS_CATALOG[location["business_key"]]
+            result.append({
+                "location_key": location_key,
+                "business_key": location["business_key"],
+                "name_ar": location["name_ar"],
+                "x": location["x"], "z": location["z"],
+                "price": catalog["price"],
+                "occupied": business is not None,
+                "owned_by_you": business is not None and business.owner_account_id == account.id,
+                "business_id": business.id if business is not None and business.owner_account_id == account.id else None
+            })
+        return {"locations": result}
     @app.get("/v53/businesses/mine")
     def v53_my_business(account=Depends(current_account), db=Depends(db_dep)):
         rows = db.scalars(select(PlayerBusiness).where(PlayerBusiness.owner_account_id == account.id)).all()
