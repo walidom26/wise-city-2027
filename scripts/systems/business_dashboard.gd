@@ -251,7 +251,7 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         var count := sales.size() if sales is Array else 0
         _sales_label.text = "تقرير آخر %d عملية  |  إجمالي المبيعات: %d" % [count, total]
         if not lines.is_empty():
-            _sales_label.text += "\\n" + "\\n".join(lines)
+            _sales_label.text += "\n" + "\n".join(lines)
 
 func _is_visible_business(business: Dictionary) -> bool:
     if _filter_location_key.is_empty():
