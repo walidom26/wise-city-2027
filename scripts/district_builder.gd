@@ -45,7 +45,6 @@ var _scenes := {}
 var _mats := {}
 var _night := false
 var _night_lights: Array[OmniLight3D] = []
-var _lamp_heads: Array[StandardMaterial3D] = []
 var _pending: Array = []
 
 var _static_root: Node3D
@@ -94,8 +93,6 @@ func set_night(on: bool) -> void:
 	for l in _night_lights:
 		if is_instance_valid(l):
 			l.light_energy = 9.0 if on else 0.0
-	for m in _lamp_heads:
-		m.emission_energy_multiplier = 3.2 if on else 0.0
 
 
 # ---------------------------------------------------------------- materials
