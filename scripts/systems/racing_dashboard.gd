@@ -8,7 +8,8 @@ var _checkpoint_pending := false
 var _panel: PanelContainer
 var _race_list: VBoxContainer
 var _status: Label
-var _vehicle_id: LineEdit
+var _vehicle_select: OptionButton
+var _vehicle_ids: Array[int] = []
 var _race_title: LineEdit
 var _checkpoint_json: TextEdit
 
@@ -72,16 +73,17 @@ func _build_ui() -> void:
     _status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     body.add_child(_status)
 
-    var vehicle_row := HBoxContainer.new()
     var vehicle_label := Label.new()
-    vehicle_label.text = "رقم سيارتك:"
-    vehicle_row.add_child(vehicle_label)
-    _vehicle_id = LineEdit.new()
-    _vehicle_id.placeholder_text = "معرّف السيارة المملوكة"
-    _vehicle_id.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _vehicle_id.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
-    vehicle_row.add_child(_vehicle_id)
-    body.add_child(vehicle_row)
+    vehicle_label.text = "اختر سيارتك المسجلة:"
+    body.add_child(vehicle_label)
+    _vehicle_select = OptionButton.new()
+    _vehicle_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _vehicle_select.add_item("حمّل سياراتك أولاً")
+    body.add_child(_vehicle_select)
+    var vehicles_refresh := Button.new()
+    vehicles_refresh.text = "تحديث قائمة سياراتي"
+    vehicles_refresh.pressed.connect(func(): ApiClient.fetch_my_vehicles())
+    body.add_child(vehicles_refresh)
 
     var scroll := ScrollContainer.new()
     scroll.custom_minimum_size = Vector2(0, 230)
@@ -132,10 +134,10 @@ func _create_race() -> void:
         _set_status("تعذر إرسال طلب إنشاء السباق. تحقق من البيانات والاتصال.")
 
 func _join_race(race_id: int) -> void:
-    var vehicle_id := int(_vehicle_id.text)
-    if vehicle_id <= 0:
-        _set_status("أدخل رقم سيارة مملوكة لك، سليمة وخارج المرآب.")
+    if _vehicle_select == null or _vehicle_select.selected < 0 or _vehicle_select.selected >= _vehicle_ids.size():
+        _set_status("اختر سيارة سليمة ومملوكة لك وخارج المرآب من قائمة سياراتك.")
         return
+    var vehicle_id := _vehicle_ids[_vehicle_select.selected]
     _active_race_id = race_id
     var err := ApiClient.join_v52_race(race_id, vehicle_id)
     if err != OK:
@@ -143,7 +145,7 @@ func _join_race(race_id: int) -> void:
         _set_status("تعذر إرسال طلب الانضمام.")
 
 func _on_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
-    if operation == "v52_races":
+    if operation == "vehicle_mine":\n        if success:\n            _vehicle_ids.clear()\n            _vehicle_select.clear()\n            var rows: Array = payload.get("items", [])\n            for item in rows:\n                if item is Dictionary and not bool(item.get("stored", true)) and int(item.get("health", 0)) > 0:\n                    _vehicle_ids.append(int(item.get("id", 0)))\n                    _vehicle_select.add_item("%s | %s | %s" % [str(item.get("display_name", item.get("model_id", "سيارة"))), str(item.get("plate", "")), str(item.get("id", ""))])\n            if _vehicle_ids.is_empty():\n                _vehicle_select.add_item("لا توجد سيارة سليمة خارج المرآب")\n        else:\n            _set_status("تعذر تحميل سياراتك من السيرفر.")\n    elif operation == "v52_races":
         if success and payload.get("items", []) is Array:
             _races = payload.get("items", [])
             _render_races()
@@ -161,7 +163,7 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
                 _set_status("رصيد الذهب: %s" % str(gold_data.get("balance", 0)))
     elif operation == "v52_race_join":
         if success:
-            _set_status("تم تسجيلك. اختر سيارتك وتأكد من تحديث موقعك أثناء السباق.")
+            _set_status("تم تسجيلك في السباق. انتظر إشارة الانطلاق وتوجه إلى نقاط المسار.")
             ApiClient.fetch_v52_races()
         else:
             _active_race_id = 0
