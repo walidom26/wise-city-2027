@@ -19,6 +19,25 @@ BUSINESS_CATALOG = {
 }
 
 
+PRODUCT_CATALOG = {
+    "corner_cafe": {
+        "coffee": {"name_ar": "قهوة", "wholesale": 12, "price": 25},
+        "sandwich": {"name_ar": "شطيرة", "wholesale": 28, "price": 48},
+        "juice": {"name_ar": "عصير طازج", "wholesale": 18, "price": 36},
+    },
+    "auto_detail": {
+        "wash": {"name_ar": "غسيل خارجي", "wholesale": 35, "price": 75},
+        "interior": {"name_ar": "تنظيف داخلي", "wholesale": 55, "price": 115},
+        "polish": {"name_ar": "تلميع الهيكل", "wholesale": 90, "price": 180},
+    },
+    "market_store": {
+        "water": {"name_ar": "مياه", "wholesale": 5, "price": 12},
+        "snack": {"name_ar": "وجبة خفيفة", "wholesale": 14, "price": 28},
+        "first_aid": {"name_ar": "حقيبة إسعاف صغيرة", "wholesale": 45, "price": 85},
+    },
+}
+
+
 class BusinessInviteIn(BaseModel):
     employee_account_id: int = Field(gt=0)
 
@@ -46,6 +65,25 @@ def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile,
         invited_at: Mapped[int] = mapped_column(Integer, default=0)
         accepted_at: Mapped[int] = mapped_column(Integer, default=0)
 
+    class BusinessInventory(Base):
+        __tablename__ = "v53_business_inventory"
+        __table_args__ = (UniqueConstraint("business_id", "product_key", name="uq_v53_business_product"),)
+        id: Mapped[int] = mapped_column(Integer, primary_key=True)
+        business_id: Mapped[int] = mapped_column(ForeignKey("v53_player_businesses.id"), index=True)
+        product_key: Mapped[str] = mapped_column(String(32))
+        quantity: Mapped[int] = mapped_column(Integer, default=0)
+
+    class BusinessSale(Base):
+        __tablename__ = "v53_business_sales"
+        id: Mapped[int] = mapped_column(Integer, primary_key=True)
+        business_id: Mapped[int] = mapped_column(ForeignKey("v53_player_businesses.id"), index=True)
+        buyer_account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
+        product_key: Mapped[str] = mapped_column(String(32))
+        quantity: Mapped[int] = mapped_column(Integer)
+        unit_price: Mapped[int] = mapped_column(Integer)
+        total: Mapped[int] = mapped_column(Integer)
+        created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
     class BusinessLedger(Base):
         __tablename__ = "v53_business_ledger"
         id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -57,7 +95,8 @@ def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile,
         created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     Base.metadata.create_all(engine, tables=[
-        PlayerBusiness.__table__, BusinessEmployee.__table__, BusinessLedger.__table__
+        PlayerBusiness.__table__, BusinessEmployee.__table__, BusinessLedger.__table__,
+        BusinessInventory.__table__, BusinessSale.__table__
     ])
 
     def business_payload(row, db):
@@ -270,3 +309,120 @@ def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile,
         db.commit()
         return {"success": True, "paid_employees": len(employees), "total_paid": total,
                 "business_balance": business.balance}
+
+    @app.get("/v53/businesses/{business_id}/inventory")
+    def v53_business_inventory(business_id: int, account=Depends(current_account), db=Depends(db_dep)):
+        business = db.get(PlayerBusiness, business_id)
+        if not business:
+            raise HTTPException(404, "Business not found")
+        rows = db.scalars(select(BusinessInventory).where(BusinessInventory.business_id == business_id)).all()
+        products = PRODUCT_CATALOG[business.business_key]
+        return {"business_id": business_id, "items": [
+            {"product_key": row.product_key, "name_ar": products[row.product_key]["name_ar"],
+             "quantity": row.quantity, "unit_price": products[row.product_key]["price"],
+             "wholesale_cost": products[row.product_key]["wholesale"]}
+            for row in rows if row.product_key in products
+        ]}
+
+    @app.post("/v53/businesses/{business_id}/restock")
+    def v53_business_restock(business_id: int, data: dict, account=Depends(current_account), db=Depends(db_dep)):
+        product_key = str(data.get("product_key", ""))
+        quantity = data.get("quantity")
+        if not isinstance(quantity, int) or isinstance(quantity, bool) or not 1 <= quantity <= 100:
+            raise HTTPException(400, "Quantity must be between 1 and 100")
+        business = db.scalar(select(PlayerBusiness).where(PlayerBusiness.id == business_id).with_for_update())
+        if not business:
+            raise HTTPException(404, "Business not found")
+        if business.owner_account_id != account.id:
+            raise HTTPException(403, "Only the owner can restock")
+        product = PRODUCT_CATALOG[business.business_key].get(product_key)
+        if not product:
+            raise HTTPException(404, "Product not sold by this business")
+        cost = product["wholesale"] * quantity
+        if business.balance < cost:
+            raise HTTPException(400, "Insufficient business funds for stock")
+        stock = db.scalar(select(BusinessInventory).where(
+            BusinessInventory.business_id == business_id,
+            BusinessInventory.product_key == product_key
+        ).with_for_update())
+        if not stock:
+            stock = BusinessInventory(business_id=business_id, product_key=product_key, quantity=0)
+            db.add(stock)
+        stock.quantity += quantity
+        business.balance -= cost
+        db.add(BusinessLedger(business_id=business_id, actor_account_id=account.id,
+                              entry_type="restock", amount=-cost,
+                              note=f"{product_key} x{quantity}"))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(409, "Stock changed concurrently; retry the restock")
+        return {"success": True, "product_key": product_key, "quantity": stock.quantity,
+                "restocked": quantity, "cost": cost, "business_balance": business.balance}
+
+    @app.post("/v53/businesses/{business_id}/purchase")
+    def v53_business_purchase(business_id: int, data: dict, account=Depends(current_account), db=Depends(db_dep)):
+        product_key = str(data.get("product_key", ""))
+        quantity = data.get("quantity", 1)
+        if not isinstance(quantity, int) or isinstance(quantity, bool) or not 1 <= quantity <= 10:
+            raise HTTPException(400, "Purchase quantity must be between 1 and 10")
+        business = db.scalar(select(PlayerBusiness).where(PlayerBusiness.id == business_id).with_for_update())
+        if not business:
+            raise HTTPException(404, "Business not found")
+        if business.owner_account_id == account.id:
+            raise HTTPException(400, "Owners cannot purchase from their own business")
+        product = PRODUCT_CATALOG[business.business_key].get(product_key)
+        if not product:
+            raise HTTPException(404, "Product not sold by this business")
+        stock = db.scalar(select(BusinessInventory).where(
+            BusinessInventory.business_id == business_id,
+            BusinessInventory.product_key == product_key
+        ).with_for_update())
+        if not stock or stock.quantity < quantity:
+            raise HTTPException(409, "Insufficient stock")
+        buyer = db.scalar(select(Profile).where(Profile.account_id == account.id).with_for_update())
+        if not buyer:
+            raise HTTPException(404, "Buyer profile missing")
+        total = product["price"] * quantity
+        if buyer.cash < total:
+            raise HTTPException(400, "Insufficient cash")
+        buyer.cash -= total
+        stock.quantity -= quantity
+        business.balance += total
+        db.add(WalletTransaction(account_id=account.id, amount=-total,
+                                 kind="business_purchase", reason=f"V53:business:{business_id}:{product_key}"))
+        db.add(BusinessLedger(business_id=business_id, actor_account_id=account.id,
+                              entry_type="sale", amount=total, note=f"{product_key} x{quantity}"))
+        sale = BusinessSale(business_id=business_id, buyer_account_id=account.id,
+                            product_key=product_key, quantity=quantity,
+                            unit_price=product["price"], total=total)
+        db.add(sale)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(409, "Purchase could not be completed; retry")
+        return {"success": True, "sale_id": sale.id, "product_key": product_key,
+                "quantity": quantity, "unit_price": product["price"], "total": total,
+                "buyer_cash": buyer.cash, "business_balance": business.balance,
+                "remaining_stock": stock.quantity}
+
+    @app.get("/v53/businesses/{business_id}/sales")
+    def v53_business_sales(business_id: int, limit: int = 50,
+                           account=Depends(current_account), db=Depends(db_dep)):
+        business = db.get(PlayerBusiness, business_id)
+        if not business:
+            raise HTTPException(404, "Business not found")
+        if business.owner_account_id != account.id:
+            raise HTTPException(403, "Only the owner can view business sales")
+        rows = db.scalars(select(BusinessSale).where(
+            BusinessSale.business_id == business_id
+        ).order_by(BusinessSale.id.desc()).limit(max(1, min(limit, 100)))).all()
+        return {"business_id": business_id, "sales": [
+            {"sale_id": row.id, "buyer_account_id": row.buyer_account_id,
+             "product_key": row.product_key, "quantity": row.quantity,
+             "unit_price": row.unit_price, "total": row.total,
+             "created_at": row.created_at.isoformat() if row.created_at else None}
+            for row in rows
+        ]}
