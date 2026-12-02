@@ -250,6 +250,13 @@ def register_v52(app, context: dict[str, Any]) -> None:
         race = db.scalar(select(V52Race).where(V52Race.id == race_id).with_for_update())
         if not race or race.status != "running":
             raise HTTPException(409, "السباق غير قابل للتسوية")
+        entries = db.scalars(select(V52RaceEntry).where(V52RaceEntry.race_id == race_id).with_for_update()).all()
+        unfinished = [entry for entry in entries if entry.status != "finished"]
+        now = int(datetime.now(timezone.utc).timestamp())
+        if unfinished and now - race.started_at < 900:
+            raise HTTPException(409, "لا يمكن إغلاق السباق قبل انتهاء المشاركين أو مرور 15 دقيقة")
+        for entry in unfinished:
+            entry.status = "dnf"
         rows = db.scalars(select(V52RaceEntry).where(V52RaceEntry.race_id == race_id, V52RaceEntry.status == "finished").order_by(V52RaceEntry.finished_at.asc(), V52RaceEntry.id.asc()).limit(3).with_for_update()).all()
         rewards = [(1, 1_000_000, 15), (2, 700_000, 10), (3, 400_000, 5)]
         results = []
