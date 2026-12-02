@@ -92,11 +92,13 @@ def register_v57_economy(app: FastAPI, engine, SessionLocal, current_account,
                 raise HTTPException(404, "إحدى محاولات السباق غير موجودة")
             if any(run.event_id != "city_sprint" or run.status != "provisional" for run in runs):
                 raise HTTPException(409, "يمكن اعتماد محاولات سباق المدينة المؤقتة فقط")
+            if len({run.account_id for run in runs}) != len(runs):
+                raise HTTPException(400, "لا يمكن منح أكثر من مركز للاعب نفسه")
             local_fridays = []
             for run in runs:
                 local_start = datetime.fromtimestamp(run.started_at, timezone.utc).astimezone(GAME_TZ)
-                if local_start.weekday() != 4 or local_start.hour < 20:
-                    raise HTTPException(409, "المحاولة ليست ضمن موعد سباق الجمعة الأسبوعي")
+                if local_start.weekday() != 4 or not (20 <= local_start.hour < 22):
+                    raise HTTPException(409, "المحاولة ليست ضمن نافذة سباق الجمعة من 20:00 إلى 22:00")
                 local_fridays.append(local_start.date().isoformat())
             if len(set(local_fridays)) != 1:
                 raise HTTPException(409, "يجب أن تكون النتائج من نفس سباق الجمعة")
