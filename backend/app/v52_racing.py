@@ -1,0 +1,234 @@
+"""V52 server-authoritative street racing championships and premium Gold wallet."""
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import datetime, timezone
+from typing import Any
+
+from fastapi import Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, select
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+
+class GoldWallet:
+    pass
+
+
+def register_v52(app, context: dict[str, Any]) -> None:
+    Base = context["Base"]
+    engine = context["engine"]
+    Account = context["Account"]
+    Profile = context["Profile"]
+    WalletTransaction = context["WalletTransaction"]
+    current_account = context["current_account"]
+    admin_account = context["admin_account"]
+    db_dep = context["db_dep"]
+
+    class V52GoldWallet(Base):
+        __tablename__ = "v52_gold_wallets"
+        account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
+        balance: Mapped[int] = mapped_column(Integer, default=0)
+
+    class V52GoldLedger(Base):
+        __tablename__ = "v52_gold_ledger"
+        id: Mapped[int] = mapped_column(Integer, primary_key=True)
+        reference: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+        account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
+        delta: Mapped[int] = mapped_column(Integer)
+        before_balance: Mapped[int] = mapped_column(Integer)
+        after_balance: Mapped[int] = mapped_column(Integer)
+        kind: Mapped[str] = mapped_column(String(32))
+        memo: Mapped[str] = mapped_column(String(180))
+        created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+    class V52Race(Base):
+        __tablename__ = "v52_races"
+        id: Mapped[int] = mapped_column(Integer, primary_key=True)
+        title: Mapped[str] = mapped_column(String(80))
+        status: Mapped[str] = mapped_column(String(16), default="open", index=True)
+        checkpoint_keys_json: Mapped[str] = mapped_column(Text)
+        max_players: Mapped[int] = mapped_column(Integer, default=100)
+        created_by: Mapped[int] = mapped_column(ForeignKey("accounts.id"))
+        created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+        started_at: Mapped[int] = mapped_column(Integer, default=0)
+        settled_at: Mapped[int] = mapped_column(Integer, default=0)
+
+    class V52RaceEntry(Base):
+        __tablename__ = "v52_race_entries"
+        id: Mapped[int] = mapped_column(Integer, primary_key=True)
+        race_id: Mapped[int] = mapped_column(ForeignKey("v52_races.id"), index=True)
+        account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
+        display_name: Mapped[str] = mapped_column(String(24))
+        status: Mapped[str] = mapped_column(String(16), default="registered")
+        next_checkpoint: Mapped[int] = mapped_column(Integer, default=0)
+        started_at: Mapped[int] = mapped_column(Integer, default=0)
+        finished_at: Mapped[int] = mapped_column(Integer, default=0)
+        last_checkpoint_at: Mapped[int] = mapped_column(Integer, default=0)
+        __table_args__ = (UniqueConstraint("race_id", "account_id", name="uq_v52_race_account"),)
+
+    class V52RacePrize(Base):
+        __tablename__ = "v52_race_prizes"
+        id: Mapped[int] = mapped_column(Integer, primary_key=True)
+        race_id: Mapped[int] = mapped_column(ForeignKey("v52_races.id"), index=True)
+        account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
+        place: Mapped[int] = mapped_column(Integer)
+        cash: Mapped[int] = mapped_column(Integer)
+        gold: Mapped[int] = mapped_column(Integer)
+        created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+        __table_args__ = (UniqueConstraint("race_id", "account_id", name="uq_v52_race_prize"),)
+
+    Base.metadata.create_all(bind=engine)
+
+    class RaceCreateIn(BaseModel):
+        title: str = Field(min_length=3, max_length=80)
+        checkpoint_keys: list[str] = Field(min_length=2, max_length=50)
+        max_players: int = Field(default=100, ge=2, le=100)
+
+    class CheckpointIn(BaseModel):
+        checkpoint_key: str = Field(min_length=1, max_length=64)
+
+    def _gold_wallet(db: Session, account_id: int):
+        wallet = db.scalar(select(V52GoldWallet).where(V52GoldWallet.account_id == account_id).with_for_update())
+        if wallet is None:
+            wallet = V52GoldWallet(account_id=account_id, balance=0)
+            db.add(wallet)
+            db.flush()
+        return wallet
+
+    def _race_payload(db: Session, race):
+        entries = db.scalars(select(V52RaceEntry).where(V52RaceEntry.race_id == race.id)).all()
+        return {
+            "id": race.id,
+            "title": race.title,
+            "status": race.status,
+            "max_players": race.max_players,
+            "checkpoint_count": len(json.loads(race.checkpoint_keys_json)),
+            "registered_players": len(entries),
+            "finished_players": sum(1 for e in entries if e.status == "finished"),
+        }
+
+    @app.get("/v52/wallet/gold")
+    def v52_gold_balance(account=Depends(current_account), db: Session = Depends(db_dep)):
+        wallet = _gold_wallet(db, account.id)
+        db.commit()
+        return {"currency": "GOLD", "balance": wallet.balance}
+
+    @app.get("/v52/wallet/gold/ledger")
+    def v52_gold_ledger(limit: int = 100, account=Depends(current_account), db: Session = Depends(db_dep)):
+        rows = db.scalars(select(V52GoldLedger).where(V52GoldLedger.account_id == account.id).order_by(V52GoldLedger.id.desc()).limit(max(1, min(limit, 200)))).all()
+        return [{"reference": r.reference, "delta": r.delta, "before": r.before_balance, "after": r.after_balance, "kind": r.kind, "memo": r.memo, "created_at": r.created_at.isoformat()} for r in rows]
+
+    @app.post("/v52/races")
+    def v52_create_race(data: RaceCreateIn, account=Depends(admin_account), db: Session = Depends(db_dep)):
+        keys = [k.strip() for k in data.checkpoint_keys]
+        if any(not k or len(k) > 64 for k in keys) or len(set(keys)) != len(keys):
+            raise HTTPException(400, "نقاط المسار غير صالحة أو مكررة")
+        race = V52Race(title=data.title.strip(), checkpoint_keys_json=json.dumps(keys), max_players=data.max_players, created_by=account.id)
+        db.add(race)
+        db.commit()
+        db.refresh(race)
+        return _race_payload(db, race)
+
+    @app.get("/v52/races")
+    def v52_list_races(account=Depends(current_account), db: Session = Depends(db_dep)):
+        rows = db.scalars(select(V52Race).order_by(V52Race.id.desc()).limit(50)).all()
+        return [_race_payload(db, race) for race in rows]
+
+    @app.post("/v52/races/{race_id}/join")
+    def v52_join_race(race_id: int, account=Depends(current_account), db: Session = Depends(db_dep)):
+        race = db.scalar(select(V52Race).where(V52Race.id == race_id).with_for_update())
+        if not race or race.status != "open":
+            raise HTTPException(404, "السباق غير متاح للتسجيل")
+        existing = db.scalar(select(V52RaceEntry).where(V52RaceEntry.race_id == race_id, V52RaceEntry.account_id == account.id))
+        if existing:
+            return {"joined": True, "entry_id": existing.id}
+        count = db.scalar(select(V52RaceEntry.id).where(V52RaceEntry.race_id == race_id).limit(race.max_players))
+        total = len(db.scalars(select(V52RaceEntry.id).where(V52RaceEntry.race_id == race_id)).all())
+        if total >= race.max_players:
+            raise HTTPException(409, "اكتمل العدد الأقصى للمتسابقين")
+        profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
+        if not profile:
+            raise HTTPException(404, "ملف اللاعب غير موجود")
+        entry = V52RaceEntry(race_id=race_id, account_id=account.id, display_name=profile.display_name)
+        db.add(entry)
+        db.commit()
+        db.refresh(entry)
+        return {"joined": True, "entry_id": entry.id, "registered_players": total + 1, "max_players": race.max_players}
+
+    @app.post("/v52/races/{race_id}/start")
+    def v52_start_race(race_id: int, account=Depends(admin_account), db: Session = Depends(db_dep)):
+        race = db.scalar(select(V52Race).where(V52Race.id == race_id).with_for_update())
+        if not race or race.status != "open":
+            raise HTTPException(409, "لا يمكن بدء هذا السباق")
+        if not db.scalar(select(V52RaceEntry.id).where(V52RaceEntry.race_id == race_id)):
+            raise HTTPException(409, "لا يوجد متسابقون مسجلون")
+        race.status = "running"
+        race.started_at = int(datetime.now(timezone.utc).timestamp())
+        db.commit()
+        return _race_payload(db, race)
+
+    @app.post("/v52/races/{race_id}/checkpoint")
+    def v52_race_checkpoint(race_id: int, data: CheckpointIn, account=Depends(current_account), db: Session = Depends(db_dep)):
+        race = db.get(V52Race, race_id)
+        if not race or race.status != "running":
+            raise HTTPException(409, "السباق غير نشط")
+        entry = db.scalar(select(V52RaceEntry).where(V52RaceEntry.race_id == race_id, V52RaceEntry.account_id == account.id).with_for_update())
+        if not entry or entry.status not in ("registered", "racing"):
+            raise HTTPException(403, "لست مسجلاً في هذا السباق")
+        keys = json.loads(race.checkpoint_keys_json)
+        expected_index = entry.next_checkpoint
+        if expected_index >= len(keys) or data.checkpoint_key != keys[expected_index]:
+            raise HTTPException(409, "يجب اجتياز نقاط المسار بالترتيب")
+        now = int(datetime.now(timezone.utc).timestamp())
+        if entry.started_at == 0:
+            entry.started_at = now
+            entry.status = "racing"
+        elif now - entry.last_checkpoint_at < 2:
+            raise HTTPException(429, "اجتز نقطة المسار بسرعة غير طبيعية")
+        entry.last_checkpoint_at = now
+        entry.next_checkpoint += 1
+        if entry.next_checkpoint == len(keys):
+            entry.status = "finished"
+            entry.finished_at = now
+        db.commit()
+        return {"accepted": True, "next_checkpoint": entry.next_checkpoint, "checkpoint_count": len(keys), "finished": entry.status == "finished", "elapsed_seconds": max(0, now - entry.started_at)}
+
+    @app.get("/v52/races/{race_id}/leaderboard")
+    def v52_race_leaderboard(race_id: int, account=Depends(current_account), db: Session = Depends(db_dep)):
+        race = db.get(V52Race, race_id)
+        if not race:
+            raise HTTPException(404, "السباق غير موجود")
+        rows = db.scalars(select(V52RaceEntry).where(V52RaceEntry.race_id == race_id, V52RaceEntry.status == "finished").order_by(V52RaceEntry.finished_at.asc(), V52RaceEntry.id.asc())).all()
+        return [{"place": i + 1, "account_id": row.account_id, "display_name": row.display_name, "elapsed_seconds": row.finished_at - row.started_at} for i, row in enumerate(rows)]
+
+    @app.post("/v52/races/{race_id}/settle")
+    def v52_settle_race(race_id: int, account=Depends(admin_account), db: Session = Depends(db_dep)):
+        race = db.scalar(select(V52Race).where(V52Race.id == race_id).with_for_update())
+        if not race or race.status != "running":
+            raise HTTPException(409, "السباق غير قابل للتسوية")
+        rows = db.scalars(select(V52RaceEntry).where(V52RaceEntry.race_id == race_id, V52RaceEntry.status == "finished").order_by(V52RaceEntry.finished_at.asc(), V52RaceEntry.id.asc()).limit(3).with_for_update()).all()
+        rewards = [(1, 1_000_000, 15), (2, 700_000, 10), (3, 400_000, 5)]
+        results = []
+        for row, (place, cash, gold) in zip(rows, rewards):
+            existing = db.scalar(select(V52RacePrize.id).where(V52RacePrize.race_id == race_id, V52RacePrize.account_id == row.account_id))
+            if existing:
+                continue
+            profile = db.scalar(select(Profile).where(Profile.account_id == row.account_id).with_for_update())
+            if not profile:
+                continue
+            before = int(profile.cash)
+            profile.cash = before + cash
+            db.add(WalletTransaction(account_id=row.account_id, amount=cash, kind="race_prize", reason=f"Race #{race_id} place {place}"))
+            wallet = _gold_wallet(db, row.account_id)
+            gold_before = int(wallet.balance)
+            wallet.balance = gold_before + gold
+            db.add(V52GoldLedger(reference="V52-GOLD-" + uuid.uuid4().hex, account_id=row.account_id, delta=gold, before_balance=gold_before, after_balance=wallet.balance, kind="race_prize", memo=f"Race #{race_id} place {place}"))
+            db.add(V52RacePrize(race_id=race_id, account_id=row.account_id, place=place, cash=cash, gold=gold))
+            results.append({"place": place, "account_id": row.account_id, "cash": cash, "gold": gold})
+        race.status = "finished"
+        race.settled_at = int(datetime.now(timezone.utc).timestamp())
+        db.commit()
+        return {"race_id": race_id, "status": "finished", "prizes": results}
+
