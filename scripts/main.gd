@@ -23,6 +23,7 @@ const MECHANIC_TAXI_SERVICES = preload("res://scripts/systems/mechanic_taxi.gd")
 const WORLD_AUDIO_SCRIPT = preload("res://scripts/systems/world_audio.gd")
 const CHALLENGE_COURSE_MANAGER = preload("res://scripts/systems/challenge_course_manager.gd")
 const JOBS_SYSTEM = preload("res://scripts/systems/jobs_system.gd")
+const BUSINESS_DASHBOARD = preload("res://scripts/systems/business_dashboard.gd")
 
 var player: CharacterBody3D
 var vehicle: CharacterBody3D
@@ -143,6 +144,7 @@ var activity_board_status_label: Label
 var activity_board_list: VBoxContainer
 var _challenge_registered_ids: Dictionary = {}
 var challenge_course_manager: Node3D
+var business_dashboard: CanvasLayer
 var active_challenge_run_id := 0
 var active_challenge_event_id := ""
 var active_challenge_pending_checkpoint := 0
@@ -185,6 +187,9 @@ func _ready() -> void:
     add_child(mechanic_taxi_services)
     mechanic_taxi_services.configure(self)
     ApiClient.request_finished.connect(_on_api_request_finished)
+    business_dashboard = BUSINESS_DASHBOARD.new()
+    business_dashboard.name = "BusinessDashboard"
+    add_child(business_dashboard)
     ApiClient.live_player_update.connect(_on_live_player_update)
     ApiClient.live_player_avatar.connect(_on_live_player_avatar)
     ApiClient.world_player_left.connect(_on_world_player_left)
