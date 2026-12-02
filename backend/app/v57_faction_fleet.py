@@ -4,6 +4,7 @@ import time
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import Integer, String, UniqueConstraint, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -90,7 +91,11 @@ def register_v57_fleet(app, Base, engine, current_account, db_dep,
         db.add(FactionActionLog(account_id=account.id, faction_id=lease.faction_id,
                                 action_key="fleet.return",
                                 details=f"{lease.model_id}:fuel={data.fuel_percent};condition={data.condition};note={data.damage_note.strip()}"))
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(409, "This vehicle lease has already been returned")
         return {"success": True, "returned": True, "lease_id": lease.id, "model_id": lease.model_id,
                 "fuel_percent": row.fuel_percent, "condition": row.condition,
                 "return_id": row.id, "returned_at": now}
@@ -134,9 +139,13 @@ def register_v57_fleet(app, Base, engine, current_account, db_dep,
                               inspected_at=int(time.time()))
         db.add(row)
         db.add(FactionActionLog(account_id=account.id, faction_id=lease.faction_id,
-                                action_key="fleet.return_inspection",
+                                action_key="fleet.checkout_inspection",
                                 details=f"{lease.model_id}:fuel={data.fuel_percent};condition={data.condition};note={data.damage_note.strip()}"))
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(409, "This vehicle lease has already been inspected")
         return {"success": True, "lease_id": lease.id, "model_id": lease.model_id,
                 "fuel_percent": row.fuel_percent, "condition": row.condition,
                 "inspection_id": row.id, "recorded_at": row.inspected_at}
