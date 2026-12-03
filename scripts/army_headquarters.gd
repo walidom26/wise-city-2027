@@ -4,6 +4,7 @@ const OLIVE := Color(0.28,0.42,0.25)
 const SAND := Color(0.58,0.53,0.39)
 const DARK := Color(0.08,0.13,0.12)
 const MARK := Color(0.86,0.66,0.20)
+const USER_MATERIAL_FITTER = preload("res://scripts/user_material_fitter.gd")
 static func build(root: Node3D, offset: Vector3) -> Array[Dictionary]:
     var points: Array[Dictionary] = []
     for floor in range(3):
@@ -18,6 +19,7 @@ static func build(root: Node3D, offset: Vector3) -> Array[Dictionary]:
         for x in [-10.0,0.0,10.0]:
             var light := OmniLight3D.new(); light.position = offset + Vector3(x,y+3.1,0); light.light_color = Color(0.85,0.74,0.42); light.light_energy = 0.55; light.omni_range = 7; light.shadow_enabled = false; root.add_child(light)
     _add_exterior_facade(root, offset)
+    _add_motorpool_hangar(root, offset)
     _label(root, offset + Vector3(-10,2.7,-10), "بوابة التفتيش والحراسة", 24, Color(0.83,0.92,0.78))
     for slot in range(5):
         var x := -11.5 + slot * 5.7
@@ -46,6 +48,20 @@ static func build(root: Node3D, offset: Vector3) -> Array[Dictionary]:
     _marker(root,points,offset+Vector3(0,FLOOR_HEIGHT*2+0.08,7.0),"مكتب القيادة والتعيينات","leadership")
     _marker(root,points,offset+Vector3(15,FLOOR_HEIGHT*2+0.08,0),"المصعد","elevator")
     return points
+static func _add_motorpool_hangar(root: Node3D, offset: Vector3) -> void:
+    # Licensed CC0 aircraft hangar reused only as a military vehicle depot annex.
+    var hangar := USER_MATERIAL_FITTER.create_fitted(
+        "res://assets/models/user_pack/new_city_bundle/buildings/aircraft_hangar.glb",
+        offset + Vector3(36.0, 0.0, -1.0),
+        Vector3(25.0, 10.0, 22.0)
+    )
+    if is_instance_valid(hangar):
+        hangar.name = "ArmyMotorpoolHangar_Visual"
+        root.add_child(hangar)
+        _label(root, offset + Vector3(36.0, 3.0, 11.0), "ملحق المرآب والصيانة العسكرية", 22, Color(0.90,0.84,0.64))
+    else:
+        push_warning("Army motorpool hangar asset unavailable; existing motorpool remains active.")
+
 static func _add_exterior_facade(root: Node3D, offset: Vector3) -> void:
     var trim := Color(0.12,0.20,0.15)
     var stone := Color(0.66,0.61,0.47)
