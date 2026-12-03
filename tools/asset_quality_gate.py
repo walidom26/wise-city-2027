@@ -17,13 +17,26 @@ except ImportError:
 ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
 MODEL_ROOT = ROOT / "assets" / "models"
 CATEGORY_PATHS = {
-    "characters": ["characters", "characters/base_meshes"],
-    "clothing": ["clothing"],
-    "vehicles": ["vehicles", "vehicles/external/cc0_vehicles", "external/cc0_vehicles"],
-    "buildings": ["buildings", "external/cc0_buildings"],
-    "props": ["props"],
-    "vegetation": ["vegetation"],
-    "interiors": ["interiors"],
+    "characters": ["characters", "characters/base_meshes", "user_pack/characters", "user_pack/vinish_casual_people"],
+    "clothing": ["clothing", "user_pack/clothing"],
+    "vehicles": [
+        "vehicles", "vehicles/external/cc0_vehicles", "external/cc0_vehicles",
+        "user_pack/vehicles", "user_pack/luxury_vehicles", "user_pack/motorcycles",
+        "user_pack/police_vehicles", "user_pack/taxi",
+    ],
+    "buildings": [
+        "buildings", "external/cc0_buildings", "user_pack/buildings",
+        "user_pack/landmarks", "user_pack/faction_buildings",
+        "user_pack/new_city_bundle/buildings",
+    ],
+    "props": ["props", "user_pack/costa_vista_cc0/models/props"],
+    "vegetation": ["vegetation", "user_pack/costa_vista_cc0/models/nature"],
+    "interiors": [
+        "interiors", "user_pack/vinish_interior_furniture",
+        "user_pack/hotel_interior", "user_pack/hospital_interior",
+        "user_pack/new_city_bundle/hospital",
+    ],
+    "roads": ["roads", "user_pack/roads", "user_pack/new_city_bundle/roads"],
     "prototype_assets": ["generated/buildings", "generated/vehicles", "generated/urban", "generated/interiors"],
 }
 CATEGORIES = tuple(CATEGORY_PATHS)
