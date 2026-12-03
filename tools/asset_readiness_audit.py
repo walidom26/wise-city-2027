@@ -11,17 +11,18 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSET_ROOT = ROOT / "assets"
 EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".png", ".jpg", ".jpeg", ".webp", ".wav", ".ogg", ".mp3", ".ttf", ".otf"}
 CATEGORY_PATHS = {
-    "characters": ["assets/models/characters"],
+    "characters": ["assets/models/characters", "assets/models/characters/base_meshes"],
     "clothing": ["assets/models/clothing"],
-    "vehicles": ["assets/models/vehicles"],
-    "buildings": ["assets/models/buildings", "assets/models/user_pack/new_city_bundle"],
-    "props": ["assets/models/props", "assets/models/user_pack/costa_vista_cc0/models/props"],
+    "vehicles": ["assets/models/vehicles", "assets/models/external/cc0_vehicles", "assets/models/generated/vehicles"],
+    "buildings": ["assets/models/buildings", "assets/models/user_pack/new_city_bundle", "assets/models/external/cc0_buildings", "assets/models/generated/buildings"],
+    "props": ["assets/models/props", "assets/models/user_pack/costa_vista_cc0/models/props", "assets/models/generated/urban"],
     "animations": ["assets/animations"],
     "embedded_animations": ["assets/models/user_pack/vinish_casual_people"],
     "civilian_npc_outfits": ["assets/models/user_pack/vinish_casual_people"],
     "interior_furniture": [
         "assets/models/user_pack/vinish_interior_furniture/chairs",
         "assets/models/user_pack/vinish_interior_furniture/sofas",
+        "assets/models/generated/interiors",
     ],
     "pbr_textures": ["assets/textures/pbr"],
     "audio": ["assets/audio"],
