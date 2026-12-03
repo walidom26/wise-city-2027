@@ -97,11 +97,51 @@ jobs:
               raise SystemExit("Missing or invalid interior GLB outputs: " + ", ".join(missing))
           print(f"Validated {len(names)} interior GLB files")
           PY
+      - name: Download realistic CC0 building models
+        run: |
+          set -euo pipefail
+          mkdir -p assets/models/external/cc0_buildings
+          while read -r name digest; do
+            curl --fail --location --retry 3 "https://cdn.mint.gg/owned-artifacts/${digest}" -o "assets/models/external/cc0_buildings/${name}.glb"
+            test "$(stat -c%s "assets/models/external/cc0_buildings/${name}.glb")" -gt 500000
+            test "$(head -c 4 "assets/models/external/cc0_buildings/${name}.glb")" = "glTF"
+          done <<'MODELS'
+          police_station 3735a255e18f9a2669aca3b3db7bb6106250d1cbd14f56e8cbba2e0f1312b41f
+          hospital_building 7145cfefcea5448e0b982084d66776ac8f4704b14d091b013fff5e789a679ba0
+          large_city_hospital cb4efd37968233987fce2ea0f9991f4408464e6263efb62daefed638e6ece365
+          apartment_tower_block 7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a
+          concrete_parking_garage ef94b0faf68e7a6731f38661742dc35e799a0c094cc56aedbcc08c2c6f6abc6d
+          corner_cafe_building 415af433b5aedff34ee3cf16cd2e05400102b698e2a2e60eb72c4853a47b98ce
+          modern_office_skyscraper 3813934feb63127fbfd85f8a1fa064a7411cea0307b5ded2b934db55f7f2dc6f
+          hotel_building 3c23c3e7b524492964a6dc6908b386bbd5702182c69782342ed1e5bb7361c9e0
+          industrial_factory_building 6fa192df616f841564f0d19e7c47346f162561f7f17d2f2a16681fa6b75eb2aa
+          corner_grocery_store 98be8e5dbb7f27c0bd4a03982d93c1a660a00a6c6c6f500614614b17ffa1fa31
+          shopping_mall_building 7b6a6573322528ef70927fa84f26453428da0aec312e9524473bfc6f442d93e8
+          supermarket_building 0fe1779dd8df90abec4b2b977eedac1b5ead7e1f534f1a907913e7fe9bd14bf9
+          restaurant_building 9e43fb48436e271f8f97aa4e9d03b70fa6766f1c0ce6c0ebb928b326369d4bfc
+          MODELS
+          cat > assets/models/external/cc0_buildings/CC0_LICENSES.md <<'EOF'
+          # Realistic building models — CC0 1.0
+          These GLB models are sourced from Mint's realistic building library. Each model page identifies the asset as CC0 1.0 Universal, permits commercial use, and includes embedded textures. No attribution is required by CC0; source links are retained here for provenance.
+          - Police Station Building: https://mint.gg/free-3d-models/police-station-building
+          - Hospital Building: https://mint.gg/free-3d-models/hospital-building
+          - Large City Hospital: https://mint.gg/free-3d-models/large-city-hospital
+          - Apartment Tower Block: https://mint.gg/free-3d-models/apartment-tower-block
+          - Concrete Parking Garage: https://mint.gg/free-3d-models/concrete-parking-garage
+          - Corner Cafe Building: https://mint.gg/free-3d-models/corner-cafe-building
+          - Modern Office Skyscraper: https://mint.gg/free-3d-models/modern-office-skyscraper
+          - Hotel Building: https://mint.gg/free-3d-models/hotel-building
+          - Industrial Factory Building: https://mint.gg/free-3d-models/industrial-factory-building
+          - Corner Grocery Store: https://mint.gg/free-3d-models/corner-grocery-store
+          - Shopping Mall Building: https://mint.gg/free-3d-models/shopping-mall-building
+          - Supermarket Building: https://mint.gg/free-3d-models/supermarket-building
+          - Restaurant Building: https://mint.gg/free-3d-models/restaurant-building
+          EOF
       - name: Commit generated assets
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/models/generated/urban assets/models/generated/interiors
+          git add assets/models/generated/urban assets/models/generated/interiors assets/models/external/cc0_buildings
           if ! git diff --cached --quiet; then
             git commit -m "Generate WISE CITY RP urban and interior GLB assets"
             git pull --rebase origin asset-production-v1
