@@ -51,7 +51,11 @@
       "required": [
         "license",
         "collision"
-      ]
+      ],
+      "external_cc0_models": 29,
+      "external_cc0_manifest": "assets/models/external/cc0_buildings/CC0_LICENSES.md",
+      "active_world_cc0_buildings": 24,
+      "integration_script": "scripts/world_expansion.gd"
     },
     "props": {
       "path": "assets/models/props",
