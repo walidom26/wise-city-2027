@@ -138,3 +138,5 @@ for args in items: out.append(building(*args))
 manifest={"schema":"wise-city-building-kit-v1","batch":"production-kit-01","engine_target":"Godot 4.7 glTF 2.0 GLB","count":len(out),"license":"Original procedural architectural meshes and materials for WISE CITY RP; no third-party mesh data.","status":"generated_pending_visual_review_Godot_import_collision_and_mobile_profiling","assets":out}
 with open(os.path.join(OUT,"building_kit_manifest.json"),"w",encoding="utf-8") as f:json.dump(manifest,f,ensure_ascii=False,indent=2)
 print("Generated",len(out),"original architectural GLB assets")
+
+# WISE CITY production pipeline: GLB generation is followed by container validation and Git LFS commit.
