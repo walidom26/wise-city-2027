@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import struct
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,11 +59,46 @@ def png_dimensions(data: bytes) -> tuple[int, int] | None:
     return struct.unpack(">II", data[16:24])
 
 
+def is_valid_png_container(data: bytes) -> bool:
+    if not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        return False
+    offset = 8
+    saw_ihdr = False
+    saw_iend = False
+    while offset + 12 <= len(data):
+        length = struct.unpack(">I", data[offset:offset + 4])[0]
+        chunk_type = data[offset + 4:offset + 8]
+        chunk_end = offset + 8 + length
+        if chunk_end + 4 > len(data):
+            return False
+        chunk_data = data[offset + 8:chunk_end]
+        expected_crc = struct.unpack(">I", data[chunk_end:chunk_end + 4])[0]
+        if zlib.crc32(chunk_type + chunk_data) & 0xFFFFFFFF != expected_crc:
+            return False
+        if chunk_type == b"IHDR":
+            if saw_ihdr or length != 13:
+                return False
+            saw_ihdr = True
+        elif chunk_type == b"IEND":
+            if length != 0:
+                return False
+            saw_iend = True
+            offset = chunk_end + 4
+            break
+        offset = chunk_end + 4
+    return saw_ihdr and saw_iend and offset == len(data)
+
+
 def is_tiny_png_swatch(path: Path, data: bytes) -> bool:
     if path.suffix.lower() != ".png" or len(data) > 100:
         return False
     dimensions = png_dimensions(data)
-    return bool(dimensions and 1 <= dimensions[0] <= 2 and 1 <= dimensions[1] <= 2)
+    return bool(
+        dimensions
+        and 1 <= dimensions[0] <= 32
+        and 1 <= dimensions[1] <= 32
+        and is_valid_png_container(data)
+    )
 
 
 def validate_payload(path: Path, data: bytes) -> str | None:
@@ -110,7 +146,7 @@ def build_report(root: Path = ROOT) -> dict:
                 "width": width,
                 "height": height,
                 "bytes": len(data),
-                "classification": "valid palette swatch; not a production PBR map",
+                "classification": "valid low-resolution tile/swatch; not a production PBR map",
             })
             continue
         problem = validate_payload(path, data)
@@ -141,7 +177,7 @@ def build_report(root: Path = ROOT) -> dict:
         "categories": categories,
         "missing_categories": missing,
         "production_ready": not invalid and not missing,
-        "note": "Presence and file-format validation do not prove visual quality, runtime integration, licensing, animation retargeting, or Android performance. Valid 1x1/2x2 PNG palette swatches are reported separately and are not counted as production PBR materials.",
+        "note": "Presence and file-format validation do not prove visual quality, runtime integration, licensing, animation retargeting, or Android performance. Valid PNG tiles up to 32x32 are reported separately and are not counted as production PBR materials.",
     }
 
 
@@ -155,7 +191,7 @@ def main() -> int:
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Asset files scanned: {report['asset_file_count']}")
     print(f"Invalid/unhydrated files: {report['invalid_or_unhydrated_count']}")
-    print(f"Valid tiny palette swatches (not PBR maps): {report['tiny_texture_swatch_count']}")
+    print(f"Valid low-resolution tile swatches (not PBR maps): {report['tiny_texture_swatch_count']}")
     print(f"Missing asset categories: {', '.join(report['missing_categories']) or 'none'}")
     print(f"Production asset readiness: {'READY' if report['production_ready'] else 'INCOMPLETE'}")
     if report["invalid_or_unhydrated"]:
