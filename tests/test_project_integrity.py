@@ -242,7 +242,7 @@ world_lighting_source = (ROOT / "scripts/world_expansion.gd").read_text(encoding
 require('func set_night_lighting(enabled: bool)' in world_lighting_source, "V50 streamed world exposes day/night lamp control")
 require('OmniLight3D.new()' in world_lighting_source and 'glow.omni_range = 13.0' in world_lighting_source, "V50 street lamps use short-range real light sources")
 require('glow.shadow_enabled = false' in world_lighting_source, "V50 mobile street lights avoid per-lamp shadow cost")
-require('bulb_material.emission_enabled = true' in world_lighting_source and 'bulb_material.emission_energy_multiplier = 2.0' in world_lighting_source, "V50 street lamps have a warm emissive visible bulb")
+require('_add_city_furniture_prop("lighting/street-light"' in world_lighting_source and 'glow.light_color = Color("#ffd99a")' in world_lighting_source and 'glow.light_energy = 1.15' in world_lighting_source, "V50 street lamps use a licensed model with warm illumination")
 require('glow.visible = _night_lighting_enabled' in world_lighting_source, "V50 newly streamed street lights inherit current night state")
 require('world_expansion.call("set_night_lighting", on)' in main_source, "V50 authoritative day/night state controls streamed street lights")
 print("V50 mobile street-light integration static checks passed; night exposure and frame rate still require device review.")
