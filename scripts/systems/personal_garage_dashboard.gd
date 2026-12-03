@@ -12,6 +12,7 @@ var _sale_price_input: LineEdit
 var _auction_buy_now_input: LineEdit
 var _offers_list: VBoxContainer
 var _auction_list: VBoxContainer
+var _auction_history_list: VBoxContainer
 var _selected_vehicle_id := 0
 var _vehicles: Array = []
 var _pending_operation := ""
@@ -172,6 +173,13 @@ func _build_ui() -> void:
     _auction_list = VBoxContainer.new()
     _auction_list.add_theme_constant_override("separation", 5)
     body.add_child(_auction_list)
+    var auction_history_title := Label.new()
+    auction_history_title.text = "سجل مزاداتي"
+    auction_history_title.add_theme_font_size_override("font_size", 17)
+    body.add_child(auction_history_title)
+    _auction_history_list = VBoxContainer.new()
+    _auction_history_list.add_theme_constant_override("separation", 4)
+    body.add_child(_auction_history_list)
 
     var footer := HBoxContainer.new()
     body.add_child(footer)
@@ -364,6 +372,15 @@ func _load_vehicle_auctions() -> void:
     if err != OK:
         _end_request("تعذر تحميل المزادات.")
 
+func _load_my_auction_history() -> void:
+    if not _pending_operation.is_empty():
+        return
+    if not _begin_request("auction_mine", "جارٍ تحميل سجل مزاداتك..."):
+        return
+    var err := ApiClient.fetch_my_auctions()
+    if err != OK:
+        _end_request("تعذر تحميل سجل المزادات.")
+
 func _bid_vehicle_auction(listing_id: int, amount: int) -> void:
     if listing_id <= 0 or amount <= 0:
         return
@@ -414,6 +431,34 @@ func _render_vehicle_auctions(rows: Array) -> void:
         _add_action_button(actions, "زايد", func(): _bid_vehicle_auction(listing_id, int(bid_input.text.strip_edges())))
         if buy_now > 0:
             _add_action_button(actions, "شراء فوري: %s$" % _format_money(buy_now), func(): _buy_vehicle_auction_now(listing_id))
+
+func _render_auction_history(rows: Array) -> void:
+    for child in _auction_history_list.get_children():
+        child.queue_free()
+    var history := []
+    for row in rows:
+        if row is Dictionary and str(row.get("item_type", "")) == "vehicle":
+            history.append(row)
+    if history.is_empty():
+        var empty := Label.new()
+        empty.text = "لا توجد مزادات سابقة أو عروض شاركت فيها."
+        _auction_history_list.add_child(empty)
+        return
+    for row in history:
+        var card := PanelContainer.new()
+        _auction_history_list.add_child(card)
+        var content := VBoxContainer.new()
+        card.add_child(content)
+        var title := Label.new()
+        title.text = "#%d — %s" % [int(row.get("id", 0)), str(row.get("title", "سيارة"))]
+        content.add_child(title)
+        var status := str(row.get("status", "unknown"))
+        var status_ar := "نشط" if status == "open" else "تم البيع" if status == "sold" else "انتهى بلا عروض" if status == "expired" else "قيد المراجعة" if status == "review" else status
+        var role_ar := "أنت البائع" if str(row.get("role", "")) == "seller" else "أنت صاحب أعلى مزايدة"
+        var detail := Label.new()
+        detail.text = "%s | الحالة: %s | أعلى سعر: %s$" % [role_ar, status_ar, _format_money(int(row.get("highest_bid", 0)))]
+        detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        content.add_child(detail)
 
 func _confirm_sale_offer(offer_id: int) -> void:
     if offer_id <= 0:
@@ -543,6 +588,16 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         _set_controls_disabled(false)
         var listings: Variant = payload.get("items", [])
         _render_vehicle_auctions(listings if listings is Array else [])
+        _load_my_auction_history()
+        return
+    if operation == "auction_mine":
+        if not success:
+            _end_request("تعذر تحميل سجل المزادات: " + str(payload.get("detail", "خطأ في الاتصال")))
+            return
+        _pending_operation = ""
+        _set_controls_disabled(false)
+        var history_rows: Variant = payload.get("items", [])
+        _render_auction_history(history_rows if history_rows is Array else [])
         return
     if operation in ["vehicle_auction_create", "vehicle_auction_bid", "vehicle_auction_buy_now"]:
         if success:
