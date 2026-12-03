@@ -97,7 +97,16 @@ def fetch_record(record: dict) -> dict:
 def build_clean_clothing_catalog() -> int:
     folder = ROOT / "assets/models/characters/makehuman/metadata"
     source = json.loads((folder / "clothing_catalog_source.json").read_text(encoding="utf-8"))
+    license_records = json.loads((folder / "source_asset_licenses.json").read_text(encoding="utf-8"))
+    if not license_records or any(item.get("license") != "CC0" for item in license_records):
+        raise RuntimeError("Upstream MakeHuman source-asset license manifest is not fully CC0")
     source["items"] = [item for item in source.get("items", []) if item.get("id") in SELECTED_CLOTHING]
+    allowed_source_licenses = {"CC0", "CC0 source + project-original extension", "project-original"}
+    if len(source["items"]) != len(SELECTED_CLOTHING) or any(item.get("license") not in allowed_source_licenses for item in source["items"]):
+        raise RuntimeError("A selected garment has an unknown or unapproved source license")
+    hair_catalog = json.loads((folder / "hair_catalog.json").read_text(encoding="utf-8"))
+    if any(item.get("license") != "CC0" for item in hair_catalog.get("styles", [])):
+        raise RuntimeError("A selected hair style is not explicitly CC0")
     source["slots"] = ["top", "bottom", "shoes", "outerwear"]
     source["default"] = ["tshirt", "jeans", "shoes"]
     source.pop("defaultUnderwear", None)
