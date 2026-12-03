@@ -1,0 +1,424 @@
+{
+  "schema": "wise-city-interior-property-v1",
+  "batch": "interior-property-production-01",
+  "engine_target": "Godot 4.7 / glTF 2.0 GLB",
+  "count": 36,
+  "buildings": [
+    {
+      "id": "police",
+      "name_ar": "مركز الشرطة",
+      "floors": 3
+    },
+    {
+      "id": "army",
+      "name_ar": "مقر الجيش",
+      "floors": 3
+    },
+    {
+      "id": "guard",
+      "name_ar": "مقر الحرس الجمهوري",
+      "floors": 3
+    },
+    {
+      "id": "hospital",
+      "name_ar": "المستشفى",
+      "floors": 3
+    },
+    {
+      "id": "theatre",
+      "name_ar": "المسرح",
+      "floors": 2
+    },
+    {
+      "id": "bar",
+      "name_ar": "الحانة",
+      "floors": 1
+    },
+    {
+      "id": "dealership",
+      "name_ar": "معرض السيارات",
+      "floors": 2
+    },
+    {
+      "id": "trading",
+      "name_ar": "مركز التداول والتجارة",
+      "floors": 2
+    },
+    {
+      "id": "gang",
+      "name_ar": "مقر العصابة",
+      "floors": 2
+    }
+  ],
+  "residential_types": [
+    "starter_apartment",
+    "luxury_apartment",
+    "penthouse",
+    "luxury_villa",
+    "estate_mansion"
+  ],
+  "license": "Original WISE CITY RP procedural geometry and materials. No OneState maps, logos, meshes, or copied layouts.",
+  "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling",
+  "assets": [
+    {
+      "id": "police_headquarters_floor_01",
+      "name_ar": "مركز الشرطة",
+      "building": "police",
+      "floor": 1,
+      "path": "res://assets/models/interiors/property_interiors_01/police_headquarters_floor_01.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "police_headquarters_floor_02",
+      "name_ar": "مركز الشرطة",
+      "building": "police",
+      "floor": 2,
+      "path": "res://assets/models/interiors/property_interiors_01/police_headquarters_floor_02.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "police_headquarters_floor_03",
+      "name_ar": "مركز الشرطة",
+      "building": "police",
+      "floor": 3,
+      "path": "res://assets/models/interiors/property_interiors_01/police_headquarters_floor_03.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "army_headquarters_floor_01",
+      "name_ar": "مقر الجيش",
+      "building": "army",
+      "floor": 1,
+      "path": "res://assets/models/interiors/property_interiors_01/army_headquarters_floor_01.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "army_headquarters_floor_02",
+      "name_ar": "مقر الجيش",
+      "building": "army",
+      "floor": 2,
+      "path": "res://assets/models/interiors/property_interiors_01/army_headquarters_floor_02.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "army_headquarters_floor_03",
+      "name_ar": "مقر الجيش",
+      "building": "army",
+      "floor": 3,
+      "path": "res://assets/models/interiors/property_interiors_01/army_headquarters_floor_03.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "republican_guard_hq_floor_01",
+      "name_ar": "مقر الحرس الجمهوري",
+      "building": "guard",
+      "floor": 1,
+      "path": "res://assets/models/interiors/property_interiors_01/republican_guard_hq_floor_01.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "republican_guard_hq_floor_02",
+      "name_ar": "مقر الحرس الجمهوري",
+      "building": "guard",
+      "floor": 2,
+      "path": "res://assets/models/interiors/property_interiors_01/republican_guard_hq_floor_02.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "republican_guard_hq_floor_03",
+      "name_ar": "مقر الحرس الجمهوري",
+      "building": "guard",
+      "floor": 3,
+      "path": "res://assets/models/interiors/property_interiors_01/republican_guard_hq_floor_03.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "hospital_floor_01",
+      "name_ar": "المستشفى",
+      "building": "hospital",
+      "floor": 1,
+      "path": "res://assets/models/interiors/property_interiors_01/hospital_floor_01.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "hospital_floor_02",
+      "name_ar": "المستشفى",
+      "building": "hospital",
+      "floor": 2,
+      "path": "res://assets/models/interiors/property_interiors_01/hospital_floor_02.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "hospital_floor_03",
+      "name_ar": "المستشفى",
+      "building": "hospital",
+      "floor": 3,
+      "path": "res://assets/models/interiors/property_interiors_01/hospital_floor_03.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "theatre_floor_01",
+      "name_ar": "المسرح",
+      "building": "theatre",
+      "floor": 1,
+      "path": "res://assets/models/interiors/property_interiors_01/theatre_floor_01.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "theatre_floor_02",
+      "name_ar": "المسرح",
+      "building": "theatre",
+      "floor": 2,
+      "path": "res://assets/models/interiors/property_interiors_01/theatre_floor_02.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "bar_lounge_floor_01",
+      "name_ar": "الحانة",
+      "building": "bar",
+      "floor": 1,
+      "path": "res://assets/models/interiors/property_interiors_01/bar_lounge_floor_01.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "vehicle_dealership_floor_01",
+      "name_ar": "معرض السيارات",
+      "building": "dealership",
+      "floor": 1,
+      "path": "res://assets/models/interiors/property_interiors_01/vehicle_dealership_floor_01.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "vehicle_dealership_floor_02",
+      "name_ar": "معرض السيارات",
+      "building": "dealership",
+      "floor": 2,
+      "path": "res://assets/models/interiors/property_interiors_01/vehicle_dealership_floor_02.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "trading_center_floor_01",
+      "name_ar": "مركز التداول والتجارة",
+      "building": "trading",
+      "floor": 1,
+      "path": "res://assets/models/interiors/property_interiors_01/trading_center_floor_01.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "trading_center_floor_02",
+      "name_ar": "مركز التداول والتجارة",
+      "building": "trading",
+      "floor": 2,
+      "path": "res://assets/models/interiors/property_interiors_01/trading_center_floor_02.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "gang_headquarters_floor_01",
+      "name_ar": "مقر العصابة",
+      "building": "gang",
+      "floor": 1,
+      "path": "res://assets/models/interiors/property_interiors_01/gang_headquarters_floor_01.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "gang_headquarters_floor_02",
+      "name_ar": "مقر العصابة",
+      "building": "gang",
+      "floor": 2,
+      "path": "res://assets/models/interiors/property_interiors_01/gang_headquarters_floor_02.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "starter_apartment_floor_01",
+      "name_ar": "شقة عائلية",
+      "building": "starter_apartment",
+      "floor": 1,
+      "path": "res://assets/models/interiors/property_interiors_01/starter_apartment_floor_01.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "starter_apartment_floor_02",
+      "name_ar": "شقة عائلية",
+      "building": "starter_apartment",
+      "floor": 2,
+      "path": "res://assets/models/interiors/property_interiors_01/starter_apartment_floor_02.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "starter_apartment_floor_03",
+      "name_ar": "شقة عائلية",
+      "building": "starter_apartment",
+      "floor": 3,
+      "path": "res://assets/models/interiors/property_interiors_01/starter_apartment_floor_03.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "luxury_apartment_floor_01",
+      "name_ar": "شقة فاخرة",
+      "building": "luxury_apartment",
+      "floor": 1,
+      "path": "res://assets/models/interiors/property_interiors_01/luxury_apartment_floor_01.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "luxury_apartment_floor_02",
+      "name_ar": "شقة فاخرة",
+      "building": "luxury_apartment",
+      "floor": 2,
+      "path": "res://assets/models/interiors/property_interiors_01/luxury_apartment_floor_02.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "luxury_apartment_floor_03",
+      "name_ar": "شقة فاخرة",
+      "building": "luxury_apartment",
+      "floor": 3,
+      "path": "res://assets/models/interiors/property_interiors_01/luxury_apartment_floor_03.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "penthouse_floor_01",
+      "name_ar": "بنتهاوس فاخر",
+      "building": "penthouse",
+      "floor": 1,
+      "path": "res://assets/models/interiors/property_interiors_01/penthouse_floor_01.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "penthouse_floor_02",
+      "name_ar": "بنتهاوس فاخر",
+      "building": "penthouse",
+      "floor": 2,
+      "path": "res://assets/models/interiors/property_interiors_01/penthouse_floor_02.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "penthouse_floor_03",
+      "name_ar": "بنتهاوس فاخر",
+      "building": "penthouse",
+      "floor": 3,
+      "path": "res://assets/models/interiors/property_interiors_01/penthouse_floor_03.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "luxury_villa_floor_01",
+      "name_ar": "فيلا فاخرة",
+      "building": "luxury_villa",
+      "floor": 1,
+      "path": "res://assets/models/interiors/property_interiors_01/luxury_villa_floor_01.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "luxury_villa_floor_02",
+      "name_ar": "فيلا فاخرة",
+      "building": "luxury_villa",
+      "floor": 2,
+      "path": "res://assets/models/interiors/property_interiors_01/luxury_villa_floor_02.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "luxury_villa_floor_03",
+      "name_ar": "فيلا فاخرة",
+      "building": "luxury_villa",
+      "floor": 3,
+      "path": "res://assets/models/interiors/property_interiors_01/luxury_villa_floor_03.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "estate_mansion_floor_01",
+      "name_ar": "قصر سكني فاخر",
+      "building": "estate_mansion",
+      "floor": 1,
+      "path": "res://assets/models/interiors/property_interiors_01/estate_mansion_floor_01.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "estate_mansion_floor_02",
+      "name_ar": "قصر سكني فاخر",
+      "building": "estate_mansion",
+      "floor": 2,
+      "path": "res://assets/models/interiors/property_interiors_01/estate_mansion_floor_02.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    },
+    {
+      "id": "estate_mansion_floor_03",
+      "name_ar": "قصر سكني فاخر",
+      "building": "estate_mansion",
+      "floor": 3,
+      "path": "res://assets/models/interiors/property_interiors_01/estate_mansion_floor_03.glb",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials.",
+      "status": "generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling"
+    }
+  ]
+}
