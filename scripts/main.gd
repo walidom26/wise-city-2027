@@ -1700,13 +1700,14 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             GameCore.profile.police_on_duty = false
             _refresh_player_uniform()
             _online_feedback("تم تسجيل نهاية الدوام الشرطي على الخادم وإخفاء تجهيزات الدوام.")
-        "v27_faction_tasks": _show_police_task_board(payload)
-        "v27_faction_task_claim": _online_feedback("تم حجز المهمة على الخادم. بعد تنفيذ RP سجّل تقريرها من واجهة المهام.")
-        "v27_faction_task_complete":
-            _online_feedback("تم حفظ تقرير إتمام المهمة واحتساب نقاط الشرطة المؤهلة على الخادم.")
+        "v27_faction_tasks": _show_faction_task_board(payload)
+        "v27_faction_task_claim": _online_feedback("تم حجز المهمة للفصيل على الخادم. جارٍ تحديث لوحة المهام.")
             ApiClient.fetch_v27_faction_tasks()
-        "v27_faction_fleet": _show_police_fleet(payload)
-        "v27_faction_vehicle_return": _online_feedback("تم تسجيل إرجاع مركبة الشرطة وإقفال عهدتها على الخادم.")
+        "v27_faction_task_complete":
+            _online_feedback("تم حفظ تقرير المهمة واحتساب النقاط المؤهلة على الخادم.")
+            ApiClient.fetch_v27_faction_tasks()
+        "v27_faction_fleet": _show_faction_fleet(payload)
+        "v27_faction_vehicle_return": _online_feedback("تم تسجيل إرجاع مركبة الفصيل وإقفال عهدتها على الخادم.")
         "my_fines": _show_police_fines(payload)
         "pay_fine":
             _online_feedback("تم تسجيل تسوية المخالفة على الخادم.")
@@ -3718,9 +3719,9 @@ func _show_faction_leave_requests(payload: Dictionary) -> void:
         list.add_child(request_box)
     window.popup_centered()
 
-func _show_police_task_board(payload: Dictionary) -> void:
+func _show_faction_task_board(payload: Dictionary) -> void:
     var window := Window.new()
-    window.title = "مهام الشرطة المحفوظة على الخادم"
+    window.title = "مهام " + str({"police":"الشرطة","army":"الجيش","ems":"الإسعاف","republican_guard":"الحرس الجمهوري","mechanic":"الميكانيك","taxi":"سيارات الأجرة","media":"الإعلام","government":"الإدارة","gang":"العصابة"}.get(str(payload.get("faction_id", "")), "الفصيل"))
     window.size = Vector2i(480, 520)
     window.unresizable = false
     add_child(window)
@@ -3729,7 +3730,7 @@ func _show_police_task_board(payload: Dictionary) -> void:
     column.add_theme_constant_override("separation", 8)
     window.add_child(column)
     var header := Label.new()
-    header.text = "احجز مهمة مفتوحة، ثم أرسل تقرير RP لإتمام المهمة المسندة. التحقق والنقاط على الخادم."
+    header.text = "احجز مهمة متاحة لفصيلك، نفّذها داخل RP، ثم أرسل تقرير الإتمام. الخادم يتحقق من الرتبة والوحدة والدوام."
     header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(header)
     var scroll := ScrollContainer.new()
@@ -3756,7 +3757,7 @@ func _show_police_task_board(payload: Dictionary) -> void:
         var captured_status := task_status
         task_button.pressed.connect(func():
             if captured_status == "claimed":
-                _show_task_report_form(captured_task_id)
+                _show_task_report_form(captured_task_id, str({"police":"الشرطة","army":"الجيش","ems":"الإسعاف","republican_guard":"الحرس الجمهوري","mechanic":"الميكانيك","taxi":"سيارات الأجرة","media":"الإعلام","government":"الإدارة","gang":"العصابة"}.get(str(payload.get("faction_id", "")), "الفصيل")))
             else:
                 window.queue_free()
                 var err: Error = ApiClient.claim_v27_faction_task(captured_task_id)
@@ -3806,9 +3807,9 @@ func _show_police_fines(payload: Dictionary) -> void:
         list.add_child(button)
     window.popup_centered()
 
-func _show_police_fleet(payload: Dictionary) -> void:
+func _show_faction_fleet(payload: Dictionary) -> void:
     var window := Window.new()
-    window.title = "مرآب أسطول الشرطة"
+    window.title = "مرآب أسطول " + str({"police":"الشرطة","army":"الجيش","ems":"الإسعاف","republican_guard":"الحرس الجمهوري"}.get(str(payload.get("faction_id", "")), "الفصيل"))
     window.size = Vector2i(460, 460)
     add_child(window)
     var column := VBoxContainer.new()
@@ -4521,8 +4522,8 @@ func _show_dispatch_calls(payload: Dictionary) -> void:
     window.popup_centered()
 
 
-func _show_task_report_form(task_id: int) -> void:
-    var ui := _police_window("تقرير إتمام مهمة الشرطة", Vector2i(500, 380))
+func _show_task_report_form(task_id: int, faction_name: String = "الفصيل") -> void:
+    var ui := _police_window("تقرير إتمام مهمة " + faction_name, Vector2i(500, 380))
     var window: Window = ui["window"]
     var column: VBoxContainer = ui["column"]
     var report := TextEdit.new()
