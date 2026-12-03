@@ -22,6 +22,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y blender git-lfs python3-numpy
           git lfs install
+      - name: Run static acceptance tests
+        run: python3 tests/test_interior_property_production_01.py
       - name: Generate interior floor packages
         run: blender --background --python tools/blender/produce_interiors_properties_01.py
       - name: Validate GLB and manifest
@@ -47,6 +49,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git lfs install --local
+          tar -czf /tmp/wise-interiors.tar.gz assets/models/interiors/property_interiors_01/
+          git fetch origin interior-property-production-01
+          git reset --hard origin/interior-property-production-01
+          tar -xzf /tmp/wise-interiors.tar.gz
           git add assets/models/interiors/property_interiors_01/
           git commit -m "Generate original WISE CITY interior and property floor packages"
           git lfs push origin HEAD
