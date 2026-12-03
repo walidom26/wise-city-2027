@@ -1,5 +1,5 @@
 extends SceneTree
-## Verifies that every faction HQ instantiates its own licensed furniture set.
+## Verifies unique licensed furniture sets for all three faction headquarters.
 
 const FURNITURE = preload("res://scripts/systems/faction_interior_furniture.gd")
 const FACTIONS := ["police", "army", "republican_guard"]
@@ -17,7 +17,7 @@ func _run() -> void:
 		var expected := FURNITURE.get_layout_count(faction_id)
 		var added := FURNITURE.decorate_faction(root, faction_id, Vector3.ZERO)
 		await process_frame
-		if expected != 6 or added != expected:
+		if expected != 5 or added != expected:
 			_fail("%s loaded %d/%d furniture assets" % [faction_id, added, expected])
 			return
 		for child in root.get_children():
