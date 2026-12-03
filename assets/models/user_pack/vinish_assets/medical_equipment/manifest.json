@@ -1,0 +1,143 @@
+{
+  "pack_id": "medical_equipment",
+  "source_url": "https://vinish-models.pages.dev/medical-equipment/medical-equipment.zip",
+  "license": "CC BY 4.0",
+  "creator": "vinish.dev",
+  "archive_sha256": "5f106521170218195e6763d702c50f9c8822d14956e747168e09457a5ab5bd0b",
+  "archive_bytes": 3061463,
+  "asset_count": 12,
+  "assets": [
+    {
+      "file": "assets/models/user_pack/vinish_assets/medical_equipment/aed-defibrillator.glb",
+      "bytes": 230824,
+      "sha256": "a7ac710c12fcf27024f6b2d0f39073838a31df49e636977fc36817738f6ad4ac",
+      "triangles": 3744,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"AED Defibrillator\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 13
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/medical_equipment/ct-scanner.glb",
+      "bytes": 563608,
+      "sha256": "cb64dfabd303a52e8c2ef5fb36e3feb3124cdf708971ddc295b51a1aa9627369",
+      "triangles": 19242,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"CT Scanner\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 11
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/medical_equipment/ecg-machine.glb",
+      "bytes": 767092,
+      "sha256": "5dbd67a7f52ca3316b0bd4e8a0a2dfbe6fa598f9c0fefe469e0d8519dbe07854",
+      "triangles": 21262,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"ECG Machine\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 2,
+      "material_count": 19
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/medical_equipment/examination-couch.glb",
+      "bytes": 297292,
+      "sha256": "ec3c3183747a4cde9ddf86b285e1da13b46a3f3e90587f6651dc9fe8329b73e6",
+      "triangles": 5346,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Examination Couch\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 2,
+      "material_count": 6
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/medical_equipment/infant-incubator.glb",
+      "bytes": 511032,
+      "sha256": "e0bfaebc09fae08da1911624e5fa88ee9d482d3daca0dcf13a1c8ae37638a057",
+      "triangles": 15340,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Infant Incubator\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 12
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/medical_equipment/mobile-x-ray.glb",
+      "bytes": 545420,
+      "sha256": "c4498757e435c37f7f4b172d701e15bc52c9253d0d466de680fa2449b0041d10",
+      "triangles": 14728,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Mobile X-Ray Unit\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 14
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/medical_equipment/mri-scanner.glb",
+      "bytes": 525236,
+      "sha256": "05cab437b37ca28021df58ad3defb2bbfefe80e6f037ba5063c6e956cc1d8640",
+      "triangles": 17228,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"MRI Scanner\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 11
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/medical_equipment/operating-table.glb",
+      "bytes": 470620,
+      "sha256": "6703307e1e00e3f73e24cd39cc5591a6cd1998f5d93916478c8fb8d77ab438af",
+      "triangles": 11918,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Operating Table\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 8
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/medical_equipment/oxygen-concentrator.glb",
+      "bytes": 587220,
+      "sha256": "c22c2d23ab0b43f5be859ba91c4bea2469da82e8d1bff4c6ab6a41a62a1089c1",
+      "triangles": 17096,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Oxygen Concentrator\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 15
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/medical_equipment/physician-scale.glb",
+      "bytes": 94780,
+      "sha256": "01ae8e7aeb14fd075216cd76abb9efa7de062ec7d6fa33291661d8c774720e7b",
+      "triangles": 1976,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Physician Scale\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 8
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/medical_equipment/surgical-light.glb",
+      "bytes": 722196,
+      "sha256": "e7d3943646b5135d2525ea139bce546c9e102c9673c13f5a45875d053ed95b7f",
+      "triangles": 26624,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Surgical Light\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 3,
+      "material_count": 4
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/medical_equipment/ultrasound-machine.glb",
+      "bytes": 805260,
+      "sha256": "99097725d2cbb32829808d62773ba1876b19de5996fe39266c081efbe9ecd51b",
+      "triangles": 25038,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Ultrasound Machine\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 2,
+      "material_count": 15
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "pack_id": "hospital_room",
+  "source_url": "https://vinish-models.pages.dev/hospital-room/hospital-room.zip",
+  "license": "CC BY 4.0",
+  "creator": "vinish.dev",
+  "archive_sha256": "c63bca03b0ab08a894962008e7470f2cac01ddf6d8c0b1424e9fcce2f07de207",
+  "archive_bytes": 5431887,
+  "asset_count": 12,
+  "assets": [
+    {
+      "file": "assets/models/user_pack/vinish_assets/hospital_room/bedhead-panel.glb",
+      "bytes": 611144,
+      "sha256": "3f2de5ca794f8334b719c5401ca3bee1c75ef5e1b390ce4ee81d247ab9dc3b0f",
+      "triangles": 17879,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Bedhead Panel\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 4,
+      "material_count": 22
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/hospital_room/bedside-cabinet.glb",
+      "bytes": 654524,
+      "sha256": "9ceeadd422487caf35aabd900a9eaa612345c7cdc08d677ecc1534efb9e2408f",
+      "triangles": 17414,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Bedside Cabinet\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 7,
+      "material_count": 18
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/hospital_room/crash-cart.glb",
+      "bytes": 962656,
+      "sha256": "2ce5010eb7450839c24f394f135d6b39d684fe753a8b59ad3d9df6a73c232064",
+      "triangles": 30007,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Crash Cart\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 7,
+      "material_count": 21
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/hospital_room/exam-light.glb",
+      "bytes": 721292,
+      "sha256": "4557cf611e3ebcb6744c924ab0f02423ca2bfa444d5f0f906c47399991600521",
+      "triangles": 28348,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Examination Light\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 3,
+      "material_count": 10
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/hospital_room/hospital-bed.glb",
+      "bytes": 1560900,
+      "sha256": "6193863067e626f71d50de216481b617a8fa7ad26f66773b0c91f0318e2a9a2c",
+      "triangles": 43302,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Hospital Bed\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 7,
+      "material_count": 15
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/hospital_room/iv-drip-stand.glb",
+      "bytes": 978028,
+      "sha256": "6c0910756736fc1ed1323386641f86ba0ccd251ca99a4d70423c2860385d8bf1",
+      "triangles": 32568,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"IV Drip Stand\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 5,
+      "material_count": 20
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/hospital_room/overbed-table.glb",
+      "bytes": 719212,
+      "sha256": "90700f041812ec3efb317af3aa68b5b46248fc762af9930663e43fb2d1d28eb5",
+      "triangles": 22120,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Overbed Table\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 5,
+      "material_count": 16
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/hospital_room/patient-monitor.glb",
+      "bytes": 853264,
+      "sha256": "9459cf7c273d7d97227a8ce7b735b7cf2b728fc684d35c260e9ae48f0ef70a69",
+      "triangles": 30040,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Patient Monitor\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 2,
+      "material_count": 20
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/hospital_room/privacy-curtain.glb",
+      "bytes": 670928,
+      "sha256": "4834bca1de9f261626d5cb11534fd2bb6d1104ad946ceab63e5ec2d937be77f8",
+      "triangles": 23411,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Privacy Curtain\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 2,
+      "material_count": 6
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/hospital_room/stretcher.glb",
+      "bytes": 805576,
+      "sha256": "7c5de358fcac50834232d4d6322b474c69e368ee3f7e9314e12c08a889d41b47",
+      "triangles": 23504,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Hospital Stretcher\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 4,
+      "material_count": 17
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/hospital_room/ventilator.glb",
+      "bytes": 1096056,
+      "sha256": "f35f805bf1d126195e738ecb41e241794b2396a35ac7e0eb3feb5e7956d4a51c",
+      "triangles": 40567,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Ventilator\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 2,
+      "material_count": 22
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/hospital_room/wheelchair.glb",
+      "bytes": 878836,
+      "sha256": "87a23e8378e41cb60267487779c702d454c5f90dbb8e81f74cf5f146f92a801c",
+      "triangles": 31326,
+      "bone_count": 0,
+      "animation_count": 0,
+      "copyright": "\"Wheelchair\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 9,
+      "material_count": 11
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "pack_id": "workers_and_jobs",
+  "source_url": "https://vinish-models.pages.dev/workers-and-jobs/workers-and-jobs.zip",
+  "license": "CC BY 4.0",
+  "creator": "vinish.dev",
+  "archive_sha256": "3f7c0aea621737ad35c71f09ed461da1f3ff5f50f0127c24d9c71adca31ed010",
+  "archive_bytes": 5768038,
+  "asset_count": 12,
+  "assets": [
+    {
+      "file": "assets/models/user_pack/vinish_assets/workers_and_jobs/chef.glb",
+      "bytes": 1198632,
+      "sha256": "744259b18d6f369e33b57f993733f88eeac27980c32d813a4b14e9d2274c500d",
+      "triangles": 16516,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Chef\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 11
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/workers_and_jobs/delivery-courier.glb",
+      "bytes": 1172112,
+      "sha256": "1b0f8f2bcaf3b36e75591f4daee928d0641cb5eb7d78865340eec9cb0b4ed9b6",
+      "triangles": 15264,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Delivery Courier\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 13
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/workers_and_jobs/farmer.glb",
+      "bytes": 1183740,
+      "sha256": "5247bc9a57b238c111bd3ab0feb9d89fd0e8dfa743477ec10fafbe0988ec28dc",
+      "triangles": 15380,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Farmer\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 11
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/workers_and_jobs/firefighter.glb",
+      "bytes": 1107728,
+      "sha256": "b9613eafb398b57fecdab192ee2be3d1194b1c42f0673baef38ef30d025b350b",
+      "triangles": 16524,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Firefighter\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 11
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/workers_and_jobs/gardener.glb",
+      "bytes": 1119504,
+      "sha256": "943c1acdbb5682b68bf45f0bed1bdcdf63633177ae5524170aed8bde07abaa50",
+      "triangles": 15712,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Gardener\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 11
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/workers_and_jobs/mechanic.glb",
+      "bytes": 1137944,
+      "sha256": "d141d15c40d8f1a83ca50482f7ce2a92c32bb65f06935f509d05db38b7ad2104",
+      "triangles": 15500,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Mechanic\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 11
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/workers_and_jobs/nurse.glb",
+      "bytes": 809156,
+      "sha256": "d401947356166e8d37fd49295d815b31a1d2ba196d6acf986dd6da6c6b1952b6",
+      "triangles": 13320,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Nurse\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 10
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/workers_and_jobs/painter.glb",
+      "bytes": 1350516,
+      "sha256": "f2261d5806cbf09eec26c8c062bd59c9e4a17a84cc9b41973ad521a742be1d3b",
+      "triangles": 16420,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Painter\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 13
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/workers_and_jobs/pilot.glb",
+      "bytes": 1334296,
+      "sha256": "e55a90ba67a8f85ca9dae25a151359ea624eaea9e4ebfe7ca16092ef83b2babe",
+      "triangles": 16696,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Pilot\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 13
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/workers_and_jobs/scientist.glb",
+      "bytes": 1089972,
+      "sha256": "d90fbb3f3dba07f440dbc4458f3c4e5541b7b536cde4559775fc69b7441e4894",
+      "triangles": 16724,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Scientist\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 14
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/workers_and_jobs/security-guard.glb",
+      "bytes": 1263060,
+      "sha256": "d803e85c008e4edfd1d44ce36391b3114b8d648fddc31d6831d4bdbf7470e328",
+      "triangles": 15624,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Security Guard\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 14
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/workers_and_jobs/waiter.glb",
+      "bytes": 978108,
+      "sha256": "3424c0dade58bb1ac59c363aa2997bd9a24169dfcb71491bdecd09718eea979c",
+      "triangles": 14900,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Waiter\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 15
+    }
+  ]
+}

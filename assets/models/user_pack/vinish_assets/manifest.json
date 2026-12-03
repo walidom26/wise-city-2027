@@ -1,0 +1,28 @@
+{
+  "license": "CC BY 4.0",
+  "creator": "vinish.dev",
+  "pack_count": 4,
+  "asset_count": 48,
+  "packs": [
+    {
+      "pack_id": "soldiers",
+      "asset_count": 12,
+      "archive_sha256": "cf5909d273eefcd6bb2de07bd9b26a96e658ef4f8041d07c4afdc2ae5a3fa4bf"
+    },
+    {
+      "pack_id": "workers_and_jobs",
+      "asset_count": 12,
+      "archive_sha256": "3f7c0aea621737ad35c71f09ed461da1f3ff5f50f0127c24d9c71adca31ed010"
+    },
+    {
+      "pack_id": "hospital_room",
+      "asset_count": 12,
+      "archive_sha256": "c63bca03b0ab08a894962008e7470f2cac01ddf6d8c0b1424e9fcce2f07de207"
+    },
+    {
+      "pack_id": "medical_equipment",
+      "asset_count": 12,
+      "archive_sha256": "5f106521170218195e6763d702c50f9c8822d14956e747168e09457a5ab5bd0b"
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "pack_id": "soldiers",
+  "source_url": "https://vinish-models.pages.dev/soldiers/soldiers.zip",
+  "license": "CC BY 4.0",
+  "creator": "vinish.dev",
+  "archive_sha256": "cf5909d273eefcd6bb2de07bd9b26a96e658ef4f8041d07c4afdc2ae5a3fa4bf",
+  "archive_bytes": 6567484,
+  "asset_count": 12,
+  "assets": [
+    {
+      "file": "assets/models/user_pack/vinish_assets/soldiers/combat-engineer.glb",
+      "bytes": 1459476,
+      "sha256": "dd1b8817622303fd3614bad7802b8eae0750c78edc669135f13ab05799b57ce9",
+      "triangles": 16808,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Combat Engineer\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 12
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/soldiers/combat-medic.glb",
+      "bytes": 1538100,
+      "sha256": "29fb9d69ff4aeaee4472c828d28ec8f82514c663ca618514c34e5bd2408794aa",
+      "triangles": 17188,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Combat Medic\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 12
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/soldiers/desert-soldier.glb",
+      "bytes": 1261352,
+      "sha256": "9f62539c147f415204bb9d14787033a53fda42ae08a4a76665479a709c635fc4",
+      "triangles": 15992,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Desert Soldier\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 13
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/soldiers/field-officer.glb",
+      "bytes": 1368288,
+      "sha256": "6ca64f0f22c373555a9648400815cc63293815b044b0c43d277e091476058625",
+      "triangles": 16236,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Field Officer\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 15
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/soldiers/infantry-soldier.glb",
+      "bytes": 1522552,
+      "sha256": "a4762062ef526f96fa3241007827a79f70e1d18e59fc6918625d28379d4e6d1f",
+      "triangles": 17460,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Infantry Soldier\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 13
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/soldiers/jungle-scout.glb",
+      "bytes": 1178224,
+      "sha256": "f2fa33a92e36c89f9259c61d7f5c7cedb0841a32022b2155e113f673434fbf69",
+      "triangles": 15572,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Jungle Scout\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 12
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/soldiers/military-pilot.glb",
+      "bytes": 998936,
+      "sha256": "38a96dac916c39d8563e8f6315c57fde61a66709651318bc941cff2b27fb97f7",
+      "triangles": 15108,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Military Pilot\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 11
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/soldiers/navy-sailor.glb",
+      "bytes": 1087016,
+      "sha256": "69db88dd99aac1f60cb8b6f1c0d54a9363ce73c5d5225b933132e1f23d8f4487",
+      "triangles": 15240,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Navy Sailor\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 11
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/soldiers/paratrooper.glb",
+      "bytes": 1558272,
+      "sha256": "c2ed5d469d0172c17e9552c86d327379000d068172f300f0fdbf5bfcc39d2adf",
+      "triangles": 17740,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Paratrooper\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 14
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/soldiers/radio-operator.glb",
+      "bytes": 1517832,
+      "sha256": "ae61a87cb582d029050b638fb19cbf22bf21361f6934dcf2d36917ad5b7b74da",
+      "triangles": 17404,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Radio Operator\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 11
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/soldiers/tank-crewman.glb",
+      "bytes": 1432408,
+      "sha256": "e110550f24aa7e2fe09d3d4e252a99fcd50674eff72ae0f3d29047a7f623f414",
+      "triangles": 16940,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Tank Crewman\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 11
+    },
+    {
+      "file": "assets/models/user_pack/vinish_assets/soldiers/winter-soldier.glb",
+      "bytes": 1255220,
+      "sha256": "67abe18ea56e84c720a7682b3e5c0da3e938020f4106dca3f64aacc8ac109dc0",
+      "triangles": 15608,
+      "bone_count": 17,
+      "animation_count": 3,
+      "copyright": "\"Winter Soldier\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "mesh_count": 1,
+      "material_count": 12
+    }
+  ]
+}
