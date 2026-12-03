@@ -1567,6 +1567,10 @@ func _refresh_player_uniform() -> void:
 func _on_api_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
     if is_instance_valid(ems_hospital): ems_hospital.call("handle_api_result", operation, success, payload)
     if not success:
+        if operation == "v40_faction_profile" and pending_swat_briefing:
+            pending_swat_briefing = false
+            _set_status("تعذر تحميل ملف وحدة SWAT: " + str(payload.get("detail", "خطأ اتصال")))
+            return
         if operation == "faction_membership":
             GameCore.profile.police_on_duty = false
             _refresh_player_uniform()
