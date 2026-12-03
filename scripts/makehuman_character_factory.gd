@@ -313,6 +313,9 @@ static func _find_character_root(node: Node) -> Node3D:
             return child as Node3D
     return null
 
+static func find_skeleton(node: Node) -> Skeleton3D:
+    return _find_skeleton(node)
+
 static func _find_skeleton(node: Node) -> Skeleton3D:
     if node is Skeleton3D:
         return node as Skeleton3D
