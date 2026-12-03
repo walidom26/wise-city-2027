@@ -242,9 +242,11 @@ func _apply_body_shape() -> void:
             "young": body_scale.y *= 0.97
             "mature": body_scale.y *= 1.01
             "senior": body_scale.y *= 0.98
-        # The included GLB is authored at roughly 1 m tall while the gameplay
-        # capsule is 1.85 m. Scale the real rig to a human gameplay height.
-        scale = body_scale * EXTERNAL_MODEL_GAME_HEIGHT_SCALE
+        if current_external_model_path == CHARACTER_CREATOR_BODY_PATH:
+            scale = body_scale * _charactercreator_height_scale()
+        else:
+            # Older submitted rigs use a compact authoring scale.
+            scale = body_scale * EXTERNAL_MODEL_GAME_HEIGHT_SCALE
         return
     scale = Vector3(0.94, 1.0, 0.94) if gender == "female" else Vector3(1.0, 1.0, 1.0)
     var torso := get_node_or_null("WISE_Humanoid_Skeleton/ChestAttachment/ChestClothing") as MeshInstance3D
@@ -253,6 +255,24 @@ func _apply_body_shape() -> void:
     var head := get_node_or_null("WISE_Humanoid_Skeleton/HeadAttachment/Head") as MeshInstance3D
     if head:
         head.scale = Vector3(0.94, 1.0, 0.94) if gender == "female" else Vector3(1.0, 1.0, 1.0)
+
+func _charactercreator_height_scale() -> float:
+    var min_y := INF
+    var max_y := -INF
+    var root_inverse := global_transform.affine_inverse()
+    for node in find_children("*", "MeshInstance3D", true, false):
+        var mesh_instance := node as MeshInstance3D
+        if not mesh_instance or not mesh_instance.mesh:
+            continue
+        var local_transform := root_inverse * mesh_instance.global_transform
+        var bounds: AABB = mesh_instance.get_aabb().transformed(local_transform)
+        min_y = minf(min_y, bounds.position.y)
+        max_y = maxf(max_y, bounds.position.y + bounds.size.y)
+    var model_height := max_y - min_y
+    if model_height <= 0.1 or not is_finite(model_height):
+        return 1.0
+    return 1.85 / model_height
+
 
 func _apply_hair_mesh() -> void:
     var attachment := skeleton.get_node_or_null("HeadAttachment") as BoneAttachment3D
