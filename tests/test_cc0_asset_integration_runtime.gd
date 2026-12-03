@@ -31,6 +31,9 @@ func _run() -> void:
     game.call("_enter_interior", "Republican Guard HQ", "Republican Guard", Vector3.ZERO)
     for _frame in range(2):
         await process_frame
+    game.call("_enter_interior", "General Hospital", "Hospital", Vector3.ZERO)
+    for _frame in range(2):
+        await process_frame
 
     var furniture := get_nodes_in_group("world_cc0_furniture")
     if furniture.size() < 15:
