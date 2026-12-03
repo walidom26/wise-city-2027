@@ -163,7 +163,7 @@ print("V26.2 static integration checks passed; device/Android/audio-server tests
 
 # V27.1.2 original vehicle asset pack and runtime integration.
 vehicle_assets = json.loads((ROOT / "assets/models/vehicles/vehicle_asset_manifest.json").read_text(encoding="utf-8"))
-require(vehicle_assets.get("count") == 25 and len(vehicle_assets.get("vehicles", [])) == 25, "V27.1.2 includes 25 original vehicle GLBs")
+require(vehicle_assets.get("count") == 35 and len(vehicle_assets.get("vehicles", [])) == 35, "V27.1.2 includes 35 unique vehicle GLBs")
 require((ROOT / "scripts/vehicle_visual_factory.gd").is_file(), "V27.1.2 vehicle visual factory exists")
 main_source = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
 require("VEHICLE_VISUAL_FACTORY.apply_model(vehicle, model_id" in main_source, "Owned vehicle spawn loads model-specific GLB")
