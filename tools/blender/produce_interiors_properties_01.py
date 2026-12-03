@@ -251,7 +251,7 @@ def office_floor(style,level):
 def hospital_floor(level):
     base_floor(20,16,finish_mat=M["tile"])
     # clear clinical zoning with a central circulation spine
-    for x in (-6.2,6.2):partition(x,0,.16,12,M["white"])
+    for x in (-6.2,6.2):partition(x,0,.16,12,0,M["white"])
     if level==0:
         reception(-3.8,-5.0,0,4.0);locker_row(4.0,5.8,0,6)
         for x in (-3.7,0,3.7):table(x,1.0,0,1.8,.9,M["white"])
@@ -361,7 +361,7 @@ def trade_floor(level):
 def gang_floor(level):
     base_floor(18,14,finish_mat=M["concrete"])
     # distinct industrial loft style, secure storage and planning areas
-    for x in (-5.5,5.5):partition(x,0,.12,10,M["concrete"])
+    for x in (-5.5,5.5):partition(x,0,.12,10,0,M["concrete"])
     if level==0:
         sofa(-3.5,-2.0,0,2.8,M["leather"]);sofa(3.5,-2.0,0,2.8,M["leather"])
         table(0,-3.8,0,3.0,1.2,M["black"])
