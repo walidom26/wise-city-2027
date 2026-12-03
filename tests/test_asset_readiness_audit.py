@@ -2,6 +2,7 @@
 """Unit tests for the asset payload/LFS audit."""
 import base64
 import struct
+import zlib
 import tempfile
 import unittest
 import sys
@@ -75,6 +76,36 @@ class AssetReadinessAuditTests(unittest.TestCase):
 
     def test_does_not_allow_small_non_png_files_as_palette_swatches(self):
         self.assertIn("suspiciously small", validate_payload(Path("small.jpg"), b"\xff\xd8" + bytes(20)))
+
+
+    def test_classifies_valid_16px_tile_as_auxiliary_not_production_pbr(self):
+        def chunk(kind: bytes, payload: bytes) -> bytes:
+            return (
+                struct.pack(">I", len(payload))
+                + kind
+                + payload
+                + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF)
+            )
+
+        width = height = 16
+        scanlines = b"".join(b"\\x00" + bytes((120, 120, 120, 255)) * width for _ in range(height))
+        png = (
+            b"\\x89PNG\\r\\n\\x1a\\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(scanlines))
+            + chunk(b"IEND", b"")
+        )
+        self.assertLessEqual(len(png), 100)
+        self.assertTrue(is_tiny_png_swatch(Path("tile16.png"), png))
+        self.assertIsNone(validate_payload(Path("tile16.png"), png))
+
+    def test_rejects_corrupt_tiny_png_even_if_dimensions_look_small(self):
+        png = bytearray(base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/fQ0AAAAASUVORK5CYII="
+        ))
+        png[-5] ^= 0x01
+        self.assertFalse(is_tiny_png_swatch(Path("broken.png"), bytes(png)))
+        self.assertIn("suspiciously small", validate_payload(Path("broken.png"), bytes(png)))
 
 
 if __name__ == "__main__":
