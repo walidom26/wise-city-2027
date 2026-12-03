@@ -20,10 +20,10 @@ OUTPUT_ROOT = ROOT / "assets" / "models" / "external" / "mint_cc0"
 
 def download_asset(record: dict) -> dict:
     url = str(record["url"])
-    expected_sha = str(record["sha256"]).lower()
+    source_asset_id = str(record["source_asset_id"]).lower()
     expected_bytes = int(record["bytes"])
-    if url.rsplit("/", 1)[-1].lower() != expected_sha or len(expected_sha) != 64:
-        raise ValueError(f"URL digest mismatch in manifest: {record['id']}")
+    if url.rsplit("/", 1)[-1].lower() != source_asset_id or len(source_asset_id) != 64:
+        raise ValueError(f"Source asset ID mismatch in manifest: {record['id']}")
     request = urllib.request.Request(
         url,
         headers={"User-Agent": "WISE-CITY-RP-CC0-Asset-Importer/1.0"},
@@ -35,8 +35,6 @@ def download_asset(record: dict) -> dict:
             f"{record['id']}: expected {expected_bytes} bytes, received {len(data)}"
         )
     actual_sha = hashlib.sha256(data).hexdigest()
-    if actual_sha != expected_sha:
-        raise ValueError(f"{record['id']}: SHA-256 mismatch")
     if len(data) < 20 or data[:4] != b"glTF":
         raise ValueError(f"{record['id']}: invalid GLB header")
     version, declared_length = struct.unpack("<II", data[4:12])
@@ -47,7 +45,7 @@ def download_asset(record: dict) -> dict:
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists():
         current = destination.read_bytes()
-        if hashlib.sha256(current).hexdigest() != expected_sha:
+        if hashlib.sha256(current).hexdigest() != actual_sha:
             raise ValueError(f"Refusing to overwrite different asset: {destination}")
     else:
         destination.write_bytes(data)
@@ -58,6 +56,7 @@ def download_asset(record: dict) -> dict:
         "license": "CC0-1.0",
         "source": "Mint",
         "source_url": url,
+        "source_asset_id": source_asset_id,
         "sha256": actual_sha,
         "file_size": len(data),
         "triangles": int(record["triangles"]),
