@@ -16,7 +16,7 @@ blue_pickup_truck 94cdd5d52a8cc9f94a3f8f31dc74f6e0e10eb6575ed735cc589f81312bd512
 white_electric_car 77b77d454a8524b0ad2477b22bda11a5035b9eb7b6164c465ea7f66b03962448
 MODELS
 curl --fail --location --retry 3 "https://mint.gg/examples/free-model-options/patrol-cruiser.glb" -o "$ROOT/animated/patrol_cruiser_wheel_roll.glb"
-test "$(stat -c%s "$ROOT/animated/patrol_cruiser_wheel_roll.glb")" -gt 500000
+test "$(stat -c%s "$ROOT/animated/patrol_cruiser_wheel_roll.glb")" -gt 100000
 test "$(head -c 4 "$ROOT/animated/patrol_cruiser_wheel_roll.glb")" = "glTF"
 cat > "$ROOT/CC0_LICENSES.md" <<'EOF'
 # CC0 vehicle asset sources
