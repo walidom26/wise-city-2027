@@ -1,5 +1,5 @@
 extends SceneTree
-## Runtime regression test for original generated WISE CITY urban props.
+## Runtime gate: primitive generated props must not enter the player-facing city.
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -13,32 +13,44 @@ func _run() -> void:
 	root.add_child(game)
 	await process_frame
 	await physics_frame
-	var props := get_nodes_in_group("world_generated_street_furniture")
-	if props.size() < 5:
-		_fail("expected five generated urban props in downtown, found %d" % props.size())
+
+	var prototypes := get_nodes_in_group("world_generated_street_furniture")
+	if not prototypes.is_empty():
+		_fail("prototype-only procedural street props are still visible in the production world")
 		return
-	var seen := {}
+
+	var props := get_nodes_in_group("world_realistic_street_furniture")
+	if props.size() < 5:
+		_fail("expected at least five licensed authored city-furniture GLBs, found %d" % props.size())
+		return
+	var unique_sources := {}
 	for node in props:
 		if not is_instance_valid(node):
-			_fail("generated prop instance became invalid")
+			_fail("licensed city-furniture instance became invalid")
 			return
 		var source := str(node.get_meta("asset_source", ""))
-		if not source.begins_with("res://assets/models/generated/urban/"):
-			_fail("generated prop has an invalid asset source: " + source)
+		if not source.begins_with("res://assets/models/props/city_furniture/"):
+			_fail("city-furniture source is not an authored licensed GLB: " + source)
 			return
-		if str(node.get_meta("asset_origin", "")) != "WISE_CITY_original_generated":
-			_fail("generated prop provenance metadata is missing")
+		if str(node.get_meta("asset_license", "")) != "CC BY 4.0":
+			_fail("city-furniture attribution metadata is missing: " + source)
+			return
+		if str(node.get_meta("asset_origin", "")) != "vinish.dev":
+			_fail("city-furniture creator attribution is missing: " + source)
 			return
 		if str(node.get_meta("asset_category", "")) != "street_furniture":
-			_fail("generated prop category metadata is invalid")
+			_fail("city-furniture category metadata is invalid: " + source)
 			return
-		if not node.get_child_count() > 0:
-			_fail("generated prop anchor has no visual child")
+		if node.get_child_count() == 0:
+			_fail("licensed prop anchor has no visual child: " + source)
 			return
-		seen[node.name] = true
-	print("[GeneratedUrbanFurnitureTest] PASS: %d original generated props loaded (%d unique)" % [props.size(), seen.size()])
+		unique_sources[source] = true
+	if unique_sources.size() < 4:
+		_fail("the streamed city repeats too few distinct authored prop types")
+		return
+	print("[CityFurnitureQualityTest] PASS: %d licensed authored props (%d unique); procedural prototypes excluded" % [props.size(), unique_sources.size()])
 	quit(0)
 
 func _fail(message: String) -> void:
-	push_error("[GeneratedUrbanFurnitureTest] FAIL: " + message)
+	push_error("[CityFurnitureQualityTest] FAIL: " + message)
 	quit(1)
