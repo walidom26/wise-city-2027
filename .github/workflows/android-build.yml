@@ -155,6 +155,21 @@ jobs:
             exit 1
           fi
 
+      - name: Verify imported CC0 hospital assets at runtime
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_cc0_hospital_assets_runtime.gd 2>&1 | tee /tmp/godot-cc0-hospital-assets.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\\[CC0HospitalAssetsTest\\] FAIL)' /tmp/godot-cc0-hospital-assets.log; then
+            echo "CC0 hospital asset runtime test failed."
+            exit 1
+          fi
+
       - name: Verify licensed city furniture and exclude primitive prototypes
         run: |
           set -o pipefail
