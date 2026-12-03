@@ -182,7 +182,7 @@ jobs:
           fi
           chmod +x "$GODOT_BIN"
           "$GODOT_BIN" --headless --path . --script tests/test_cc0_hospital_assets_runtime.gd 2>&1 | tee /tmp/godot-cc0-hospital-assets.log
-          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\\[CC0HospitalAssetsTest\\] FAIL)' /tmp/godot-cc0-hospital-assets.log; then
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:)' /tmp/godot-cc0-hospital-assets.log || grep -F '[CC0HospitalAssetsTest] FAIL' /tmp/godot-cc0-hospital-assets.log; then
             echo "CC0 hospital asset runtime test failed."
             exit 1
           fi
