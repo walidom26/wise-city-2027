@@ -9,16 +9,16 @@
 
 1. إضافة `scripts/systems/faction_interior_furniture.gd` كطبقة تحميل لأثاث GLB الحقيقي من حزمة `vinish_interior_furniture`.
 2. ربط الطبقة مباشرة بدوال بناء مقار الشرطة والجيش والحرس الجمهوري، مع الإبقاء على نقاط التفاعل والرتب وصلاحيات الخادم كما هي.
-3. تخصيص ست قطع مختلفة لكل مقر: أربع كراسٍ وكنبتان. اختيرت 18 هوية نموذج مختلفة بين المقار الثلاثة، دون تكرار النموذج نفسه بينها.
+3. تخصيص خمس قطع مختلفة لكل مقر: ثلاثة كراسٍ وكنبتان. اختيرت 15 هوية نموذج مختلفة بين المقار الثلاثة، مع تجنب النماذج المستخدمة بالفعل في المطعم والبار ومركز التداول.
 4. إرفاق بيانات المصدر والترخيص `vinish.dev — CC BY 4.0` بكل نموذج عند تحميله.
-5. إضافة اختبار Godot وقت التشغيل `tests/test_faction_interior_furniture_runtime.gd`، ويتحقق من تحميل 18 نموذجاً، ووجود Mesh قابل للرسم، وعدم تكرار معرفات الأثاث بين المقار.
+5. إضافة اختبار Godot وقت التشغيل `tests/test_faction_interior_furniture_runtime.gd`، ويتحقق من تحميل 15 نموذجاً، ووجود Mesh قابل للرسم، وعدم تكرار معرفات الأثاث بين المقار.
 6. إضافة الاختبار إلى سير عمل Android CI بعد اختبار حزمة الأثاث الداخلية الأساسية.
 
 ## الأصول المستخدمة
 
-- الشرطة: gaming-chair, bentwood-chair, wingback-chair, stacking-chair, tufted-leather-sofa, curved-velvet-sofa.
-- الجيش: director-chair, windsor-chair, folding-chair, ladder-back-chair, camelback-sofa, mid-century-sofa.
-- الحرس الجمهوري: papasan-chair, rocking-chair, counter-stool, deck-chair, chaise-longue, modular-sofa.
+- الشرطة: gaming-chair, director-chair, folding-chair, two-seat-sofa, recliner-sofa.
+- الجيش: ladder-back-chair, windsor-chair, rocking-chair, camelback-sofa, mid-century-sofa.
+- الحرس الجمهوري: papasan-chair, adirondack-chair, deck-chair, chaise-longue, modular-sofa.
 
 جميع المسارات مأخوذة من manifest الحزمة الموجودة في المستودع؛ لا تتم الإشارة إلى ملفات خارج المشروع أو إلى أصول OneState.
 
