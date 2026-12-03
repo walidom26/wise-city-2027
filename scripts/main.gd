@@ -2454,6 +2454,9 @@ func _toggle_vehicle() -> void:
     if not player:
         return
     if interior_active:
+        if not active_generated_building_id.is_empty():
+            _exit_interior()
+            return
         if active_interior_name == "مركز الشرطة":
             _interact_police_hq()
             return
@@ -3424,13 +3427,13 @@ func _process(delta: float) -> void:
             character_visual.call("set_surface_alignment", player.get_floor_normal())
         if character_visual.has_method("set_animation_state"):
             character_visual.call("set_animation_state", "run" if bool(player.get("is_sprinting")) and player.velocity.length() > 0.2 else ("walk" if player.velocity.length() > 0.2 else "idle"))
-    if interior_active and active_interior_name == "مركز الشرطة":
+    if interior_active and active_generated_building_id.is_empty() and active_interior_name == "مركز الشرطة":
         _update_police_hq_prompt()
-    elif interior_active and active_interior_name == "القاعدة العسكرية الرئيسية":
+    elif interior_active and active_generated_building_id.is_empty() and active_interior_name == "القاعدة العسكرية الرئيسية":
         _update_army_hq_prompt()
-    elif interior_active and (active_interior_name == "مقر الحرس الجمهوري" or active_interior_name == "القصر السيادي"):
+    elif interior_active and active_generated_building_id.is_empty() and (active_interior_name == "مقر الحرس الجمهوري" or active_interior_name == "القصر السيادي"):
         _update_guard_prompt()
-    elif interior_active and active_interior_name == "مستشفى وايز سيتي العام":
+    elif interior_active and active_generated_building_id.is_empty() and active_interior_name == "مستشفى وايز سيتي العام":
         _update_hospital_prompt()
     if interior_active:
         mode_label.text = "داخل المبنى: " + active_interior_name
