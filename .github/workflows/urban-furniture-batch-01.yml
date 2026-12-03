@@ -21,11 +21,11 @@ jobs:
       - name: Install Blender and Git LFS
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender git-lfs
+          sudo apt-get install -y blender git-lfs python3-numpy
           git lfs install
       - name: Generate original GLB assets
         run: |
-          blender --background --python tools/blender/produce_urban_props.py
+          blender --background --python-expr "import sys; sys.path.append('/usr/lib/python3/dist-packages'); import numpy; print('NumPy ready:', numpy.__version__)" --python tools/blender/produce_urban_props.py
       - name: Validate GLB containers and manifest
         run: |
           python3 - <<'PY'
