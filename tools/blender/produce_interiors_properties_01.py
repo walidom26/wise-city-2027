@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """WISE CITY RP original, furnished, multi-floor interior packages.
 Blender background generator. Distinct floor plans, room functions and furnishing profiles.
-Exports independent GLB floor packages for Godot 4.7.
+Exports independent GLB floor packages for Godot 4.7. Corrected hospital and gang partition material arguments.
 """
 import bpy, os, json, math
 from mathutils import Vector
