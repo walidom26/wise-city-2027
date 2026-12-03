@@ -270,3 +270,5 @@ cube("Base plinth",(0,0,.08),(.96,.66,.16),DARK,.03)
 export("street_vending_machine")
 
 print("WISE CITY RP batch 02: exported 20 urban prop GLBs")
+
+# GLB file count and minimum-size checks run in the workflow.
