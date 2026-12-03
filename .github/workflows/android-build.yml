@@ -316,6 +316,9 @@ jobs:
       - name: Verify Poly Haven PBR materials
         run: godot --headless --path . --script tests/test_polyhaven_materials_runtime.gd
 
+      - name: Verify streamed CC0 civic and commercial buildings
+        run: godot --headless --path . --script tests/test_cc0_city_buildings_runtime.gd
+
       - name: Verify project loads
         run: godot --headless --path . --quit
 
