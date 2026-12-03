@@ -1,43 +1,31 @@
 """Normalize sourced CC0 building GLBs to plausible real-world heights.
 Blender 3.0+; input files must already exist under assets/models/external/cc0_buildings.
-Outputs normalized, base-centered GLBs under assets/models/generated/buildings.
+Outputs optional preview GLBs under build/normalized_buildings. Runtime loads the original licensed GLBs directly.
 """
 import bpy, os
 from mathutils import Vector
 
 ROOT=os.path.join(os.getcwd(),"assets","models","external","cc0_buildings")
-OUT=os.path.join(os.getcwd(),"assets","models","generated","buildings")
+OUT=os.path.join(os.getcwd(),"build","normalized_buildings")
 os.makedirs(OUT,exist_ok=True)
 TARGET_HEIGHTS={
- "police_station":12.0,
- "hospital_building":18.0,
- "large_city_hospital":30.0,
- "apartment_tower_block":45.0,
- "concrete_parking_garage":14.0,
- "corner_cafe_building":8.0,
- "modern_office_skyscraper":60.0,
- "hotel_building":25.0,
- "industrial_factory_building":10.0,
- "corner_grocery_store":7.0,
- "shopping_mall_building":12.0,
- "supermarket_building":9.0,
- "restaurant_building":7.0,
  "airport_control_tower":55.0,
- "airport_terminal_building":14.0,
- "art_deco_skyscraper":70.0,
  "baseball_stadium":25.0,
  "brick_train_station":12.0,
- "city_block_corner_building":18.0,
+ "concrete_parking_garage":14.0,
+ "corner_cafe_building":8.0,
+ "corner_grocery_store":7.0,
  "domed_government_capitol":25.0,
  "downtown_storefront_row":10.0,
  "football_stadium":25.0,
  "glass_skyscraper_tower":80.0,
+ "industrial_factory_building":10.0,
  "industrial_metal_warehouse":12.0,
  "mid_rise_office_building":35.0,
  "modern_school_building":15.0,
  "movie_theater_building":12.0,
- "neoclassical_bank_building":15.0,
  "public_library_building":14.0,
+ "supermarket_building":9.0,
 }
 
 def bounds(objects):

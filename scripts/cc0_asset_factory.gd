@@ -3,6 +3,7 @@ extends RefCounted
 ## The caller supplies real-world target bounds; imported collision proxies are disabled.
 const FITTER := preload("res://scripts/user_material_fitter.gd")
 const ROOT := "res://assets/models/external/cc0_mint/"
+const EXTRA_BUILDINGS_ROOT := "res://assets/models/external/cc0_buildings/"
 
 static func add_model(parent: Node3D, category: String, asset_id: String,
         position: Vector3, target_size: Vector3, yaw: float = 0.0) -> Node3D:
@@ -17,6 +18,10 @@ static func add_model(parent: Node3D, category: String, asset_id: String,
         push_warning("[CC0Assets] Rejected unsafe asset id.")
         return null
     var path := ROOT + safe_category + "/" + safe_id + ".glb"
+    if safe_category == "buildings" and not ResourceLoader.exists(path):
+        var extra_path := EXTRA_BUILDINGS_ROOT + safe_id.replace("-", "_") + ".glb"
+        if ResourceLoader.exists(extra_path):
+            path = extra_path
     var fitted: Node3D = FITTER.create_fitted(path, position, target_size, yaw)
     if not is_instance_valid(fitted):
         push_warning("[CC0Assets] Missing or invalid GLB: " + path)

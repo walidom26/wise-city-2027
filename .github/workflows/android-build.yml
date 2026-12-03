@@ -2,9 +2,9 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v1, asset-clothing-cc0-v1, charactercreator-runtime-integration-v1, charactercreator-quality-gates-v1]
+    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v1, asset-clothing-cc0-v1, charactercreator-runtime-integration-v1, charactercreator-quality-gates-v1, cc0-building-asset-expansion-v1]
   pull_request:
-    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v1, asset-clothing-cc0-v1, charactercreator-runtime-integration-v1]
+    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v1, asset-clothing-cc0-v1, charactercreator-runtime-integration-v1, charactercreator-quality-gates-v1]
   workflow_dispatch:
 
 permissions:
@@ -95,6 +95,21 @@ jobs:
           "$GODOT_BIN" --headless --path . --script tests/test_charactercreator_wardrobe_runtime.gd 2>&1 | tee /tmp/godot-charactercreator-wardrobe.log
           if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:)' /tmp/godot-charactercreator-wardrobe.log || grep -F '[CharacterCreatorWardrobeTest] FAIL' /tmp/godot-charactercreator-wardrobe.log; then
             echo "CC0 wardrobe attachment runtime validation failed."
+            exit 1
+          fi
+
+      - name: Verify 17 unique CC0 building models through the runtime factory
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_cc0_extra_buildings_runtime.gd 2>&1 | tee /tmp/godot-cc0-extra-buildings.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:)' /tmp/godot-cc0-extra-buildings.log || grep -F '[CC0ExtraBuildingsTest] FAIL' /tmp/godot-cc0-extra-buildings.log; then
+            echo "CC0 extra building runtime validation failed."
             exit 1
           fi
 
@@ -291,6 +306,7 @@ jobs:
       - name: Run static project integrity tests
         run: |
           python tests/test_project_integrity.py
+          python tests/test_cc0_extra_buildings.py
           python tests/test_vehicle_assets.py
           python tests/test_city_venues.py
           python tests/test_asset_readiness_audit.py

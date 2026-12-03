@@ -612,22 +612,45 @@ func _create_cc0_asset_landmarks(sector_id: String) -> void:
 				{"id": "hotel-building", "position": Vector3(210, 0, -75), "target": Vector3(28, 30, 24)},
 				{"id": "modern-office-skyscraper", "position": Vector3(80, 0, -155), "target": Vector3(22, 48, 22)},
 				{"id": "large-city-hospital", "position": Vector3(-95, 0, -120), "target": Vector3(52, 24, 46)},
-				{"id": "hospital-building", "position": Vector3(34, 0, -60), "target": Vector3(28, 24, 22)}
+				{"id": "hospital-building", "position": Vector3(34, 0, -60), "target": Vector3(28, 24, 22)},
+				{"id": "glass-skyscraper-tower", "position": Vector3(-160, 0, -220), "target": Vector3(22, 60, 22)},
+				{"id": "mid-rise-office-building", "position": Vector3(260, 0, -180), "target": Vector3(28, 35, 24)},
+				{"id": "downtown-storefront-row", "position": Vector3(-200, 0, 90), "target": Vector3(50, 12, 18)}
 			]
 		"rich_quarter":
 			entries = [
 				{"id": "apartment-tower-block", "position": Vector3(130, 0, 205), "target": Vector3(26, 48, 22)},
 				{"id": "brick-apartment-building", "position": Vector3(255, 0, 145), "target": Vector3(26, 24, 20)},
 				{"id": "shopping-mall-building", "position": Vector3(285, 0, 25), "target": Vector3(40, 18, 40)},
-				{"id": "restaurant-building", "position": Vector3(195, 0, 165), "target": Vector3(22, 12, 18)}
+				{"id": "restaurant-building", "position": Vector3(195, 0, 165), "target": Vector3(22, 12, 18)},
+				{"id": "supermarket-building", "position": Vector3(350, 0, 120), "target": Vector3(30, 12, 24)},
+				{"id": "football-stadium", "position": Vector3(370, 0, 280), "target": Vector3(90, 30, 80)}
 			]
 		"old_town":
 			entries = [
-				{"id": "police-station-building", "position": Vector3(-280, 0, 135), "target": Vector3(28, 18, 22)}
+				{"id": "police-station-building", "position": Vector3(-280, 0, 135), "target": Vector3(28, 18, 22)},
+				{"id": "brick-train-station", "position": Vector3(-350, 0, 250), "target": Vector3(45, 12, 20)},
+				{"id": "domed-government-capitol", "position": Vector3(-100, 0, 250), "target": Vector3(48, 26, 42)},
+				{"id": "public-library-building", "position": Vector3(-200, 0, 270), "target": Vector3(26, 18, 24)},
+				{"id": "modern-school-building", "position": Vector3(-380, 0, 20), "target": Vector3(35, 16, 28)},
+				{"id": "corner-grocery-store", "position": Vector3(-160, 0, 20), "target": Vector3(16, 9, 12)},
+				{"id": "corner-cafe-building", "position": Vector3(-100, 0, 110), "target": Vector3(14, 10, 12)},
+				{"id": "movie-theater-building", "position": Vector3(-430, 0, 100), "target": Vector3(24, 14, 20)}
+			]
+		"port_industry":
+			entries = [
+				{"id": "industrial-factory-building", "position": Vector3(-520, 0, -170), "target": Vector3(38, 14, 30)},
+				{"id": "industrial-metal-warehouse", "position": Vector3(-380, 0, -210), "target": Vector3(40, 15, 28)},
+				{"id": "concrete-parking-garage", "position": Vector3(-300, 0, -100), "target": Vector3(32, 18, 24)}
 			]
 		"airport":
 			entries = [
-				{"id": "airport-terminal-building", "position": Vector3(475, 0, -145), "target": Vector3(80, 24, 40)}
+				{"id": "airport-terminal-building", "position": Vector3(475, 0, -145), "target": Vector3(80, 24, 40)},
+				{"id": "airport-control-tower", "position": Vector3(560, 0, -80), "target": Vector3(12, 60, 12)}
+			]
+		"desert":
+			entries = [
+				{"id": "baseball-stadium", "position": Vector3(420, 0, 350), "target": Vector3(80, 25, 80)}
 			]
 		_:
 			pass

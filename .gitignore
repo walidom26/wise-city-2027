@@ -15,3 +15,9 @@ node_modules/
 Thumbs.db
 .idea/
 wise_city_dev.db
+
+# Local Blender normalization previews and export artifacts
+build/
+dist/
+*.log
+*.tmp
