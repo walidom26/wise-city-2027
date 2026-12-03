@@ -1,0 +1,31 @@
+name: WISE CITY asset deduplication guard
+on:
+  push:
+    branches: [asset-production-batch-01]
+    paths:
+      - 'assets/**/*.glb'
+      - 'assets/**/*manifest*.json'
+      - 'data/asset_deduplication_registry.json'
+      - 'tools/audit_asset_deduplication.py'
+      - '.github/workflows/asset-deduplication-guard.yml'
+  pull_request:
+    paths:
+      - 'assets/**/*.glb'
+      - 'assets/**/*manifest*.json'
+      - 'data/asset_deduplication_registry.json'
+      - 'tools/audit_asset_deduplication.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  duplicate-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Audit exact and registered semantic duplicates
+        run: python tools/audit_asset_deduplication.py
