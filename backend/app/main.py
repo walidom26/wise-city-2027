@@ -2084,6 +2084,35 @@ def auction_buy_now(listing_id:int,account:Account=Depends(current_account),db:S
     row.status="sold"; db.add(WalletTransaction(account_id=account.id,amount=-row.buy_now_price,kind="auction_purchase",reason=f"Auction #{row.id}")); db.add(WalletTransaction(account_id=row.seller_id,amount=row.buy_now_price,kind="auction_sale",reason=f"Auction #{row.id}")); db.commit()
     return {"success":True,"status":"sold","price":row.buy_now_price}
 
+@app.get("/auction/mine")
+def auction_mine(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+    now = int(time.time())
+    rows = db.scalars(select(AuctionListing).where(
+        or_(AuctionListing.seller_id == account.id, AuctionListing.highest_bidder_id == account.id)
+    ).order_by(AuctionListing.id.desc()).limit(50).with_for_update()).all()
+    changed = False
+    for listing in rows:
+        if listing.status == "open" and listing.ends_at <= now:
+            _settle_expired_auction(db, listing, now)
+            changed = True
+    if changed:
+        db.commit()
+    return {"items":[
+        {
+            "id":r.id,
+            "title":r.title,
+            "item_type":r.item_type,
+            "status":r.status,
+            "role":"seller" if r.seller_id == account.id else "bidder",
+            "seller_id":r.seller_id,
+            "highest_bidder_id":r.highest_bidder_id,
+            "highest_bid":r.highest_bid,
+            "start_price":r.start_price,
+            "ends_at":r.ends_at
+        } for r in rows
+    ]}
+
+
 @app.get("/business/catalog")
 def business_catalog():
     return [{"id":"market_01","name":"Mini Market","price":250000},{"id":"garage_01","name":"Auto Garage","price":400000},{"id":"cafe_01","name":"City Cafe","price":320000},{"id":"fuel_01","name":"Fuel Station","price":650000}]
