@@ -12,7 +12,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: wise-city-interiors-properties-01-v3
+  group: wise-city-interiors-properties-01-v4
   cancel-in-progress: true
 jobs:
   generate:
@@ -25,10 +25,16 @@ jobs:
       - name: Install Blender and Git LFS
         run: |
           if ! command -v blender >/dev/null 2>&1; then
-            sudo apt-get install -y blender
+            BLENDER_VERSION="4.5.17"
+            ARCHIVE="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+            curl --fail --location --retry 3 --retry-delay 2 "https://download.blender.org/release/Blender4.5/${ARCHIVE}" -o "/tmp/${ARCHIVE}"
+            curl --fail --location --retry 3 --retry-delay 2 "https://download.blender.org/release/Blender4.5/${ARCHIVE}.sha256" -o /tmp/blender.sha256
+            grep "${ARCHIVE}" /tmp/blender.sha256 | sha256sum --check -
+            tar -xJf "/tmp/${ARCHIVE}" -C "${RUNNER_TEMP}"
+            echo "${RUNNER_TEMP}/blender-${BLENDER_VERSION}-linux-x64" >> "${GITHUB_PATH}"
           fi
           if ! command -v git-lfs >/dev/null 2>&1; then
-            sudo apt-get install -y git-lfs
+            sudo apt-get install -y --no-install-recommends git-lfs
           fi
           git lfs install
       - name: Run static acceptance tests
