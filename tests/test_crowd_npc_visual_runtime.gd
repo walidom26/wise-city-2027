@@ -79,13 +79,13 @@ func _run() -> void:
 	if soldier_ids.size() != 12:
 		_fail("expected 12 soldier models, found %d" % soldier_ids.size())
 		return
-	visual.call("set_faction_model", "army", 0)
+	visual.call("set_model_pool", "soldiers")
 	await process_frame
 	if int(visual.call("get_model_count")) != 12:
 		_fail("army faction model pool did not load")
 		return
 	for index in range(soldier_ids.size()):
-		visual.call("set_faction_model", "army", index)
+		visual.call("set_variant", index)
 		await process_frame
 		await process_frame
 		if not _check_current_model(visual, soldier_ids[index]):
