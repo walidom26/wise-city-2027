@@ -101,7 +101,6 @@ func _verify_skinned_part(path: String, base_skeleton: Skeleton3D, label: String
         _fail("GLB did not import: " + label)
         return false
     root.add_child(instance)
-    await process_frame
     var skeleton := _find_skeleton(instance)
     var meshes := _find_meshes(instance)
     if skeleton == null or skeleton.get_bone_count() != base_skeleton.get_bone_count():
