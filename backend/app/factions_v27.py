@@ -296,7 +296,12 @@ def register_v27(app, engine, Account, current_account, db_dep, ns):
       seed_tasks(db,actor["faction_id"]); db.commit()
       unit_id=actor["unit_id"]
       rows=db.execute(select(faction_tasks).where(faction_tasks.c.faction_id==actor["faction_id"],faction_tasks.c.status.in_(["open","claimed"])).order_by(faction_tasks.c.id.asc()).limit(50)).mappings().all()
-      return {"faction_id":actor["faction_id"],"on_duty":actor["on_duty"],"tasks":[{**dict(r),"available":bool(actor["on_duty"] and actor["rank"]>=r["min_rank"] and (r["unit_id"] in ("general","gang") or unit_id==r["unit_id"] or unit_id=="general" and r["unit_id"] in ("patrol","driver","ambulance")))} for r in rows]}
+      return {"faction_id":actor["faction_id"],"on_duty":actor["on_duty"],"tasks":[{**dict(r),
+        "assigned_to_me":bool(r["assigned_account_id"]==account.id),
+        "available":bool(actor["on_duty"] and actor["rank"]>=r["min_rank"] and
+          (r["unit_id"] in ("general","gang") or unit_id==r["unit_id"] or unit_id=="general" and r["unit_id"] in ("patrol","driver","ambulance")) and
+          (r["status"]=="open" or r["assigned_account_id"]==account.id))}
+        for r in rows]}
 
     @app.post("/v27/factions/tasks/claim")
     def faction_task_claim(data:TaskClaim,account=Depends(current_account),db=Depends(db_dep)):
