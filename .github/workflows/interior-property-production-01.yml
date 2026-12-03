@@ -7,6 +7,8 @@ on:
       - "tools/blender/produce_interiors_properties_01.py"
       - "tests/test_interior_property_production_01.py"
       - "scripts/systems/interior_property_registry.gd"
+      - "scripts/systems/interior_property_runtime.gd"
+      - "scripts/main.gd"
       - "project.godot"
       - ".github/workflows/interior-property-production-01.yml"
 permissions:
