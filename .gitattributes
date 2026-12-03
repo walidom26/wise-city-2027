@@ -12,3 +12,5 @@
 *.zip filter=lfs diff=lfs merge=lfs -text
 # Curated CC0 GLBs are normal Git blobs; do not consume LFS quota.
 assets/models/external/cc0_mint/** -filter -diff -merge -text
+# Imported MakeHuman CC0 output assets are regular Git blobs, not LFS pointers.
+assets/models/characters/makehuman/** -filter -diff -merge -text
