@@ -15,7 +15,6 @@ var _auction_list: VBoxContainer
 var _auction_history_list: VBoxContainer
 var _auction_bid_history_list: VBoxContainer
 var _ownership_history_list: VBoxContainer
-var _documents_list: VBoxContainer
 var _selected_vehicle_id := 0
 var _vehicles: Array = []
 var _pending_operation := ""
@@ -81,18 +80,6 @@ func _build_ui() -> void:
     _ownership_history_list = VBoxContainer.new()
     _ownership_history_list.add_theme_constant_override("separation", 3)
     body.add_child(_ownership_history_list)
-    var documents_title := Label.new()
-    documents_title.text = "وثائق المركبة والفحص الدوري"
-    documents_title.add_theme_font_size_override("font_size", 17)
-    body.add_child(documents_title)
-    var documents_actions := HBoxContainer.new()
-    body.add_child(documents_actions)
-    _add_action_button(documents_actions, "تحديث الوثائق", _load_vehicle_documents)
-    _add_action_button(documents_actions, "تجديد التسجيل — 800$", _renew_registration)
-    _add_action_button(documents_actions, "طلب فحص — 300$", _request_inspection)
-    _documents_list = VBoxContainer.new()
-    _documents_list.add_theme_constant_override("separation", 3)
-    body.add_child(_documents_list)
 
     var scroll := ScrollContainer.new()
     scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -327,43 +314,6 @@ func _on_vehicle_selected(index: int) -> void:
         var item := _vehicles[index]
         if item is Dictionary:
             _selected_vehicle_id = int(item.get("id", 0))
-
-func _load_vehicle_documents() -> void:
-    if _selected_vehicle_id <= 0:
-        _status.text = "اختر سيارة لعرض وثائقها."
-        return
-    if not _begin_request("vehicle_documents", "جارٍ تحميل وثائق المركبة..."):
-        return
-    var err := ApiClient.fetch_vehicle_documents(_selected_vehicle_id)
-    if err != OK:
-        _end_request("تعذر طلب وثائق المركبة.")
-
-func _renew_registration() -> void:
-    _send_vehicle_action("vehicle_registration_renew", "جارٍ تجديد تسجيل المركبة...", func(): return ApiClient.renew_vehicle_registration(_selected_vehicle_id))
-
-func _request_inspection() -> void:
-    _send_vehicle_action("vehicle_inspection_request", "جارٍ حجز طلب الفحص الدوري...", func(): return ApiClient.request_vehicle_inspection(_selected_vehicle_id))
-
-func _render_vehicle_documents(payload: Dictionary) -> void:
-    for child in _documents_list.get_children():
-        child.queue_free()
-    var now := int(Time.get_unix_time_from_system())
-    var registration_until := int(payload.get("registration_until", 0))
-    var insurance_until := int(payload.get("insurance_until", 0))
-    var inspection_until := int(payload.get("inspection_until", 0))
-    var pending := bool(payload.get("pending_inspection", false))
-    var lines := [
-        "لوحة التسجيل: %s" % str(payload.get("plate", "—")),
-        "التسجيل: %s" % ("ساري" if registration_until > now else "منتهي") + " — " + (Time.get_datetime_string_from_unix_time(registration_until, true) if registration_until > 0 else "غير صادر"),
-        "التأمين: %s" % ("ساري" if insurance_until > now else "منتهي") + " — " + (Time.get_datetime_string_from_unix_time(insurance_until, true) if insurance_until > 0 else "غير مؤمن"),
-        "الفحص الدوري: %s" % ("ساري" if inspection_until > now else "غير ساري") + " — " + (Time.get_datetime_string_from_unix_time(inspection_until, true) if inspection_until > 0 else "لم يجتز الفحص"),
-        "حالة الطلب: %s" % ("طلب فحص قيد الانتظار" if pending else str(payload.get("inspection_status", "required")))
-    ]
-    for line in lines:
-        var label := Label.new()
-        label.text = line
-        label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-        _documents_list.add_child(label)
 
 func _load_vehicle_ownership_history() -> void:
     if _selected_vehicle_id <= 0:
@@ -715,25 +665,6 @@ func store_request_failed(message: String) -> void:
         _end_request(message)
 
 func _on_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
-    if operation == "vehicle_documents":
-        if not success:
-            _end_request("تعذر تحميل الوثائق: " + str(payload.get("detail", "خطأ في الاتصال.")))
-            return
-        _pending_operation = ""
-        _set_controls_disabled(false)
-        _render_vehicle_documents(payload)
-        _status.text = "تم تحديث وثائق المركبة."
-        return
-    if operation in ["vehicle_registration_renew", "vehicle_inspection_request"]:
-        if not success:
-            _end_request("تعذرت العملية: " + str(payload.get("detail", "تحقق من حالة المركبة والرصيد.")))
-            return
-        _pending_operation = ""
-        _set_controls_disabled(false)
-        _status.text = "تم تجديد التسجيل." if operation == "vehicle_registration_renew" else "تم إرسال طلب الفحص إلى الإدارة للمراجعة."
-        _load_vehicle_documents()
-        _load_vehicles()
-        return
     if operation == "vehicle_ownership_history":
         if not success:
             _end_request("تعذر تحميل سجل الملكية: " + str(payload.get("detail", "خطأ في الاتصال أو لا تملك صلاحية العرض.")))
