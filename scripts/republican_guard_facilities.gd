@@ -5,6 +5,7 @@ const GUARD := Color(0.16, 0.22, 0.19)
 const MARBLE := Color(0.68, 0.67, 0.61)
 const RED := Color(0.40, 0.12, 0.12)
 const FLOOR_HEIGHT := 4.2
+const CC0_ASSET_FACTORY := preload("res://scripts/cc0_asset_factory.gd")
 static func build_headquarters(root: Node3D, offset: Vector3) -> Array[Dictionary]:
     var points: Array[Dictionary] = []
     for floor in range(3):
@@ -21,18 +22,18 @@ static func build_headquarters(root: Node3D, offset: Vector3) -> Array[Dictionar
         _box(root,"GuardMotorpool_%d"%slot,offset+Vector3(x,0.04,-5),Vector3(4.5,0.06,8.6),Color(0.10,0.15,0.13),false)
         if slot < 3: _box(root,"GuardVehicle_%d"%slot,offset+Vector3(x,0.65,-5),Vector3(2.4,0.9,4.6),Color(0.20,0.25,0.22),false)
     _label(root, offset+Vector3(0,2.55,7.5), "قاعة المراسم وتدريب الحماية", 22, Color(0.90,0.88,0.76))
-    for i in range(8): _box(root,"GuardCeremonySeat",offset+Vector3(-8+(i%4)*5.2,0.55,8+(i/4)*1.6),Vector3(1.6,0.8,0.8),RED,false)
+    for i in range(8): CC0_ASSET_FACTORY.add_model(root,"furniture","oak-dining-chair",offset+Vector3(-8+(i%4)*5.2,0,8+(i/4)*1.6),Vector3(1.0,1.1,1.0))
     _desk(root,offset+Vector3(-11,FLOOR_HEIGHT,-5),Color(0.17,0.22,0.20))
     _desk(root,offset+Vector3(0,FLOOR_HEIGHT,-5),Color(0.17,0.22,0.20))
     _desk(root,offset+Vector3(11,FLOOR_HEIGHT,-5),Color(0.17,0.22,0.20))
     _label(root,offset+Vector3(0,FLOOR_HEIGHT+2.7,-11.5),"غرفة عمليات المواكب والحماية",25,Color(0.82,0.92,0.95))
-    for i in range(6): _box(root,"GuardOpsDesk",offset+Vector3(-10+(i%3)*10,FLOOR_HEIGHT,-1+(i/3)*5),Vector3(3.5,1,1.2),GUARD,false)
+    for i in range(6): _desk(root,offset+Vector3(-10+(i%3)*10,FLOOR_HEIGHT,-1+(i/3)*5),GUARD)
     _label(root,offset+Vector3(10,FLOOR_HEIGHT+2.5,7),"مكاتب الوحدات والتصاريح",21,Color(0.90,0.87,0.72))
     for i in range(5): _box(root,"GuardUnitLocker",offset+Vector3(7+(i%2)*3.5,FLOOR_HEIGHT+1.0,8+(i/2)*2),Vector3(1.8,2,0.55),GUARD,false)
     _label(root,offset+Vector3(0,FLOOR_HEIGHT*2+2.8,-11.4),"قيادة الحرس الجمهوري",27,Color(0.98,0.84,0.48))
     for x in [-10,0,10]: _desk(root,offset+Vector3(x,FLOOR_HEIGHT*2,-4),Color(0.28,0.20,0.12))
     _label(root,offset+Vector3(0,FLOOR_HEIGHT*2+2.3,7),"قاعة الاجتماعات الرسمية",21,Color(0.90,0.87,0.72))
-    _box(root,"GuardCouncilTable",offset+Vector3(0,FLOOR_HEIGHT*2+0.6,6),Vector3(13,1.1,2.6),Color(0.25,0.20,0.14),false)
+    CC0_ASSET_FACTORY.add_model(root,"furniture","oak-dining-table",offset+Vector3(0,FLOOR_HEIGHT*2,6),Vector3(13,1.1,2.6))
     _marker(root,points,offset+Vector3(0,0.08,11.8),"الخروج من المقر","exit")
     _marker(root,points,offset+Vector3(-10,0.08,4.6),"بوابة الدخول والتحقق","access")
     _marker(root,points,offset+Vector3(0,0.08,-8),"الدوام والتدريب","duty_training")
@@ -90,4 +91,4 @@ static func _box(root:Node3D,n:String,pos:Vector3,size:Vector3,color:Color,colli
     root.add_child(body)
 static func _label(root:Node3D,pos:Vector3,text:String,size:int,color:Color)->void:
     var label:=Label3D.new(); label.text=text; label.position=pos; label.font_size=size; label.outline_size=5; label.modulate=color; root.add_child(label)
-static func _desk(root:Node3D,pos:Vector3,color:Color)->void: _box(root,"GuardDesk",pos+Vector3(0,1,0),Vector3(3.4,1,1.2),color,false)
+static func _desk(root:Node3D,pos:Vector3,color:Color)->void: CC0_ASSET_FACTORY.add_model(root,"furniture","wooden-office-desk",pos,Vector3(3.4,1.0,1.2))
