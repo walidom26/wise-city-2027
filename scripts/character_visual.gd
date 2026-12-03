@@ -945,7 +945,9 @@ func _charactercreator_animation_clip(player: AnimationPlayer, state: String) ->
     if wanted.is_empty():
         return ""
     for clip_name in player.get_animation_list():
-        if str(clip_name).to_lower() in wanted:
+        var full_name := str(clip_name).to_lower()
+        var short_name := full_name.get_file()
+        if full_name in wanted or short_name in wanted:
             return str(clip_name)
     return ""
 
