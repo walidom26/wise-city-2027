@@ -208,9 +208,8 @@ for relative in sorted(legacy_city_assets):
     require(asset_path.is_file(), f"legacy city landmark exists: {relative}")
     require(asset_path.stat().st_size > 100_000, f"legacy city landmark is hydrated from Git LFS: {relative}")
 for relative in sorted(new_city_assets):
-    # New-city bundle models live under new_city_bundle; legacy landmark/road
-    # references intentionally resolve from the shared user_pack root, matching
-    # WorldExpansion._add_commercial_venue().
+    # New-city bundle roads live under new_city_bundle; only landmarks and the
+    # legacy restaurant-row road resolve from the shared user_pack root.
     asset_root = "assets/models/user_pack"
     # Only the legacy restaurant-row road is outside new_city_bundle.
     if not relative.startswith("landmarks/") and not relative.startswith("roads/صف المطاعم/"):
