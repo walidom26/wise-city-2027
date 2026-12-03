@@ -74,7 +74,7 @@ class AssetReadinessAuditTests(unittest.TestCase):
             self.assertEqual(report["tiny_texture_swatches"][0]["height"], 1)
 
     def test_does_not_allow_small_non_png_files_as_palette_swatches(self):
-        self.assertIn("suspiciously small", validate_payload(Path("small.jpg"), b"\\xff\\xd8" + bytes(20)))
+        self.assertIn("suspiciously small", validate_payload(Path("small.jpg"), b"\xff\xd8" + bytes(20)))
 
 
 if __name__ == "__main__":
