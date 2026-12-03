@@ -1,0 +1,53 @@
+name: WISE CITY interior and property production 01
+on:
+  workflow_dispatch:
+  push:
+    branches: [interior-property-production-01]
+    paths:
+      - "tools/blender/produce_interiors_properties_01.py"
+permissions:
+  contents: write
+concurrency:
+  group: wise-city-interiors-properties-01
+  cancel-in-progress: false
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Install Blender and Git LFS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender git-lfs python3-numpy
+          git lfs install
+      - name: Generate interior floor packages
+        run: blender --background --python tools/blender/produce_interiors_properties_01.py
+      - name: Validate GLB and manifest
+        run: |
+          python3 - <<'PY'
+          import json,pathlib,struct
+          root=pathlib.Path("assets/models/interiors/property_interiors_01")
+          m=json.loads((root/"interior_manifest.json").read_text())
+          assert m["count"] >= 20, m["count"]
+          ids=set()
+          for a in m["assets"]:
+              assert a["id"] not in ids
+              ids.add(a["id"])
+              p=pathlib.Path(a["path"].replace("res://",""))
+              b=p.read_bytes()
+              assert b[:4]==b"glTF"
+              version,length=struct.unpack("<II",b[4:12])
+              assert version==2 and length==len(b) and len(b)>5000,(p,len(b))
+          print(f"PASS: {len(ids)} unique interior GLB packages")
+          PY
+      - name: Publish generated packages to branch with LFS
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git lfs install --local
+          git add assets/models/interiors/property_interiors_01/
+          git commit -m "Generate original WISE CITY interior and property floor packages"
+          git lfs push origin HEAD
+          git push origin HEAD:interior-property-production-01
