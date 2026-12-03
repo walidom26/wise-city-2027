@@ -620,27 +620,27 @@ func _create_commercial_venues(sector_id: String) -> void:
 	match sector_id:
 		"downtown":
 			venues = [
-				{"id":"city_car_market","label":"سوق السيارات المستعملة • USED CARS","asset":"buildings/corner_shop_block","position":Vector3(-14,0,-14),"target":Vector3(28,14,22),"yaw":0.0},
-				{"id":"standard_dealership","label":"معرض وايز للسيارات • STANDARD","asset":"buildings/corner_shop_block","position":Vector3(112,0,30),"target":Vector3(34,15,25),"yaw":0.0},
-				{"id":"city_theatre","label":"مسرح وايز الوطني • THEATRE","asset":"landmarks/قصر/domed-palace","position":Vector3(62,0,14),"target":Vector3(32,18,26),"yaw":0.0},
-				{"id":"vehicle_auction","label":"قاعة مزاد المركبات • AUCTION","asset":"buildings/workshop_building","position":Vector3(-120,0,-20),"target":Vector3(32,14,24),"yaw":0.0},
-				{"id":"investment_exchange","label":"مركز الاستثمار والتداول • EXCHANGE","asset":"landmarks/مبنا بي شقق كثيرة/glass-hotel-tower","position":Vector3(62,0,-14),"target":Vector3(32,26,26),"yaw":0.0},
+				{"id":"city_car_market","label":"سوق السيارات المستعملة • USED CARS","asset":"cc0_buildings/city_block_corner_building","position":Vector3(-14,0,-14),"target":Vector3(28,14,22),"yaw":0.0},
+				{"id":"standard_dealership","label":"معرض وايز للسيارات • STANDARD","asset":"cc0_buildings/shopping_mall_building","position":Vector3(112,0,30),"target":Vector3(34,15,25),"yaw":0.0},
+				{"id":"city_theatre","label":"مسرح وايز الوطني • THEATRE","asset":"cc0_buildings/movie_theater_building","position":Vector3(62,0,14),"target":Vector3(32,18,26),"yaw":0.0},
+				{"id":"vehicle_auction","label":"قاعة مزاد المركبات • AUCTION","asset":"cc0_buildings/neoclassical_bank_building","position":Vector3(-120,0,-20),"target":Vector3(32,14,24),"yaw":0.0},
+				{"id":"investment_exchange","label":"مركز الاستثمار والتداول • EXCHANGE","asset":"cc0_buildings/modern_office_skyscraper","position":Vector3(62,0,-14),"target":Vector3(32,26,26),"yaw":0.0},
 				{"id":"restaurant_row","label":"مطاعم وسط المدية • RESTAURANTS","asset":"roads/صف المطاعم/restaurant-row","position":Vector3(150,0,-100),"target":Vector3(30,10,20),"yaw":0.0}
 			]
 		"rich_quarter":
 			venues = [
-				{"id":"luxury_dealership","label":"معرض وايز الفاخر • LUXURY","asset":"landmarks/مبنا بي شقق كثيرة/glass-hotel-tower","position":Vector3(300,0,88),"target":Vector3(36,27,30),"yaw":0.0},
-				{"id":"legendary_dealership","label":"معرض السيارات الأسطورية • LEGENDARY","asset":"landmarks/فندق منتجع شاطئ/beach-resort-hotel","position":Vector3(300,0,190),"target":Vector3(38,18,27),"yaw":0.0}
+				{"id":"luxury_dealership","label":"معرض وايز الفاخر • LUXURY","asset":"cc0_buildings/hotel_building","position":Vector3(300,0,88),"target":Vector3(36,27,30),"yaw":0.0},
+				{"id":"legendary_dealership","label":"معرض السيارات الأسطورية • LEGENDARY","asset":"cc0_buildings/art_deco_skyscraper","position":Vector3(300,0,190),"target":Vector3(38,18,27),"yaw":0.0}
 			]
 		"old_town":
 			venues = [
-				{"id":"motorcycle_dealership","label":"معرض الدراجات النارية • MOTO","asset":"buildings/workshop_building","position":Vector3(-268,0,172),"target":Vector3(32,15,25),"yaw":0.0},
-				{"id":"night_lounge","label":"ردهة وايز • LOUNGE","asset":"buildings/corner_shop_block","position":Vector3(-150,0,190),"target":Vector3(25,13,20),"yaw":0.0},
-				{"id":"gang_headquarters","label":"مقر العصابة • CREW HQ","asset":"buildings/workshop_building","position":Vector3(-260,0,225),"target":Vector3(34,16,27),"yaw":0.0}
+				{"id":"motorcycle_dealership","label":"معرض الدراجات النارية • MOTO","asset":"cc0_buildings/corner_cafe_building","position":Vector3(-268,0,172),"target":Vector3(32,15,25),"yaw":0.0},
+				{"id":"night_lounge","label":"ردهة وايز • LOUNGE","asset":"cc0_buildings/downtown_storefront_row","position":Vector3(-150,0,190),"target":Vector3(25,13,20),"yaw":0.0},
+				{"id":"gang_headquarters","label":"مقر العصابة • CREW HQ","asset":"cc0_buildings/industrial_metal_warehouse","position":Vector3(-260,0,225),"target":Vector3(34,16,27),"yaw":0.0}
 			]
 		"desert":
 			venues = [
-				{"id":"sports_dealership","label":"معرض السيارات الرياضية • PERFORMANCE","asset":"buildings/workshop_building","position":Vector3(412,0,342),"target":Vector3(40,17,30),"yaw":0.0}
+				{"id":"sports_dealership","label":"معرض السيارات الرياضية • PERFORMANCE","asset":"cc0_buildings/industrial_factory_building","position":Vector3(412,0,342),"target":Vector3(40,17,30),"yaw":0.0}
 			]
 		_:
 			pass
@@ -653,6 +653,8 @@ func _add_commercial_venue(venue: Dictionary) -> void:
 	var asset_path := "res://assets/models/user_pack/new_city_bundle/" + relative_asset + ".glb"
 	if relative_asset.begins_with("landmarks/") or relative_asset.begins_with("roads/"):
 		asset_path = "res://assets/models/user_pack/" + relative_asset + ".glb"
+	elif relative_asset.begins_with("cc0_buildings/"):
+		asset_path = "res://assets/models/external/" + relative_asset + ".glb"
 	var position: Vector3 = venue.get("position", Vector3.ZERO)
 	var target: Vector3 = venue.get("target", Vector3(24,12,18))
 	var yaw := float(venue.get("yaw", 0.0))
