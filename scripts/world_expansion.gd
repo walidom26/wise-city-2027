@@ -16,6 +16,7 @@ const ROOF := "roof"
 const ROAD_MEDIAN_PATH := "res://assets/models/roads/median-barrier-glare-screen.glb"
 const CITY_MODEL_ROOT := "res://assets/models/"
 const USER_MATERIAL_FITTER := preload("res://scripts/user_material_fitter.gd")
+const CC0_ASSET_FACTORY := preload("res://scripts/cc0_asset_factory.gd")
 const STREAM_LOAD_RADIUS := 275.0
 const STREAM_UNLOAD_RADIUS := 345.0
 const STREAM_UPDATE_INTERVAL := 0.35
@@ -166,6 +167,7 @@ func _build_sector(sector_id: String) -> void:
 	_create_city_asset_pack(sector_id)
 	_create_user_asset_landmarks(sector_id)
 	_create_new_material_landmarks(sector_id)
+	_create_cc0_asset_landmarks(sector_id)
 	_create_commercial_venues(sector_id)
 	_add_sector_safety_markers(sector_id)
 	_create_wayfinding_signs()
@@ -595,6 +597,53 @@ func _create_new_material_landmarks(sector_id: String) -> void:
 			sign.outline_size = 6
 			sign.modulate = Color(0.92, 0.96, 0.98)
 			add_child(sign)
+
+
+## Distinct CC0 architectural landmarks; one authored model per location, streamed with its district.
+## These are static exteriors. Existing faction and hospital interior systems remain authoritative.
+func _create_cc0_asset_landmarks(sector_id: String) -> void:
+	var entries: Array[Dictionary] = []
+	match sector_id:
+		"downtown":
+			entries = [
+				{"id": "art-deco-skyscraper", "position": Vector3(150, 0, -105), "target": Vector3(20, 52, 20)},
+				{"id": "city-block-corner-building", "position": Vector3(165, 0, 30), "target": Vector3(28, 28, 24)},
+				{"id": "neoclassical-bank-building", "position": Vector3(-72, 0, 38), "target": Vector3(24, 18, 22)},
+				{"id": "hotel-building", "position": Vector3(210, 0, -75), "target": Vector3(28, 30, 24)},
+				{"id": "modern-office-skyscraper", "position": Vector3(80, 0, -155), "target": Vector3(22, 48, 22)},
+				{"id": "large-city-hospital", "position": Vector3(-95, 0, -120), "target": Vector3(52, 24, 46)},
+				{"id": "hospital-building", "position": Vector3(34, 0, -60), "target": Vector3(28, 24, 22)}
+			]
+		"rich_quarter":
+			entries = [
+				{"id": "apartment-tower-block", "position": Vector3(130, 0, 205), "target": Vector3(26, 48, 22)},
+				{"id": "brick-apartment-building", "position": Vector3(315, 0, 155), "target": Vector3(26, 24, 20)},
+				{"id": "shopping-mall-building", "position": Vector3(300, 0, 210), "target": Vector3(40, 18, 40)},
+				{"id": "restaurant-building", "position": Vector3(195, 0, 165), "target": Vector3(22, 12, 18)}
+			]
+		"old_town":
+			entries = [
+				{"id": "police-station-building", "position": Vector3(-280, 0, 135), "target": Vector3(28, 18, 22)}
+			]
+		"airport":
+			entries = [
+				{"id": "airport-terminal-building", "position": Vector3(450, 0, -210), "target": Vector3(80, 24, 40)}
+			]
+		_:
+			pass
+
+	for entry in entries:
+		var asset_id := str(entry["id"])
+		var position: Vector3 = entry["position"]
+		var target: Vector3 = entry["target"]
+		var yaw := float(entry.get("yaw", 0.0))
+		var instance: Node3D = CC0_ASSET_FACTORY.add_model(self, "buildings", asset_id, position, target, yaw)
+		if not is_instance_valid(instance):
+			continue
+		instance.add_to_group("world_cc0_building_landmarks")
+		var fitted_bounds: Vector3 = instance.get_meta("fitted_bounds", target)
+		_register_building(position, fitted_bounds)
+		print("[CC0Landmark] streamed id=%s bounds=%s" % [asset_id, str(fitted_bounds)])
 
 
 ## Commercial and social venues inspired by the real Medéa city layout.
