@@ -40,7 +40,7 @@ class InfrastructureBatch02Tests(unittest.TestCase):
 
     def test_original_license_is_explicit(self):
         self.assertIn("Original WISE CITY RP procedural geometry and materials", self.source)
-        self.assertIn("No third-party meshes", self.source)
+        self.assertIn("no third-party mesh data", self.source.lower())
         self.assertNotIn("OneState assets", self.source.split("license")[0])
 
 if __name__ == "__main__":
