@@ -78,7 +78,7 @@ func _ready() -> void:
         external_model_height_scale = 1.0 if model_path == MAKEHUMAN_BODY_PATH else EXTERNAL_MODEL_GAME_HEIGHT_SCALE
         if model_path == MAKEHUMAN_BODY_PATH:
             MAKEHUMAN_FACTORY.equip_default_appearance(imported_model, gender, variant_index)
-        external_skeleton = find_child("Skeleton3D", true, false) as Skeleton3D
+        external_skeleton = MAKEHUMAN_FACTORY.find_skeleton(imported_model) if model_path == MAKEHUMAN_BODY_PATH else (find_child("Skeleton3D", true, false) as Skeleton3D)
         if external_skeleton:
             _index_external_bones()
             _apply_external_relaxed_pose()
@@ -188,7 +188,7 @@ func _set_external_character_model(target_path: String, is_generated_police: boo
         if target_path == MAKEHUMAN_BODY_PATH:
             MAKEHUMAN_FACTORY.equip_default_appearance(imported_model, gender, variant_index)
         external_model_active = true
-        external_skeleton = find_child("Skeleton3D", true, false) as Skeleton3D
+        external_skeleton = MAKEHUMAN_FACTORY.find_skeleton(imported_model) if target_path == MAKEHUMAN_BODY_PATH else (find_child("Skeleton3D", true, false) as Skeleton3D)
         current_external_model_path = target_path
         generated_police_model_active = is_generated_police
         if external_skeleton:
