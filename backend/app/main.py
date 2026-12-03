@@ -2971,6 +2971,29 @@ def request_vehicle_inspection(vehicle_id: int, account: Account = Depends(curre
     return {"success": True, "request_id": request.id, "status": "pending", "cost": cost, "bank": profile.bank}
 
 
+@app.get("/admin/vehicles/inspection-requests")
+def list_vehicle_inspection_requests(status: str = Query(default="pending", pattern="^(pending|approved|rejected|review|all)$"),
+                                     actor: Account = Depends(admin_account), db: Session = Depends(db_dep)):
+    query = select(VehicleInspectionRequest).order_by(VehicleInspectionRequest.id.desc()).limit(100)
+    if status != "all":
+        query = query.where(VehicleInspectionRequest.status == status)
+    rows = db.scalars(query).all()
+    items = []
+    for request in rows:
+        vehicle = db.get(OwnedVehicle, request.vehicle_id)
+        profile = db.scalar(select(Profile).where(Profile.account_id == request.owner_account_id))
+        items.append({
+            "id": request.id, "vehicle_id": request.vehicle_id,
+            "owner_account_id": request.owner_account_id,
+            "owner_name": profile.display_name if profile else "لاعب",
+            "plate": vehicle.plate if vehicle else "",
+            "vehicle_name": vehicle.display_name if vehicle else "مركبة غير موجودة",
+            "status": request.status, "note": request.note,
+            "created_at": int(request.created_at.replace(tzinfo=timezone.utc).timestamp()) if request.created_at.tzinfo is None else int(request.created_at.timestamp())
+        })
+    return {"items": items}
+
+
 @app.post("/admin/vehicles/inspection-requests/{request_id}/review")
 def review_vehicle_inspection(request_id: int, data: VehicleInspectionReviewIn,
                                actor: Account = Depends(admin_account), db: Session = Depends(db_dep)):
