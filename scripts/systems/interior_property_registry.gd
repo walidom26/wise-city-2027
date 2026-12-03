@@ -13,7 +13,13 @@ const FACTION_BUILDINGS := {
     "guard": "republican_guard",
     "hospital": "medical"
 }
-const FACTION_FLOOR_RANKS := {\n    "police": {1: 0, 2: 2, 3: 4},\n    "army": {1: 0, 2: 2, 3: 4},\n    "guard": {1: 0, 2: 3, 3: 5},\n    "hospital": {1: 0, 2: 2, 3: 4}\n}\nconst PROPERTY_BUILDINGS := [
+const FACTION_FLOOR_RANKS := {
+    "police": {1: 0, 2: 2, 3: 4},
+    "army": {1: 0, 2: 2, 3: 4},
+    "guard": {1: 0, 2: 3, 3: 5},
+    "hospital": {1: 0, 2: 2, 3: 4}
+}
+const PROPERTY_BUILDINGS := [
     "starter_apartment", "luxury_apartment", "penthouse",
     "luxury_villa", "estate_mansion"
 ]
@@ -67,7 +73,10 @@ func can_access(building_id: String, player: Dictionary, floor: int = 1) -> bool
     if player_id.is_empty():
         return false
     if FACTION_BUILDINGS.has(building_id):
-        if str(player.get("faction_id", "")) != FACTION_BUILDINGS[building_id]:\n            return false\n        var minimum_rank := int(FACTION_FLOOR_RANKS.get(building_id, {}).get(floor, 99))\n        return int(player.get("faction_rank", -1)) >= minimum_rank
+        if str(player.get("faction_id", "")) != FACTION_BUILDINGS[building_id]:
+            return false
+        var minimum_rank := int(FACTION_FLOOR_RANKS.get(building_id, {}).get(floor, 99))
+        return int(player.get("faction_rank", -1)) >= minimum_rank
     if building_id == "gang":
         return bool(player.get("gang_member", false)) and bool(player.get("gang_access_granted", false))
     if building_id in PROPERTY_BUILDINGS:
