@@ -44,7 +44,9 @@ var official_uniform_signature := ""
 var official_uniform_active := false
 const POLICE_UNIFORM_REGISTRY = preload("res://scripts/systems/police_uniform_registry.gd")
 const FACTION_UNIFORM_REGISTRY = preload("res://scripts/systems/faction_uniform_registry.gd")
-const DEFAULT_CHARACTER_MODEL_PATH := "res://assets/models/player_humanoid.glb"
+const MAKEHUMAN_BODY_PATH := "res://assets/models/characters/makehuman/body/base_body.glb"
+const MAKEHUMAN_FACTORY = preload("res://scripts/makehuman_character_factory.gd")
+const DEFAULT_CHARACTER_MODEL_PATH := MAKEHUMAN_BODY_PATH
 const SUBMITTED_CHARACTER_ROOT := "res://assets/models/submitted_materials/source_archive/222"
 const VINISH_ROLE_ROOT := "res://assets/models/user_pack/vinish_assets/"
 const GENERATED_POLICE_MODEL_PATH := SUBMITTED_CHARACTER_ROOT + "/New Folder 7/police-officer-rigged.glb"
@@ -54,6 +56,7 @@ const SUBMITTED_ARMY_MODEL := SUBMITTED_CHARACTER_ROOT + "/New Folder 8/soldier-
 const SUBMITTED_DOCTOR_MODEL := SUBMITTED_CHARACTER_ROOT + "/New Folder 6/doctor-rigged.glb"
 const SUBMITTED_NURSE_MODEL := SUBMITTED_CHARACTER_ROOT + "/New Folder 10/nurse-rigged.glb"
 const EXTERNAL_MODEL_GAME_HEIGHT_SCALE := 1.65
+var external_model_height_scale := EXTERNAL_MODEL_GAME_HEIGHT_SCALE
 var current_external_model_path := ""
 var generated_police_model_active := false
 var gender := "male"
@@ -72,6 +75,9 @@ func _ready() -> void:
         add_child(imported_model)
         external_model_active = true
         current_external_model_path = model_path
+        external_model_height_scale = 1.0 if model_path == MAKEHUMAN_BODY_PATH else EXTERNAL_MODEL_GAME_HEIGHT_SCALE
+        if model_path == MAKEHUMAN_BODY_PATH:
+            MAKEHUMAN_FACTORY.equip_default_appearance(imported_model, gender, variant_index)
         external_skeleton = find_child("Skeleton3D", true, false) as Skeleton3D
         if external_skeleton:
             _index_external_bones()
@@ -98,7 +104,8 @@ func use_supplied_role_model(data: Dictionary) -> void:
     var faction := FACTION_UNIFORM_REGISTRY.normalize_faction(str(data.get("faction_id", data.get("faction", "civilian"))))
     var on_duty := bool(data.get("on_duty", data.get("faction_on_duty", data.get("police_on_duty", false))))
     var on_leave := bool(data.get("on_leave", data.get("faction_on_leave", data.get("police_on_leave", false))))
-    var target_path := SUBMITTED_CIVILIAN_FEMALE if female else SUBMITTED_CIVILIAN_MALE
+    gender = "female" if female else "male"
+    var target_path := MAKEHUMAN_BODY_PATH
     if on_duty and not on_leave:
         match faction:
             "police": target_path = GENERATED_POLICE_MODEL_PATH
@@ -114,10 +121,13 @@ func use_supplied_role_model(data: Dictionary) -> void:
     var vinish_role_path := requested_path.begins_with(VINISH_ROLE_ROOT) and (requested_path.contains("/soldiers/") or requested_path.contains("/workers_and_jobs/"))
     if (submitted_path or vinish_role_path) and requested_path.ends_with(".glb") and FileAccess.file_exists(requested_path):
         target_path = requested_path
+    var previous_path := current_external_model_path
     _set_external_character_model(target_path, faction == "police" and on_duty and not on_leave)
+    if target_path == MAKEHUMAN_BODY_PATH and previous_path == MAKEHUMAN_BODY_PATH:
+        MAKEHUMAN_FACTORY.equip_default_appearance(self, gender, variant_index)
 
 func _is_complete_supplied_role_model(model_path: String) -> bool:
-    return model_path.begins_with(SUBMITTED_CHARACTER_ROOT + "/") or model_path.begins_with(VINISH_ROLE_ROOT)
+    return model_path == MAKEHUMAN_BODY_PATH or model_path.begins_with(SUBMITTED_CHARACTER_ROOT + "/") or model_path.begins_with(VINISH_ROLE_ROOT)
 
 
 func _resolve_vinish_role_model(pack_id: String, preferred_name: String) -> String:
@@ -143,6 +153,8 @@ func _resolve_vinish_role_model(pack_id: String, preferred_name: String) -> Stri
 
 func _set_external_character_model(target_path: String, is_generated_police: bool) -> void:
     if current_external_model_path == target_path and _built:
+        if target_path == MAKEHUMAN_BODY_PATH:
+            MAKEHUMAN_FACTORY.apply_profile(self, gender, variant_index)
         return
     _clear_police_uniform()
     _clear_official_uniform()
@@ -168,10 +180,13 @@ func _set_external_character_model(target_path: String, is_generated_police: boo
     generated_police_model_active = false
     current_external_model_path = ""
     _built = false
+    external_model_height_scale = 1.0 if target_path == MAKEHUMAN_BODY_PATH else EXTERNAL_MODEL_GAME_HEIGHT_SCALE
     var imported_model := _instantiate_character_model(target_path)
     if imported_model:
-        imported_model.name = "SubmittedPoliceCharacter" if is_generated_police else "SubmittedRoleCharacter"
+        imported_model.name = "MakeHumanCharacter" if target_path == MAKEHUMAN_BODY_PATH else ("SubmittedPoliceCharacter" if is_generated_police else "SubmittedRoleCharacter")
         add_child(imported_model)
+        if target_path == MAKEHUMAN_BODY_PATH:
+            MAKEHUMAN_FACTORY.equip_default_appearance(imported_model, gender, variant_index)
         external_model_active = true
         external_skeleton = find_child("Skeleton3D", true, false) as Skeleton3D
         current_external_model_path = target_path
@@ -179,7 +194,7 @@ func _set_external_character_model(target_path: String, is_generated_police: boo
         if external_skeleton:
             _index_external_bones()
             _apply_external_relaxed_pose()
-            if not target_path.begins_with(SUBMITTED_CHARACTER_ROOT):
+            if not _is_complete_supplied_role_model(target_path):
                 _build_external_cosmetics()
         _built = true
         set_variant(variant_index)
@@ -193,6 +208,8 @@ func _set_external_character_model(target_path: String, is_generated_police: boo
     set_variant(variant_index)
 
 func _instantiate_character_model(target_path: String) -> Node3D:
+    if target_path == MAKEHUMAN_BODY_PATH:
+        return MAKEHUMAN_FACTORY.build_character_instance(gender, variant_index)
     if target_path.to_lower().ends_with(".glb") or target_path.to_lower().ends_with(".gltf"):
         var import_config := ConfigFile.new()
         if import_config.load(target_path + ".import") == OK:
@@ -213,11 +230,14 @@ func _instantiate_character_model(target_path: String) -> Node3D:
 
 func set_variant(index: int) -> void:
     variant_index = absi(index)
-    gender = "female" if variant_index % 2 == 1 else "male"
+    if not external_model_active:
+        gender = "female" if variant_index % 2 == 1 else "male"
     if not _built:
         return
     if external_model_active:
         _apply_external_variant()
+        if current_external_model_path == MAKEHUMAN_BODY_PATH:
+            MAKEHUMAN_FACTORY.apply_profile(self, gender, variant_index)
         _apply_body_shape()
         return
     skin_material.albedo_color = SKIN_TONES[variant_index % SKIN_TONES.size()]
@@ -235,7 +255,10 @@ func apply_appearance(data: Dictionary) -> void:
         external_body_type = str(data.get("body_type", data.get("outfit", {}).get("body_type", external_body_type)))
         external_age_group = str(data.get("age_group", data.get("outfit", {}).get("age_group", external_age_group)))
         external_outfit = data.get("outfit", {}).duplicate(true)
-        _apply_external_outfit()
+        if current_external_model_path == MAKEHUMAN_BODY_PATH:
+            MAKEHUMAN_FACTORY.apply_appearance(self, data)
+        else:
+            _apply_external_outfit()
         _apply_body_shape()
         return
     gender = str(data.get("gender", gender))
@@ -267,9 +290,9 @@ func _apply_body_shape() -> void:
             "young": body_scale.y *= 0.97
             "mature": body_scale.y *= 1.01
             "senior": body_scale.y *= 0.98
-        # The included GLB is authored at roughly 1 m tall while the gameplay
-        # capsule is 1.85 m. Scale the real rig to a human gameplay height.
-        scale = body_scale * EXTERNAL_MODEL_GAME_HEIGHT_SCALE
+        # MakeHuman is authored at human scale; compact source GLBs use the
+        # legacy 1.65 scale factor to match the gameplay capsule.
+        scale = body_scale * external_model_height_scale
         return
     scale = Vector3(0.94, 1.0, 0.94) if gender == "female" else Vector3(1.0, 1.0, 1.0)
     var torso := get_node_or_null("WISE_Humanoid_Skeleton/ChestAttachment/ChestClothing") as MeshInstance3D
