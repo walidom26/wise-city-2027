@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: wise-city-asset-production-batch-01
+  cancel-in-progress: false
+
 jobs:
   generate:
     runs-on: ubuntu-latest
@@ -49,5 +53,14 @@ jobs:
           git add assets/models/buildings/production_kit_01/
           if git diff --cached --quiet; then echo "No generated assets"; exit 0; fi
           git commit -m "Generate six original WISE CITY architectural GLB models"
-          git lfs push origin HEAD
-          git push origin HEAD:asset-production-batch-01
+          for attempt in 1 2 3 4 5; do
+            git lfs push origin HEAD
+            if git push origin HEAD:asset-production-batch-01; then
+              exit 0
+            fi
+            echo "Push race detected; rebasing generated assets onto latest branch (attempt $attempt)"
+            git fetch origin asset-production-batch-01
+            git rebase origin/asset-production-batch-01
+          done
+          echo "Could not publish generated assets after five attempts"
+          exit 1
