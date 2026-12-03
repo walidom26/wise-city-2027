@@ -1,0 +1,53 @@
+name: Generate WISE CITY urban furniture batch 01
+
+on:
+  push:
+    branches: [asset-production-batch-01]
+    paths:
+      - "tools/blender/produce_urban_props.py"
+      - ".github/workflows/urban-furniture-batch-01.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Install Blender and Git LFS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender git-lfs
+          git lfs install
+      - name: Generate original GLB assets
+        run: blender --background --python tools/blender/produce_urban_props.py
+      - name: Validate GLB containers and manifest
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, struct
+          root=pathlib.Path("assets/models/props/urban_furniture")
+          m=json.loads((root/"urban_furniture_manifest.json").read_text())
+          assert m["count"] == 15, m["count"]
+          for item in m["assets"]:
+              p=pathlib.Path(item["path"].replace("res://",""))
+              data=p.read_bytes()
+              assert data[:4] == b"glTF", p
+              version,length=struct.unpack("<II",data[4:12])
+              assert version == 2 and length == len(data), (p,version,length,len(data))
+              assert len(data) > 12000, (p,len(data))
+          print("Validated",len(m["assets"]),"GLB assets")
+          PY
+      - name: Commit generated assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git lfs install --local
+          git add assets/models/props/urban_furniture/
+          if git diff --cached --quiet; then echo "No asset changes"; exit 0; fi
+          git commit -m "Generate 15 original detailed urban furniture GLB assets"
+          git lfs push origin HEAD
+          git push origin HEAD:asset-production-batch-01
