@@ -1,0 +1,263 @@
+{
+  "schema_version": 1,
+  "asset_count": 17,
+  "source": "Mint free 3D model library",
+  "license": "CC0-1.0 Universal",
+  "assets": [
+    {
+      "id": "airport-control-tower",
+      "name": "Airport Control Tower",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/airport_control_tower.glb",
+      "source_url": "https://mint.gg/free-3d-models/airport-control-tower",
+      "license": "CC0-1.0",
+      "sha256": "8264c7de19ba511a50103a883a0e47341d4d5134a4ffe5cc061cbd4ca65c8c01",
+      "file_size": 2151756,
+      "target_size_m": [
+        12,
+        60,
+        12
+      ]
+    },
+    {
+      "id": "baseball-stadium",
+      "name": "Baseball Stadium",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/baseball_stadium.glb",
+      "source_url": "https://mint.gg/free-3d-models/baseball-stadium",
+      "license": "CC0-1.0",
+      "sha256": "9c44fb7432fabff12c26d4769b24419641817204734cd5a6b21288b74f013ebe",
+      "file_size": 2899556,
+      "target_size_m": [
+        80,
+        25,
+        80
+      ]
+    },
+    {
+      "id": "brick-train-station",
+      "name": "Brick Train Station",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/brick_train_station.glb",
+      "source_url": "https://mint.gg/free-3d-models/brick-train-station",
+      "license": "CC0-1.0",
+      "sha256": "887f22c36f02e2e6e95b138974c87bfe46414acc1bf8c833f65869a773b13a12",
+      "file_size": 2624528,
+      "target_size_m": [
+        45,
+        12,
+        20
+      ]
+    },
+    {
+      "id": "concrete-parking-garage",
+      "name": "Concrete Parking Garage",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/concrete_parking_garage.glb",
+      "source_url": "https://mint.gg/free-3d-models/concrete-parking-garage",
+      "license": "CC0-1.0",
+      "sha256": "cd9a09cd6f3ec25f648706bfb7e85b596404979269a4f8e07d15d3fbac8db3b0",
+      "file_size": 1889840,
+      "target_size_m": [
+        32,
+        18,
+        24
+      ]
+    },
+    {
+      "id": "corner-cafe-building",
+      "name": "Corner Cafe Building",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/corner_cafe_building.glb",
+      "source_url": "https://mint.gg/free-3d-models/corner-cafe-building",
+      "license": "CC0-1.0",
+      "sha256": "9fe9fbf27bd9612a4086a24d02091c566fa8c777ca698257c99ba55d04f75018",
+      "file_size": 2179204,
+      "target_size_m": [
+        14,
+        10,
+        12
+      ]
+    },
+    {
+      "id": "corner-grocery-store",
+      "name": "Corner Grocery Store",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/corner_grocery_store.glb",
+      "source_url": "https://mint.gg/free-3d-models/corner-grocery-store",
+      "license": "CC0-1.0",
+      "sha256": "cd4d2813b7852c55011ae0c9b03852be2a2339b5c0fbd8d56d40e9f59d392ad6",
+      "file_size": 2544672,
+      "target_size_m": [
+        16,
+        9,
+        12
+      ]
+    },
+    {
+      "id": "domed-government-capitol",
+      "name": "Domed Government Capitol",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/domed_government_capitol.glb",
+      "source_url": "https://mint.gg/free-3d-models/domed-government-capitol",
+      "license": "CC0-1.0",
+      "sha256": "cfa27ab370a736adc78cb4a27c5e45c18a941fe7dfd87f4905a2bedbe0964cda",
+      "file_size": 2748792,
+      "target_size_m": [
+        48,
+        26,
+        42
+      ]
+    },
+    {
+      "id": "downtown-storefront-row",
+      "name": "Downtown Storefront Row",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/downtown_storefront_row.glb",
+      "source_url": "https://mint.gg/free-3d-models/downtown-storefront-row",
+      "license": "CC0-1.0",
+      "sha256": "a905b19dafcb8206e47d269e3e9fcce3ae2343c3f457950a99de63eb796a673e",
+      "file_size": 2331128,
+      "target_size_m": [
+        50,
+        12,
+        18
+      ]
+    },
+    {
+      "id": "football-stadium",
+      "name": "Football Stadium",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/football_stadium.glb",
+      "source_url": "https://mint.gg/free-3d-models/football-stadium",
+      "license": "CC0-1.0",
+      "sha256": "c924357f38fc2b097bb1c3feb08b34bbebdff7757d8fa71e15e73f46de802e82",
+      "file_size": 2010760,
+      "target_size_m": [
+        90,
+        30,
+        80
+      ]
+    },
+    {
+      "id": "glass-skyscraper-tower",
+      "name": "Glass Skyscraper Tower",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/glass_skyscraper_tower.glb",
+      "source_url": "https://mint.gg/free-3d-models/glass-skyscraper-tower",
+      "license": "CC0-1.0",
+      "sha256": "f0d04ded47b1645bb094d7ff6569b262d852b5099c65325ee638705a87ed6daf",
+      "file_size": 2577020,
+      "target_size_m": [
+        22,
+        60,
+        22
+      ]
+    },
+    {
+      "id": "industrial-factory-building",
+      "name": "Industrial Factory Building",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/industrial_factory_building.glb",
+      "source_url": "https://mint.gg/free-3d-models/industrial-factory-building",
+      "license": "CC0-1.0",
+      "sha256": "2879a73a6d2507c72d1ff67276daaa54645ed6b76ba6e026b1b606d9fd2bdf32",
+      "file_size": 2661916,
+      "target_size_m": [
+        38,
+        14,
+        30
+      ]
+    },
+    {
+      "id": "industrial-metal-warehouse",
+      "name": "Industrial Metal Warehouse",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/industrial_metal_warehouse.glb",
+      "source_url": "https://mint.gg/free-3d-models/industrial-metal-warehouse",
+      "license": "CC0-1.0",
+      "sha256": "0a0570a5310c02b26bf926d7d904e1241e2fa9dee645770ddacdca178e6960f4",
+      "file_size": 2486944,
+      "target_size_m": [
+        40,
+        15,
+        28
+      ]
+    },
+    {
+      "id": "mid-rise-office-building",
+      "name": "Mid-Rise Office Building",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/mid_rise_office_building.glb",
+      "source_url": "https://mint.gg/free-3d-models/mid-rise-office-building",
+      "license": "CC0-1.0",
+      "sha256": "13679ceaf52dec9bf4b8d28b822891d744872c52e994219dc83686f0740ebbab",
+      "file_size": 2621840,
+      "target_size_m": [
+        28,
+        35,
+        24
+      ]
+    },
+    {
+      "id": "modern-school-building",
+      "name": "Modern School Building",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/modern_school_building.glb",
+      "source_url": "https://mint.gg/free-3d-models/modern-school-building",
+      "license": "CC0-1.0",
+      "sha256": "ed78b238b35f3c59679942ca91a821f16edb1af6609f02ee2f18cb3021fc1496",
+      "file_size": 2458164,
+      "target_size_m": [
+        35,
+        16,
+        28
+      ]
+    },
+    {
+      "id": "movie-theater-building",
+      "name": "Movie Theater Building",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/movie_theater_building.glb",
+      "source_url": "https://mint.gg/free-3d-models/movie-theater-building",
+      "license": "CC0-1.0",
+      "sha256": "2d04e2b12db51577608371c2e6ca05dbf0aa91501b46da5732f44c25b05a65c6",
+      "file_size": 2087916,
+      "target_size_m": [
+        24,
+        14,
+        20
+      ]
+    },
+    {
+      "id": "public-library-building",
+      "name": "Public Library Building",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/public_library_building.glb",
+      "source_url": "https://mint.gg/free-3d-models/public-library-building",
+      "license": "CC0-1.0",
+      "sha256": "e6ef185c5d0016811d90f6a60abc5800835ed4c75ac86073ba7b038be21f17b8",
+      "file_size": 3112012,
+      "target_size_m": [
+        26,
+        18,
+        24
+      ]
+    },
+    {
+      "id": "supermarket-building",
+      "name": "Supermarket Building",
+      "category": "buildings",
+      "path": "res://assets/models/external/cc0_buildings/supermarket_building.glb",
+      "source_url": "https://mint.gg/free-3d-models/supermarket-building",
+      "license": "CC0-1.0",
+      "sha256": "63bba881d75a291c752d2c7a34794a803ee5daa5a943b9f16532e8638b0430e7",
+      "file_size": 1865740,
+      "target_size_m": [
+        30,
+        12,
+        24
+      ]
+    }
+  ]
+}
