@@ -227,6 +227,7 @@ jobs:
           python tests/test_animation_importer.py
 
       - name: Audit real asset payloads and missing categories
+        if: always()
         run: python tools/asset_readiness_audit.py
 
       - name: Upload asset readiness report
