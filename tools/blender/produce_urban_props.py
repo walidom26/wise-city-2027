@@ -305,3 +305,5 @@ manifest={"schema":"wise-city-urban-furniture-batch-v1","batch":"asset-productio
 with open(os.path.join(OUT,"urban_furniture_manifest.json"),"w",encoding="utf-8") as f:
     json.dump(manifest,f,ensure_ascii=False,indent=2)
 print("WISE CITY urban furniture generated:",len(assets),"GLB models")
+
+# WISE CITY production pipeline: GLB generation is followed by container validation and Git LFS commit.
