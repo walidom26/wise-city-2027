@@ -1,0 +1,107 @@
+{
+  "schema": "wise-city-asset-dedup-registry-v1",
+  "policy": "One placed instance family per semantic role in a given location. Alternative models may coexist in the repository for review, but must not be placed together as duplicate props.",
+  "status": "legacy_overlap_review_required",
+  "groups": [
+    {
+      "role": "street_lighting",
+      "decision": "alternatives_do_not_place_together",
+      "preferred_for_review": "assets/models/props/urban_furniture/wise_civic_led_street_lamp.glb",
+      "existing": [
+        "assets/models/props/city_furniture/lighting/street-light.glb"
+      ]
+    },
+    {
+      "role": "fire_hydrant",
+      "decision": "alternatives_do_not_place_together",
+      "preferred_for_review": "assets/models/props/urban_furniture/wise_cast_iron_fire_hydrant.glb",
+      "existing": [
+        "assets/models/props/city_furniture/emergency/fire-hydrant.glb"
+      ]
+    },
+    {
+      "role": "vending_machine",
+      "decision": "alternatives_do_not_place_together",
+      "preferred_for_review": "assets/models/props/urban_furniture/wise_civic_vending_machine.glb",
+      "existing": [
+        "assets/models/props/city_furniture/commerce/vending-machine.glb"
+      ]
+    },
+    {
+      "role": "traffic_signal",
+      "decision": "alternatives_do_not_place_together",
+      "preferred_for_review": "assets/models/props/urban_furniture/wise_three_aspect_traffic_signal.glb",
+      "existing": [
+        "assets/models/props/city_furniture/traffic/traffic-signal.glb"
+      ]
+    },
+    {
+      "role": "bus_stop_shelter",
+      "decision": "alternatives_do_not_place_together",
+      "preferred_for_review": "assets/models/props/urban_furniture/wise_premium_glazed_bus_shelter.glb",
+      "existing": [
+        "assets/models/props/city_furniture/transit/bus-stop.glb"
+      ]
+    },
+    {
+      "role": "litter_bin",
+      "decision": "alternatives_do_not_place_together",
+      "preferred_for_review": "assets/models/props/urban_furniture/wise_stainless_litter_bin.glb",
+      "existing": [
+        "assets/models/props/city_furniture/parks/litter-bin.glb"
+      ]
+    },
+    {
+      "role": "parking_meter",
+      "decision": "alternatives_do_not_place_together",
+      "preferred_for_review": "assets/models/props/urban_furniture/wise_smart_parking_meter.glb",
+      "existing": [
+        "assets/models/props/city_furniture/traffic/parking-meter.glb"
+      ]
+    },
+    {
+      "role": "street_name_sign",
+      "decision": "alternatives_do_not_place_together",
+      "preferred_for_review": "assets/models/props/urban_furniture/wise_enamel_street_name_sign.glb",
+      "existing": [
+        "assets/models/props/city_furniture/signs/street-name-sign.glb"
+      ]
+    },
+    {
+      "role": "safety_bollard",
+      "decision": "alternatives_do_not_place_together",
+      "preferred_for_review": "assets/models/props/urban_furniture/wise_stainless_safety_bollard.glb",
+      "existing": [
+        "assets/models/props/city_furniture/traffic/street-bollard.glb"
+      ]
+    },
+    {
+      "role": "landscape_planter",
+      "decision": "alternatives_do_not_place_together",
+      "preferred_for_review": "assets/models/props/urban_furniture/wise_architectural_planter.glb",
+      "existing": [
+        "assets/models/props/planter_box_01/planter_box_01.glb"
+      ]
+    }
+  ],
+  "unique_additions_in_batch_01": [
+    "assets/models/props/urban_furniture/wise_modern_park_bench.glb",
+    "assets/models/props/urban_furniture/wise_illuminated_wayfinding_pylon.glb",
+    "assets/models/props/urban_furniture/wise_weatherproof_utility_cabinet.glb",
+    "assets/models/props/urban_furniture/wise_municipal_mailbox.glb",
+    "assets/models/props/urban_furniture/wise_public_emergency_call_point.glb"
+  ],
+  "hospital_reuse_only": [
+    "assets/models/user_pack/new_city_bundle/hospital/corridor_end_doors.glb",
+    "assets/models/user_pack/new_city_bundle/hospital/corridor_straight.glb",
+    "assets/models/user_pack/new_city_bundle/hospital/corridor_tee.glb",
+    "assets/models/user_pack/new_city_bundle/hospital/curved_reception_desk.glb",
+    "assets/models/user_pack/new_city_bundle/hospital/meeting_room.glb",
+    "assets/models/user_pack/new_city_bundle/hospital/operating_theatre.glb",
+    "assets/models/user_pack/new_city_bundle/hospital/parking_garage.glb",
+    "assets/models/user_pack/new_city_bundle/hospital/parking_lot.glb",
+    "assets/models/user_pack/new_city_bundle/hospital/reception_desk.glb",
+    "assets/models/user_pack/new_city_bundle/hospital/waiting_chairs.glb",
+    "assets/models/user_pack/new_city_bundle/hospital/ward.glb"
+  ]
+}
