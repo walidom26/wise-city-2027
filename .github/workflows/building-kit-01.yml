@@ -18,17 +18,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: false
-      - name: Install Blender and Python dependencies
+      - name: Install Blender and Git LFS
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender git-lfs python3-pip
+          sudo apt-get install -y blender git-lfs
           git lfs install
-          BLENDER_PY=$(blender --background --python-expr "import bpy; print('BLENDER_PYTHON=' + bpy.app.binary_path_python)" 2>/dev/null | sed -n 's/^BLENDER_PYTHON=//p' | tail -1)
-          test -x "$BLENDER_PY"
-          "$BLENDER_PY" -m ensurepip --upgrade
-          "$BLENDER_PY" -m pip install --upgrade pip numpy
       - name: Generate six architectural GLB models
-        run: blender --background --python tools/blender/produce_building_kit.py
+        run: |
+          blender --background --python tools/blender/produce_building_kit.py
       - name: Validate GLB models
         run: |
           python3 - <<'PY'
