@@ -65,6 +65,21 @@ jobs:
             exit 1
           fi
 
+      - name: Verify imported CC0 humanoid animation pack
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_animation_pack_runtime.gd 2>&1 | tee /tmp/godot-animation-pack.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\[AnimationPackTest\] FAIL)' /tmp/godot-animation-pack.log; then
+            echo "CC0 animation import/runtime validation failed."
+            exit 1
+          fi
+
       - name: Verify project loads
         run: |
           set -o pipefail
@@ -229,6 +244,7 @@ jobs:
           python tests/test_asset_readiness_audit.py
           python tests/test_asset_inventory.py
           python tests/test_animation_importer.py
+          python -m pytest -q tests/test_visual_asset_exclusions.py
 
       - name: Audit real asset payloads and missing categories
         if: always() && steps.checkout.outcome == 'success'
