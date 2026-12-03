@@ -684,7 +684,7 @@ func _create_commercial_venues(sector_id: String) -> void:
 func _add_commercial_venue(venue: Dictionary) -> void:
 	var relative_asset := str(venue.get("asset", ""))
 	var asset_path := "res://assets/models/user_pack/new_city_bundle/" + relative_asset + ".glb"
-	if relative_asset.begins_with("landmarks/") or relative_asset.begins_with("roads/"):
+	if relative_asset.begins_with("landmarks/") or relative_asset.begins_with("roads/صف المطاعم/"):
 		asset_path = "res://assets/models/user_pack/" + relative_asset + ".glb"
 	var position: Vector3 = venue.get("position", Vector3.ZERO)
 	var target: Vector3 = venue.get("target", Vector3(24,12,18))
