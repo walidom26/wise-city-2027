@@ -378,8 +378,8 @@ def gang_floor(level):
 def apartment_floor(kind,level):
     base_floor(16,13,finish_mat=M["marble"] if kind=="penthouse" else M["oak"])
     # open plan with actual bedroom/bath/kitchen zones and doorways
-    partition(-3.4,1.8,.14,7,M["plaster"])
-    partition(3.0,2.0,.14,6,M["plaster"])
+    partition(-3.4,1.8,.14,7,0,M["plaster"])
+    partition(3.0,2.0,.14,6,0,M["plaster"])
     if level==0:
         sofa(-.2,-3.6,0,3.0,M["leather"]);table(0,-5.0,0,1.5,.8,M["dark_marble"])
         reception(-5.5,-5.2,0,2.6)
