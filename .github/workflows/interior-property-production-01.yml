@@ -12,8 +12,8 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: wise-city-interiors-properties-01-v2
-  cancel-in-progress: false
+  group: wise-city-interiors-properties-01-v3
+  cancel-in-progress: true
 jobs:
   generate:
     runs-on: ubuntu-latest
