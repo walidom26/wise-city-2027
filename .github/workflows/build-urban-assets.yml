@@ -17,7 +17,27 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y blender
       - name: Generate GLB assets
-        run: blender --background --python tools/assets/generate_urban_batch_01.py
+        run: |
+          set -euo pipefail
+          blender --background --python tools/assets/generate_urban_batch_01.py
+          python3 - <<'PY'
+          from pathlib import Path
+          names = [
+              "streetlight_led_modern.glb",
+              "fire_hydrant_cast_iron.glb",
+              "bench_hardwood_city.glb",
+              "traffic_signal_three_aspect.glb",
+              "street_litter_bin_stainless.glb",
+              "bollard_reflective.glb",
+              "utility_cabinet_louvered.glb",
+              "bus_stop_glass_shelter.glb",
+          ]
+          root = Path("assets/models/generated/urban")
+          missing = [name for name in names if not (root / name).is_file() or (root / name).stat().st_size < 1024]
+          if missing:
+              raise SystemExit("Missing or invalid GLB outputs: " + ", ".join(missing))
+          print(f"Validated {len(names)} GLB files")
+          PY
       - name: Commit generated assets
         run: |
           git config user.name "github-actions[bot]"
