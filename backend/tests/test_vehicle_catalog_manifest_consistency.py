@@ -28,3 +28,5 @@ def test_vehicle_manifest_and_catalog_are_in_sync():
 if __name__ == "__main__":
     test_vehicle_manifest_and_catalog_are_in_sync()
     print("VEHICLE_CATALOG_MANIFEST_SYNC_PASSED")
+
+# CI integration marker: run manifest/catalogue consistency on every relevant change.
