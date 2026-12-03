@@ -13,6 +13,7 @@ var _auction_buy_now_input: LineEdit
 var _offers_list: VBoxContainer
 var _auction_list: VBoxContainer
 var _auction_history_list: VBoxContainer
+var _auction_bid_history_list: VBoxContainer
 var _selected_vehicle_id := 0
 var _vehicles: Array = []
 var _pending_operation := ""
@@ -180,6 +181,19 @@ func _build_ui() -> void:
     _auction_history_list = VBoxContainer.new()
     _auction_history_list.add_theme_constant_override("separation", 4)
     body.add_child(_auction_history_list)
+
+    var bid_history_title := Label.new()
+    bid_history_title.text = "سجل مزايداتك واسترجاع أموالك"
+    bid_history_title.add_theme_font_size_override("font_size", 17)
+    body.add_child(bid_history_title)
+    var bid_history_scroll := ScrollContainer.new()
+    bid_history_scroll.custom_minimum_size = Vector2(0, 150)
+    bid_history_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    body.add_child(bid_history_scroll)
+    _auction_bid_history_list = VBoxContainer.new()
+    _auction_bid_history_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _auction_bid_history_list.add_theme_constant_override("separation", 4)
+    bid_history_scroll.add_child(_auction_bid_history_list)
 
     var footer := HBoxContainer.new()
     body.add_child(footer)
@@ -381,6 +395,15 @@ func _load_my_auction_history() -> void:
     if err != OK:
         _end_request("تعذر تحميل سجل المزادات.")
 
+func _load_my_auction_bids() -> void:
+    if not _pending_operation.is_empty():
+        return
+    if not _begin_request("auction_bid_history", "جارٍ تحميل سجل المزايدات..."):
+        return
+    var err := ApiClient.fetch_my_auction_bids()
+    if err != OK:
+        _end_request("تعذر تحميل سجل المزايدات.")
+
 func _bid_vehicle_auction(listing_id: int, amount: int) -> void:
     if listing_id <= 0 or amount <= 0:
         return
@@ -471,6 +494,31 @@ func _render_auction_history(rows: Array) -> void:
         var role_ar := "أنت البائع" if str(row.get("role", "")) == "seller" else "أنت صاحب أعلى مزايدة"
         var detail := Label.new()
         detail.text = "%s | الحالة: %s | أعلى سعر: %s$" % [role_ar, status_ar, _format_money(int(row.get("highest_bid", 0)))]
+        detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        content.add_child(detail)
+
+func _render_auction_bid_history(rows: Array) -> void:
+    for child in _auction_bid_history_list.get_children():
+        child.queue_free()
+    if rows.is_empty():
+        var empty := Label.new()
+        empty.text = "لم تشارك في أي مزايدة بعد."
+        _auction_bid_history_list.add_child(empty)
+        return
+    for row in rows:
+        if not row is Dictionary:
+            continue
+        var card := PanelContainer.new()
+        _auction_bid_history_list.add_child(card)
+        var content := VBoxContainer.new()
+        card.add_child(content)
+        var title := Label.new()
+        title.text = "#%d — %s" % [int(row.get("listing_id", 0)), str(row.get("title", "سيارة"))]
+        content.add_child(title)
+        var status := str(row.get("bid_status", "unknown"))
+        var status_ar := "مزايدتك الحالية" if status == "leading" else "تم تجاوزك واسترجاع المبلغ" if status == "outbid" else "فزت بالمزاد" if status == "won" else "تم رد المبلغ" if status == "refunded" else "قيد المراجعة"
+        var detail := Label.new()
+        detail.text = "مزايدتك: %s$ | %s | أعلى سعر: %s$" % [_format_money(int(row.get("amount", 0))), status_ar, _format_money(int(row.get("highest_bid", 0)))]
         detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         content.add_child(detail)
 
@@ -604,6 +652,15 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         _render_vehicle_auctions(listings if listings is Array else [])
         _load_my_auction_history()
         return
+    if operation == "auction_bid_history":
+        if not success:
+            _end_request("تعذر تحميل سجل المزايدات: " + str(payload.get("detail", "خطأ في الاتصال")))
+            return
+        _pending_operation = ""
+        _set_controls_disabled(false)
+        var bid_rows: Variant = payload.get("items", [])
+        _render_auction_bid_history(bid_rows if bid_rows is Array else [])
+        return
     if operation == "auction_mine":
         if not success:
             _end_request("تعذر تحميل سجل المزادات: " + str(payload.get("detail", "خطأ في الاتصال")))
@@ -612,6 +669,7 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         _set_controls_disabled(false)
         var history_rows: Variant = payload.get("items", [])
         _render_auction_history(history_rows if history_rows is Array else [])
+        _load_my_auction_bids()
         return
     if operation == "vehicle_auction_cancel":
         if success:
