@@ -382,6 +382,33 @@
       "seats": 7,
       "max_speed_mps": 38,
       "faction": "taxi"
+    },
+    {
+      "id": "wise_executive_sedan",
+      "label_ar": "سيدان تنفيذية وايز",
+      "class": "luxury",
+      "price": 92000,
+      "seats": 5,
+      "max_speed_mps": 55,
+      "faction": null
+    },
+    {
+      "id": "wise_luxury_suv",
+      "label_ar": "دفع رباعي فاخر وايز",
+      "class": "suv",
+      "price": 118000,
+      "seats": 5,
+      "max_speed_mps": 50,
+      "faction": null
+    },
+    {
+      "id": "wise_gt_coupe",
+      "label_ar": "كوبيه GT وايز",
+      "class": "sports",
+      "price": 145000,
+      "seats": 2,
+      "max_speed_mps": 68,
+      "faction": null
     }
   ],
   "unavailable_ar": [
