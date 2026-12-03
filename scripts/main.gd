@@ -1642,8 +1642,12 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
                 pending_faction_command_panel = false
                 _show_faction_command_panel(payload)
         "v40_faction_appoint":
-            _set_status("تم حفظ التعيين في سجل الفصيل من الخادم.")
-            ApiClient.fetch_v27_faction_roster()
+            _set_status("تم حفظ التعيين في سجل الفصيل من الخادم. جارٍ تحديث القائمة...")
+            pending_faction_command_panel = true
+            var updated_roster_error: Error = ApiClient.fetch_v27_faction_roster()
+            if updated_roster_error != OK:
+                pending_faction_command_panel = false
+                _set_status("تم التعيين، لكن تعذر تحديث القائمة: " + str(updated_roster_error))
         "v40_faction_profile":
             if pending_swat_briefing:
                 pending_swat_briefing = false
@@ -3474,7 +3478,6 @@ func _show_faction_command_panel(roster: Dictionary) -> void:
     column.add_child(account_label)
     var account_input := LineEdit.new()
     account_input.placeholder_text = "مثال: 125"
-    account_input.keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
     column.add_child(account_input)
     var rank_label := Label.new()
     rank_label.text = "الرتبة الجديدة (رتبتك الحالية: %d)" % faction_rank
