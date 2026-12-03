@@ -16,7 +16,8 @@ Completes the in-game leadership-room workflow for the faction systems already p
 - The target must belong to the same faction and cannot be the acting leader.
 - The target's current rank and requested rank must both be below the acting leader's rank.
 - Unit IDs must be approved for the faction.
-- Minimum unit rank is validated by V40 before the membership/unit record is committed.
+- Faction rank ceiling is checked against the authoritative faction rank catalogue.
+- Police specialist bands match V27 exactly: FTO ranks 5–6, SWAT ranks 7–8, UFS rank 9; other units also pass V40 minimum-rank validation.
 - The appointment is recorded in the V40 appointment table, V23 faction records, and faction action log.
 
 ## UI details
