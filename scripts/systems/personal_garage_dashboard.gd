@@ -282,6 +282,9 @@ func _render_vehicles() -> void:
             float(item.get("fuel", 100.0))
         ]
         details.add_child(state)
+        var market := Label.new()
+        market.text = "حالة السوق: " + str(item.get("market_status_ar", "غير محددة"))
+        details.add_child(market)
         var upgrades := Label.new()
         upgrades.text = "المحرك %d/5 | الفرامل %d/5 | التعليق %d/5 | الأداء %d/5" % [
             int(item.get("engine_level", 0)), int(item.get("brakes_level", 0)),
