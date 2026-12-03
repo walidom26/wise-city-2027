@@ -121,6 +121,7 @@ var police_hq_floor := 0
 var nearest_hq_point := -1
 var pending_hq_action := ""
 var pending_hq_floor := -1
+var pending_swat_briefing := false
 var police_equipment_view := "armory"
 var police_custody_roster_view := false
 var police_range_hits := 0
@@ -1625,9 +1626,8 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
                 GameCore.profile.leave_ends_at = 0
             _refresh_player_uniform()
         "v40_faction_profile":
-            if pending_hq_action == "swat":
-                pending_hq_action = ""
-                pending_hq_floor = -1
+            if pending_swat_briefing:
+                pending_swat_briefing = false
                 _show_swat_briefing_panel(payload)
             var v40_member := bool(payload.get("member", false))
             if v40_member:
@@ -3392,8 +3392,10 @@ func _handle_hq_room_access(payload: Dictionary) -> void:
             ApiClient.fetch_court_cases()
         "swat":
             _set_status("تم التحقق من تصريح SWAT. جارٍ تحميل ملف الوحدة...")
+            pending_swat_briefing = true
             var swat_profile_error: Error = ApiClient.fetch_v40_faction_profile()
             if swat_profile_error != OK:
+                pending_swat_briefing = false
                 _set_status("تعذر تحميل ملف وحدة SWAT: " + str(swat_profile_error))
         "leadership": _set_status("تم التحقق من صلاحية القيادة العليا على الخادم.")
 
