@@ -642,16 +642,6 @@ func _create_cc0_asset_landmarks(sector_id: String) -> void:
 			continue
 		instance.add_to_group("world_cc0_building_landmarks")
 		var fitted_bounds: Vector3 = instance.get_meta("fitted_bounds", target)
-		var blocker := StaticBody3D.new()
-		blocker.name = "CC0BuildingBlocker_" + asset_id.replace("-", "_")
-		blocker.position = position + Vector3(0, fitted_bounds.y * 0.5, 0)
-		blocker.rotation.y = yaw
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(maxf(fitted_bounds.x, 1.0), maxf(fitted_bounds.y, 2.0), maxf(fitted_bounds.z, 1.0))
-		shape.shape = box
-		blocker.add_child(shape)
-		add_child(blocker)
 		_register_building(position, fitted_bounds)
 		print("[CC0Landmark] streamed id=%s bounds=%s" % [asset_id, str(fitted_bounds)])
 
