@@ -24,8 +24,12 @@ jobs:
           lfs: false
       - name: Install Blender and Git LFS
         run: |
-          sudo apt-get update
-          sudo apt-get install -y blender git-lfs
+          if ! command -v blender >/dev/null 2>&1; then
+            sudo apt-get install -y blender
+          fi
+          if ! command -v git-lfs >/dev/null 2>&1; then
+            sudo apt-get install -y git-lfs
+          fi
           git lfs install
       - name: Run static acceptance tests
         run: python3 tests/test_interior_property_production_01.py
