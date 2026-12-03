@@ -24,6 +24,7 @@ const WORLD_AUDIO_SCRIPT = preload("res://scripts/systems/world_audio.gd")
 const CHALLENGE_COURSE_MANAGER = preload("res://scripts/systems/challenge_course_manager.gd")
 const JOBS_SYSTEM = preload("res://scripts/systems/jobs_system.gd")
 const WEEKLY_RACE_CLOCK_HUD = preload("res://scripts/systems/weekly_race_clock_hud.gd")
+const INTERIOR_PROPERTY_RUNTIME_SCRIPT = preload("res://scripts/systems/interior_property_runtime.gd")
 
 var player: CharacterBody3D
 var vehicle: CharacterBody3D
@@ -54,6 +55,8 @@ var district_night := false
 var capture_mode := false
 var _hidden_for_capture: Array[CanvasLayer] = []
 var interior_root: Node3D
+var interior_property_runtime: Node
+var active_generated_building_id := ""
 var interior_active := false
 var interior_origin := Vector3.ZERO
 var active_interior_name := ""
@@ -2565,6 +2568,43 @@ func _landmark_access(role: String) -> Dictionary:
         "Taxi": return {"faction_id":"taxi", "room_id":"dispatch_desk"}
     return {}
 
+func _generated_building_id_for_role(role: String) -> String:
+    match role:
+        "Police": return "police"
+        "Mountain Military": return "army"
+        "Republican Guard": return "guard"
+        "Hospital": return "hospital"
+        "Theatre": return "theatre"
+        "Auction Hall", "Car Market": return "dealership"
+        "Trading Center": return "trading"
+    return ""
+
+func _interior_access_context() -> Dictionary:
+    var profile: Dictionary = GameCore.profile
+    var faction_name := str(profile.get("faction", "Civilian"))
+    var faction_id := ""
+    match faction_name:
+        "Police": faction_id = "police"
+        "Army": faction_id = "army"
+        "Republican Guard": faction_id = "republican_guard"
+        "EMS": faction_id = "medical"
+    var rank := int(profile.get("rank", 0))
+    if faction_name == "Police":
+        rank = int(profile.get("police_rank", rank))
+    var gang_member := faction_name == "Gang"
+    return {
+        "player_id": str(profile.get("name", "Citizen")),
+        "faction_id": faction_id,
+        "faction_rank": rank,
+        "gang_member": gang_member,
+        "gang_access_granted": bool(profile.get("gang_access_granted", false)),
+        "property_access": {}
+    }
+
+func _on_generated_interior_floor_changed(building_id: String, floor: int) -> void:
+    active_generated_building_id = building_id
+    _set_status("تم تحميل الطابق %d — %s" % [floor, active_interior_name])
+
 func _enter_interior(display_name: String, role: String, origin: Vector3) -> void:
     interior_origin = origin
     active_interior_name = display_name
@@ -2573,8 +2613,29 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
     interior_root = Node3D.new()
     interior_root.name = "GeneratedInterior"
     add_child(interior_root)
-    # A dedicated furnished interior room, generated at a remote coordinate to avoid the city geometry.
+    # Generated GLB interiors are loaded through the registry; one floor is active at a time.
     var offset := Vector3(0, -150, 0)
+    var generated_building_id := _generated_building_id_for_role(role)
+    if not generated_building_id.is_empty():
+        var runtime := INTERIOR_PROPERTY_RUNTIME_SCRIPT.new()
+        runtime.name = "InteriorPropertyRuntime"
+        interior_root.add_child(runtime)
+        runtime.exit_requested.connect(_exit_interior)
+        runtime.floor_changed.connect(_on_generated_interior_floor_changed)
+        var open_result: Dictionary = runtime.open_building(generated_building_id, 1, offset, player, _interior_access_context())
+        if not bool(open_result.get("ok", false)):
+            interior_root.queue_free()
+            interior_root = null
+            interior_active = false
+            active_interior_name = ""
+            active_interior_role = ""
+            _set_status("تعذر فتح المبنى: " + str(open_result.get("reason", "غير معروف")) + " — تحقق من الفصيل والرتبة وملفات الطابق.")
+            return
+        interior_property_runtime = runtime
+        active_generated_building_id = generated_building_id
+        player.global_position = offset + Vector3(0.0, 0.38, 4.8)
+        _set_status("دخلت %s — اختر الطابق من لوحة إدارة المبنى، واستخدم زر الخروج للعودة." % display_name)
+        return
     if role == "Police":
         police_hq_offset = offset
         police_hq_floor = 0
@@ -3283,6 +3344,10 @@ func _show_police_fleet(payload: Dictionary) -> void:
     window.popup_centered()
 
 func _exit_interior() -> void:
+    if is_instance_valid(interior_property_runtime) and interior_property_runtime.has_method("close_runtime"):
+        interior_property_runtime.call("close_runtime")
+    interior_property_runtime = null
+    active_generated_building_id = ""
     if is_instance_valid(interior_root):
         interior_root.queue_free()
     interior_root = null
