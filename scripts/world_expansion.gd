@@ -169,6 +169,7 @@ func _build_sector(sector_id: String) -> void:
 	_create_city_asset_pack(sector_id)
 	_create_user_asset_landmarks(sector_id)
 	_create_new_material_landmarks(sector_id)
+	_create_cc0_city_landmarks(sector_id)
 	_create_commercial_venues(sector_id)
 	_add_sector_safety_markers(sector_id)
 	_create_wayfinding_signs()
@@ -611,6 +612,69 @@ func _create_new_material_landmarks(sector_id: String) -> void:
 			sign.outline_size = 6
 			sign.modulate = Color(0.92, 0.96, 0.98)
 			add_child(sign)
+
+
+## Distinct CC0 civic and transport landmarks; every district receives purpose-built models.
+func _create_cc0_city_landmarks(sector_id: String) -> void:
+	var entries: Array[Dictionary] = []
+	match sector_id:
+		"downtown":
+			entries = [
+				{"id":"public_library","asset":"public_library_building","position":Vector3(-82,0,72),"target":Vector3(28,18,22)},
+				{"id":"civic_capitol","asset":"domed_government_capitol","position":Vector3(96,0,78),"target":Vector3(36,22,30)}
+			]
+		"rich_quarter":
+			entries = [
+				{"id":"residential_tower","asset":"apartment_tower_block","position":Vector3(132,0,64),"target":Vector3(25,44,25)}
+			]
+		"old_town":
+			entries = [
+				{"id":"neighborhood_grocery","asset":"corner_grocery_store","position":Vector3(-222,0,190),"target":Vector3(18,10,16)},
+				{"id":"old_town_station","asset":"brick_train_station","position":Vector3(-286,0,88),"target":Vector3(34,15,24)}
+			]
+		"airport":
+			entries = [
+				{"id":"airport_terminal","asset":"airport_terminal_building","position":Vector3(444,0,-120),"target":Vector3(52,20,40)},
+				{"id":"airport_control_tower","asset":"airport_control_tower","position":Vector3(520,0,-48),"target":Vector3(15,34,15)}
+			]
+		"desert":
+			entries = [
+				{"id":"desert_football_stadium","asset":"football_stadium","position":Vector3(390,0,410),"target":Vector3(52,25,52)}
+			]
+		"winter":
+			entries = [
+				{"id":"winter_school","asset":"modern_school_building","position":Vector3(82,0,-430),"target":Vector3(32,16,26)}
+			]
+		"mountain_base":
+			entries = [
+				{"id":"base_parking_garage","asset":"concrete_parking_garage","position":Vector3(430,0,-380),"target":Vector3(34,17,28)}
+			]
+		_:
+			pass
+	for entry in entries:
+		var asset_path := "res://assets/models/external/cc0_buildings/" + str(entry.asset) + ".glb"
+		var position: Vector3 = entry.position
+		var target: Vector3 = entry.target
+		var fitted: Node3D = USER_MATERIAL_FITTER.create_fitted(asset_path, position, target, 0.0)
+		if not is_instance_valid(fitted):
+			push_warning("[CC0CityLandmark] Missing or invalid model: " + asset_path)
+			continue
+		fitted.name = "CC0Landmark_" + str(entry.id)
+		fitted.set_meta("landmark_id", str(entry.id))
+		fitted.set_meta("asset_source", asset_path)
+		fitted.add_to_group("city_cc0_landmarks")
+		add_child(fitted)
+		var blocker := StaticBody3D.new()
+		blocker.name = "CC0LandmarkBlocker_" + str(entry.id)
+		blocker.position = position + Vector3(0, target.y * 0.5, 0)
+		var shape := CollisionShape3D.new()
+		var bounds := BoxShape3D.new()
+		bounds.size = Vector3(maxf(2.0,target.x * 0.9), maxf(3.0,target.y), maxf(2.0,target.z * 0.9))
+		shape.shape = bounds
+		blocker.add_child(shape)
+		add_child(blocker)
+		_register_building(position, target)
+		print("[CC0CityLandmark] streamed id=%s asset=%s" % [str(entry.id), asset_path])
 
 
 ## Commercial and social venues inspired by the real Medéa city layout.
