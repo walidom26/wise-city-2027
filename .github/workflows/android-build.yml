@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v1]
   pull_request:
-    branches: [main, master, ai-development, asset-production-v1]
+    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v1]
   workflow_dispatch:
 
 permissions:
@@ -244,6 +244,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
+      - name: Fetch and verify pinned CC0 city and interior models
+        run: python tools/fetch_cc0_city_assets.py
+
 
       - name: Install dependencies
         run: |
