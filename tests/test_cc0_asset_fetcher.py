@@ -34,8 +34,9 @@ class CC0AssetFetchTests(unittest.TestCase):
             validate_glb(payload, "0" * 64, len(payload))
 
     def test_rejects_partial_or_non_glb_payload(self):
+        payload = b"version https://git-lfs.github.com/spec/v1"
         with self.assertRaisesRegex(ValueError, "not a binary glTF"):
-            validate_glb(b"version https://git-lfs.github.com/spec/v1", "0" * 64, 43)
+            validate_glb(payload, "0" * 64, len(payload))
 
     def test_rejects_declared_length_mismatch(self):
         payload = b"glTF" + struct.pack("<II", 2, 256) + bytes(116)
