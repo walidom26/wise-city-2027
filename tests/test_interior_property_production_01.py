@@ -78,6 +78,12 @@ class InteriorPropertyProductionTests(unittest.TestCase):
         for token in ('"Police": return "police"','"Mountain Military": return "army"','"Republican Guard": return "guard"','"Hospital": return "hospital"','"Theatre": return "theatre"','"Auction Hall", "Car Market": return "dealership"','"Trading Center": return "trading"','"Bar": return "bar"','"Gang HQ": return "gang"','"Apartment": return "starter_apartment"','open_building','_interior_access_context'):
             self.assertIn(token,self.main)
 
+
+    def test_partitions_leave_walkable_door_clearance(self):
+        self.assertIn("door_clear_width=1.35",self.source)
+        self.assertIn('wall("Interior partition"',self.source)
+        self.assertIn("center_offset=door_clear_width*0.5+segment*0.5",self.source)
+
     def test_no_asset_is_marked_approved_before_visual_review(self):
         self.assertIn("generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling",self.source)
         self.assertNotIn('"status":"approved"',self.source)
