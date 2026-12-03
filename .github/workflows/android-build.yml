@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v3, asset-expansion-cc0-v4, asset-expansion-cc0-v5, asset-expansion-cc0-v6]
   pull_request:
-    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v3, asset-expansion-cc0-v4, asset-expansion-cc0-v5]
+    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v3, asset-expansion-cc0-v4, asset-expansion-cc0-v5, asset-expansion-cc0-v6]
   workflow_dispatch:
 
 permissions:
