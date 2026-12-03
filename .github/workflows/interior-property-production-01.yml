@@ -5,6 +5,9 @@ on:
     branches: [interior-property-production-01]
     paths:
       - "tools/blender/produce_interiors_properties_01.py"
+      - "tests/test_interior_property_production_01.py"
+      - "scripts/systems/interior_property_registry.gd"
+      - "project.godot"
 permissions:
   contents: write
 concurrency:
