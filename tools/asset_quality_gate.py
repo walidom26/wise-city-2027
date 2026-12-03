@@ -16,7 +16,16 @@ except ImportError:
 
 ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
 MODEL_ROOT = ROOT / "assets" / "models"
-CATEGORIES = ("characters", "clothing", "vehicles", "buildings", "props", "vegetation", "interiors")
+CATEGORY_PATHS = {
+    "characters": ["characters", "characters/base_meshes"],
+    "clothing": ["clothing"],
+    "vehicles": ["vehicles", "vehicles/generated", "vehicles/external/cc0_vehicles", "external/cc0_vehicles", "generated/vehicles"],
+    "buildings": ["buildings", "external/cc0_buildings", "generated/buildings"],
+    "props": ["props", "generated/urban"],
+    "vegetation": ["vegetation"],
+    "interiors": ["interiors", "generated/interiors"],
+}
+CATEGORIES = tuple(CATEGORY_PATHS)
 PROTOTYPE_TRIANGLES = 5_000
 PRODUCTION_CANDIDATE_TRIANGLES = 20_000
 
@@ -36,8 +45,8 @@ def main():
     rows = []
     missing = []
     for category in CATEGORIES:
-        folder = MODEL_ROOT / category
-        glbs = sorted(folder.rglob("*.glb")) if folder.exists() else []
+        folders = [MODEL_ROOT / rel for rel in CATEGORY_PATHS[category]]
+        glbs = sorted({path for folder in folders if folder.exists() for path in folder.rglob("*.glb")})
         if not glbs:
             missing.append(category)
         for path in glbs:
