@@ -33,3 +33,7 @@ The following models are also part of the same Mint CC0 1.0 library. Their indiv
 - Modern School Building: https://mint.gg/free-3d-models/modern-school-building
 
 All source pages were checked on 2026-12-04. The source library states that its GLB models are CC0 1.0 Universal and may be used commercially without attribution. The model files are retained in Git LFS; a Git LFS pointer in the Git tree is not the model payload. The asset-validation workflow must hydrate LFS and verify the GLB header before Godot import.
+
+- Baseball Stadium: https://mint.gg/free-3d-models/baseball-stadium
+- Glass Skyscraper Tower: https://mint.gg/free-3d-models/glass-skyscraper-tower
+- Mid-Rise Office Building: https://mint.gg/free-3d-models/mid-rise-office-building
