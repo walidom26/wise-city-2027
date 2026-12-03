@@ -7,6 +7,9 @@ on:
       - '.github/workflows/build-urban-assets.yml'
 permissions:
   contents: write
+concurrency:
+  group: wise-city-asset-production-v1
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -21,6 +24,7 @@ jobs:
           set -euo pipefail
           PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python-exit-code 1 --python tools/assets/generate_urban_batch_01.py
           PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python-exit-code 1 --python tools/assets/generate_urban_batch_02.py
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python-exit-code 1 --python tools/assets/generate_interior_batch_03.py
           python3 - <<'PY'
           from pathlib import Path
           names = [
@@ -59,12 +63,47 @@ jobs:
               raise SystemExit("Missing or invalid GLB outputs: " + ", ".join(missing))
           print(f"Validated {len(names)} GLB files")
           PY
+          python3 - <<'PY'
+          from pathlib import Path
+          names = [
+              "police_equipment_locker.glb",
+              "reception_counter_glass.glb",
+              "executive_office_desk.glb",
+              "ergonomic_office_chair.glb",
+              "public_waiting_chair.glb",
+              "four_drawer_filing_cabinet.glb",
+              "office_bookcase.glb",
+              "desktop_monitor.glb",
+              "office_keyboard.glb",
+              "desktop_pc_tower.glb",
+              "interior_wall_clock.glb",
+              "staff_notice_board.glb",
+              "hospital_patient_bed.glb",
+              "hospital_bedside_cabinet.glb",
+              "medical_iv_stand.glb",
+              "hospital_wheelchair.glb",
+              "emergency_stretcher.glb",
+              "medical_treatment_trolley.glb",
+              "fire_extinguisher_cabinet.glb",
+              "security_turnstile.glb",
+              "security_metal_detector.glb",
+              "retractable_queue_barrier.glb",
+              "wall_split_air_conditioner.glb",
+              "recessed_led_ceiling_panel.glb",
+          ]
+          root = Path("assets/models/generated/interiors")
+          missing = [name for name in names if not (root / name).is_file() or (root / name).stat().st_size < 1024]
+          if missing:
+              raise SystemExit("Missing or invalid interior GLB outputs: " + ", ".join(missing))
+          print(f"Validated {len(names)} interior GLB files")
+          PY
       - name: Commit generated assets
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/models/generated/urban
+          git add assets/models/generated/urban assets/models/generated/interiors
           if ! git diff --cached --quiet; then
-            git commit -m "Generate urban street furniture GLB batch 01"
+            git commit -m "Generate WISE CITY RP urban and interior GLB assets"
+            git pull --rebase origin asset-production-v1
             git push
           fi
