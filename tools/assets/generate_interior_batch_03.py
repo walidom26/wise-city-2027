@@ -9,8 +9,8 @@ def cube(n,l,d,m,b=.025):
  bpy.ops.mesh.primitive_cube_add(size=1,location=l);o=bpy.context.object;o.name=n;o.dimensions=d;bpy.ops.object.transform_apply(location=False,rotation=False,scale=True);o.data.materials.append(m)
  if b:q=o.modifiers.new("Manufactured edge radii","BEVEL");q.width=b;q.segments=3;o.modifiers.new("Weighted normals","WEIGHTED_NORMAL")
  return o
-def cyl(n,l,r,d,m,v=32):
- bpy.ops.mesh.primitive_cylinder_add(vertices=v,radius=r,depth=d,location=l);o=bpy.context.object;o.name=n;o.data.materials.append(m);q=o.modifiers.new("Soft edges","BEVEL");q.width=.012;q.segments=2;o.modifiers.new("Weighted normals","WEIGHTED_NORMAL");return o
+def cyl(n,l,r,d,m,v=32,b=.012):
+ bpy.ops.mesh.primitive_cylinder_add(vertices=v,radius=r,depth=d,location=l);o=bpy.context.object;o.name=n;o.data.materials.append(m);q=o.modifiers.new("Soft edges","BEVEL");q.width=b;q.segments=2;o.modifiers.new("Weighted normals","WEIGHTED_NORMAL");return o
 def uv(n,l,s,m):
  bpy.ops.mesh.primitive_uv_sphere_add(segments=24,ring_count=12,location=l);o=bpy.context.object;o.name=n;o.scale=s;bpy.ops.object.transform_apply(location=False,rotation=False,scale=True);o.data.materials.append(m);return o
 def pipe(n,pts,r,m):
