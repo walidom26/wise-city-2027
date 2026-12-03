@@ -42,7 +42,47 @@ static func attach_hair(character: Node3D, hair_id: String) -> Node3D:
     if hair_id not in HAIR_IDS:
         push_warning("[MakeHuman] Unknown hair id: " + hair_id)
         return null
-    return _attach_rigged_asset(character, HAIR_ROOT + "hair_" + hair_id + ".glb", "hair_" + hair_id)
+    if not is_instance_valid(character):
+        return null
+    var target_skeleton := _find_skeleton(character)
+    if target_skeleton == null:
+        push_error("[MakeHuman] Base body has no Skeleton3D for rigid hair attachment.")
+        return null
+    var head_index := -1
+    for index in range(target_skeleton.get_bone_count()):
+        if target_skeleton.get_bone_name(index).to_lower() == "head":
+            head_index = index
+            break
+    if head_index < 0:
+        push_error("[MakeHuman] Base body rig has no head bone.")
+        return null
+    var path := HAIR_ROOT + "hair_" + hair_id + ".glb"
+    var packed := load(path) as PackedScene
+    if packed == null:
+        push_error("[MakeHuman] Could not load rigid hair asset: " + path)
+        return null
+    var instance := packed.instantiate() as Node3D
+    if instance == null:
+        return null
+    var original_transform := instance.transform
+    var head_pose := target_skeleton.get_bone_global_pose(head_index)
+    var attachment := BoneAttachment3D.new()
+    attachment.name = "MakeHumanHairAttachment_" + hair_id
+    attachment.bone_name = target_skeleton.get_bone_name(head_index)
+    target_skeleton.add_child(attachment)
+    attachment.add_child(instance)
+    instance.transform = head_pose.affine_inverse() * original_transform
+    instance.name = "hair_" + hair_id
+    instance.set_meta("asset_source", path)
+    instance.set_meta("asset_license", "CC0-1.0")
+    instance.set_meta("asset_origin", "MakeHuman system assets / CharacterCreator generated output")
+    instance.add_to_group("makehuman_attached_assets")
+    if instance.find_children("*", "MeshInstance3D", true, false).is_empty():
+        instance.queue_free()
+        attachment.queue_free()
+        push_error("[MakeHuman] Rigid hair asset contains no visible mesh: " + path)
+        return null
+    return instance
 
 static func _attach_rigged_asset(character: Node3D, path: String, instance_name: String) -> Node3D:
     if not is_instance_valid(character):
