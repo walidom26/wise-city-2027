@@ -4,6 +4,8 @@ on:
     branches: [asset-production-v1]
     paths:
       - 'tools/assets/**'
+      - 'tools/vehicles/**'
+      - 'tools/characters/**'
       - '.github/workflows/build-urban-assets.yml'
 permissions:
   contents: write
@@ -163,6 +165,10 @@ jobs:
               raise SystemExit(f"Expected 7 normalized static vehicle GLBs, got {len(files)}")
           print("Validated 7 normalized static vehicle GLBs")
           PY
+      - name: Download rigged CC0 human base meshes
+        run: |
+          set -euo pipefail
+          bash tools/characters/download_rigged_cc0_base_meshes.sh
       - name: Commit generated assets
         run: |
           git config user.name "github-actions[bot]"
