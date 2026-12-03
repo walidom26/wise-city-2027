@@ -203,10 +203,19 @@ require(len(legacy_city_assets) >= 5, "streamed legacy districts reference 5+ de
 rich_quarter_source = user_landmark_source[user_landmark_source.index('"rich_quarter":'):user_landmark_source.index('"old_town":')]
 require("glass-hotel-tower.glb" in rich_quarter_source and "apartment-block-01.glb" in rich_quarter_source and "apartment-block-02 (1).glb" in rich_quarter_source, "V51 rich quarter uses multiple detailed residential landmark GLBs")
 require(len(new_city_assets) >= 10, "streamed new districts reference 10+ detailed landmark GLBs")
+def _is_valid_glb_payload(path):
+    data = path.read_bytes()
+    return (
+        len(data) >= 20
+        and data[:4] == b"glTF"
+        and int.from_bytes(data[4:8], "little") == 2
+        and int.from_bytes(data[8:12], "little") == len(data)
+    )
+
 for relative in sorted(legacy_city_assets):
     asset_path = ROOT / "assets/models/user_pack" / relative
     require(asset_path.is_file(), f"legacy city landmark exists: {relative}")
-    require(asset_path.stat().st_size > 100_000, f"legacy city landmark is hydrated from Git LFS: {relative}")
+    require(_is_valid_glb_payload(asset_path), f"legacy city landmark is hydrated and has a valid GLB v2 header: {relative}")
 for relative in sorted(new_city_assets):
     # Some streamed road/landmark paths are in the new-city bundle while older
     # commercial venues resolve from the shared user_pack root. Prefer the
@@ -218,7 +227,7 @@ for relative in sorted(new_city_assets):
     asset_path = next((candidate for candidate in candidates if candidate.is_file()), None)
     require(asset_path is not None, f"new city landmark exists: {relative}")
     if asset_path is not None:
-        require(asset_path.stat().st_size > 100_000, f"new city landmark is hydrated from Git LFS: {relative}")
+        require(_is_valid_glb_payload(asset_path), f"new city landmark is hydrated and has a valid GLB v2 header: {relative}")
 print("V48 streamed city GLB integrity checks passed; scene scale, visual quality and Android GPU performance still require runtime review.")
 
 # V49 adaptive world ambience: server clock/weather controls the existing city sound bed.
