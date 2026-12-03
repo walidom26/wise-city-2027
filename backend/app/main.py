@@ -1949,6 +1949,40 @@ def auction_create(data:AuctionCreateIn,account:Account=Depends(current_account)
     row=AuctionListing(seller_id=account.id,item_type=data.item_type,item_ref=ref,title=data.title.strip(),start_price=data.start_price,buy_now_price=data.buy_now_price,ends_at=int(time.time())+data.duration_hours*3600)
     db.add(row); db.commit(); db.refresh(row); return {"success":True,"listing_id":row.id,"ends_at":row.ends_at}
 
+
+@app.post("/auction/listings/{listing_id}/cancel")
+def auction_cancel(listing_id:int,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+    row=db.scalar(select(AuctionListing).where(AuctionListing.id==listing_id).with_for_update())
+    if not row or row.status!="open":
+        raise HTTPException(404,"Open auction listing not found")
+    if row.seller_id!=account.id:
+        raise HTTPException(403,"Only the seller can cancel this listing")
+    if row.highest_bidder_id is not None or row.highest_bid>0:
+        raise HTTPException(409,"An auction with bids cannot be cancelled")
+    if row.item_type=="vehicle":
+        try:
+            vehicle_id=int(row.item_ref)
+        except (TypeError,ValueError):
+            row.status="review"
+            db.commit()
+            raise HTTPException(409,"Invalid vehicle reference; listing sent for review")
+        vehicle=db.scalar(select(OwnedVehicle).where(OwnedVehicle.id==vehicle_id).with_for_update())
+        if not vehicle or vehicle.owner_account_id!=account.id or vehicle.stored or vehicle.lease_token or vehicle.lease_until>int(time.time()):
+            row.status="review"
+            db.commit()
+            raise HTTPException(409,"Vehicle state mismatch; listing sent for review")
+        vehicle.stored=True
+        vehicle.locked=True
+        vehicle.lease_token=None
+        vehicle.lease_until=0
+    elif row.item_type!="property":
+        row.status="review"
+        db.commit()
+        raise HTTPException(409,"Unsupported listing type; sent for review")
+    row.status="cancelled"
+    db.commit()
+    return {"success":True,"status":"cancelled","returned_to_garage":row.item_type=="vehicle"}
+
 def _settle_expired_auction(db: Session, row: AuctionListing, now: int) -> dict:
     """Settle one expired listing exactly once; bids are already held in bank escrow."""
     if row.status != "open":
