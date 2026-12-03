@@ -611,7 +611,8 @@ func _create_cc0_asset_landmarks(sector_id: String) -> void:
 				{"id": "neoclassical-bank-building", "position": Vector3(-72, 0, 38), "target": Vector3(24, 18, 22)},
 				{"id": "hotel-building", "position": Vector3(210, 0, -75), "target": Vector3(28, 30, 24)},
 				{"id": "modern-office-skyscraper", "position": Vector3(80, 0, -155), "target": Vector3(22, 48, 22)},
-				{"id": "large-city-hospital", "position": Vector3(-95, 0, -120), "target": Vector3(52, 24, 46)}
+				{"id": "large-city-hospital", "position": Vector3(-95, 0, -120), "target": Vector3(52, 24, 46)},
+				{"id": "hospital-building", "position": Vector3(34, 0, -60), "target": Vector3(28, 24, 22)}
 			]
 		"rich_quarter":
 			entries = [
