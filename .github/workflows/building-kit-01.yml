@@ -1,0 +1,56 @@
+name: Generate WISE CITY architectural kit 01
+
+on:
+  push:
+    branches: [asset-production-batch-01]
+    paths:
+      - "tools/blender/produce_building_kit.py"
+      - ".github/workflows/building-kit-01.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Install Blender and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender git-lfs python3-pip
+          git lfs install
+          BLENDER_PY=$(blender --background --python-expr "import bpy; print('BLENDER_PYTHON=' + bpy.app.binary_path_python)" 2>/dev/null | sed -n 's/^BLENDER_PYTHON=//p' | tail -1)
+          test -x "$BLENDER_PY"
+          "$BLENDER_PY" -m ensurepip --upgrade
+          "$BLENDER_PY" -m pip install --upgrade pip numpy
+      - name: Generate six architectural GLB models
+        run: blender --background --python tools/blender/produce_building_kit.py
+      - name: Validate GLB models
+        run: |
+          python3 - <<'PY'
+          import json,pathlib,struct
+          root=pathlib.Path("assets/models/buildings/production_kit_01")
+          m=json.loads((root/"building_kit_manifest.json").read_text())
+          assert m["count"]==6
+          for item in m["assets"]:
+              p=pathlib.Path(item["path"].replace("res://",""))
+              b=p.read_bytes()
+              assert b[:4]==b"glTF",p
+              v,n=struct.unpack("<II",b[4:12])
+              assert v==2 and n==len(b) and len(b)>1000,(p,v,n,len(b))
+          print("Validated",m["count"],"building GLBs")
+          PY
+      - name: Commit generated architecture
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git lfs install --local
+          git add assets/models/buildings/production_kit_01/
+          if git diff --cached --quiet; then echo "No generated assets"; exit 0; fi
+          git commit -m "Generate six original WISE CITY architectural GLB models"
+          git lfs push origin HEAD
+          git push origin HEAD:asset-production-batch-01
