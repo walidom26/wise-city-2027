@@ -1062,8 +1062,45 @@ def reply_ticket(ticket_id: int, data: TicketReplyIn, account: Account = Depends
 
 @app.get("/vehicles/mine")
 def my_vehicles(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
-    rows = db.scalars(select(OwnedVehicle).where(OwnedVehicle.owner_account_id == account.id)).all()
-    return [vehicle_payload(v) for v in rows]
+    rows = db.scalars(select(OwnedVehicle).where(OwnedVehicle.owner_account_id == account.id).order_by(OwnedVehicle.id.desc())).all()
+    now = int(time.time())
+    items = []
+    for vehicle in rows:
+        payload = vehicle_payload(vehicle)
+        impound = db.scalar(select(VehicleImpound).where(VehicleImpound.vehicle_id == vehicle.id, VehicleImpound.released == False))
+        auction = db.scalar(select(AuctionListing).where(
+            AuctionListing.item_type == "vehicle",
+            AuctionListing.item_ref == str(vehicle.id),
+            AuctionListing.status == "open"
+        ))
+        offer = db.scalar(select(VehicleSaleOffer).where(
+            VehicleSaleOffer.vehicle_id == vehicle.id,
+            VehicleSaleOffer.status == "pending",
+            VehicleSaleOffer.expires_at > now
+        ).order_by(VehicleSaleOffer.id.desc()))
+        if impound:
+            market_status = "impounded"
+        elif auction:
+            market_status = "auction_listed"
+        elif offer:
+            market_status = "sale_offer_pending"
+        elif vehicle.stored:
+            market_status = "garage"
+        else:
+            market_status = "in_use"
+        payload["market_status"] = market_status
+        payload["market_status_ar"] = {
+            "impounded": "محجوزة لدى الشرطة",
+            "auction_listed": "معروضة في المزاد",
+            "sale_offer_pending": "لديها عرض بيع مباشر",
+            "garage": "متاحة في المرآب",
+            "in_use": "خارج المرآب / قيد الاستخدام"
+        }[market_status]
+        payload["active_auction_id"] = auction.id if auction else 0
+        payload["active_sale_offer_id"] = offer.id if offer else 0
+        payload["market_locked"] = bool(impound or auction or offer)
+        items.append(payload)
+    return items
 
 @app.get("/properties/mine")
 def my_properties(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
@@ -1949,7 +1986,10 @@ def auction_create(data:AuctionCreateIn,account:Account=Depends(current_account)
         now=int(time.time()); ref=str(item.id)
         active=db.scalar(select(AuctionListing).where(AuctionListing.item_type=="vehicle",AuctionListing.item_ref==ref,AuctionListing.status=="open"))
         offer=db.scalar(select(VehicleSaleOffer).where(VehicleSaleOffer.vehicle_id==item.id,VehicleSaleOffer.status=="pending",VehicleSaleOffer.expires_at>now))
+        impound=db.scalar(select(VehicleImpound).where(VehicleImpound.vehicle_id==item.id,VehicleImpound.released==False))
         if active or offer: raise HTTPException(409,"Vehicle already has an active sale or auction")
+        if impound: raise HTTPException(409,"Impounded vehicles cannot be auction-listed")
+        if item.lease_token or item.lease_until>now: raise HTTPException(409,"Vehicle has an active driving lease")
         item.stored=False; item.locked=True; item.lease_token=None; item.lease_until=0
     else:
         item=db.get(OwnedProperty,data.item_id)
@@ -2780,7 +2820,12 @@ def confirm_vehicle_sale_offer(offer_id:int,account:Account=Depends(current_acco
         vehicle=db.scalar(select(OwnedVehicle).where(OwnedVehicle.id==offer.vehicle_id).with_for_update())
         seller=db.scalar(select(Profile).where(Profile.account_id==offer.seller_id).with_for_update())
         buyer=db.scalar(select(Profile).where(Profile.account_id==offer.buyer_id).with_for_update())
-        if not vehicle or vehicle.owner_account_id!=offer.seller_id or not vehicle.stored: raise HTTPException(409,"Vehicle ownership or storage changed")
+        active_auction=db.scalar(select(AuctionListing).where(AuctionListing.item_type=="vehicle",AuctionListing.item_ref==str(offer.vehicle_id),AuctionListing.status=="open"))
+        impound=db.scalar(select(VehicleImpound).where(VehicleImpound.vehicle_id==offer.vehicle_id,VehicleImpound.released==False))
+        if not vehicle or vehicle.owner_account_id!=offer.seller_id or not vehicle.stored or vehicle.lease_token or vehicle.lease_until>now:
+            raise HTTPException(409,"Vehicle ownership, storage or driving lease changed")
+        if active_auction or impound:
+            raise HTTPException(409,"Vehicle is auction-listed or impounded; sale cannot complete")
         if not seller or not buyer or buyer.bank<offer.price: raise HTTPException(400,"Buyer has insufficient bank balance")
         vehicle.owner_account_id=offer.buyer_id; vehicle.stored=True; vehicle.locked=True; vehicle.lease_token=None; vehicle.lease_until=0
         buyer.bank-=offer.price; seller.bank+=offer.price; offer.status="completed"
