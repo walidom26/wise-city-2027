@@ -348,6 +348,10 @@ func fetch_my_auctions() -> Error:
 func fetch_my_auction_bids() -> Error:
     return _send("auction_bid_history", "/auction/bids/mine", HTTPClient.METHOD_GET, {}, true)
 
+func fetch_vehicle_ownership_history(vehicle_id: int) -> Error:
+    if vehicle_id <= 0: return ERR_INVALID_PARAMETER
+    return _send("vehicle_ownership_history", "/vehicles/%d/ownership-history" % vehicle_id, HTTPClient.METHOD_GET, {}, true)
+
 func bid_auction(listing_id: int, amount: int) -> Error:
     return _send("auction_bid", "/auction/listings/" + str(listing_id) + "/bid", HTTPClient.METHOD_POST, {"amount":amount}, true)
 
