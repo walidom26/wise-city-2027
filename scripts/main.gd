@@ -2617,12 +2617,12 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
     var offset := Vector3(0, -150, 0)
     var generated_building_id := _generated_building_id_for_role(role)
     if not generated_building_id.is_empty():
-        var runtime := INTERIOR_PROPERTY_RUNTIME_SCRIPT.new()
+        var runtime: Node = INTERIOR_PROPERTY_RUNTIME_SCRIPT.new()
         runtime.name = "InteriorPropertyRuntime"
         interior_root.add_child(runtime)
-        runtime.exit_requested.connect(_exit_interior)
-        runtime.floor_changed.connect(_on_generated_interior_floor_changed)
-        var open_result: Dictionary = runtime.open_building(generated_building_id, 1, offset, player, _interior_access_context())
+        runtime.connect("exit_requested", Callable(self, "_exit_interior"))
+        runtime.connect("floor_changed", Callable(self, "_on_generated_interior_floor_changed"))
+        var open_result: Dictionary = runtime.call("open_building", generated_building_id, 1, offset, player, _interior_access_context())
         if not bool(open_result.get("ok", false)):
             interior_root.queue_free()
             interior_root = null
