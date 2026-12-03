@@ -28,7 +28,6 @@ CATEGORY_PATHS = {
     ],
     "props": [
         "assets/models/props", "assets/models/user_pack/costa_vista_cc0/models/props",
-        "assets/models/generated/urban",
     ],
     "roads": ["assets/models/roads", "assets/models/user_pack/roads", "assets/models/user_pack/new_city_bundle/roads"],
     "animations": ["assets/animations"],
@@ -39,10 +38,10 @@ CATEGORY_PATHS = {
         "assets/models/user_pack/vinish_interior_furniture/sofas",
         "assets/models/user_pack/hospital_interior",
         "assets/models/user_pack/hotel_interior",
-        "assets/models/generated/interiors",
     ],
     "pbr_textures": ["assets/textures/pbr"],
     "audio": ["assets/audio"],
+    "prototype_assets": ["assets/models/generated/urban", "assets/models/generated/interiors"],
 }
 
 
