@@ -100,7 +100,8 @@ func _find_animation_player(node: Node) -> AnimationPlayer:
 
 func _find_clip(player: AnimationPlayer, aliases: Array[String]) -> String:
     for clip in player.get_animation_list():
-        if str(clip).to_lower() in aliases:
+        var full_name := str(clip).to_lower()
+        if full_name in aliases or full_name.get_file() in aliases:
             return str(clip)
     return ""
 
