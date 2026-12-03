@@ -67,6 +67,8 @@ class AssetReadinessAuditTests(unittest.TestCase):
             self.assertEqual(report["asset_file_count"], 1)
             self.assertEqual(report["invalid_or_unhydrated_count"], 0)
             self.assertIn("clothing", report["missing_categories"])
+            self.assertIn("modular_player_clothing", report["missing_categories"])
+            self.assertIn("vehicle_interiors", report["missing_categories"])
             self.assertIn("animations", report["missing_categories"])
             self.assertFalse(report["production_ready"])
 
