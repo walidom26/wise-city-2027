@@ -351,6 +351,9 @@ func bid_auction(listing_id: int, amount: int) -> Error:
 func buy_auction_now(listing_id: int) -> Error:
     return _send("auction_buy_now", "/auction/listings/" + str(listing_id) + "/buy-now", HTTPClient.METHOD_POST, {}, true)
 
+func cancel_auction(listing_id: int) -> Error:
+    return _send("auction_cancel", "/auction/listings/" + str(listing_id) + "/cancel", HTTPClient.METHOD_POST, {}, true)
+
 func buy_business(business_id: String) -> Error:
     return _send("business_buy", "/business/buy", HTTPClient.METHOD_POST, {"business_id":business_id}, true)
 
