@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Unit tests for the asset payload/LFS audit."""
+import base64
 import struct
 import tempfile
 import unittest
@@ -7,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from tools.asset_readiness_audit import build_report, is_lfs_pointer, validate_payload
+from tools.asset_readiness_audit import build_report, is_lfs_pointer, is_tiny_png_swatch, validate_payload
 
 
 class AssetReadinessAuditTests(unittest.TestCase):
@@ -53,6 +54,27 @@ class AssetReadinessAuditTests(unittest.TestCase):
             self.assertIn("clothing", report["missing_categories"])
             self.assertIn("animations", report["missing_categories"])
             self.assertFalse(report["production_ready"])
+
+
+    def test_classifies_valid_one_pixel_png_as_palette_swatch_not_broken_asset(self):
+        png = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/fQ0AAAAASUVORK5CYII="
+        )
+        self.assertTrue(is_tiny_png_swatch(Path("tile.png"), png))
+        self.assertIsNone(validate_payload(Path("tile.png"), png))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "assets/models/props/tile.png"
+            target.parent.mkdir(parents=True)
+            target.write_bytes(png)
+            report = build_report(root)
+            self.assertEqual(report["invalid_or_unhydrated_count"], 0)
+            self.assertEqual(report["tiny_texture_swatch_count"], 1)
+            self.assertEqual(report["tiny_texture_swatches"][0]["width"], 1)
+            self.assertEqual(report["tiny_texture_swatches"][0]["height"], 1)
+
+    def test_does_not_allow_small_non_png_files_as_palette_swatches(self):
+        self.assertIn("suspiciously small", validate_payload(Path("small.jpg"), b"\\xff\\xd8" + bytes(20)))
 
 
 if __name__ == "__main__":
