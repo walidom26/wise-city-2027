@@ -8,14 +8,16 @@ on:
       - "tests/test_interior_property_production_01.py"
       - "scripts/systems/interior_property_registry.gd"
       - "project.godot"
+      - ".github/workflows/interior-property-production-01.yml"
 permissions:
   contents: write
 concurrency:
-  group: wise-city-interiors-properties-01
+  group: wise-city-interiors-properties-01-v2
   cancel-in-progress: false
 jobs:
   generate:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,7 +25,7 @@ jobs:
       - name: Install Blender and Git LFS
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender git-lfs python3-numpy
+          sudo apt-get install -y blender git-lfs
           git lfs install
       - name: Run static acceptance tests
         run: python3 tests/test_interior_property_production_01.py
