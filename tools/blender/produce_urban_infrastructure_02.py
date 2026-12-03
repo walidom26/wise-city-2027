@@ -57,7 +57,8 @@ def box(n,loc,size,m,b=.018):
 
 def cyl(n,loc,r,d,m,verts=48):
     bpy.ops.mesh.primitive_cylinder_add(vertices=verts,radius=r,depth=d,location=loc)
-    return finish(bpy.context.object,m,.01)
+    o=bpy.context.object;o.name=n
+    return finish(o,m,.01)
 
 def sphere(n,loc,scale,m):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=24,ring_count=16,location=loc)
