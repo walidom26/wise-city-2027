@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v1]
+    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v1, asset-clothing-cc0-v1]
   pull_request:
     branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v1]
   workflow_dispatch:
@@ -65,6 +65,21 @@ jobs:
           "$GODOT_BIN" --headless --editor --path . --import 2>&1 | tee /tmp/godot-import.log
           if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:)' /tmp/godot-import.log; then
             echo "Godot reported a resource or script import error."
+            exit 1
+          fi
+
+      - name: Verify CC0 realistic character body, clothing and hair
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_charactercreator_assets_runtime.gd 2>&1 | tee /tmp/godot-charactercreator-assets.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:)' /tmp/godot-charactercreator-assets.log || grep -F '[CharacterCreatorAssetsTest] FAIL' /tmp/godot-charactercreator-assets.log; then
+            echo "CC0 character and clothing runtime validation failed."
             exit 1
           fi
 
