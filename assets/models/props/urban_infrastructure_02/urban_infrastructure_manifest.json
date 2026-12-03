@@ -1,0 +1,100 @@
+{
+  "schema": "wise-city-urban-infrastructure-v1",
+  "batch": "asset-production-batch-02",
+  "engine_target": "Godot 4.7 glTF 2.0 GLB",
+  "count": 10,
+  "license": "All ten models are original WISE CITY RP procedural geometry and materials. No third-party meshes, textures, logos, or OneState assets.",
+  "status": "generated_pending_visual_review_Godot_import_collision_and_mobile_profiling",
+  "assets": [
+    {
+      "id": "wise_dual_port_ev_charger",
+      "name_en": "Dual-port public EV charging station",
+      "path": "res://assets/models/props/urban_infrastructure_02/wise_dual_port_ev_charger.glb",
+      "category": "transport_infrastructure",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials; no third-party mesh data.",
+      "status": "generated_pending_visual_review_Godot_import_collision_and_mobile_profiling"
+    },
+    {
+      "id": "wise_automatic_parking_barrier",
+      "name_en": "Automatic parking access barrier",
+      "path": "res://assets/models/props/urban_infrastructure_02/wise_automatic_parking_barrier.glb",
+      "category": "transport_infrastructure",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials; no third-party mesh data.",
+      "status": "generated_pending_visual_review_Godot_import_collision_and_mobile_profiling"
+    },
+    {
+      "id": "wise_stainless_public_drinking_fountain",
+      "name_en": "Stainless public drinking fountain",
+      "path": "res://assets/models/props/urban_infrastructure_02/wise_stainless_public_drinking_fountain.glb",
+      "category": "public_amenity",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials; no third-party mesh data.",
+      "status": "generated_pending_visual_review_Godot_import_collision_and_mobile_profiling"
+    },
+    {
+      "id": "wise_secure_parcel_locker_bank",
+      "name_en": "Secure smart parcel locker bank",
+      "path": "res://assets/models/props/urban_infrastructure_02/wise_secure_parcel_locker_bank.glb",
+      "category": "public_amenity",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials; no third-party mesh data.",
+      "status": "generated_pending_visual_review_Godot_import_collision_and_mobile_profiling"
+    },
+    {
+      "id": "wise_triple_stream_recycling_station",
+      "name_en": "Three-stream civic recycling station",
+      "path": "res://assets/models/props/urban_infrastructure_02/wise_triple_stream_recycling_station.glb",
+      "category": "public_amenity",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials; no third-party mesh data.",
+      "status": "generated_pending_visual_review_Godot_import_collision_and_mobile_profiling"
+    },
+    {
+      "id": "wise_stainless_bicycle_parking_rack",
+      "name_en": "Stainless multi-bay bicycle rack",
+      "path": "res://assets/models/props/urban_infrastructure_02/wise_stainless_bicycle_parking_rack.glb",
+      "category": "street_furniture",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials; no third-party mesh data.",
+      "status": "generated_pending_visual_review_Godot_import_collision_and_mobile_profiling"
+    },
+    {
+      "id": "wise_solar_smart_parking_terminal",
+      "name_en": "Solar smart parking payment terminal",
+      "path": "res://assets/models/props/urban_infrastructure_02/wise_solar_smart_parking_terminal.glb",
+      "category": "transport_infrastructure",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials; no third-party mesh data.",
+      "status": "generated_pending_visual_review_Godot_import_collision_and_mobile_profiling"
+    },
+    {
+      "id": "wise_pedestrian_refuge_beacon",
+      "name_en": "Pedestrian refuge illuminated beacon",
+      "path": "res://assets/models/props/urban_infrastructure_02/wise_pedestrian_refuge_beacon.glb",
+      "category": "street_furniture",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials; no third-party mesh data.",
+      "status": "generated_pending_visual_review_Godot_import_collision_and_mobile_profiling"
+    },
+    {
+      "id": "wise_interactive_city_information_kiosk",
+      "name_en": "Interactive city information kiosk",
+      "path": "res://assets/models/props/urban_infrastructure_02/wise_interactive_city_information_kiosk.glb",
+      "category": "public_amenity",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials; no third-party mesh data.",
+      "status": "generated_pending_visual_review_Godot_import_collision_and_mobile_profiling"
+    },
+    {
+      "id": "wise_covered_motorcycle_parking_canopy",
+      "name_en": "Covered motorcycle parking canopy",
+      "path": "res://assets/models/props/urban_infrastructure_02/wise_covered_motorcycle_parking_canopy.glb",
+      "category": "transport_infrastructure",
+      "format": "glb",
+      "license": "Original WISE CITY RP procedural geometry and materials; no third-party mesh data.",
+      "status": "generated_pending_visual_review_Godot_import_collision_and_mobile_profiling"
+    }
+  ]
+}
