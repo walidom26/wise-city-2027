@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master, ai-development, asset-production-v1]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, ai-development]
   workflow_dispatch:
 
 permissions:
