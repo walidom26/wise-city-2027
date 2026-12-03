@@ -13,11 +13,12 @@ EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".png", ".jpg", ".jpeg", ".webp",
 CATEGORY_PATHS = {
     # Keep modular player clothing separate from fully dressed civilian NPCs.
     "characters": [
-        "assets/models/characters", "assets/models/user_pack/characters",
+        "assets/models/characters", "assets/models/user_pack/characters", "assets/models/characters/makehuman/body",
         "assets/models/user_pack/vinish_assets/soldiers",
         "assets/models/user_pack/vinish_assets/workers_and_jobs",
     ],
-    "clothing": ["assets/models/clothing", "assets/models/user_pack/clothing"],
+    "clothing": ["assets/models/clothing", "assets/models/user_pack/clothing", "assets/models/characters/makehuman/clothing"],
+    "hair": ["assets/models/characters/makehuman/hair"],
     "vehicles": [
         "assets/models/vehicles", "assets/models/external/cc0_vehicles", "assets/models/user_pack/vehicles",
         "assets/models/user_pack/luxury_vehicles", "assets/models/user_pack/motorcycles",
