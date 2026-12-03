@@ -23,7 +23,7 @@ CATEGORY_PATHS = {
         "assets/models/buildings", "assets/models/user_pack/buildings",
         "assets/models/user_pack/landmarks", "assets/models/user_pack/faction_buildings",
         "assets/models/user_pack/new_city_bundle/buildings",
-        "assets/models/external/cc0_buildings",
+        "assets/models/external/cc0_buildings", "assets/models/external/cc0_mint/buildings",
     ],
     "props": [
         "assets/models/props", "assets/models/user_pack/costa_vista_cc0/models/props",
@@ -36,8 +36,9 @@ CATEGORY_PATHS = {
         "assets/models/user_pack/vinish_interior_furniture/chairs",
         "assets/models/user_pack/vinish_interior_furniture/sofas",
         "assets/models/user_pack/hospital_interior",
-        "assets/models/user_pack/hotel_interior",
+        "assets/models/user_pack/hotel_interior", "assets/models/external/cc0_mint/furniture",
     ],
+    "medical_assets": ["assets/models/external/cc0_mint/medical"],
     "pbr_textures": ["assets/textures/pbr"],
     "audio": ["assets/audio"],
     "prototype_assets": [
