@@ -63,7 +63,7 @@ def download_asset(record: dict) -> dict:
         "materials": int(record["materials"]),
         "textures": int(record["textures"]),
         "dimensions_m": record["dimensions_m"],
-        "path": "res://" + str(record["path"]).removeprefix("assets/"),
+        "path": "res://" + str(record["path"]),
     }
 
 
