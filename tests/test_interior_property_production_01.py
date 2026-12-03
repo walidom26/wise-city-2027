@@ -64,7 +64,7 @@ class InteriorPropertyProductionTests(unittest.TestCase):
             pointer=path.read_text(encoding="utf-8")
             self.assertIn("version https://git-lfs.github.com/spec/v1",pointer)
             self.assertRegex(pointer,r"oid sha256:[0-9a-f]{64}")
-            match=re.search(r"size (\\d+)",pointer)
+            match=re.search(r"size (\d+)",pointer)
             self.assertIsNotNone(match,asset["path"])
             self.assertGreater(int(match.group(1)),5000,asset["path"])
             paths.add(asset["path"])
