@@ -126,29 +126,6 @@ class VehicleOwnershipEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
-class VehicleDocument(Base):
-    __tablename__ = "vehicle_documents"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    vehicle_id: Mapped[int] = mapped_column(ForeignKey("owned_vehicles.id"), unique=True, index=True)
-    registration_issued_at: Mapped[int] = mapped_column(Integer)
-    registration_until: Mapped[int] = mapped_column(Integer)
-    inspection_until: Mapped[int] = mapped_column(Integer, default=0)
-    inspection_status: Mapped[str] = mapped_column(String(16), default="required")
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
-
-
-class VehicleInspectionRequest(Base):
-    __tablename__ = "vehicle_inspection_requests"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    vehicle_id: Mapped[int] = mapped_column(ForeignKey("owned_vehicles.id"), index=True)
-    owner_account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
-    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
-    note: Mapped[str] = mapped_column(String(240), default="")
-    reviewed_by: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
-    reviewed_at: Mapped[int] = mapped_column(Integer, default=0)
-
-
 class VehicleSaleOffer(Base):
     __tablename__ = "vehicle_sale_offers"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -680,9 +657,6 @@ class VehicleCustomizeIn(BaseModel):
     extras: Optional[list[str]] = None
 class VehicleUpgradeIn(BaseModel): upgrade: str = Field(pattern=r"^(engine|brakes|suspension|performance)$")
 class VehicleInsuranceIn(BaseModel): action: str = Field(pattern=r"^(renew|claim)$")
-class VehicleInspectionReviewIn(BaseModel):
-    decision: str = Field(pattern=r"^(approve|reject)$")
-    note: str = Field(default="", max_length=240)
 class VehicleSaleOfferIn(BaseModel): buyer_account_id: int = Field(gt=0); price: int = Field(gt=0, le=10000000)
 class FactionVehicleDispatchIn(BaseModel): model_id: str = Field(min_length=2, max_length=48)
 class BusinessBuyIn(BaseModel): business_id: str = Field(min_length=2, max_length=48)
@@ -2878,160 +2852,6 @@ def vehicle_insurance(vehicle_id:int,data:VehicleInsuranceIn,account:Account=Dep
     profile.bank-=deductible; row.health=1000; row.stored=True; row.locked=True; row.lease_token=None; row.lease_until=0
     db.add(WalletTransaction(account_id=account.id,amount=-deductible,kind="vehicle_claim",reason=f"Vehicle #{vehicle_id}")); db.commit()
     return {"success":True,"health":row.health,"stored":True,"deductible":deductible,"bank":profile.bank}
-
-
-@app.get("/vehicles/{vehicle_id}/documents")
-def get_vehicle_documents(vehicle_id: int, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
-    vehicle = db.get(OwnedVehicle, vehicle_id)
-    if not vehicle or vehicle.owner_account_id != account.id:
-        raise HTTPException(404, "Owned vehicle not found")
-    now = int(time.time())
-    document = db.scalar(select(VehicleDocument).where(VehicleDocument.vehicle_id == vehicle.id))
-    if not document:
-        # First issuance starts now; no historical validity is fabricated for existing vehicles.
-        document = VehicleDocument(vehicle_id=vehicle.id, registration_issued_at=now,
-                                   registration_until=now + 30 * 86400,
-                                   inspection_until=0, inspection_status="required")
-        db.add(document)
-        db.commit()
-        db.refresh(document)
-    pending = db.scalar(select(VehicleInspectionRequest).where(
-        VehicleInspectionRequest.vehicle_id == vehicle.id,
-        VehicleInspectionRequest.status == "pending"
-    ).order_by(VehicleInspectionRequest.id.desc()))
-    return {
-        "vehicle_id": vehicle.id, "plate": vehicle.plate,
-        "registration_issued_at": document.registration_issued_at,
-        "registration_until": document.registration_until,
-        "registration_valid": document.registration_until > now,
-        "insurance_until": vehicle.insurance_until,
-        "insurance_valid": vehicle.insurance_until > now,
-        "inspection_until": document.inspection_until,
-        "inspection_valid": document.inspection_until > now,
-        "inspection_status": document.inspection_status,
-        "pending_inspection_id": pending.id if pending else 0,
-        "pending_inspection": pending is not None
-    }
-
-
-@app.post("/vehicles/{vehicle_id}/documents/renew-registration")
-def renew_vehicle_registration(vehicle_id: int, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
-    vehicle = db.scalar(select(OwnedVehicle).where(OwnedVehicle.id == vehicle_id).with_for_update())
-    if not vehicle or vehicle.owner_account_id != account.id:
-        raise HTTPException(404, "Owned vehicle not found")
-    if not vehicle.stored:
-        raise HTTPException(409, "Store the vehicle before renewing registration")
-    if db.scalar(select(VehicleImpound).where(VehicleImpound.vehicle_id == vehicle.id, VehicleImpound.released == False)):
-        raise HTTPException(409, "Release the impounded vehicle first")
-    profile = db.scalar(select(Profile).where(Profile.account_id == account.id).with_for_update())
-    cost, now = 800, int(time.time())
-    if not profile or profile.bank < cost:
-        raise HTTPException(400, "Insufficient bank balance")
-    document = db.scalar(select(VehicleDocument).where(VehicleDocument.vehicle_id == vehicle.id))
-    if not document:
-        document = VehicleDocument(vehicle_id=vehicle.id, registration_issued_at=now,
-                                   registration_until=now, inspection_until=0,
-                                   inspection_status="required")
-        db.add(document)
-    document.registration_issued_at = now
-    document.registration_until = max(now, document.registration_until) + 30 * 86400
-    profile.bank -= cost
-    db.add(WalletTransaction(account_id=account.id, amount=-cost, kind="vehicle_registration",
-                             reason=f"Registration renewal; vehicle={vehicle.id}"))
-    db.commit()
-    return {"success": True, "registration_until": document.registration_until, "cost": cost, "bank": profile.bank}
-
-
-@app.post("/vehicles/{vehicle_id}/documents/request-inspection")
-def request_vehicle_inspection(vehicle_id: int, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
-    vehicle = db.scalar(select(OwnedVehicle).where(OwnedVehicle.id == vehicle_id).with_for_update())
-    if not vehicle or vehicle.owner_account_id != account.id:
-        raise HTTPException(404, "Owned vehicle not found")
-    if not vehicle.stored:
-        raise HTTPException(409, "Store the vehicle before requesting inspection")
-    if vehicle.health < 700:
-        raise HTTPException(400, "Repair the vehicle to at least 70 percent condition first")
-    if db.scalar(select(VehicleImpound).where(VehicleImpound.vehicle_id == vehicle.id, VehicleImpound.released == False)):
-        raise HTTPException(409, "Release the impounded vehicle before inspection")
-    pending = db.scalar(select(VehicleInspectionRequest).where(
-        VehicleInspectionRequest.vehicle_id == vehicle.id, VehicleInspectionRequest.status == "pending"))
-    if pending:
-        raise HTTPException(409, "An inspection request is already pending")
-    profile = db.scalar(select(Profile).where(Profile.account_id == account.id).with_for_update())
-    cost = 300
-    if not profile or profile.bank < cost:
-        raise HTTPException(400, "Insufficient bank balance")
-    profile.bank -= cost
-    request = VehicleInspectionRequest(vehicle_id=vehicle.id, owner_account_id=account.id)
-    db.add(request)
-    db.add(WalletTransaction(account_id=account.id, amount=-cost, kind="vehicle_inspection",
-                             reason=f"Inspection request; vehicle={vehicle.id}"))
-    db.commit()
-    db.refresh(request)
-    return {"success": True, "request_id": request.id, "status": "pending", "cost": cost, "bank": profile.bank}
-
-
-@app.get("/admin/vehicles/inspection-requests")
-def list_vehicle_inspection_requests(status: str = Query(default="pending", pattern="^(pending|approved|rejected|review|all)$"),
-                                     actor: Account = Depends(admin_account), db: Session = Depends(db_dep)):
-    query = select(VehicleInspectionRequest).order_by(VehicleInspectionRequest.id.desc()).limit(100)
-    if status != "all":
-        query = query.where(VehicleInspectionRequest.status == status)
-    rows = db.scalars(query).all()
-    items = []
-    for request in rows:
-        vehicle = db.get(OwnedVehicle, request.vehicle_id)
-        profile = db.scalar(select(Profile).where(Profile.account_id == request.owner_account_id))
-        items.append({
-            "id": request.id, "vehicle_id": request.vehicle_id,
-            "owner_account_id": request.owner_account_id,
-            "owner_name": profile.display_name if profile else "لاعب",
-            "plate": vehicle.plate if vehicle else "",
-            "vehicle_name": vehicle.display_name if vehicle else "مركبة غير موجودة",
-            "status": request.status, "note": request.note,
-            "created_at": int(request.created_at.replace(tzinfo=timezone.utc).timestamp()) if request.created_at.tzinfo is None else int(request.created_at.timestamp())
-        })
-    return {"items": items}
-
-
-@app.post("/admin/vehicles/inspection-requests/{request_id}/review")
-def review_vehicle_inspection(request_id: int, data: VehicleInspectionReviewIn,
-                               actor: Account = Depends(admin_account), db: Session = Depends(db_dep)):
-    request = db.scalar(select(VehicleInspectionRequest).where(
-        VehicleInspectionRequest.id == request_id).with_for_update())
-    if not request or request.status != "pending":
-        raise HTTPException(404, "Pending inspection request not found")
-    vehicle = db.get(OwnedVehicle, request.vehicle_id)
-    if not vehicle or vehicle.owner_account_id != request.owner_account_id:
-        request.status = "review"
-        request.note = "Vehicle ownership changed or record is inconsistent"
-        request.reviewed_by = actor.id
-        request.reviewed_at = int(time.time())
-        db.commit()
-        raise HTTPException(409, "Inspection record requires manual review")
-    request.status = "approved" if data.decision == "approve" else "rejected"
-    request.note = data.note.strip() or ("Inspection passed" if data.decision == "approve" else "Inspection rejected")
-    request.reviewed_by = actor.id
-    request.reviewed_at = int(time.time())
-    if data.decision == "approve":
-        document = db.scalar(select(VehicleDocument).where(VehicleDocument.vehicle_id == vehicle.id))
-        now = int(time.time())
-        if not document:
-            document = VehicleDocument(vehicle_id=vehicle.id, registration_issued_at=now,
-                                       registration_until=now + 30 * 86400)
-            db.add(document)
-        document.inspection_until = now + 30 * 86400
-        document.inspection_status = "valid"
-    else:
-        document = db.scalar(select(VehicleDocument).where(VehicleDocument.vehicle_id == vehicle.id))
-        if document:
-            document.inspection_status = "rejected"
-    db.add(AdminAudit(actor_account_id=actor.id, target_account_id=request.owner_account_id,
-                      action="vehicle_inspection", reason=f"Request #{request.id}: {request.note}"))
-    db.commit()
-    return {"success": True, "request_id": request.id, "status": request.status,
-            "inspection_until": document.inspection_until if data.decision == "approve" and document else 0}
-
 
 @app.post("/vehicles/{vehicle_id}/sale-offers")
 def create_vehicle_sale_offer(vehicle_id:int,data:VehicleSaleOfferIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
