@@ -81,6 +81,19 @@ class CityVenueTests(unittest.TestCase):
             self.assertEqual(payload[:4], b"glTF", asset)
             self.assertIn(f"https://mint.gg/free-3d-models/{asset.replace('_', '-')}", license_text, asset)
 
+    def test_entire_cc0_building_pack_has_provenance_and_real_glb_payloads(self):
+        folder = ROOT / "assets/models/external/cc0_buildings"
+        license_text = (folder / "CC0_LICENSES.md").read_text(encoding="utf-8")
+        slug_overrides = {"police_station": "police-station-building"}
+        files = sorted(folder.glob("*.glb"))
+        self.assertEqual(len(files), 29)
+        for path in files:
+            slug = slug_overrides.get(path.stem, path.stem.replace("_", "-"))
+            self.assertIn(f"https://mint.gg/free-3d-models/{slug}", license_text, path.name)
+            payload = path.read_bytes()
+            self.assertGreater(len(payload), 100_000, path.name)
+            self.assertEqual(payload[:4], b"glTF", path.name)
+
     def test_all_five_vehicle_showrooms_are_separate(self):
         venues = {v["id"]: v for v in self.catalog["venues"]}
         expected = {
