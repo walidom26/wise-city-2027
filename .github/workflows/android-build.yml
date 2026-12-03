@@ -137,7 +137,7 @@ jobs:
             exit 1
           fi
 
-      - name: Verify generated urban street furniture at runtime
+      - name: Verify licensed city furniture and exclude primitive prototypes
         run: |
           set -o pipefail
           GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
