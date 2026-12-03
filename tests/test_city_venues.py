@@ -47,6 +47,22 @@ class CityVenueTests(unittest.TestCase):
             self.assertEqual(venues[venue_id]["building_position"][0], int(vector_literal.split("(")[1].split(",")[0]))
             self.assertIn(vector_literal, self.world, venue_id)
 
+    def test_commercial_venues_use_distinct_real_cc0_buildings(self):
+        import re
+        mappings = re.findall(r'"id":"([^"]+)".*?"asset":"cc0_buildings/([^"]+)"', self.world)
+        self.assertGreaterEqual(len(mappings), 10)
+        venue_ids = [venue_id for venue_id, _ in mappings]
+        model_files = [model_file for _, model_file in mappings]
+        self.assertEqual(len(venue_ids), len(set(venue_ids)))
+        self.assertEqual(len(model_files), len(set(model_files)))
+        for model_file in model_files:
+            asset = ROOT / "assets/models/external/cc0_buildings" / f"{model_file}.glb"
+            self.assertTrue(asset.is_file(), model_file)
+            self.assertGreater(asset.stat().st_size, 100_000, model_file)
+            self.assertEqual(asset.read_bytes()[:4], b"glTF", model_file)
+        self.assertIn('relative_asset.begins_with("cc0_buildings/")', self.world)
+        self.assertIn('res://assets/models/external/', self.world)
+
     def test_all_five_vehicle_showrooms_are_separate(self):
         venues = {v["id"]: v for v in self.catalog["venues"]}
         expected = {
