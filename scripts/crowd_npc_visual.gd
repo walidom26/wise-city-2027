@@ -47,7 +47,7 @@ func set_variant(value: int) -> void:
 func set_model_pool(pool_id: String) -> void:
 	_model_paths.clear()
 	var pool := pool_id.strip_edges().to_lower()
-	if pool in ["city", "civilian", "workers"]:
+	if pool in ["city", "civilian"]:
 		for model_id in CASUAL_MODEL_IDS:
 			var path := CASUAL_ROOT + model_id + ".glb"
 			if FileAccess.file_exists(path):
