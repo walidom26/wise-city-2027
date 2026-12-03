@@ -19,8 +19,12 @@ def mat(name, color, metallic=0.0, rough=0.45, emission=None):
     p.inputs["Metallic"].default_value = metallic
     p.inputs["Roughness"].default_value = rough
     if emission:
-        p.inputs["Emission Color"].default_value = (*emission, 1.0)
-        p.inputs["Emission Strength"].default_value = 2.2
+        emission_socket = p.inputs.get("Emission Color") or p.inputs.get("Emission")
+        strength_socket = p.inputs.get("Emission Strength")
+        if emission_socket:
+            emission_socket.default_value = (*emission, 1.0)
+        if strength_socket:
+            strength_socket.default_value = 2.2
     return m
 
 MAT = {
