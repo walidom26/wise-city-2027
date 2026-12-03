@@ -154,6 +154,15 @@ jobs:
           set -euo pipefail
           bash tools/vehicles/download_cc0_vehicle_batch_01.sh
           test "$(find assets/models/external/cc0_vehicles -name '*.glb' | wc -l)" -eq 8
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python-exit-code 1 --python tools/vehicles/normalize_static_vehicles.py
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("assets/models/generated/vehicles")
+          files = sorted(root.glob("*.glb"))
+          if len(files) != 7 or any(p.stat().st_size < 500000 for p in files):
+              raise SystemExit(f"Expected 7 normalized static vehicle GLBs, got {len(files)}")
+          print("Validated 7 normalized static vehicle GLBs")
+          PY
       - name: Commit generated assets
         run: |
           git config user.name "github-actions[bot]"
