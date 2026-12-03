@@ -22,6 +22,22 @@ TARGET_HEIGHTS={
  "shopping_mall_building":12.0,
  "supermarket_building":9.0,
  "restaurant_building":7.0,
+ "airport_control_tower":55.0,
+ "airport_terminal_building":14.0,
+ "art_deco_skyscraper":70.0,
+ "baseball_stadium":25.0,
+ "brick_train_station":12.0,
+ "city_block_corner_building":18.0,
+ "domed_government_capitol":25.0,
+ "downtown_storefront_row":10.0,
+ "football_stadium":25.0,
+ "glass_skyscraper_tower":80.0,
+ "industrial_metal_warehouse":12.0,
+ "mid_rise_office_building":35.0,
+ "modern_school_building":15.0,
+ "movie_theater_building":12.0,
+ "neoclassical_bank_building":15.0,
+ "public_library_building":14.0,
 }
 
 def bounds(objects):
