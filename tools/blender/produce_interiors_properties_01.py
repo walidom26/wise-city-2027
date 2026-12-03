@@ -3,6 +3,7 @@
 Blender background generator. Distinct floor plans, room functions and furnishing profiles.
 Exports independent GLB floor packages for Godot 4.7. Corrected hospital and gang partition material arguments.
 """
+# Production gate: export is not approval; every GLB requires Godot visual and mobile review.
 import bpy, os, json, math
 from mathutils import Vector
 
