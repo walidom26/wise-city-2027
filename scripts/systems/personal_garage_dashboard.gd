@@ -14,6 +14,7 @@ var _offers_list: VBoxContainer
 var _auction_list: VBoxContainer
 var _auction_history_list: VBoxContainer
 var _auction_bid_history_list: VBoxContainer
+var _ownership_history_list: VBoxContainer
 var _selected_vehicle_id := 0
 var _vehicles: Array = []
 var _pending_operation := ""
@@ -73,6 +74,12 @@ func _build_ui() -> void:
     _vehicle_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _vehicle_select.item_selected.connect(_on_vehicle_selected)
     body.add_child(_vehicle_select)
+    var ownership_row := HBoxContainer.new()
+    body.add_child(ownership_row)
+    _add_action_button(ownership_row, "عرض تاريخ ملكية السيارة", _load_vehicle_ownership_history)
+    _ownership_history_list = VBoxContainer.new()
+    _ownership_history_list.add_theme_constant_override("separation", 3)
+    body.add_child(_ownership_history_list)
 
     var scroll := ScrollContainer.new()
     scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -307,6 +314,37 @@ func _on_vehicle_selected(index: int) -> void:
         var item := _vehicles[index]
         if item is Dictionary:
             _selected_vehicle_id = int(item.get("id", 0))
+
+func _load_vehicle_ownership_history() -> void:
+    if _selected_vehicle_id <= 0:
+        _status.text = "اختر سيارة لعرض سجل ملكيتها."
+        return
+    if not _begin_request("vehicle_ownership_history", "جارٍ تحميل سجل الملكية..."):
+        return
+    var err := ApiClient.fetch_vehicle_ownership_history(_selected_vehicle_id)
+    if err != OK:
+        _end_request("تعذر طلب سجل الملكية.")
+
+func _render_vehicle_ownership_history(rows: Array) -> void:
+    for child in _ownership_history_list.get_children():
+        child.queue_free()
+    if rows.is_empty():
+        var empty := Label.new()
+        empty.text = "لا توجد أحداث ملكية مسجلة لهذه السيارة بعد."
+        _ownership_history_list.add_child(empty)
+        return
+    for item in rows:
+        if not item is Dictionary:
+            continue
+        var entry := Label.new()
+        entry.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        entry.text = "%s | %s ← %s | %s$" % [
+            str(item.get("event_type_ar", "تغيير ملكية")),
+            str(item.get("to_owner", "مالك جديد")),
+            str(item.get("from_owner", "مالك سابق")),
+            _format_money(int(item.get("price", 0)))
+        ]
+        _ownership_history_list.add_child(entry)
 
 func _send_vehicle_action(operation: String, message: String, callback: Callable) -> void:
     if _selected_vehicle_id <= 0:
@@ -627,6 +665,16 @@ func store_request_failed(message: String) -> void:
         _end_request(message)
 
 func _on_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
+    if operation == "vehicle_ownership_history":
+        if not success:
+            _end_request("تعذر تحميل سجل الملكية: " + str(payload.get("detail", "خطأ في الاتصال أو لا تملك صلاحية العرض.")))
+            return
+        _pending_operation = ""
+        _set_controls_disabled(false)
+        var history_rows: Variant = payload.get("items", [])
+        _render_vehicle_ownership_history(history_rows if history_rows is Array else [])
+        _status.text = "تم تحميل سجل ملكية السيارة."
+        return
     if operation == "vehicle_spawn":
         if success:
             _pending_operation = ""
