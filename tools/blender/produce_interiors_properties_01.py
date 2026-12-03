@@ -191,7 +191,19 @@ def base_floor(width=18,depth=14,z=0,finish_mat=None):
     return width,depth
 
 def partition(x,y,w,d,z=0,mat=None):
-    wall("Interior partition",x,y,z+1.5,w,d,3.0,mat or M["plaster"])
+    # Leave a clear 1.35 m passage through every internal partition.
+    # Door leaves/frames are decorative; the opening itself remains walkable.
+    door_clear_width=1.35
+    if d > w:
+        segment=max(0.15,(d-door_clear_width)*0.5)
+        center_offset=door_clear_width*0.5+segment*0.5
+        wall("Interior partition",x,y-center_offset,z+1.5,w,segment,3.0,mat or M["plaster"])
+        wall("Interior partition",x,y+center_offset,z+1.5,w,segment,3.0,mat or M["plaster"])
+    else:
+        segment=max(0.15,(w-door_clear_width)*0.5)
+        center_offset=door_clear_width*0.5+segment*0.5
+        wall("Interior partition",x-center_offset,y,z+1.5,segment,d,3.0,mat or M["plaster"])
+        wall("Interior partition",x+center_offset,y,z+1.5,segment,d,3.0,mat or M["plaster"])
 
 def office_floor(style,level):
     base_floor(18,14,finish_mat=M["dark_marble"] if style in ("police","army","guard") else M["tile"])
