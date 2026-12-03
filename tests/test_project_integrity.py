@@ -212,7 +212,8 @@ for relative in sorted(new_city_assets):
     # references intentionally resolve from the shared user_pack root, matching
     # WorldExpansion._add_commercial_venue().
     asset_root = "assets/models/user_pack"
-    if not relative.startswith(("landmarks/", "roads/")):
+    # Only the legacy restaurant-row road is outside new_city_bundle.
+    if not relative.startswith("landmarks/") and not relative.startswith("roads/صف المطاعم/"):
         asset_root += "/new_city_bundle"
     asset_path = ROOT / asset_root / relative
     require(asset_path.is_file(), f"new city landmark exists: {relative}")
