@@ -285,6 +285,8 @@ func _build_city() -> void:
     _make_landmark("WISE THEATRE", Vector3(62, 3.0, 14), Vector3(18, 6, 14), Color(0.31, 0.23, 0.34), Color(0.88, 0.66, 0.25))
     _make_landmark("CAR AUCTION HALL", Vector3(-62, 3.0, 14), Vector3(20, 6, 15), Color(0.24, 0.32, 0.39), Color(0.94, 0.67, 0.18))
     _make_landmark("TRADING CENTER", Vector3(62, 2.5, -14), Vector3(17, 5, 13), Color(0.28, 0.39, 0.36), Color(0.25, 0.78, 0.62))
+    _make_landmark("WISE LOUNGE", Vector3(104, 2.5, 14), Vector3(18, 5, 13), Color(0.25, 0.20, 0.24), Color(0.78, 0.48, 0.28))
+    _make_landmark("GANG HEADQUARTERS", Vector3(104, 2.5, -14), Vector3(18, 5, 14), Color(0.20, 0.22, 0.25), Color(0.62, 0.22, 0.20))
     _make_landmark("REPUBLICAN GUARD HQ", Vector3(-62, 2.5, -14), Vector3(18, 5, 14), Color(0.25, 0.29, 0.32), Color(0.80, 0.70, 0.35))
     # Three visible levels mark the Republican Guard HQ. Detailed interiors are a later build phase.
     for floor_y in [1.2, 3.4, 5.6]:
@@ -2506,6 +2508,8 @@ func _try_enter_landmark() -> bool:
         {"name":"المسرح","pos":Vector3(62,0,14),"role":"Theatre"},
         {"name":"قاعة مزاد السيارات","pos":Vector3(-62,0,14),"role":"Auction Hall"},
         {"name":"مركز التداول","pos":Vector3(62,0,-14),"role":"Trading Center"},
+        {"name":"وايز لاونج","pos":Vector3(104,0,14),"role":"Bar"},
+        {"name":"مقر العصابة","pos":Vector3(104,0,-14),"role":"Gang HQ"},
         {"name":"مقر الحرس الجمهوري","pos":Vector3(-62,0,-14),"role":"Republican Guard"},
         {"name":"دار البلدية","pos":Vector3(-82,0,48),"role":"Government"},
         {"name":"عيادة الإسعاف","pos":Vector3(82,0,48),"role":"EMS"},
@@ -2565,6 +2569,7 @@ func _landmark_access(role: String) -> Dictionary:
         "Mountain Military": return {"faction_id":"army", "room_id":"gate"}
         "Winter Palace": return {"faction_id":"republican_guard", "room_id":"ceremonial_hall"}
         "Mechanic": return {"faction_id":"mechanic", "room_id":"service_reception"}
+        "Gang HQ": return {"faction_id":"gang", "room_id":"headquarters"}
         "Taxi": return {"faction_id":"taxi", "room_id":"dispatch_desk"}
     return {}
 
@@ -2577,6 +2582,9 @@ func _generated_building_id_for_role(role: String) -> String:
         "Theatre": return "theatre"
         "Auction Hall", "Car Market": return "dealership"
         "Trading Center": return "trading"
+        "Bar": return "bar"
+        "Gang HQ": return "gang"
+        "Apartment": return "starter_apartment"
     return ""
 
 func _interior_access_context() -> Dictionary:
@@ -2592,13 +2600,23 @@ func _interior_access_context() -> Dictionary:
     if faction_name == "Police":
         rank = int(profile.get("police_rank", rank))
     var gang_member := faction_name == "Gang"
+    var player_id := str(profile.get("name", "Citizen"))
+    var property_access: Dictionary = {}
+    for owned_property in profile.get("properties", []):
+        if not owned_property is Dictionary:
+            continue
+        var property_id := str(owned_property.get("id", ""))
+        var keys: Array = owned_property.get("keys", [])
+        var owns_or_has_key := str(owned_property.get("owner_id", "")) == player_id or player_id in keys
+        if bool(owned_property.get("owned", false)) and owns_or_has_key and not property_id.is_empty():
+            property_access[property_id] = true
     return {
-        "player_id": str(profile.get("name", "Citizen")),
+        "player_id": player_id,
         "faction_id": faction_id,
         "faction_rank": rank,
         "gang_member": gang_member,
-        "gang_access_granted": bool(profile.get("gang_access_granted", false)),
-        "property_access": {}
+        "gang_access_granted": bool(profile.get("gang_access_granted", gang_member)),
+        "property_access": property_access
     }
 
 func _on_generated_interior_floor_changed(building_id: String, floor: int) -> void:
