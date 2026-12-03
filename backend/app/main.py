@@ -110,6 +110,22 @@ class OwnedVehicle(Base):
     last_reported_speed: Mapped[float] = mapped_column(Float, default=0.0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
+class VehicleOwnershipEvent(Base):
+    __tablename__ = "vehicle_ownership_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    vehicle_id: Mapped[int] = mapped_column(ForeignKey("owned_vehicles.id"), index=True)
+    plate_snapshot: Mapped[str] = mapped_column(String(16))
+    model_id_snapshot: Mapped[str] = mapped_column(String(48))
+    event_type: Mapped[str] = mapped_column(String(24), index=True)
+    from_owner_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True)
+    to_owner_id: Mapped[int] = mapped_column(Integer, index=True)
+    from_display_name: Mapped[str] = mapped_column(String(24), default="")
+    to_display_name: Mapped[str] = mapped_column(String(24), default="")
+    price: Mapped[int] = mapped_column(Integer, default=0)
+    reference_id: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 class VehicleSaleOffer(Base):
     __tablename__ = "vehicle_sale_offers"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1060,6 +1076,41 @@ def reply_ticket(ticket_id: int, data: TicketReplyIn, account: Account = Depends
     db.commit(); db.refresh(row)
     return {"success":True,"message_id":row.id,"ticket_status":ticket.status}
 
+@app.get("/vehicles/{vehicle_id}/ownership-history")
+def vehicle_ownership_history(vehicle_id: int, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
+    vehicle = db.get(OwnedVehicle, vehicle_id)
+    events = db.scalars(select(VehicleOwnershipEvent).where(
+        VehicleOwnershipEvent.vehicle_id == vehicle_id
+    ).order_by(VehicleOwnershipEvent.id.asc()).limit(200)).all()
+    if not vehicle and not events:
+        raise HTTPException(404, "Vehicle history not found")
+    participant = vehicle is not None and vehicle.owner_account_id == account.id
+    if not participant:
+        participant = any(e.from_owner_id == account.id or e.to_owner_id == account.id for e in events)
+    if not participant:
+        raise HTTPException(403, "Only current or previous owners can view this history")
+    return {
+        "vehicle_id": vehicle_id,
+        "plate": vehicle.plate if vehicle else (events[-1].plate_snapshot if events else ""),
+        "items": [{
+            "event_id": e.id,
+            "event_type": e.event_type,
+            "event_type_ar": {
+                "purchase": "شراء من المعرض",
+                "direct_sale": "بيع مباشر بين اللاعبين",
+                "auction_sale": "انتقال ملكية عبر المزاد",
+                "auction_buy_now": "شراء فوري من المزاد"
+            }.get(e.event_type, "تغيير ملكية"),
+            "from_owner": e.from_display_name or ("المعرض" if e.from_owner_id is None else "مالك سابق"),
+            "to_owner": e.to_display_name,
+            "price": e.price,
+            "currency": "USD",
+            "reference_id": e.reference_id,
+            "created_at": int(e.created_at.replace(tzinfo=timezone.utc).timestamp()) if e.created_at.tzinfo is None else int(e.created_at.timestamp())
+        } for e in events]
+    }
+
+
 @app.get("/vehicles/mine")
 def my_vehicles(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
     rows = db.scalars(select(OwnedVehicle).where(OwnedVehicle.owner_account_id == account.id).order_by(OwnedVehicle.id.desc())).all()
@@ -1683,6 +1734,32 @@ FACTION_FLEET = {
     "mechanic":["mechanic_tow"],
     "taxi":["taxi_minivan"],
 }
+def _record_vehicle_ownership_event(
+    db: Session,
+    vehicle: OwnedVehicle,
+    event_type: str,
+    from_owner_id: Optional[int],
+    to_owner_id: int,
+    price: int = 0,
+    reference_id: int = 0
+) -> None:
+    """Append-only ownership ledger entry; callers commit it with the transfer."""
+    from_profile = db.scalar(select(Profile).where(Profile.account_id == from_owner_id)) if from_owner_id else None
+    to_profile = db.scalar(select(Profile).where(Profile.account_id == to_owner_id))
+    db.add(VehicleOwnershipEvent(
+        vehicle_id=vehicle.id,
+        plate_snapshot=vehicle.plate,
+        model_id_snapshot=vehicle.model_id,
+        event_type=event_type,
+        from_owner_id=from_owner_id,
+        to_owner_id=to_owner_id,
+        from_display_name=from_profile.display_name if from_profile else "",
+        to_display_name=to_profile.display_name if to_profile else "",
+        price=max(0, int(price)),
+        reference_id=max(0, int(reference_id))
+    ))
+
+
 def vehicle_payload(v: OwnedVehicle) -> dict:
     return {"id":v.id,"owner_account_id":v.owner_account_id,"model_id":v.model_id,"display_name":v.display_name,"plate":v.plate,"color":v.color,"health":v.health,"fuel":round(v.fuel,2),"odometer":round(v.odometer,2),"stored":v.stored,"locked":v.locked,"wheel_style":v.wheel_style,"engine_level":v.engine_level,"brakes_level":v.brakes_level,"suspension_level":v.suspension_level,"performance_level":v.performance_level,"extras":json.loads(v.extras_json or "[]"),"insurance_until":v.insurance_until,"position":{"x":v.world_x,"y":v.world_y,"z":v.world_z,"heading":v.world_heading}}
 PROPERTY_CATALOG = {
@@ -1769,7 +1846,9 @@ def buy_vehicle(data: PurchaseIn, account: Account = Depends(current_account), d
     profile.bank -= price
     plate = "WCS" + secrets.token_hex(3).upper()
     vehicle = OwnedVehicle(owner_account_id=account.id, model_id=data.item_id, display_name=name, plate=plate,world_x=4.0,world_y=0.55,world_z=1.0)
-    db.add(vehicle); db.add(WalletTransaction(account_id=account.id, amount=-price, kind="vehicle_purchase", reason=data.item_id)); db.commit(); db.refresh(vehicle)
+    db.add(vehicle); db.flush()
+    _record_vehicle_ownership_event(db, vehicle, "purchase", None, account.id, price, 0)
+    db.add(WalletTransaction(account_id=account.id, amount=-price, kind="vehicle_purchase", reason=data.item_id)); db.commit(); db.refresh(vehicle)
     return {"success":True,"vehicle_id":vehicle.id,"plate":vehicle.plate,"bank":profile.bank}
 
 @app.get("/properties/catalog")
@@ -2080,11 +2159,13 @@ def _settle_expired_auction(db: Session, row: AuctionListing, now: int) -> dict:
             winning_bid.status = "won"
         seller.bank += row.highest_bid
         if vehicle:
+            previous_owner_id = vehicle.owner_account_id
             vehicle.owner_account_id = row.highest_bidder_id
             vehicle.stored = True
             vehicle.locked = True
             vehicle.lease_token = None
             vehicle.lease_until = 0
+            _record_vehicle_ownership_event(db, vehicle, "auction_sale", previous_owner_id, row.highest_bidder_id, row.highest_bid, row.id)
         if prop:
             prop.owner_account_id = row.highest_bidder_id
         db.add(WalletTransaction(account_id=row.seller_id, amount=row.highest_bid, kind="auction_sale", reason=f"Auction #{row.id} settled"))
@@ -2185,7 +2266,9 @@ def auction_buy_now(listing_id:int,account:Account=Depends(current_account),db:S
         db.add(WalletTransaction(account_id=row.highest_bidder_id,amount=row.highest_bid,kind="auction_refund",reason=f"Buy-now closed auction #{row.id}"))
     buyer.bank-=row.buy_now_price; seller.bank+=row.buy_now_price
     if row.item_type=="vehicle":
+        previous_owner_id=auction_vehicle.owner_account_id
         auction_vehicle.owner_account_id=account.id; auction_vehicle.stored=True; auction_vehicle.locked=True; auction_vehicle.lease_token=None; auction_vehicle.lease_until=0
+        _record_vehicle_ownership_event(db, auction_vehicle, "auction_buy_now", previous_owner_id, account.id, row.buy_now_price, row.id)
     else:
         obj=db.get(OwnedProperty,int(row.item_ref)); obj.owner_account_id=account.id
     row.status="sold"; db.add(WalletTransaction(account_id=account.id,amount=-row.buy_now_price,kind="auction_purchase",reason=f"Auction #{row.id}")); db.add(WalletTransaction(account_id=row.seller_id,amount=row.buy_now_price,kind="auction_sale",reason=f"Auction #{row.id}")); db.commit()
@@ -2827,7 +2910,9 @@ def confirm_vehicle_sale_offer(offer_id:int,account:Account=Depends(current_acco
         if active_auction or impound:
             raise HTTPException(409,"Vehicle is auction-listed or impounded; sale cannot complete")
         if not seller or not buyer or buyer.bank<offer.price: raise HTTPException(400,"Buyer has insufficient bank balance")
+        previous_owner_id=vehicle.owner_account_id
         vehicle.owner_account_id=offer.buyer_id; vehicle.stored=True; vehicle.locked=True; vehicle.lease_token=None; vehicle.lease_until=0
+        _record_vehicle_ownership_event(db, vehicle, "direct_sale", previous_owner_id, offer.buyer_id, offer.price, offer.id)
         buyer.bank-=offer.price; seller.bank+=offer.price; offer.status="completed"
         db.add(WalletTransaction(account_id=offer.buyer_id,amount=-offer.price,kind="vehicle_sale_buy",reason=f"Sale offer #{offer.id}"))
         db.add(WalletTransaction(account_id=offer.seller_id,amount=offer.price,kind="vehicle_sale_sell",reason=f"Sale offer #{offer.id}"))
