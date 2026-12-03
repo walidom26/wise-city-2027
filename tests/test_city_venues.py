@@ -63,6 +63,21 @@ class CityVenueTests(unittest.TestCase):
         self.assertIn('relative_asset.begins_with("cc0_buildings/")', self.world)
         self.assertIn('res://assets/models/external/', self.world)
 
+    def test_cc0_civic_landmarks_are_streamed_from_distinct_hydrated_glbs(self):
+        import re
+        world = self.world
+        self.assertIn("_create_cc0_city_landmarks(sector_id)", world)
+        section = world.split("func _create_cc0_city_landmarks", 1)[1].split("func _create_commercial_venues", 1)[0]
+        assets = re.findall(r'"asset":"([^"]+)"', section)
+        self.assertGreaterEqual(len(assets), 9)
+        self.assertEqual(len(assets), len(set(assets)))
+        for asset in assets:
+            path = ROOT / "assets/models/external/cc0_buildings" / f"{asset}.glb"
+            self.assertTrue(path.is_file(), asset)
+            payload = path.read_bytes()
+            self.assertGreater(len(payload), 100_000, asset)
+            self.assertEqual(payload[:4], b"glTF", asset)
+
     def test_all_five_vehicle_showrooms_are_separate(self):
         venues = {v["id"]: v for v in self.catalog["venues"]}
         expected = {
