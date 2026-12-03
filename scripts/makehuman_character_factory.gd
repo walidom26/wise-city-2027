@@ -301,7 +301,7 @@ static func _map_hair_style(style: String, gender: String, variant_index: int) -
         "afro":
             return "afro01"
         "short":
-            return default_hair(gender, variant_index)
+            return "short04" if _is_female(gender) else "short02"
         _:
             return default_hair(gender, variant_index)
 
