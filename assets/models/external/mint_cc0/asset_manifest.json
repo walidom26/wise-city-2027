@@ -23,7 +23,7 @@
         1.0935,
         1.8789
       ],
-      "path": "res://models/external/mint_cc0/medical/adjustable-hospital-bed.glb"
+      "path": "res://assets/models/external/mint_cc0/medical/adjustable-hospital-bed.glb"
     },
     {
       "id": "laboratory-microscope",
@@ -43,7 +43,7 @@
         1.8999,
         1.1253
       ],
-      "path": "res://models/external/mint_cc0/medical/laboratory-microscope.glb"
+      "path": "res://assets/models/external/mint_cc0/medical/laboratory-microscope.glb"
     },
     {
       "id": "medical-stethoscope",
@@ -63,7 +63,7 @@
         1.4653,
         0.8409
       ],
-      "path": "res://models/external/mint_cc0/medical/medical-stethoscope.glb"
+      "path": "res://assets/models/external/mint_cc0/medical/medical-stethoscope.glb"
     },
     {
       "id": "plastic-medical-syringe",
@@ -83,7 +83,7 @@
         1.8984,
         0.5236
       ],
-      "path": "res://models/external/mint_cc0/medical/plastic-medical-syringe.glb"
+      "path": "res://assets/models/external/mint_cc0/medical/plastic-medical-syringe.glb"
     },
     {
       "id": "steel-wheelchair",
@@ -103,7 +103,7 @@
         1.8224,
         1.8938
       ],
-      "path": "res://models/external/mint_cc0/medical/steel-wheelchair.glb"
+      "path": "res://assets/models/external/mint_cc0/medical/steel-wheelchair.glb"
     }
   ]
 }
