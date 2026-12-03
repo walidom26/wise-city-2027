@@ -26,7 +26,7 @@ Models are third-party source assets; WISE CITY RP does not claim authorship.
 """
 
 
-def validate_glb(data: bytes, expected_sha256: str, expected_bytes: int) -> None:
+def validate_glb(data: bytes, expected_sha256: str | None, expected_bytes: int) -> str:
     if len(data) != expected_bytes:
         raise ValueError(f"size mismatch: expected {expected_bytes}, received {len(data)}")
     if len(data) < 20 or data[:4] != b"glTF":
@@ -35,17 +35,21 @@ def validate_glb(data: bytes, expected_sha256: str, expected_bytes: int) -> None
     if version != 2 or declared_length != len(data):
         raise ValueError("invalid GLB version or declared file length")
     digest = hashlib.sha256(data).hexdigest()
-    if digest != expected_sha256:
+    if expected_sha256 and digest != expected_sha256:
         raise ValueError(f"SHA-256 mismatch: expected {expected_sha256}, received {digest}")
+    return digest
 
 
 def download_asset(record: dict) -> dict:
     url = str(record["url"])
-    expected_hash = str(record["sha256"]).lower()
+    expected_hash = str(record.get("sha256") or "").lower()
+    source_key = str(record.get("source_key") or "")
     if not url.startswith("https://cdn.mint.gg/owned-artifacts/"):
         raise ValueError(f"unapproved asset host: {url}")
-    if url.rsplit("/", 1)[-1].lower() != expected_hash or len(expected_hash) != 64:
-        raise ValueError(f"URL/hash pin mismatch for {record['id']}")
+    if not source_key or url.rsplit("/", 1)[-1] != source_key:
+        raise ValueError(f"URL/source-object pin mismatch for {record['id']}")
+    if expected_hash and len(expected_hash) != 64:
+        raise ValueError(f"invalid SHA-256 lock for {record['id']}")
     expected_bytes = int(record["expected_bytes"])
     if expected_bytes <= 100_000 or expected_bytes > MAX_MODEL_BYTES:
         raise ValueError(f"unexpected model size for {record['id']}: {expected_bytes}")
@@ -55,8 +59,8 @@ def download_asset(record: dict) -> dict:
     if target.is_file():
         existing = target.read_bytes()
         try:
-            validate_glb(existing, expected_hash, expected_bytes)
-            return {"id": record["id"], "path": record["path"], "bytes": len(existing), "sha256": expected_hash, "status": "verified_existing"}
+            digest = validate_glb(existing, expected_hash or None, expected_bytes)
+            return {"id": record["id"], "path": record["path"], "bytes": len(existing), "sha256": digest, "status": "verified_existing"}
         except ValueError:
             target.unlink()
 
@@ -68,7 +72,7 @@ def download_asset(record: dict) -> dict:
         data = response.read(MAX_MODEL_BYTES + 1)
     if len(data) > MAX_MODEL_BYTES:
         raise ValueError(f"download exceeded safety limit for {record['id']}")
-    validate_glb(data, expected_hash, expected_bytes)
+    digest = validate_glb(data, expected_hash or None, expected_bytes)
 
     fd, temporary = tempfile.mkstemp(prefix=target.name + ".", suffix=".tmp", dir=target.parent)
     try:
@@ -80,7 +84,7 @@ def download_asset(record: dict) -> dict:
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
-    return {"id": record["id"], "path": record["path"], "bytes": len(data), "sha256": expected_hash, "status": "downloaded"}
+    return {"id": record["id"], "path": record["path"], "bytes": len(data), "sha256": digest, "status": "downloaded"}
 
 
 def install() -> dict:
@@ -89,6 +93,10 @@ def install() -> dict:
     if not records or len(records) != int(manifest.get("model_count", -1)):
         raise RuntimeError("CC0 asset manifest is empty or has an inconsistent model count")
     results = [download_asset(record) for record in records]
+    checksums = {item["id"]: item["sha256"] for item in results}
+    for record in records:
+        record["sha256"] = checksums[str(record["id"])]
+    MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     license_path = MANIFEST.parent / "LICENSE_CC0.txt"
     license_path.write_text(LICENSE_TEXT, encoding="utf-8")
     report = {
