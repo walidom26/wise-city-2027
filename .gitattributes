@@ -16,3 +16,6 @@ assets/models/external/cc0_mint/** -filter -diff -merge -text
 assets/models/characters/makehuman/** -filter -diff -merge -text
 # Verified CC-BY Vinish packs are committed as regular GLB blobs with adjacent attribution manifests.
 assets/models/user_pack/vinish_assets/** -filter -diff -merge -text
+# Verified Vinish CC-BY civilian and seating packs are regular Git blobs with explicit attribution.
+assets/models/user_pack/vinish_casual_people/** -filter -diff -merge -text
+assets/models/user_pack/vinish_interior_furniture/** -filter -diff -merge -text
