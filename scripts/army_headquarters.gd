@@ -5,6 +5,7 @@ const SAND := Color(0.58,0.53,0.39)
 const DARK := Color(0.08,0.13,0.12)
 const MARK := Color(0.86,0.66,0.20)
 const USER_MATERIAL_FITTER = preload("res://scripts/user_material_fitter.gd")
+const CC0_ASSET_FACTORY = preload("res://scripts/cc0_asset_factory.gd")
 static func build(root: Node3D, offset: Vector3) -> Array[Dictionary]:
     var points: Array[Dictionary] = []
     for floor in range(3):
@@ -37,7 +38,7 @@ static func build(root: Node3D, offset: Vector3) -> Array[Dictionary]:
     _label(root, offset+Vector3(0,FLOOR_HEIGHT*2+2.7,-10.8), "مكتب قائد الجيش ونواب القيادة", 25, Color(0.95,0.82,0.46))
     for x in [-10,0,10]: _desk(root,offset+Vector3(x,FLOOR_HEIGHT*2,-4),Color(0.29,0.22,0.14))
     _label(root, offset+Vector3(0,FLOOR_HEIGHT*2+2.3,6), "غرفة الإحاطة والتصاريح", 21, Color(0.90,0.88,0.74))
-    _part(root,"BriefingTable",offset+Vector3(0,FLOOR_HEIGHT*2+0.6,5),Vector3(12,1.1,2.5),Color(0.22,0.29,0.23),false)
+    CC0_ASSET_FACTORY.add_model(root,"furniture","oak-dining-table",offset+Vector3(0,FLOOR_HEIGHT*2,5),Vector3(12,1.1,2.5))
     _marker(root,points,offset+Vector3(0,0.08,11.5),"الخروج من القاعدة","exit")
     _marker(root,points,offset+Vector3(-10,0.08,4.5),"بدء/إنهاء الدوام","duty")
     _marker(root,points,offset+Vector3(0,0.08,-8.0),"طلب الانضمام والتدريب","training")
@@ -93,4 +94,4 @@ static func _part(root:Node3D,n:String,pos:Vector3,size:Vector3,color:Color,coll
     root.add_child(body)
 static func _label(root:Node3D,pos:Vector3,text:String,size:int,color:Color)->void:
     var l:=Label3D.new(); l.text=text; l.position=pos; l.font_size=size; l.outline_size=5; l.modulate=color; root.add_child(l)
-static func _desk(root:Node3D,pos:Vector3,color:Color)->void: _part(root,"ArmyDesk",pos+Vector3(0,1,0),Vector3(3.4,1,1.2),color,false)
+static func _desk(root:Node3D,pos:Vector3,color:Color)->void: CC0_ASSET_FACTORY.add_model(root,"furniture","wooden-office-desk",pos,Vector3(3.4,1.0,1.2))
