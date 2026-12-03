@@ -422,15 +422,20 @@ func _render_vehicle_auctions(rows: Array) -> void:
         var expiry := Label.new()
         expiry.text = "ينتهي: " + Time.get_datetime_string_from_unix_time(int(listing.get("ends_at", 0)), true)
         content.add_child(expiry)
-        var bid_input := LineEdit.new()
-        bid_input.placeholder_text = "مزايدتك بالدولار — الحد الأدنى %d" % minimum
-        bid_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
-        content.add_child(bid_input)
-        var actions := HBoxContainer.new()
-        content.add_child(actions)
-        _add_action_button(actions, "زايد", func(): _bid_vehicle_auction(listing_id, int(bid_input.text.strip_edges())))
-        if buy_now > 0:
-            _add_action_button(actions, "شراء فوري: %s$" % _format_money(buy_now), func(): _buy_vehicle_auction_now(listing_id))
+        if bool(listing.get("is_owner", false)):
+            var own_note := Label.new()
+            own_note.text = "هذا إعلان سيارتك — لا يمكنك المزايدة على إعلانك."
+            content.add_child(own_note)
+        else:
+            var bid_input := LineEdit.new()
+            bid_input.placeholder_text = "مزايدتك بالدولار — الحد الأدنى %d" % minimum
+            bid_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+            content.add_child(bid_input)
+            var actions := HBoxContainer.new()
+            content.add_child(actions)
+            _add_action_button(actions, "زايد", func(): _bid_vehicle_auction(listing_id, int(bid_input.text.strip_edges())))
+            if buy_now > 0:
+                _add_action_button(actions, "شراء فوري: %s$" % _format_money(buy_now), func(): _buy_vehicle_auction_now(listing_id))
 
 func _render_auction_history(rows: Array) -> void:
     for child in _auction_history_list.get_children():
