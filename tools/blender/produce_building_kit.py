@@ -140,3 +140,5 @@ with open(os.path.join(OUT,"building_kit_manifest.json"),"w",encoding="utf-8") a
 print("Generated",len(out),"original architectural GLB assets")
 
 # WISE CITY production pipeline: GLB generation is followed by container validation and Git LFS commit.
+
+# Pipeline retry marker: building export dependency fix 2026-12-03T16:10Z
