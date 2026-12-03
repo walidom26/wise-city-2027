@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import fetch_cc0_animations as importer
 
@@ -55,7 +55,7 @@ class AnimationImporterTests(unittest.TestCase):
             root = Path(temp)
             destination = root / "assets" / "animations" / "kinemiq_cc0"
             with patch.object(importer, "ROOT", root), patch.object(importer, "DEST", destination), patch.object(importer, "fetch_archive", return_value=archive):
-                with self.assertRaisesRegex(RuntimeError, "Invalid GLB payload"):
+                with self.assertRaisesRegex(RuntimeError, "Invalid animation payload|Invalid GLB header/length"):
                     importer.install()
 
 
