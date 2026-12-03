@@ -1625,6 +1625,10 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
                 GameCore.profile.leave_ends_at = 0
             _refresh_player_uniform()
         "v40_faction_profile":
+            if pending_hq_action == "swat":
+                pending_hq_action = ""
+                pending_hq_floor = -1
+                _show_swat_briefing_panel(payload)
             var v40_member := bool(payload.get("member", false))
             if v40_member:
                 var v40_faction_id := str(payload.get("faction_id", "")).to_lower()
@@ -3386,8 +3390,75 @@ func _handle_hq_room_access(payload: Dictionary) -> void:
         "investigations":
             _set_status("تم التحقق من صلاحية التحقيقات. جارٍ تحميل سجلات القضايا المتاحة...")
             ApiClient.fetch_court_cases()
-        "swat": _set_status("تم التحقق من تصريح SWAT. واجهة العمليات الخاصة لم تُدمج بعد.")
+        "swat":
+            _set_status("تم التحقق من تصريح SWAT. جارٍ تحميل ملف الوحدة...")
+            var swat_profile_error: Error = ApiClient.fetch_v40_faction_profile()
+            if swat_profile_error != OK:
+                _set_status("تعذر تحميل ملف وحدة SWAT: " + str(swat_profile_error))
         "leadership": _set_status("تم التحقق من صلاحية القيادة العليا على الخادم.")
+
+
+func _show_swat_briefing_panel(profile: Dictionary) -> void:
+    var faction_id := str(profile.get("faction_id", ""))
+    var unit_id := str(profile.get("unit_id", "general"))
+    var rank := int(profile.get("rank", 0))
+    var on_duty := bool(profile.get("on_duty", false))
+    var qualified := faction_id == "police" and unit_id == "swat" and rank >= 7 and on_duty
+    if not qualified:
+        _set_status("تم رفض فتح لوحة SWAT: يلزم الانتماء لوحدة SWAT والرتبة 7 أو أعلى والدوام الفعال.")
+        return
+    var window := Window.new()
+    window.title = "غرفة عمليات SWAT"
+    window.size = Vector2i(460, 390)
+    window.unresizable = false
+    add_child(window)
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 10)
+    column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    window.add_child(column)
+    var heading := Label.new()
+    heading.text = "إحاطة الوحدة الخاصة — SWAT"
+    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(heading)
+    var details := Label.new()
+    details.text = "الرتبة: %d | الوحدة: SWAT | الحالة: في الدوام\\nالتصريح: مؤكد من الخادم" % rank
+    details.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(details)
+    column.add_child(HSeparator.new())
+    var missions := Button.new()
+    missions.text = "مهام الوحدة والدوريات"
+    missions.custom_minimum_size.y = 48
+    missions.pressed.connect(func():
+        window.queue_free()
+        var err: Error = ApiClient.fetch_v27_faction_tasks()
+        if err != OK: _set_status("تعذر تحميل مهام الوحدة: " + str(err))
+    )
+    column.add_child(missions)
+    var dispatch := Button.new()
+    dispatch.text = "بلاغات ونداءات العمليات"
+    dispatch.custom_minimum_size.y = 48
+    dispatch.pressed.connect(func():
+        window.queue_free()
+        var err: Error = ApiClient.fetch_dispatch_calls("police")
+        if err != OK: _set_status("تعذر تحميل البلاغات: " + str(err))
+    )
+    column.add_child(dispatch)
+    var warrants := Button.new()
+    warrants.text = "قائمة المطلوبين وأوامر البحث"
+    warrants.custom_minimum_size.y = 48
+    warrants.pressed.connect(func():
+        window.queue_free()
+        var err: Error = ApiClient.fetch_v23_police_warrants()
+        if err != OK: _set_status("تعذر تحميل المطلوبين: " + str(err))
+    )
+    column.add_child(warrants)
+    var close := Button.new()
+    close.text = "إغلاق"
+    close.custom_minimum_size.y = 42
+    close.pressed.connect(window.queue_free)
+    column.add_child(close)
+    window.popup_centered()
 
 func _show_police_duty_actions() -> void:
     var window := Window.new()
