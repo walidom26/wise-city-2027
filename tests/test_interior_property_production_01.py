@@ -8,6 +8,7 @@ GEN=ROOT/"tools/blender/produce_interiors_properties_01.py"
 REG=ROOT/"scripts/systems/interior_property_registry.gd"
 PROJECT=ROOT/"project.godot"
 
+# Static gate runs before Blender export and rejects unsafe material argument placement.
 class InteriorPropertyProductionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
