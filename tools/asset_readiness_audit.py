@@ -15,8 +15,7 @@ CATEGORY_PATHS = {
     "characters": ["assets/models/characters", "assets/models/user_pack/characters"],
     "clothing": ["assets/models/clothing", "assets/models/user_pack/clothing"],
     "vehicles": [
-        "assets/models/vehicles", "assets/models/external/cc0_vehicles",
-        "assets/models/generated/vehicles", "assets/models/user_pack/vehicles",
+        "assets/models/vehicles", "assets/models/external/cc0_vehicles", "assets/models/user_pack/vehicles",
         "assets/models/user_pack/luxury_vehicles", "assets/models/user_pack/motorcycles",
         "assets/models/user_pack/police_vehicles", "assets/models/user_pack/taxi",
     ],
@@ -24,7 +23,7 @@ CATEGORY_PATHS = {
         "assets/models/buildings", "assets/models/user_pack/buildings",
         "assets/models/user_pack/landmarks", "assets/models/user_pack/faction_buildings",
         "assets/models/user_pack/new_city_bundle/buildings",
-        "assets/models/external/cc0_buildings", "assets/models/generated/buildings",
+        "assets/models/external/cc0_buildings",
     ],
     "props": [
         "assets/models/props", "assets/models/user_pack/costa_vista_cc0/models/props",
@@ -41,7 +40,10 @@ CATEGORY_PATHS = {
     ],
     "pbr_textures": ["assets/textures/pbr"],
     "audio": ["assets/audio"],
-    "prototype_assets": ["assets/models/generated/urban", "assets/models/generated/interiors"],
+    "prototype_assets": [
+        "assets/models/generated/buildings", "assets/models/generated/vehicles",
+        "assets/models/generated/urban", "assets/models/generated/interiors",
+    ],
 }
 
 
