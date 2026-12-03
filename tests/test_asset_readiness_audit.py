@@ -23,6 +23,18 @@ class AssetReadinessAuditTests(unittest.TestCase):
     def test_rejects_invalid_glb_header(self):
         self.assertIn("invalid GLB", validate_payload(Path("model.glb"), bytes(128)))
 
+    def test_generated_primitive_batches_are_separated_from_production_props(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            prototype_dir = root / "assets/models/generated/urban"
+            prototype_dir.mkdir(parents=True)
+            (prototype_dir / "prototype.glb").write_bytes(
+                b"glTF" + struct.pack("<II", 2, 128) + bytes(116)
+            )
+            report = build_report(root)
+            self.assertEqual(report["categories"]["prototype_assets"]["file_count"], 1)
+            self.assertEqual(report["categories"]["props"]["file_count"], 0)
+
     def test_report_exposes_missing_clothing_and_animation_categories(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
