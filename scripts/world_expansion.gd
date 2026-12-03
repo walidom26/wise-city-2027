@@ -55,6 +55,7 @@ var _stream_load_count := 0
 var _stream_unload_count := 0
 var _city_asset_scenes: Dictionary = {}
 var _costa_vista_scenes: Dictionary = {}
+var _generated_asset_scenes: Dictionary = {}
 var _city_asset_serial := 0
 
 
@@ -179,6 +180,7 @@ func _build_sector(sector_id: String) -> void:
 	_create_lighting_and_street_furniture()
 	_create_costa_vista_foliage(sector_id)
 	_create_costa_vista_street_furniture(sector_id)
+	_create_generated_urban_furniture(sector_id)
 	_flush_geometry(false)
 	_create_instanced_props()
 	var generated: Array[Node] = []
@@ -1603,6 +1605,93 @@ func _create_costa_vista_street_furniture(sector_id: String) -> void:
 		if instance != null:
 			instance.add_to_group("world_costa_vista_street_furniture")
 			instance.set_meta("asset_category", "street_furniture")
+
+
+## Place the newly generated WISE CITY street assets in streamed districts.
+## Assets are loaded once, fitted by their measured bounds, and released with the sector.
+func _create_generated_urban_furniture(sector_id: String) -> void:
+	var placements: Array[Dictionary] = []
+	match sector_id:
+		"downtown":
+			placements = [
+				{"asset": "streetlight_led_modern", "position": Vector3(62, 0, 9), "height": 5.4, "yaw": PI * 0.5},
+				{"asset": "city_information_kiosk", "position": Vector3(32, 0, 29), "height": 2.1, "yaw": PI},
+				{"asset": "public_atm_kiosk", "position": Vector3(57, 0, 31), "height": 1.65, "yaw": PI * 0.5},
+				{"asset": "triple_recycling_station", "position": Vector3(39, 0, -36), "height": 1.15, "yaw": 0.0},
+				{"asset": "public_drinking_fountain", "position": Vector3(17, 0, 37), "height": 1.05, "yaw": PI}
+			]
+		"rich_quarter":
+			placements = [
+				{"asset": "bench_hardwood_city", "position": Vector3(183, 0, 133), "height": 0.92, "yaw": PI * 0.5},
+				{"asset": "urban_landscape_planter", "position": Vector3(165, 0, 121), "height": 0.85, "yaw": 0.0},
+				{"asset": "streetlight_led_modern", "position": Vector3(242, 0, 112), "height": 5.4, "yaw": PI}
+			]
+		"old_town":
+			placements = [
+				{"asset": "municipal_mailbox", "position": Vector3(-188, 0, 116), "height": 1.35, "yaw": PI * 0.5},
+				{"asset": "public_analog_clock", "position": Vector3(-215, 0, 139), "height": 2.4, "yaw": 0.0},
+				{"asset": "street_name_signpost", "position": Vector3(-238, 0, 142), "height": 3.1, "yaw": PI * 0.5}
+			]
+		"port_industry":
+			placements = [
+				{"asset": "utility_cabinet_louvered", "position": Vector3(-344, 0, -92), "height": 1.45, "yaw": PI * 0.5},
+				{"asset": "roadwork_safety_barrier", "position": Vector3(-421, 0, -99), "height": 1.0, "yaw": PI * 0.5},
+				{"asset": "emergency_call_pillar", "position": Vector3(-376, 0, -69), "height": 1.45, "yaw": 0.0}
+			]
+		"airport":
+			placements = [
+				{"asset": "transit_route_map_pylon", "position": Vector3(423, 0, -28), "height": 2.2, "yaw": PI * 0.5},
+				{"asset": "public_phone_booth", "position": Vector3(452, 0, -21), "height": 2.35, "yaw": PI},
+				{"asset": "street_litter_bin_stainless", "position": Vector3(438, 0, -25), "height": 0.95, "yaw": 0.0}
+			]
+		"desert":
+			placements = [
+				{"asset": "public_drinking_fountain", "position": Vector3(384, 0, 274), "height": 1.05, "yaw": PI},
+				{"asset": "parking_payment_station", "position": Vector3(414, 0, 258), "height": 1.55, "yaw": PI * 0.5}
+			]
+	for placement in placements:
+		_add_generated_urban_asset(
+			str(placement["asset"]),
+			placement["position"],
+			float(placement["height"]),
+			float(placement.get("yaw", 0.0))
+		)
+
+
+func _add_generated_urban_asset(asset_id: String, position: Vector3, target_height: float, yaw: float = 0.0) -> Node3D:
+	var path := "res://assets/models/generated/urban/" + asset_id + ".glb"
+	var packed := _generated_asset_scenes.get(path) as PackedScene
+	if packed == null:
+		if not ResourceLoader.exists(path):
+			push_warning("[GeneratedUrban] Missing generated asset: " + path)
+			return null
+		packed = load(path) as PackedScene
+		if packed == null:
+			push_warning("[GeneratedUrban] Unable to import GLB: " + path)
+			return null
+		_generated_asset_scenes[path] = packed
+	var visual := packed.instantiate() as Node3D
+	if visual == null:
+		return null
+	var bounds := _city_asset_bounds(visual)
+	if bounds.size.y <= 0.01:
+		visual.free()
+		push_warning("[GeneratedUrban] Invalid model bounds: " + path)
+		return null
+	var fit_scale := target_height / bounds.size.y
+	var anchor := Node3D.new()
+	anchor.name = "GeneratedUrban_" + asset_id
+	anchor.position = position
+	anchor.rotation.y = yaw
+	anchor.scale = Vector3.ONE * fit_scale
+	anchor.set_meta("asset_source", path)
+	anchor.set_meta("asset_origin", "WISE_CITY_original_generated")
+	anchor.set_meta("asset_category", "street_furniture")
+	anchor.add_to_group("world_generated_street_furniture")
+	visual.position = Vector3(-bounds.get_center().x, -bounds.position.y, -bounds.get_center().z)
+	add_child(anchor)
+	anchor.add_child(visual)
+	return anchor
 
 
 func _create_costa_vista_foliage(sector_id: String) -> void:
