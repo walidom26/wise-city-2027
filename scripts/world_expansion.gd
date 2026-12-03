@@ -575,10 +575,6 @@ func _create_new_material_landmarks(sector_id: String) -> void:
 				{"asset": "roads/expressway_curve_30", "position": Vector3(-150, 3.5, -70), "target": Vector3(34, 8, 34), "yaw": PI},
 				{"asset": "roads/expressway_ramp", "position": Vector3(-150, 0, 99), "target": Vector3(14, 10, 34)}
 			]
-		"port_industry":
-			entries = [
-				{"id":"port_office_block","asset":"mid_rise_office_building","position":Vector3(-354,0,-174),"target":Vector3(28,24,24)}
-			]
 		"airport":
 			entries = [
 				{"asset": "buildings/aircraft_hangar", "position": Vector3(505, 0, -105), "target": Vector3(52, 24, 40), "label": "AIRCRAFT HANGAR 01"}
@@ -631,6 +627,10 @@ func _create_cc0_city_landmarks(sector_id: String) -> void:
 			entries = [
 				{"id":"residential_tower","asset":"apartment_tower_block","position":Vector3(132,0,64),"target":Vector3(25,44,25)},
 				{"id":"glass_business_tower","asset":"glass_skyscraper_tower","position":Vector3(258,0,12),"target":Vector3(25,42,25)}
+			]
+		"port_industry":
+			entries = [
+				{"id":"port_office_block","asset":"mid_rise_office_building","position":Vector3(-354,0,-174),"target":Vector3(28,24,24)}
 			]
 		"old_town":
 			entries = [
