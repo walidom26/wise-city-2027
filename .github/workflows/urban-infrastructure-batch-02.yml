@@ -1,0 +1,67 @@
+name: Generate WISE CITY urban infrastructure batch 02
+
+on:
+  push:
+    branches: [asset-production-batch-02]
+    paths:
+      - "tools/blender/produce_urban_infrastructure_02.py"
+      - ".github/workflows/urban-infrastructure-batch-02.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wise-city-asset-production-batch-02
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Install Blender and Git LFS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender git-lfs python3-numpy
+          git lfs install
+      - name: Generate ten original infrastructure models
+        run: |
+          blender --background --python-expr "import sys; sys.path.append('/usr/lib/python3/dist-packages'); import numpy; print('NumPy ready:', numpy.__version__)" --python tools/blender/produce_urban_infrastructure_02.py
+      - name: Validate GLB files and manifest
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, struct
+          root=pathlib.Path("assets/models/props/urban_infrastructure_02")
+          manifest=json.loads((root/"urban_infrastructure_manifest.json").read_text())
+          assert manifest["count"] == 10, manifest["count"]
+          ids=set()
+          for item in manifest["assets"]:
+              assert item["id"] not in ids, item["id"]
+              ids.add(item["id"])
+              p=pathlib.Path(item["path"].replace("res://",""))
+              data=p.read_bytes()
+              assert data[:4] == b"glTF", p
+              version,length=struct.unpack("<II",data[4:12])
+              assert version == 2 and length == len(data) and len(data) > 1500, (p,version,length,len(data))
+          print("PASS: ten unique GLB containers and manifest entries validated")
+          PY
+      - name: Publish generated assets through Git LFS
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git lfs install --local
+          git add assets/models/props/urban_infrastructure_02/
+          if git diff --cached --quiet; then echo "No asset changes"; exit 0; fi
+          git commit -m "Generate ten original WISE CITY urban infrastructure GLB assets"
+          for attempt in 1 2 3 4 5; do
+            git lfs push origin HEAD
+            if git push origin HEAD:asset-production-batch-02; then exit 0; fi
+            echo "Push race detected; rebasing generated assets (attempt $attempt)"
+            git fetch origin asset-production-batch-02
+            git rebase origin/asset-production-batch-02
+          done
+          echo "Could not publish generated assets after five attempts"
+          exit 1
