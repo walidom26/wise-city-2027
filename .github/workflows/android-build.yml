@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master, ai-development, asset-production-v1]
   pull_request:
-    branches: [main, master, ai-development]
+    branches: [main, master, ai-development, asset-production-v1]
   workflow_dispatch:
 
 permissions:
@@ -27,6 +27,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           lfs: true
+
+      - name: Fetch pinned CC0 humanoid animation pack
+        run: python tools/fetch_cc0_animations.py
 
       - name: Clear stale Godot import cache
         run: rm -rf .godot/imported .godot/exported
