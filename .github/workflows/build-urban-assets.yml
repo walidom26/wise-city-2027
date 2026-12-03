@@ -15,11 +15,11 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
       - name: Generate GLB assets
         run: |
           set -euo pipefail
-          blender --background --python tools/assets/generate_urban_batch_01.py
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/assets/generate_urban_batch_01.py
           python3 - <<'PY'
           from pathlib import Path
           names = [
