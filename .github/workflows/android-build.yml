@@ -224,6 +224,7 @@ jobs:
           python tests/test_city_venues.py
           python tests/test_asset_readiness_audit.py
           python tests/test_asset_inventory.py
+          python tests/test_animation_importer.py
 
       - name: Audit real asset payloads and missing categories
         run: python tools/asset_readiness_audit.py
