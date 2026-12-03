@@ -238,9 +238,16 @@ static func _apply_hair_color(character: Node3D, color_name: String) -> void:
     var tint: Color = colors.get(color_name.to_lower(), colors["black"])
     for node in character.find_children("*", "MeshInstance3D", true, false):
         var mesh_instance := node as MeshInstance3D
-        if mesh_instance == null or not mesh_instance.get_parent().is_in_group("makehuman_attached_assets"):
+        if mesh_instance == null or mesh_instance.mesh == null:
             continue
-        if mesh_instance.mesh == null:
+        var ancestor: Node = mesh_instance
+        var belongs_to_hair := false
+        while ancestor != null and ancestor != character:
+            if ancestor.is_in_group("makehuman_attached_assets"):
+                belongs_to_hair = str(ancestor.name).begins_with("hair_")
+                break
+            ancestor = ancestor.get_parent()
+        if not belongs_to_hair:
             continue
         for surface in range(mesh_instance.mesh.get_surface_count()):
             var source := mesh_instance.get_active_material(surface)
