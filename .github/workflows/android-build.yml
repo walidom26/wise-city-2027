@@ -2,9 +2,9 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v1, asset-clothing-cc0-v1, charactercreator-runtime-integration-v1]
+    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v1, asset-clothing-cc0-v1, charactercreator-runtime-integration-v1, charactercreator-quality-gates-v1]
   pull_request:
-    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v1, asset-clothing-cc0-v1]
+    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v1, asset-clothing-cc0-v1, charactercreator-runtime-integration-v1]
   workflow_dispatch:
 
 permissions:
