@@ -67,7 +67,7 @@ func change_floor(floor: int) -> Dictionary:
     _add_architecture_collisions(instance)
     _current_floor = floor
     if is_instance_valid(_player):
-        _player.global_position = _world_offset + Vector3(0.0, 0.38, 4.8)
+        _player.global_position = _world_offset + Vector3(0.0, 0.38, 0.0)
         _player.velocity = Vector3.ZERO
     if is_instance_valid(_floor_label):
         _floor_label.text = "الطابق %d من %d" % [floor, _available_floors.size()]
@@ -90,7 +90,12 @@ func _add_architecture_collisions(root: Node3D) -> void:
     for mesh_instance in meshes:
         if mesh_instance.mesh == null:
             continue
-        var shape := mesh_instance.mesh.create_trimesh_shape()
+        var mesh_name := str(mesh_instance.name).to_lower()
+        var is_architecture := mesh_name.contains("floor") or mesh_name.contains("wall") or mesh_name.contains("partition") or mesh_name.contains("stage deck")
+        var is_furniture := mesh_name.contains("desk") or mesh_name.contains("cabinet") or mesh_name.contains("bed") or mesh_name.contains("sofa") or mesh_name.contains("reception") or mesh_name.contains("table") or mesh_name.contains("locker") or mesh_name.contains("counter") or mesh_name.contains("shelf") or mesh_name.contains("chair") or mesh_name.contains("trolley")
+        if not is_architecture and not is_furniture:
+            continue
+        var shape: Shape3D = mesh_instance.mesh.create_trimesh_shape() if is_architecture else mesh_instance.mesh.create_convex_shape()
         if shape == null:
             continue
         var body := StaticBody3D.new()
@@ -107,7 +112,7 @@ func _collect_architecture_meshes(node: Node, output: Array[MeshInstance3D]) -> 
     for child in node.get_children():
         if child is MeshInstance3D:
             var mesh_name := str(child.name).to_lower()
-            if mesh_name.contains("floor") or mesh_name.contains("wall") or mesh_name.contains("partition") or mesh_name.contains("stage deck"):
+            if mesh_name.contains("floor") or mesh_name.contains("wall") or mesh_name.contains("partition") or mesh_name.contains("stage deck") or mesh_name.contains("desk") or mesh_name.contains("cabinet") or mesh_name.contains("bed") or mesh_name.contains("sofa") or mesh_name.contains("reception") or mesh_name.contains("table") or mesh_name.contains("locker") or mesh_name.contains("counter") or mesh_name.contains("shelf") or mesh_name.contains("chair") or mesh_name.contains("trolley"):
                 output.append(child)
         _collect_architecture_meshes(child, output)
 
