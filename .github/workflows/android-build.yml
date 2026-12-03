@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v3, asset-expansion-cc0-v4]
   pull_request:
-    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v3]
+    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v3, asset-expansion-cc0-v4]
   workflow_dispatch:
 
 permissions:
@@ -352,7 +352,7 @@ jobs:
           retention-days: 30
 
   persist_cc0_city_assets:
-    name: Persist checksum-verified CC0 city and furniture models
+    name: Persist checksum-verified CC0 city, furniture and character models
     if: github.event_name == 'push' && github.ref_name == 'asset-expansion-cc0-v4'
     runs-on: ubuntu-latest
     timeout-minutes: 20
