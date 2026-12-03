@@ -82,7 +82,7 @@ def is_valid_small_atlas_tile(path: Path, data: bytes) -> bool:
         return False
     if "tiles" not in {part.lower() for part in path.parts}:
         return False
-    if len(data) < 24 or not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if len(data) < 24 or not data.startswith(b"\x89PNG\r\n\x1a\n"):
         return False
     width, height = struct.unpack(">II", data[16:24])
     return 0 < width <= 512 and 0 < height <= 512
