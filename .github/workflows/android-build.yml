@@ -269,6 +269,9 @@ jobs:
       - name: Fetch pinned CC0 humanoid animation pack
         run: python tools/fetch_cc0_animations.py
 
+      - name: Fetch and validate licensed character and hospital GLB packs
+        run: python tools/fetch_vinish_cc_by_packs.py
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
