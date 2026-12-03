@@ -16,7 +16,40 @@ except ImportError:
 
 ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
 MODEL_ROOT = ROOT / "assets" / "models"
-CATEGORIES = ("characters", "clothing", "vehicles", "buildings", "props", "vegetation", "interiors")
+CATEGORY_PATHS = {
+    "characters": [
+        "characters", "characters/base_meshes", "user_pack/characters",
+        "user_pack/vinish_casual_people", "user_pack/vinish_assets/soldiers",
+        "user_pack/vinish_assets/workers_and_jobs",
+    ],
+    "clothing": [
+        "clothing", "user_pack/clothing", "user_pack/vinish_casual_people",
+        "user_pack/vinish_assets/soldiers", "user_pack/vinish_assets/workers_and_jobs",
+        "submitted_materials/source_archive/222",
+    ],
+    "vehicles": [
+        "vehicles", "vehicles/external/cc0_vehicles", "external/cc0_vehicles",
+        "user_pack/vehicles", "user_pack/luxury_vehicles", "user_pack/motorcycles",
+        "user_pack/police_vehicles", "user_pack/taxi",
+    ],
+    "buildings": [
+        "buildings", "external/cc0_buildings", "user_pack/buildings",
+        "user_pack/landmarks", "user_pack/faction_buildings",
+        "user_pack/new_city_bundle/buildings",
+    ],
+    "props": ["props", "user_pack/costa_vista_cc0/models/props"],
+    "vegetation": ["vegetation", "user_pack/costa_vista_cc0/models/nature"],
+    "interiors": [
+        "interiors", "user_pack/vinish_interior_furniture",
+        "user_pack/hotel_interior", "user_pack/hospital_interior",
+        "user_pack/new_city_bundle/hospital",
+        "user_pack/vinish_assets/hospital_room",
+        "user_pack/vinish_assets/medical_equipment",
+    ],
+    "roads": ["roads", "user_pack/roads", "user_pack/new_city_bundle/roads"],
+    "prototype_assets": ["generated/buildings", "generated/vehicles", "generated/urban", "generated/interiors"],
+}
+CATEGORIES = tuple(CATEGORY_PATHS)
 PROTOTYPE_TRIANGLES = 5_000
 PRODUCTION_CANDIDATE_TRIANGLES = 20_000
 
@@ -36,8 +69,8 @@ def main():
     rows = []
     missing = []
     for category in CATEGORIES:
-        folder = MODEL_ROOT / category
-        glbs = sorted(folder.rglob("*.glb")) if folder.exists() else []
+        folders = [MODEL_ROOT / rel for rel in CATEGORY_PATHS[category]]
+        glbs = sorted({path for folder in folders if folder.exists() for path in folder.rglob("*.glb")})
         if not glbs:
             missing.append(category)
         for path in glbs:
@@ -92,8 +125,12 @@ def main():
     print("Status counts:", json.dumps(by_status, ensure_ascii=False))
     print("Missing model categories:", ", ".join(missing) if missing else "none")
     print(f"Report: {out}")
-    # Exit non-zero when a category is missing or any model is only a prototype.
-    if missing or by_status.get("PROTOTYPE_ONLY", 0) or by_status.get("ERROR", 0):
+    # Prototype-only archives are reported, but do not block the production gate
+    # because they are deliberately excluded from player-facing runtime content.
+    production_rows = [row for row in rows if row["category"] != "prototype_assets"]
+    production_prototypes = sum(1 for row in production_rows if row["status"] == "PROTOTYPE_ONLY")
+    production_errors = sum(1 for row in production_rows if row["status"] == "ERROR")
+    if missing or production_prototypes or production_errors:
         return 2
     return 0
 

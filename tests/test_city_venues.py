@@ -47,6 +47,53 @@ class CityVenueTests(unittest.TestCase):
             self.assertEqual(venues[venue_id]["building_position"][0], int(vector_literal.split("(")[1].split(",")[0]))
             self.assertIn(vector_literal, self.world, venue_id)
 
+    def test_commercial_venues_use_distinct_real_cc0_buildings(self):
+        import re
+        mappings = re.findall(r'"id":"([^"]+)".*?"asset":"cc0_buildings/([^"]+)"', self.world)
+        self.assertGreaterEqual(len(mappings), 10)
+        venue_ids = [venue_id for venue_id, _ in mappings]
+        model_files = [model_file for _, model_file in mappings]
+        self.assertEqual(len(venue_ids), len(set(venue_ids)))
+        self.assertEqual(len(model_files), len(set(model_files)))
+        for model_file in model_files:
+            asset = ROOT / "assets/models/external/cc0_buildings" / f"{model_file}.glb"
+            self.assertTrue(asset.is_file(), model_file)
+            self.assertGreater(asset.stat().st_size, 100_000, model_file)
+            self.assertEqual(asset.read_bytes()[:4], b"glTF", model_file)
+        self.assertIn('relative_asset.begins_with("cc0_buildings/")', self.world)
+        self.assertIn('res://assets/models/external/', self.world)
+
+    def test_cc0_city_buildings_are_distinct_hydrated_and_licensed(self):
+        import re
+        world = self.world
+        self.assertIn("_create_cc0_city_landmarks(sector_id)", world)
+        section = world.split("func _create_cc0_city_landmarks", 1)[1].split("func _create_commercial_venues", 1)[0]
+        civic_assets = re.findall(r'"asset":"([^"]+)"', section)
+        venue_assets = re.findall(r'"asset":"cc0_buildings/([^"]+)"', world)
+        self.assertGreaterEqual(len(civic_assets), 9)
+        self.assertEqual(len(civic_assets), len(set(civic_assets)))
+        license_text = (ROOT / "assets/models/external/cc0_buildings/CC0_LICENSES.md").read_text(encoding="utf-8")
+        for asset in set(civic_assets + venue_assets):
+            path = ROOT / "assets/models/external/cc0_buildings" / f"{asset}.glb"
+            self.assertTrue(path.is_file(), asset)
+            payload = path.read_bytes()
+            self.assertGreater(len(payload), 100_000, asset)
+            self.assertEqual(payload[:4], b"glTF", asset)
+            self.assertIn(f"https://mint.gg/free-3d-models/{asset.replace('_', '-')}", license_text, asset)
+
+    def test_entire_cc0_building_pack_has_provenance_and_real_glb_payloads(self):
+        folder = ROOT / "assets/models/external/cc0_buildings"
+        license_text = (folder / "CC0_LICENSES.md").read_text(encoding="utf-8")
+        slug_overrides = {"police_station": "police-station-building"}
+        files = sorted(folder.glob("*.glb"))
+        self.assertEqual(len(files), 29)
+        for path in files:
+            slug = slug_overrides.get(path.stem, path.stem.replace("_", "-"))
+            self.assertIn(f"https://mint.gg/free-3d-models/{slug}", license_text, path.name)
+            payload = path.read_bytes()
+            self.assertGreater(len(payload), 100_000, path.name)
+            self.assertEqual(payload[:4], b"glTF", path.name)
+
     def test_all_five_vehicle_showrooms_are_separate(self):
         venues = {v["id"]: v for v in self.catalog["venues"]}
         expected = {

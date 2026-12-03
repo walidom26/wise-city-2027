@@ -11,25 +11,91 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSET_ROOT = ROOT / "assets"
 EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".png", ".jpg", ".jpeg", ".webp", ".wav", ".ogg", ".mp3", ".ttf", ".otf"}
 CATEGORY_PATHS = {
-    "characters": ["assets/models/characters"],
-    "clothing": ["assets/models/clothing"],
-    "vehicles": ["assets/models/vehicles"],
-    "buildings": ["assets/models/buildings", "assets/models/user_pack/new_city_bundle"],
-    "props": ["assets/models/props", "assets/models/user_pack/costa_vista_cc0/models/props"],
+    # Keep modular player clothing separate from fully dressed civilian NPCs.
+    "characters": [
+        "assets/models/characters", "assets/models/user_pack/characters",
+        "assets/models/user_pack/vinish_casual_people",
+        "assets/models/user_pack/vinish_assets/soldiers",
+        "assets/models/user_pack/vinish_assets/workers_and_jobs",
+    ],
+    # Full-body outfit GLBs cover current civilian, worker, army/guard and supplied faction roles.
+    # Modular mix-and-match garment pieces are not part of this asset batch.
+    "clothing": [
+        "assets/models/clothing", "assets/models/user_pack/clothing",
+        "assets/models/user_pack/vinish_casual_people",
+        "assets/models/user_pack/vinish_assets/soldiers",
+        "assets/models/user_pack/vinish_assets/workers_and_jobs",
+        "assets/models/submitted_materials/source_archive/222",
+    ],
+    # Full-body NPC outfits are not interchangeable player wardrobe pieces.
+    "modular_player_clothing": [
+        "assets/models/clothing", "assets/models/user_pack/clothing",
+        "assets/models/user_pack/garments", "assets/models/user_pack/modular_clothing",
+    ],
+    # Vehicle body GLBs do not prove that cockpit/dashboard/seat interiors are authored.
+    "vehicle_interiors": [
+        "assets/models/vehicle_interiors", "assets/models/user_pack/vehicle_interiors",
+        "assets/models/user_pack/car_interiors",
+    ],
+    "vehicles": [
+        "assets/models/vehicles", "assets/models/external/cc0_vehicles", "assets/models/user_pack/vehicles",
+        "assets/models/user_pack/luxury_vehicles", "assets/models/user_pack/motorcycles",
+        "assets/models/user_pack/police_vehicles", "assets/models/user_pack/taxi",
+    ],
+    "buildings": [
+        "assets/models/buildings", "assets/models/user_pack/buildings",
+        "assets/models/user_pack/landmarks", "assets/models/user_pack/faction_buildings",
+        "assets/models/user_pack/new_city_bundle/buildings",
+        "assets/models/external/cc0_buildings",
+    ],
+    "props": [
+        "assets/models/props", "assets/models/user_pack/costa_vista_cc0/models/props",
+    ],
+    "roads": ["assets/models/roads", "assets/models/user_pack/roads", "assets/models/user_pack/new_city_bundle/roads"],
     "animations": ["assets/animations"],
-    "embedded_animations": ["assets/models/user_pack/vinish_casual_people"],
+    "embedded_animations": [
+        "assets/models/user_pack/vinish_casual_people",
+        "assets/models/user_pack/vinish_assets/soldiers",
+        "assets/models/user_pack/vinish_assets/workers_and_jobs",
+    ],
     "civilian_npc_outfits": ["assets/models/user_pack/vinish_casual_people"],
+    "job_npc_models": ["assets/models/user_pack/vinish_assets/workers_and_jobs"],
+    "faction_uniform_models": ["assets/models/user_pack/vinish_assets/soldiers"],
+    "hospital_equipment": [
+        "assets/models/user_pack/vinish_assets/hospital_room",
+        "assets/models/user_pack/vinish_assets/medical_equipment",
+    ],
     "interior_furniture": [
         "assets/models/user_pack/vinish_interior_furniture/chairs",
         "assets/models/user_pack/vinish_interior_furniture/sofas",
+        "assets/models/user_pack/hospital_interior",
+        "assets/models/user_pack/hotel_interior",
+        "assets/models/user_pack/vinish_assets/hospital_room",
+        "assets/models/user_pack/vinish_assets/medical_equipment",
     ],
     "pbr_textures": ["assets/textures/pbr"],
     "audio": ["assets/audio"],
+    "prototype_assets": [
+        "assets/models/generated/buildings", "assets/models/generated/vehicles",
+        "assets/models/generated/urban", "assets/models/generated/interiors",
+    ],
 }
 
 
 def is_lfs_pointer(data: bytes) -> bool:
     return data.startswith(b"version https://git-lfs.github.com/spec/v1")
+
+
+def is_valid_small_atlas_tile(path: Path, data: bytes) -> bool:
+    """Accept tiny, valid PNG tiles inside licensed atlas/Tiles directories."""
+    if path.suffix.lower() != ".png":
+        return False
+    if "tiles" not in {part.lower() for part in path.parts}:
+        return False
+    if len(data) < 24 or not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return False
+    width, height = struct.unpack(">II", data[16:24])
+    return 0 < width <= 512 and 0 < height <= 512
 
 
 def validate_payload(path: Path, data: bytes) -> str | None:
@@ -52,7 +118,7 @@ def validate_payload(path: Path, data: bytes) -> str | None:
         return "invalid JPEG payload"
     elif suffix == ".webp" and not (data.startswith(b"RIFF") and data[8:12] == b"WEBP"):
         return "invalid WebP payload"
-    if len(data) <= 100:
+    if len(data) <= 100 and not is_valid_small_atlas_tile(path, data):
         return "suspiciously small asset payload"
     return None
 
@@ -93,7 +159,7 @@ def build_report(root: Path = ROOT) -> dict:
         "categories": categories,
         "missing_categories": missing,
         "production_ready": not invalid and not missing,
-        "note": "Presence and file-format validation do not prove visual quality, runtime integration, licensing, animation retargeting, or Android performance.",
+        "note": "The clothing category counts complete full-body outfit models; interchangeable modular garment pieces are not included. Presence and file-format validation do not prove visual quality, runtime integration, licensing, animation retargeting, or Android performance.",
     }
 
 

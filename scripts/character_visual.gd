@@ -46,6 +46,7 @@ const POLICE_UNIFORM_REGISTRY = preload("res://scripts/systems/police_uniform_re
 const FACTION_UNIFORM_REGISTRY = preload("res://scripts/systems/faction_uniform_registry.gd")
 const DEFAULT_CHARACTER_MODEL_PATH := "res://assets/models/player_humanoid.glb"
 const SUBMITTED_CHARACTER_ROOT := "res://assets/models/submitted_materials/source_archive/222"
+const VINISH_ROLE_ROOT := "res://assets/models/user_pack/vinish_assets/"
 const GENERATED_POLICE_MODEL_PATH := SUBMITTED_CHARACTER_ROOT + "/New Folder 7/police-officer-rigged.glb"
 const SUBMITTED_CIVILIAN_MALE := SUBMITTED_CHARACTER_ROOT + "/New Folder 5/businessman-rigged.glb"
 const SUBMITTED_CIVILIAN_FEMALE := SUBMITTED_CHARACTER_ROOT + "/New Folder 4/woman-base-character-rigged.glb"
@@ -75,7 +76,7 @@ func _ready() -> void:
         if external_skeleton:
             _index_external_bones()
             _apply_external_relaxed_pose()
-            if not model_path.begins_with(SUBMITTED_CHARACTER_ROOT):
+            if not _is_complete_supplied_role_model(model_path):
                 _build_external_cosmetics()
         _built = true
         set_variant(variant_index)
@@ -101,12 +102,44 @@ func use_supplied_role_model(data: Dictionary) -> void:
     if on_duty and not on_leave:
         match faction:
             "police": target_path = GENERATED_POLICE_MODEL_PATH
-            "army", "republican_guard": target_path = SUBMITTED_ARMY_MODEL
+            "army":
+                var army_model := _resolve_vinish_role_model("soldiers", "infantry")
+                target_path = army_model if not army_model.is_empty() else SUBMITTED_ARMY_MODEL
+            "republican_guard":
+                var guard_model := _resolve_vinish_role_model("soldiers", "field-officer")
+                target_path = guard_model if not guard_model.is_empty() else SUBMITTED_ARMY_MODEL
             "ems": target_path = SUBMITTED_NURSE_MODEL if female else SUBMITTED_DOCTOR_MODEL
     var requested_path := str(data.get("character_model_path", "")).strip_edges()
-    if requested_path.begins_with(SUBMITTED_CHARACTER_ROOT + "/") and requested_path.ends_with(".glb"):
+    var submitted_path := requested_path.begins_with(SUBMITTED_CHARACTER_ROOT + "/")
+    var vinish_role_path := requested_path.begins_with(VINISH_ROLE_ROOT) and (requested_path.contains("/soldiers/") or requested_path.contains("/workers_and_jobs/"))
+    if (submitted_path or vinish_role_path) and requested_path.ends_with(".glb") and FileAccess.file_exists(requested_path):
         target_path = requested_path
     _set_external_character_model(target_path, faction == "police" and on_duty and not on_leave)
+
+func _is_complete_supplied_role_model(model_path: String) -> bool:
+    return model_path.begins_with(SUBMITTED_CHARACTER_ROOT + "/") or model_path.begins_with(VINISH_ROLE_ROOT)
+
+
+func _resolve_vinish_role_model(pack_id: String, preferred_name: String) -> String:
+    var manifest_path := VINISH_ROLE_ROOT + pack_id + "/manifest.json"
+    if not FileAccess.file_exists(manifest_path):
+        return ""
+    var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
+    if not parsed is Dictionary:
+        return ""
+    var assets: Array = parsed.get("assets", [])
+    var preferred := preferred_name.to_lower()
+    for asset in assets:
+        var path := "res://" + str(asset.get("file", ""))
+        var model_id := path.get_file().get_basename().to_lower()
+        if preferred in model_id and FileAccess.file_exists(path):
+            return path
+    for asset in assets:
+        var path := "res://" + str(asset.get("file", ""))
+        if FileAccess.file_exists(path):
+            return path
+    return ""
+
 
 func _set_external_character_model(target_path: String, is_generated_police: bool) -> void:
     if current_external_model_path == target_path and _built:
@@ -410,7 +443,10 @@ func apply_official_uniform(data: Dictionary) -> void:
             clear_official_uniform()
             official_uniform_signature = signature
             official_uniform_active = true
-            _build_faction_uniform(uniform)
+            # Supplied role GLBs already contain complete skinned garments.
+            # Never cover them with box-built pseudo-uniforms.
+            if not _is_complete_supplied_role_model(current_external_model_path):
+                _build_faction_uniform(uniform)
     else:
         clear_official_uniform()
     for item in official_uniform_nodes:

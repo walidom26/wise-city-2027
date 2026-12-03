@@ -1,0 +1,46 @@
+name: Import pinned CC0 hospital assets
+
+on:
+  push:
+    branches: [asset-production-v1]
+    paths:
+      - "tools/cc0_hospital_assets.json"
+      - "tools/import_cc0_hospital_assets.py"
+      - ".github/workflows/import-cc0-hospital-assets.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wise-city-cc0-hospital-import
+  cancel-in-progress: true
+
+jobs:
+  import-and-commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout asset production branch with Git LFS
+        uses: actions/checkout@v4
+        with:
+          ref: asset-production-v1
+          lfs: false
+          fetch-depth: 0
+
+      - name: Download and verify pinned CC0 GLB assets
+        run: python tools/import_cc0_hospital_assets.py
+
+      - name: Commit verified GLB assets through Git LFS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git lfs install
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/models/external/mint_cc0
+          if git diff --cached --quiet; then
+            echo "All pinned CC0 assets already exist; nothing to commit."
+            exit 0
+          fi
+          git commit -m "assets: import verified CC0 hospital equipment"
+          git push origin HEAD:asset-production-v1

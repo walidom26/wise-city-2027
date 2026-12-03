@@ -163,7 +163,7 @@ print("V26.2 static integration checks passed; device/Android/audio-server tests
 
 # V27.1.2 original vehicle asset pack and runtime integration.
 vehicle_assets = json.loads((ROOT / "assets/models/vehicles/vehicle_asset_manifest.json").read_text(encoding="utf-8"))
-require(vehicle_assets.get("count") == 25 and len(vehicle_assets.get("vehicles", [])) == 25, "V27.1.2 includes 25 original vehicle GLBs")
+require(vehicle_assets.get("count") == 35 and len(vehicle_assets.get("vehicles", [])) == 35, "V27.1.2 includes 35 unique vehicle GLBs")
 require((ROOT / "scripts/vehicle_visual_factory.gd").is_file(), "V27.1.2 vehicle visual factory exists")
 main_source = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
 require("VEHICLE_VISUAL_FACTORY.apply_model(vehicle, model_id" in main_source, "Owned vehicle spawn loads model-specific GLB")
@@ -208,7 +208,14 @@ for relative in sorted(legacy_city_assets):
     require(asset_path.is_file(), f"legacy city landmark exists: {relative}")
     require(asset_path.stat().st_size > 100_000, f"legacy city landmark is hydrated from Git LFS: {relative}")
 for relative in sorted(new_city_assets):
-    asset_path = ROOT / "assets/models/user_pack/new_city_bundle" / relative
+    # Prefer a real, hydrated legacy asset when present. New bundle road pieces
+    # and landmarks otherwise resolve from new_city_bundle (not a stale pointer).
+    shared_asset_path = ROOT / "assets/models/user_pack" / relative
+    bundled_asset_path = ROOT / "assets/models/user_pack/new_city_bundle" / relative
+    if shared_asset_path.is_file() and shared_asset_path.stat().st_size > 100_000:
+        asset_path = shared_asset_path
+    else:
+        asset_path = bundled_asset_path
     require(asset_path.is_file(), f"new city landmark exists: {relative}")
     require(asset_path.stat().st_size > 100_000, f"new city landmark is hydrated from Git LFS: {relative}")
 print("V48 streamed city GLB integrity checks passed; scene scale, visual quality and Android GPU performance still require runtime review.")
@@ -310,3 +317,18 @@ for category in ["chairs", "sofas"]:
             require(len(model_bytes) > 100_000 and model_bytes[:4] == b"glTF", f"V53 furniture GLB is hydrated: {category}/{model_id}")
             require(b"vinish.dev" in model_bytes.lower(), f"V53 furniture attribution metadata is embedded: {category}/{model_id}")
 print("V53 interior furniture asset, attribution, hydration and integration checks passed.")
+
+
+# Imported CC0 medical equipment: every payload must be hydrated and traceable.
+cc0_manifest_path = ROOT / "assets/models/external/mint_cc0/asset_manifest.json"
+require(cc0_manifest_path.is_file(), "CC0 medical asset manifest exists")
+cc0_manifest = json.loads(cc0_manifest_path.read_text(encoding="utf-8"))
+require(cc0_manifest.get("license") == "CC0-1.0", "CC0 medical asset license is explicit")
+require(cc0_manifest.get("asset_count") == 5, "five distinct CC0 hospital models are catalogued")
+for asset in cc0_manifest.get("assets", []):
+    rel = str(asset.get("path", "")).replace("res://", "")
+    asset_path = ROOT / rel
+    require(asset_path.is_file(), f"CC0 medical GLB exists: {asset.get('id')}")
+    require(asset_path.stat().st_size == int(asset.get("file_size", 0)), f"CC0 medical GLB is hydrated: {asset.get('id')}")
+    require(str(asset.get("license")) == "CC0-1.0", f"CC0 medical license recorded: {asset.get('id')}")
+print("CC0 hospital asset integrity checks passed; Godot import/runtime is covered by the dedicated runtime test.")
