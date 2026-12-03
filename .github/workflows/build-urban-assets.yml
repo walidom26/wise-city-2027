@@ -19,7 +19,8 @@ jobs:
       - name: Generate GLB assets
         run: |
           set -euo pipefail
-          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/assets/generate_urban_batch_01.py
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python-exit-code 1 --python tools/assets/generate_urban_batch_01.py
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python-exit-code 1 --python tools/assets/generate_urban_batch_02.py
           python3 - <<'PY'
           from pathlib import Path
           names = [
@@ -31,6 +32,26 @@ jobs:
               "bollard_reflective.glb",
               "utility_cabinet_louvered.glb",
               "bus_stop_glass_shelter.glb",
+              "parking_meter_digital.glb",
+              "municipal_mailbox.glb",
+              "city_information_kiosk.glb",
+              "public_drinking_fountain.glb",
+              "public_phone_booth.glb",
+              "roadwork_safety_barrier.glb",
+              "urban_landscape_planter.glb",
+              "bicycle_parking_rack.glb",
+              "street_name_signpost.glb",
+              "cctv_security_pole.glb",
+              "parking_payment_station.glb",
+              "triple_recycling_station.glb",
+              "pedestrian_crossing_button.glb",
+              "public_analog_clock.glb",
+              "storm_drain_grate.glb",
+              "cast_iron_manhole_cover.glb",
+              "public_atm_kiosk.glb",
+              "transit_route_map_pylon.glb",
+              "emergency_call_pillar.glb",
+              "street_vending_machine.glb",
           ]
           root = Path("assets/models/generated/urban")
           missing = [name for name in names if not (root / name).is_file() or (root / name).stat().st_size < 1024]
