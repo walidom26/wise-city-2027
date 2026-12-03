@@ -2739,6 +2739,20 @@ func _interior_collision_box(label: String, pos: Vector3, size: Vector3, color: 
     return body
 
 
+func _add_mint_cc0_asset(asset_id: String, pos: Vector3, target_size: Vector3,
+        yaw: float = 0.0) -> Node3D:
+    if not is_instance_valid(interior_root):
+        return null
+    var path := "res://assets/models/external/mint_cc0/medical/" + asset_id + ".glb"
+    var instance: Node3D = USER_MATERIAL_FITTER.create_fitted(path, pos, target_size, yaw)
+    if is_instance_valid(instance):
+        instance.name = "Hospital_CC0_" + asset_id.replace("-", "_")
+        instance.add_to_group("hospital_cc0_medical_assets")
+        instance.set_meta("license", "CC0-1.0")
+        interior_root.add_child(instance)
+    return instance
+
+
 func _add_fitted_user_material(relative_path: String, pos: Vector3, target_size: Vector3,
         yaw: float = 0.0) -> Node3D:
     var path := "res://assets/models/user_pack/new_city_bundle/" + relative_path + ".glb"
@@ -3158,18 +3172,16 @@ func _build_hospital_interior(o: Vector3) -> void:
     for x in [-9,-4,4,9]:
         _interior_box("Hospital_ClinicalCrossWall",o+Vector3(x,1.55,2.2),Vector3(4.3,3.1,0.18),wall)
     for x in [-7.0,0.0,7.0]:
-        _interior_box("Hospital_ExamBed",o+Vector3(x,0.42,-0.25),Vector3(2.3,0.48,3.4),Color(0.84,0.91,0.92))
-        _interior_box("Hospital_ExamPillow",o+Vector3(x,0.72,-1.25),Vector3(1.25,0.18,0.7),white)
-        _interior_box("Hospital_VitalMonitor",o+Vector3(x+1.2,1.45,-2.5),Vector3(0.75,1.05,0.22),Color(0.10,0.18,0.20))
-        _interior_box("Hospital_MonitorScreen",o+Vector3(x+1.2,1.52,-2.63),Vector3(0.55,0.38,0.04),Color(0.13,0.72,0.56))
-        _interior_box("Hospital_InstrumentCart",o+Vector3(x-1.2,0.58,1.15),Vector3(0.8,1,0.65),Color(0.73,0.77,0.77))
+        _add_mint_cc0_asset("adjustable-hospital-bed",o+Vector3(x,0.0,-0.25),Vector3(1.15,1.15,2.15))
+    # Real medical equipment is placed on the clinical work surfaces, not represented by primitive boxes.
+    _add_mint_cc0_asset("medical-stethoscope",o+Vector3(1.0,0.95,-2.0),Vector3(0.30,0.20,0.30))
+    _add_mint_cc0_asset("plastic-medical-syringe",o+Vector3(-1.0,0.95,-2.0),Vector3(0.18,0.16,0.18))
+    _add_mint_cc0_asset("steel-wheelchair",o+Vector3(-14.0,0.0,7.0),Vector3(0.90,1.20,1.05))
+    _add_mint_cc0_asset("laboratory-microscope",o+Vector3(-13.5,2.2,10.5),Vector3(0.42,0.58,0.42))
     _interior_box("Hospital_ORFloor",o+Vector3(10.2,0.015,7.4),Vector3(10.7,0.06,10.8),Color(0.20,0.39,0.38))
-    _interior_box("Hospital_OperatingTable",o+Vector3(10.2,0.72,7.2),Vector3(2.7,0.55,4.2),Color(0.85,0.88,0.86))
-    _interior_box("Hospital_SurgicalLamp",o+Vector3(10.2,3.35,7.2),Vector3(3.2,0.25,1.4),Color(0.91,0.89,0.70))
-    _interior_box("Hospital_ORMonitor",o+Vector3(13.6,1.55,6),Vector3(0.65,1.2,0.25),blue)
+    _add_mint_cc0_asset("adjustable-hospital-bed",o+Vector3(10.2,0.0,7.2),Vector3(1.15,1.15,2.15),PI/2.0)
     for z in [5.0,9.0]:
-        _interior_box("Hospital_WardBed",o+Vector3(-10.5,0.42,z),Vector3(2.25,0.48,3.3),Color(0.83,0.89,0.91))
-        _interior_box("Hospital_WardMonitor",o+Vector3(-8.9,1.45,z-0.8),Vector3(0.6,1,0.22),teal)
+        _add_mint_cc0_asset("adjustable-hospital-bed",o+Vector3(-10.5,0.0,z),Vector3(1.15,1.15,2.15))
     _interior_box("Hospital_PharmaceuticalCabinet",o+Vector3(-13.5,1.1,10.5),Vector3(2,2.2,0.7),Color(0.74,0.80,0.77))
     _interior_box("Hospital_Elevator",o+Vector3(0,1.5,10.2),Vector3(3.2,3,0.25),blue)
     _interior_box("Hospital_UpperFloor",o+Vector3(0,4.65,0),Vector3(31.5,0.22,25.5),Color(0.66,0.70,0.69))
@@ -3180,8 +3192,7 @@ func _build_hospital_interior(o: Vector3) -> void:
     _interior_box("Hospital_UpperEastPartition",o+Vector3(4.8,6.2,0),Vector3(0.18,3.1,23),wall)
     _interior_box("Hospital_UpperWardPartition",o+Vector3(-4.8,6.2,2),Vector3(0.18,3.1,18),wall)
     for z in [-7.0,-1.0,5.0]:
-        _interior_box("Hospital_UpperWardBed",o+Vector3(-10.0,4.98,z),Vector3(2.2,0.45,3.1),Color(0.83,0.89,0.91))
-        _interior_box("Hospital_UpperWardMonitor",o+Vector3(-8.5,6.0,z-0.7),Vector3(0.62,0.95,0.22),teal)
+        _add_mint_cc0_asset("adjustable-hospital-bed",o+Vector3(-10.0,4.65,z),Vector3(1.15,1.15,2.15))
     _interior_box("Hospital_UpperNurseStation",o+Vector3(10.3,5.3,-5),Vector3(4.5,1.1,1.0),blue)
     _interior_box("Hospital_UpperOfficeDesk",o+Vector3(10.5,5.25,5),Vector3(3,1,1.4),Color(0.35,0.27,0.19))
     # Modular upper-floor extension follows the supplied floor plan: wards, treatment and staff rooms.
