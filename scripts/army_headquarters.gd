@@ -1,4 +1,5 @@
 extends RefCounted
+const INTERIOR_FURNITURE = preload("res://scripts/systems/faction_interior_furniture.gd")
 const FLOOR_HEIGHT := 4.0
 const OLIVE := Color(0.28,0.42,0.25)
 const SAND := Color(0.58,0.53,0.39)
@@ -45,6 +46,7 @@ static func build(root: Node3D, offset: Vector3) -> Array[Dictionary]:
     _marker(root,points,offset+Vector3(0,FLOOR_HEIGHT+0.08,-7.5),"سجل الخدمة والانضباط","records")
     _marker(root,points,offset+Vector3(0,FLOOR_HEIGHT*2+0.08,7.0),"مكتب القيادة والتعيينات","leadership")
     _marker(root,points,offset+Vector3(15,FLOOR_HEIGHT*2+0.08,0),"المصعد","elevator")
+    INTERIOR_FURNITURE.decorate_faction(root, "army", offset)
     return points
 static func _add_exterior_facade(root: Node3D, offset: Vector3) -> void:
     var trim := Color(0.12,0.20,0.15)

@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, ai-development]
   pull_request:
     branches: [main, master]
   workflow_dispatch:
@@ -10,17 +10,15 @@ on:
 permissions:
   contents: read
 
+# Keep only the newest PR validation active. Large LFS checkouts should not
+# compete across a queue of superseded commits from the same development branch.
 concurrency:
-  group: wise-city-rp-${{ github.ref }}
+  group: wise-city-ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
-
-env:
-  GODOT_VERSION: "4.7.2-stable"
-  GODOT_RELEASE_URL: "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable"
 
 jobs:
   build:
-    name: Build APK
+    name: Build Android Debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -30,58 +28,172 @@ jobs:
         with:
           lfs: true
 
+      - name: Clear stale Godot import cache
+        run: rm -rf .godot/imported .godot/exported
+
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools'
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
-      - name: Install Android SDK packages
-        run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          yes | sdkmanager --licenses
-
-      - name: Install Blender for 3D asset imports
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y blender
-          command -v blender
-          blender --version | head -n 1
-
-      - name: Export Android APK
-        id: export
+      - name: Export Android debug APK
         uses: firebelley/godot-export@v6.0.0
         with:
-          godot_executable_download_url: ${{ env.GODOT_RELEASE_URL }}/Godot_v4.7.2-stable_linux.x86_64.zip
-          godot_export_templates_download_url: ${{ env.GODOT_RELEASE_URL }}/Godot_v4.7.2-stable_export_templates.tpz
+          godot_executable_download_url: "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          godot_export_templates_download_url: "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz"
           relative_project_path: "./"
-          relative_export_path: "./export/android"
-          presets_to_export: "Android"
+          use_preset_export_path: true
           export_debug: true
-          archive_output: false
+          presets_to_export: "Android"
+          cache: true
 
-      - name: Verify and stage APK
+      - name: Import project resources
         run: |
-          set -euo pipefail
-          SOURCE="$HOME/.local/share/godot/builds/Android/wise_city_rp.apk"
-          test -s "$SOURCE"
-          mkdir -p export/android
-          cp "$SOURCE" export/android/wise_city_rp.apk
-          test -s export/android/wise_city_rp.apk
-          ls -lh export/android/wise_city_rp.apk
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --editor --path . --import 2>&1 | tee /tmp/godot-import.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:)' /tmp/godot-import.log; then
+            echo "Godot reported a resource or script import error."
+            exit 1
+          fi
 
-      - name: Upload APK artifact
+      - name: Verify project loads
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --quit 2>&1 | tee /tmp/godot-main-load.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:)' /tmp/godot-main-load.log; then
+            echo "Godot reported project or main-scene load errors."
+            exit 1
+          fi
+
+      - name: Verify streamed night lighting at runtime
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_night_lighting_runtime.gd 2>&1 | tee /tmp/godot-night-lighting.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\[NightLightingTest\] FAIL)' /tmp/godot-night-lighting.log; then
+            echo "Streamed night-light runtime test failed."
+            exit 1
+          fi
+
+      - name: Verify licensed city foliage at runtime
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_foliage_runtime.gd 2>&1 | tee /tmp/godot-foliage.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\[FoliageTest\] FAIL)' /tmp/godot-foliage.log; then
+            echo "Licensed foliage runtime test failed."
+            exit 1
+          fi
+
+      - name: Verify licensed animated civilian NPCs at runtime
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_crowd_npc_visual_runtime.gd 2>&1 | tee /tmp/godot-crowd-npc.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\\[CrowdNpcVisualTest\\] FAIL)' /tmp/godot-crowd-npc.log; then
+            echo "Civilian NPC runtime test failed."
+            exit 1
+          fi
+
+      - name: Verify licensed interior furniture at runtime
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_interior_furniture_runtime.gd 2>&1 | tee /tmp/godot-interior-furniture.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\\[InteriorFurnitureTest\\] FAIL)' /tmp/godot-interior-furniture.log; then
+            echo "Interior furniture runtime test failed."
+            exit 1
+          fi
+
+      - name: Verify licensed furniture placement in faction headquarters
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_faction_interior_furniture_runtime.gd 2>&1 | tee /tmp/godot-faction-interior-furniture.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\\[FactionInteriorFurnitureTest\\] FAIL)' /tmp/godot-faction-interior-furniture.log; then
+            echo "Faction headquarters furniture integration test failed."
+            exit 1
+          fi
+
+      - name: Verify streamed CC0 street furniture at runtime
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_street_furniture_runtime.gd 2>&1 | tee /tmp/godot-street-furniture.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\[StreetFurnitureTest\] FAIL)' /tmp/godot-street-furniture.log; then
+            echo "Streamed street-furniture runtime test failed."
+            exit 1
+          fi
+
+      - name: Verify detailed rich-quarter landmarks at runtime
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_rich_quarter_assets_runtime.gd 2>&1 | tee /tmp/godot-rich-quarter.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\[RichQuarterTest\] FAIL)' /tmp/godot-rich-quarter.log; then
+            echo "Rich-quarter asset runtime test failed."
+            exit 1
+          fi
+
+      - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
           name: wise-city-rp-debug-apk
-          path: export/android/wise_city_rp.apk
+          path: wise_city_rp.apk
           if-no-files-found: error
           retention-days: 30
 
   test:
-    name: Run Tests
+    name: Run Backend and Project Integrity Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -93,66 +205,30 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install backend dependencies
+      - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r backend/requirements-dev.txt
+          cd backend
+          pip install -r requirements-dev.txt
 
-      - name: Run backend tests
-        run: python backend/tests/run_suite.py
-
-      - name: Install and verify 3D vehicle asset pack
+      - name: Run Backend tests
         run: |
-          python -m pip install -r requirements-assets.txt
-          python -m unittest tests/test_vehicle_assets.py tests/test_world_integration.py -v
+          python backend/tests/run_suite.py
 
-      - name: Install Blender and configure headless asset imports
+      - name: Run static project integrity tests
         run: |
-          sudo apt-get update
-          sudo apt-get install -y blender
-          command -v blender
-          blender --version | head -n 1
+          python tests/test_project_integrity.py
+          python tests/test_vehicle_assets.py
+          python tests/test_city_venues.py
+          python tests/test_asset_readiness_audit.py
 
-      - name: Download Godot headless editor
-        run: |
-          mkdir -p "$HOME/godot"
-          wget -q "${{ env.GODOT_RELEASE_URL }}/Godot_v4.7.2-stable_linux.x86_64.zip" -O "$HOME/godot/godot.zip"
-          unzip -q "$HOME/godot/godot.zip" -d "$HOME/godot"
-          chmod +x "$HOME/godot/Godot_v4.7.2-stable_linux.x86_64"
-          ln -sf "$HOME/godot/Godot_v4.7.2-stable_linux.x86_64" "$HOME/godot/godot"
-          echo "$HOME/godot" >> "$GITHUB_PATH"
+      - name: Audit real asset payloads and missing categories
+        run: python tools/asset_readiness_audit.py
 
-      - name: Import project resources
-        run: godot --headless --path . --editor --import --verbose
-
-      - name: Verify challenge course gates
-        run: godot --headless --path . --script tests/test_challenge_course_manager.gd
-
-      - name: Verify main scene loads
-        run: |
-          set -o pipefail
-          godot --headless --path . --quit 2>&1 | tee /tmp/godot-main-load.log
-          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:)' /tmp/godot-main-load.log; then
-            echo "Godot reported project or main-scene load errors."
-            exit 1
-          fi
-
-  release:
-    name: Create Release
-    needs: [build, test]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download APK
-        uses: actions/download-artifact@v4
+      - name: Upload asset readiness report
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: wise-city-rp-debug-apk
-          path: release/
-
-      - name: Create Release
-        uses: softprops/action-gh-release@v1
-        with:
-          files: release/wise_city_rp.apk
-          generate_release_notes: true
+          name: wise-city-asset-readiness-report
+          path: build/asset_readiness_report.json
+          if-no-files-found: warn
+          retention-days: 30

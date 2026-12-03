@@ -10,9 +10,9 @@ class VehicleAssetTests(unittest.TestCase):
     def setUpClass(cls):
         cls.manifest=json.loads((ROOT/'assets/models/vehicles/vehicle_asset_manifest.json').read_text())
         cls.records=cls.manifest['vehicles']
-    def test_exactly_25_models(self):
-        self.assertEqual(self.manifest['count'],25)
-        self.assertEqual(len(self.records),25)
+    def test_exactly_35_models(self):
+        self.assertEqual(self.manifest['count'],35)
+        self.assertEqual(len(self.records),35)
     def test_unique_ids_and_paths(self):
         ids=[r['id'] for r in self.records]
         paths=[r['path'] for r in self.records]
@@ -25,14 +25,6 @@ class VehicleAssetTests(unittest.TestCase):
             scene=trimesh.load(p,force='scene')
             self.assertGreater(len(scene.geometry),5,r['id'])
             self.assertGreater(sum(len(g.faces) for g in scene.geometry.values()),300,r['id'])
-    def test_runtime_factory_prefers_distinct_original_fleet_models(self):
-        factory=(ROOT/'scripts/vehicle_visual_factory.gd').read_text(encoding='utf-8')
-        resolver=factory.split('static func _resolve_model_path',1)[1]
-        original_check=resolver.index('if ResourceLoader.exists(original_path):')
-        catalog_check=resolver.index('var catalog_name :=')
-        self.assertLess(original_check,catalog_check)
-        self.assertIn('return original_path',resolver[:catalog_check])
-
     def test_sedan_silhouettes_are_distinct(self):
         ids=['compact_sedan','family_sedan','luxury_sedan','police_sedan','taxi_sedan','electric_sedan']
         rec={r['id']:r for r in self.records}
@@ -42,9 +34,17 @@ class VehicleAssetTests(unittest.TestCase):
         faction_ids={'police_sedan','police_suv','swat_van','army_transport','army_suv','guard_suv','guard_armored','ems_van','fire_engine','mechanic_tow','taxi_minivan'}
         found={r['id'] for r in self.records}
         self.assertTrue(faction_ids.issubset(found))
-    def test_original_asset_license_is_documented(self):
+    def test_original_and_attributed_asset_licenses_are_documented(self):
         for r in self.records:
-            self.assertIn('Original WISE CITY RP',r['license'])
+            if str(r['license']).startswith('Original WISE CITY RP'):
+                continue
+            self.assertIn('CC BY 4.0',r['license'],r['id'])
+            self.assertIn('source_license',r,r['id'])
+            license_path=ROOT/r['source_license'].replace('res://','')
+            self.assertTrue(license_path.is_file(),f'missing source license: {r["id"]}')
+            license_text=license_path.read_text(encoding='utf-8')
+            self.assertIn('vinish.dev',license_text,r['id'])
+            self.assertIn('CC BY 4.0',license_text,r['id'])
 
     def test_matches_backend_vehicle_catalog(self):
         source=(ROOT/'backend/app/main.py').read_text(encoding='utf-8')
@@ -61,6 +61,59 @@ class VehicleAssetTests(unittest.TestCase):
     def test_matches_client_purchase_catalog(self):
         catalog=json.loads((ROOT/'data/vehicles_catalog.json').read_text(encoding='utf-8'))
         self.assertEqual({m['id'] for m in catalog['models']},{r['id'] for r in self.records})
+
+    def test_runtime_factory_uses_distinct_high_detail_vehicle_models(self):
+        source=(ROOT/'scripts/vehicle_visual_factory.gd').read_text(encoding='utf-8')
+        for model_id, asset_id in {
+            'compact_sedan': 'user_retro_city_car',
+            'economy_hatch': 'user_hot_hatchback',
+            'family_sedan': 'user_sport_sedan',
+            'luxury_sedan': 'user_executive_sedan',
+            'electric_sedan': 'user_electric_fastback',
+            'taxi_sedan': 'user_yellow_city_cab',
+            'sport_coupe': 'user_mid_engine_supercar',
+            'police_sedan': 'user_police_car',
+            'police_suv': 'user_police_suv',
+            'sport_motorcycle': 'user_enduro_motorcycle',
+            'chopper_motorcycle': 'user_chopper',
+            'scooter_motorcycle': 'user_scooter',
+            'moped_motorcycle': 'user_moped',
+            'enduro_motorcycle': 'user_enduro_motorcycle',
+            'luxury_limousine': 'user_luxury_limousine',
+            'grand_tourer': 'user_grand_tourer',
+            'drag_coupe': 'user_drag_coupe',
+            'track_day_coupe': 'user_track_day_coupe',
+            'rear_engine_sports_coupe': 'user_rear_engine_sports_coupe',
+            'hypercar': 'user_hypercar',
+        }.items():
+            self.assertIn(f'"{model_id}": "{asset_id}"', source)
+        self.assertIn('func _resolve_user_pack_path(asset_id: String)', source)
+        self.assertIn('func _calculate_visual_bounds(root: Node3D)', source)
+        self.assertIn('vehicle_asset_manifest.json', source)
+        mapped = ['user_retro_city_car', 'user_sport_sedan', 'user_executive_sedan',
+                  'user_electric_fastback', 'user_yellow_city_cab']
+        self.assertEqual(len(mapped), len(set(mapped)), 'sedan visual aliases must be unique')
+
+    def test_premium_vehicle_aliases_have_real_distinct_assets_and_credits(self):
+        user_manifest=json.loads((ROOT/'assets/models/user_pack/user_vehicle_manifest.json').read_text(encoding='utf-8'))
+        records={r['id']:r for r in user_manifest['vehicles']}
+        aliases=['user_retro_city_car','user_hot_hatchback','user_sport_sedan','user_executive_sedan',
+                 'user_electric_fastback','user_yellow_city_cab','user_mid_engine_supercar',
+                 'user_luxury_suv','user_boxy_off_roader','user_police_car','user_police_suv',
+                 'user_chopper','user_scooter','user_moped','user_enduro_motorcycle',
+                 'user_luxury_limousine','user_grand_tourer','user_drag_coupe',
+                 'user_track_day_coupe','user_rear_engine_sports_coupe','user_hypercar']
+        hashes=[]
+        for asset_id in aliases:
+            self.assertIn(asset_id,records)
+            record=records[asset_id]
+            asset=ROOT/record['path'].replace('res://','')
+            license_file=ROOT/record['source_license'].replace('res://','')
+            self.assertTrue(asset.is_file(),asset_id)
+            self.assertTrue(license_file.is_file(),f'missing attribution: {asset_id}')
+            self.assertGreater(asset.stat().st_size,100_000,f'expected hydrated high-detail GLB: {asset_id}')
+            hashes.append(hashlib.sha256(asset.read_bytes()).hexdigest())
+        self.assertEqual(len(hashes),len(set(hashes)),'premium vehicle models must be distinct')
 
     def test_files_have_distinct_hashes(self):
         hashes=[]

@@ -448,9 +448,6 @@ func service_vehicle(vehicle_id: int, action: String) -> Error:
     return _send("vehicle_service", "/vehicles/" + str(vehicle_id) + "/service", HTTPClient.METHOD_POST, {"action":action}, true)
 func fetch_vehicle_catalog() -> Error:
     return _send("vehicle_catalog", "/vehicles/catalog", HTTPClient.METHOD_GET, {}, false)
-
-func fetch_vehicle_showrooms() -> Error:
-    return _send("vehicle_showrooms", "/vehicles/showrooms", HTTPClient.METHOD_GET, {}, false)
 func fetch_my_vehicles() -> Error:
     return _send("vehicle_mine", "/vehicles/mine", HTTPClient.METHOD_GET, {}, true)
 func spawn_owned_vehicle(vehicle_id: int) -> Error:
@@ -509,6 +506,11 @@ func submit_player_report(target_account_id: int, category: String, description:
 
 func fetch_gang_territories() -> Error:
     return _send("gang_territories", "/gangs/territories", HTTPClient.METHOD_GET, {}, false)
+
+func capture_gang_territory(territory_key: String) -> Error:
+    var safe_key := territory_key.strip_edges().to_lower()
+    if safe_key not in ["harbor_yard","desert_relay","north_market"]: return ERR_INVALID_PARAMETER
+    return _send("gang_territory_capture", "/gangs/territories/" + safe_key + "/capture", HTTPClient.METHOD_POST, {}, true)
 
 func claim_daily_reward() -> Error:
     return _send("daily_reward", "/rewards/daily", HTTPClient.METHOD_POST, {}, true)
@@ -962,32 +964,3 @@ func v39_taxi_complete(ride_id: int, x: float, z: float) -> Error:
     return _send("v39_taxi_complete", "/v39/taxi/rides/%d/complete" % ride_id, HTTPClient.METHOD_POST, {"x":x,"z":z}, true)
 func v39_taxi_rate(ride_id: int, rating: int) -> Error:
     return _send("v39_taxi_rate", "/v39/taxi/rides/%d/rate" % ride_id, HTTPClient.METHOD_POST, {"rating":rating}, true)
-
-# V50 City Challenge League registration board.
-func v50_challenge_catalog() -> Error:
-    return _send("v50_challenge_catalog", "/v50/challenges", HTTPClient.METHOD_GET, {}, false)
-func v50_challenge_join(event_id: String) -> Error:
-    var clean := event_id.strip_edges()
-    if not ["city_sprint","desert_drift","precision_park","rooftop_parkour","team_relay","stunt_arena"].has(clean):
-        return ERR_INVALID_PARAMETER
-    return _send("v50_challenge_join", "/v50/challenges/" + clean.uri_encode() + "/join", HTTPClient.METHOD_POST, {}, true)
-func v50_challenge_leave(event_id: String) -> Error:
-    var clean := event_id.strip_edges()
-    if not ["city_sprint","desert_drift","precision_park","rooftop_parkour","team_relay","stunt_arena"].has(clean):
-        return ERR_INVALID_PARAMETER
-    return _send("v50_challenge_leave", "/v50/challenges/" + clean.uri_encode() + "/leave", HTTPClient.METHOD_POST, {}, true)
-func v50_my_challenges() -> Error:
-    return _send("v50_my_challenges", "/v50/challenges/me", HTTPClient.METHOD_GET, {}, true)
-
-func v50_challenge_start(event_id: String) -> Error:
-    if not ["city_sprint","desert_drift","precision_park","rooftop_parkour","team_relay","stunt_arena"].has(event_id):
-        return ERR_INVALID_PARAMETER
-    return _send("v50_challenge_start", "/v50/challenges/" + event_id.uri_encode() + "/start", HTTPClient.METHOD_POST, {}, true)
-func v50_challenge_checkpoint(run_id: int, checkpoint_index: int) -> Error:
-    if run_id <= 0 or checkpoint_index < 1 or checkpoint_index > 5:
-        return ERR_INVALID_PARAMETER
-    return _send("v50_challenge_checkpoint", "/v50/challenges/runs/%d/checkpoint" % run_id, HTTPClient.METHOD_POST, {"checkpoint_index":checkpoint_index}, true)
-func v50_challenge_leaderboard(event_id: String) -> Error:
-    if not ["city_sprint","desert_drift","precision_park","rooftop_parkour","team_relay","stunt_arena"].has(event_id):
-        return ERR_INVALID_PARAMETER
-    return _send("v50_challenge_leaderboard", "/v50/challenges/" + event_id.uri_encode() + "/leaderboard", HTTPClient.METHOD_GET, {}, false)

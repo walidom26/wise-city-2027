@@ -1,4 +1,5 @@
 extends RefCounted
+const INTERIOR_FURNITURE = preload("res://scripts/systems/faction_interior_furniture.gd")
 ## هندسة مرافق الحرس فقط؛ لا تمنح صلاحية. كل الأبواب والخدمات الحساسة تتحقق من الخادم.
 const GOLD := Color(0.82, 0.63, 0.20)
 const GUARD := Color(0.16, 0.22, 0.19)
@@ -42,6 +43,7 @@ static func build_headquarters(root: Node3D, offset: Vector3) -> Array[Dictionar
     _marker(root,points,offset+Vector3(0,FLOOR_HEIGHT+0.08,-7.5),"السجل والانضباط","records")
     _marker(root,points,offset+Vector3(0,FLOOR_HEIGHT*2+0.08,7),"القيادة والتعيينات","command")
     _marker(root,points,offset+Vector3(16,FLOOR_HEIGHT*2+0.08,0),"المصعد","elevator")
+    INTERIOR_FURNITURE.decorate_faction(root, "republican_guard", offset)
     return points
 static func _add_headquarters_facade(root: Node3D, offset: Vector3) -> void:
     var trim := Color(0.10,0.15,0.13)

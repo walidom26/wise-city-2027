@@ -1,8 +1,8 @@
 {
   "schema": "wise-city-vehicle-assets-v1",
   "coordinate_system": "X width, Y up, front=-Z; metres",
-  "license_policy": "Original procedural geometry generated for WISE CITY RP. No third-party mesh data.",
-  "count": 25,
+  "license_policy": "Original procedural WISE CITY RP assets plus explicitly attributed third-party CC BY 4.0 user-pack vehicles. Every external asset keeps its source license path.",
+  "count": 35,
   "vehicles": [
     {
       "id": "compact_sedan",
@@ -453,6 +453,126 @@
       "geometry_count": 35,
       "faces": 1268,
       "license": "Original WISE CITY RP procedural asset; generated in-project; no third-party model source."
+    },
+    {
+      "id": "chopper_motorcycle",
+      "label_ar": "دراجة كروزر",
+      "class": "motorcycle",
+      "faction": null,
+      "price": 18000,
+      "seats": 2,
+      "max_speed": 44,
+      "path": "res://assets/models/user_pack/motorcycles/درجة نارية 1/chopper.glb",
+      "license": "CC BY 4.0; attribution to vinish.dev is required.",
+      "source_license": "res://assets/models/user_pack/motorcycles/درجة نارية 1/رخصة"
+    },
+    {
+      "id": "scooter_motorcycle",
+      "label_ar": "سكوتر مدينة",
+      "class": "motorcycle",
+      "faction": null,
+      "price": 4500,
+      "seats": 2,
+      "max_speed": 28,
+      "path": "res://assets/models/user_pack/motorcycles/درجة نارية عادية 2/scooter.glb",
+      "license": "CC BY 4.0; attribution to vinish.dev is required.",
+      "source_license": "res://assets/models/user_pack/motorcycles/درجة نارية عادية 2/رخصة"
+    },
+    {
+      "id": "moped_motorcycle",
+      "label_ar": "دراجة خفيفة",
+      "class": "motorcycle",
+      "faction": null,
+      "price": 6500,
+      "seats": 2,
+      "max_speed": 32,
+      "path": "res://assets/models/user_pack/motorcycles/درجة نارية عادية1/moped.glb",
+      "license": "CC BY 4.0; attribution to vinish.dev is required.",
+      "source_license": "res://assets/models/user_pack/motorcycles/درجة نارية عادية1/رخصة"
+    },
+    {
+      "id": "enduro_motorcycle",
+      "label_ar": "دراجة إندورو",
+      "class": "motorcycle",
+      "faction": null,
+      "price": 22000,
+      "seats": 2,
+      "max_speed": 52,
+      "path": "res://assets/models/user_pack/motorcycles/دراجة نارية/enduro-motorcycle.glb",
+      "license": "CC BY 4.0; attribution to vinish.dev is required.",
+      "source_license": "res://assets/models/user_pack/motorcycles/دراجة نارية/رخصة"
+    },
+    {
+      "id": "luxury_limousine",
+      "label_ar": "ليموزين فاخرة",
+      "class": "luxury",
+      "faction": null,
+      "price": 280000,
+      "seats": 6,
+      "max_speed": 50,
+      "path": "res://assets/models/user_pack/luxury_vehicles/سيارت 3/luxury-limousine.glb",
+      "license": "CC BY 4.0; attribution to vinish.dev is required.",
+      "source_license": "res://assets/models/user_pack/luxury_vehicles/سيارت 3/رخصة"
+    },
+    {
+      "id": "grand_tourer",
+      "label_ar": "جراند تورر",
+      "class": "sports",
+      "faction": null,
+      "price": 145000,
+      "seats": 2,
+      "max_speed": 68,
+      "path": "res://assets/models/user_pack/luxury_vehicles/سيارات 5/grand-tourer.glb",
+      "license": "CC BY 4.0; attribution to vinish.dev is required.",
+      "source_license": "res://assets/models/user_pack/luxury_vehicles/سيارات 5/رخصة"
+    },
+    {
+      "id": "drag_coupe",
+      "label_ar": "كوبيه دراغ",
+      "class": "sports",
+      "faction": null,
+      "price": 185000,
+      "seats": 2,
+      "max_speed": 76,
+      "path": "res://assets/models/user_pack/luxury_vehicles/سيارات 10/drag-coupe.glb",
+      "license": "CC BY 4.0; attribution to vinish.dev is required.",
+      "source_license": "res://assets/models/user_pack/luxury_vehicles/سيارات 10/رخصة"
+    },
+    {
+      "id": "track_day_coupe",
+      "label_ar": "كوبيه حلبات",
+      "class": "sports",
+      "faction": null,
+      "price": 210000,
+      "seats": 2,
+      "max_speed": 72,
+      "path": "res://assets/models/user_pack/luxury_vehicles/سيارات 11/track-day-coupe.glb",
+      "license": "CC BY 4.0; attribution to vinish.dev is required.",
+      "source_license": "res://assets/models/user_pack/luxury_vehicles/سيارات 11/رخصة"
+    },
+    {
+      "id": "rear_engine_sports_coupe",
+      "label_ar": "كوبيه محرك خلفي",
+      "class": "sports",
+      "faction": null,
+      "price": 245000,
+      "seats": 2,
+      "max_speed": 74,
+      "path": "res://assets/models/user_pack/luxury_vehicles/سيارت 4/rear-engine-sports-coupe.glb",
+      "license": "CC BY 4.0; attribution to vinish.dev is required.",
+      "source_license": "res://assets/models/user_pack/luxury_vehicles/سيارت 4/رخصة"
+    },
+    {
+      "id": "hypercar",
+      "label_ar": "هايبركار أسطورية",
+      "class": "legendary",
+      "faction": null,
+      "price": 650000,
+      "seats": 2,
+      "max_speed": 88,
+      "path": "res://assets/models/user_pack/luxury_vehicles/سيارات 9/hypercar.glb",
+      "license": "CC BY 4.0; attribution to vinish.dev is required.",
+      "source_license": "res://assets/models/user_pack/luxury_vehicles/سيارات 9/رخصة"
     }
   ]
 }

@@ -5,16 +5,35 @@ extends RefCounted
 const ASSET_ROOT := "res://assets/models/vehicles/"
 const CATALOG_ASSET_ROOT := "res://assets/models/catalog/vehicles/"
 const CATALOG_MODEL_MAP := {
-	"compact_sedan": "car-park-and-road-vehicle-fleet-city-car-033e3215.glb",
-	"family_sedan": "car-park-and-road-vehicle-fleet-city-car-033e3215.glb",
-	"taxi_sedan": "car-park-and-road-vehicle-fleet-city-car-033e3215.glb",
-	"family_suv": "car-park-and-road-vehicle-fleet-city-suv-427b6f75.glb",
-	"police_suv": "car-park-and-road-vehicle-fleet-city-suv-427b6f75.glb",
-	"guard_suv": "car-park-and-road-vehicle-fleet-boxy-off-roader-c568e83e.glb",
-	"offroad_4x4": "car-park-and-road-vehicle-fleet-boxy-off-roader-c568e83e.glb",
 	"delivery_van": "car-park-and-road-vehicle-fleet-delivery-van-f64e48f5.glb",
 	"pickup": "car-park-and-road-vehicle-fleet-double-cab-pickup-5198b9ad.glb",
 	"ems_van": "car-park-and-road-vehicle-fleet-ambulance-response-est-505d3afe.glb",
+}
+# Higher-detail, individually licensed user-pack models replace the low-detail
+# procedural stand-ins for the most visible civilian and emergency vehicles.
+const PREMIUM_MODEL_MAP := {
+	"compact_sedan": "user_retro_city_car",
+	"economy_hatch": "user_hot_hatchback",
+	"family_sedan": "user_sport_sedan",
+	"luxury_sedan": "user_executive_sedan",
+	"electric_sedan": "user_electric_fastback",
+	"taxi_sedan": "user_yellow_city_cab",
+	"sport_coupe": "user_mid_engine_supercar",
+	"family_suv": "user_luxury_suv",
+	"offroad_4x4": "user_boxy_off_roader",
+	"police_sedan": "user_police_car",
+	"police_suv": "user_police_suv",
+	"sport_motorcycle": "user_enduro_motorcycle",
+	"chopper_motorcycle": "user_chopper",
+	"scooter_motorcycle": "user_scooter",
+	"moped_motorcycle": "user_moped",
+	"enduro_motorcycle": "user_enduro_motorcycle",
+	"luxury_limousine": "user_luxury_limousine",
+	"grand_tourer": "user_grand_tourer",
+	"drag_coupe": "user_drag_coupe",
+	"track_day_coupe": "user_track_day_coupe",
+	"rear_engine_sports_coupe": "user_rear_engine_sports_coupe",
+	"hypercar": "user_hypercar",
 }
 const PAINT_PARTS := ["MainBody", "CabinPaint", "Roof", "CargoBody", "BedSide", "FrontFairing", "FuelTank"]
 const FALLBACK_MODEL := "compact_sedan"
@@ -67,18 +86,21 @@ static func apply_model(vehicle_root: Node3D, model_id: String, color_hex: Strin
 				if is_paint:
 					mesh_instance.set_surface_override_material(surface, paint)
 
-	# Keep the server-owned CharacterBody3D collision in sync with this exact model.
-	var manifest := _read_manifest_record(safe_id)
-	if not manifest.is_empty():
-		var dims: Array = manifest.get("dimensions_m", [])
-		if dims.size() == 3:
-			var collider := vehicle_root.get_node_or_null("VehicleCollision") as CollisionShape3D
-			if collider and collider.shape is BoxShape3D:
-				var shape := collider.shape as BoxShape3D
-				shape.size = Vector3(float(dims[0]) * 0.92, maxf(0.75, float(dims[1]) * 0.78), float(dims[2]) * 0.88)
-				collider.position.y = shape.size.y * 0.5
-			# Wheelbase and height vary, so position headlights from actual extents.
-			_add_headlights(vehicle_root, float(dims[0]), float(dims[1]), float(dims[2]))
+	# Fit collision to the imported model's real bounds. This keeps high-detail
+	# user-pack vehicles from inheriting the dimensions of their old placeholders.
+	var bounds := _calculate_visual_bounds(instance)
+	if bounds.size.x > 0.05 and bounds.size.y > 0.05 and bounds.size.z > 0.05:
+		var collider := vehicle_root.get_node_or_null("VehicleCollision") as CollisionShape3D
+		if collider and collider.shape is BoxShape3D:
+			var shape := (collider.shape as BoxShape3D).duplicate() as BoxShape3D
+			collider.shape = shape
+			shape.size = Vector3(
+				maxf(0.6, bounds.size.x * 0.92),
+				maxf(0.75, bounds.size.y * 0.78),
+				maxf(1.0, bounds.size.z * 0.88)
+			)
+			collider.position = bounds.position + bounds.size * 0.5
+		_add_headlights(vehicle_root, bounds)
 	return true
 
 static func get_model_config(model_id: String) -> Dictionary:
@@ -102,11 +124,39 @@ static func _read_manifest_record(model_id: String) -> Dictionary:
 			return record
 	return {}
 
-static func _add_headlights(parent: Node3D, width: float, height: float, length: float) -> void:
+static func _calculate_visual_bounds(root: Node3D) -> AABB:
+	var found := false
+	var combined := AABB()
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		var local_transform := Transform3D.IDENTITY
+		var current: Node = mesh_instance
+		# Include the imported scene root transform, but stop before the visual
+		# wrapper because the collider is positioned in the vehicle-root space.
+		while current != null and current != root.get_parent():
+			if current is Node3D:
+				local_transform = (current as Node3D).transform * local_transform
+			current = current.get_parent()
+		var mesh_bounds: AABB = local_transform * mesh_instance.get_aabb()
+		if found:
+			combined = combined.merge(mesh_bounds)
+		else:
+			combined = mesh_bounds
+			found = true
+	return combined
+
+
+static func _add_headlights(parent: Node3D, bounds: AABB) -> void:
 	for side in [-1.0, 1.0]:
 		var light := SpotLight3D.new()
 		light.name = "VehicleHeadlight"
-		light.position = Vector3(side * width * 0.29, maxf(0.45, height * 0.48), -length * 0.46)
+		light.position = Vector3(
+			bounds.position.x + bounds.size.x * (0.5 + side * 0.29),
+			bounds.position.y + maxf(0.45, bounds.size.y * 0.48),
+			bounds.position.z + bounds.size.z * 0.08
+		)
 		light.rotation_degrees.y = 180.0
 		light.spot_range = 22.0
 		light.spot_angle = 38.0
@@ -115,30 +165,35 @@ static func _add_headlights(parent: Node3D, width: float, height: float, length:
 		parent.add_child(light)
 
 static func _resolve_model_path(safe_id: String) -> String:
-	# Prefer the individually modeled, dimensioned WISE CITY fleet asset.
-	# Previously the generic catalog was checked first, silently making several
-	# distinct fleet IDs render the same shared catalog vehicle.
-	var original_path := ASSET_ROOT + safe_id + ".glb"
-	if ResourceLoader.exists(original_path):
-		return original_path
-
-	# User-supplied vehicles are a separate pack with stable manifest IDs.
-	var user_manifest_path := "res://assets/models/user_pack/user_vehicle_manifest.json"
-	if ResourceLoader.exists(user_manifest_path):
-		var f := FileAccess.open(user_manifest_path, FileAccess.READ)
-		if f:
-			var parsed: Variant = JSON.parse_string(f.get_as_text())
-			if parsed is Dictionary:
-				for record in parsed.get("vehicles", []):
-					if str(record.get("id", "")) == safe_id:
-						var user_path := str(record.get("path", ""))
-						if user_path.begins_with("res://") and ResourceLoader.exists(user_path):
-							return user_path
-
-	# Catalog models are fallback-only; they must never override the original fleet.
+	var premium_id := str(PREMIUM_MODEL_MAP.get(safe_id, ""))
+	if not premium_id.is_empty():
+		var premium_path := _resolve_user_pack_path(premium_id)
+		if not premium_path.is_empty():
+			return premium_path
 	var catalog_name := str(CATALOG_MODEL_MAP.get(safe_id, ""))
 	if not catalog_name.is_empty():
 		var catalog_path := CATALOG_ASSET_ROOT + catalog_name
 		if ResourceLoader.exists(catalog_path):
 			return catalog_path
-	return original_path
+	var user_path := _resolve_user_pack_path(safe_id)
+	if not user_path.is_empty():
+		return user_path
+	return ASSET_ROOT + safe_id + ".glb"
+
+
+static func _resolve_user_pack_path(asset_id: String) -> String:
+	var user_manifest_path := "res://assets/models/user_pack/user_vehicle_manifest.json"
+	if not ResourceLoader.exists(user_manifest_path):
+		return ""
+	var file := FileAccess.open(user_manifest_path, FileAccess.READ)
+	if file == null:
+		return ""
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if not parsed is Dictionary:
+		return ""
+	for record in parsed.get("vehicles", []):
+		if str(record.get("id", "")) == asset_id:
+			var asset_path := str(record.get("path", ""))
+			if ResourceLoader.exists(asset_path):
+				return asset_path
+	return ""

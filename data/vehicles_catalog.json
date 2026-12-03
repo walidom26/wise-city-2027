@@ -1,9 +1,9 @@
 {
-  "catalog_version": 2,
+  "catalog_version": "3",
   "currency": "WC$",
-  "release": "V45",
+  "release": "V54",
   "note": "Original fictional/procedural vehicle catalogue. Models are gameplay prototypes, not photorealistic production vehicles.",
-  "note_ar": "كتالوج مركبات خيالي بإنتاج إجرائي أصلي؛ المجسمات نماذج لعب أولية وليست سيارات فوتوغرافية واقعية بمستوى إنتاج تجاري.",
+  "note_ar": "كتالوج المركبات يتضمن الآن 35 طرازاً: سيارات مدنية وفاخرة ورياضية وأساطير ودراجات نارية مرخصة، إضافة إلى أسطول الفصائل.",
   "classes": [
     {
       "id": "economy",
@@ -155,6 +155,15 @@
         "Armored Transport"
       ],
       "base_price": 0
+    },
+    {
+      "id": "legendary",
+      "label_ar": "أسطورية",
+      "examples": [
+        "Hypercar X",
+        "Legendary Prototype"
+      ],
+      "base_price": 650000
     }
   ],
   "models": [
@@ -382,6 +391,96 @@
       "seats": 7,
       "max_speed_mps": 38,
       "faction": "taxi"
+    },
+    {
+      "id": "chopper_motorcycle",
+      "label_ar": "دراجة كروزر",
+      "class": "motorcycle",
+      "price": 18000,
+      "seats": 2,
+      "max_speed_mps": 44,
+      "faction": null
+    },
+    {
+      "id": "scooter_motorcycle",
+      "label_ar": "سكوتر مدينة",
+      "class": "motorcycle",
+      "price": 4500,
+      "seats": 2,
+      "max_speed_mps": 28,
+      "faction": null
+    },
+    {
+      "id": "moped_motorcycle",
+      "label_ar": "دراجة خفيفة",
+      "class": "motorcycle",
+      "price": 6500,
+      "seats": 2,
+      "max_speed_mps": 32,
+      "faction": null
+    },
+    {
+      "id": "enduro_motorcycle",
+      "label_ar": "دراجة إندورو",
+      "class": "motorcycle",
+      "price": 22000,
+      "seats": 2,
+      "max_speed_mps": 52,
+      "faction": null
+    },
+    {
+      "id": "luxury_limousine",
+      "label_ar": "ليموزين فاخرة",
+      "class": "luxury",
+      "price": 280000,
+      "seats": 6,
+      "max_speed_mps": 50,
+      "faction": null
+    },
+    {
+      "id": "grand_tourer",
+      "label_ar": "جراند تورر",
+      "class": "sports",
+      "price": 145000,
+      "seats": 2,
+      "max_speed_mps": 68,
+      "faction": null
+    },
+    {
+      "id": "drag_coupe",
+      "label_ar": "كوبيه دراغ",
+      "class": "sports",
+      "price": 185000,
+      "seats": 2,
+      "max_speed_mps": 76,
+      "faction": null
+    },
+    {
+      "id": "track_day_coupe",
+      "label_ar": "كوبيه حلبات",
+      "class": "sports",
+      "price": 210000,
+      "seats": 2,
+      "max_speed_mps": 72,
+      "faction": null
+    },
+    {
+      "id": "rear_engine_sports_coupe",
+      "label_ar": "كوبيه بمحرك خلفي",
+      "class": "sports",
+      "price": 245000,
+      "seats": 2,
+      "max_speed_mps": 74,
+      "faction": null
+    },
+    {
+      "id": "hypercar",
+      "label_ar": "هايبركار أسطورية",
+      "class": "legendary",
+      "price": 650000,
+      "seats": 2,
+      "max_speed_mps": 88,
+      "faction": null
     }
   ],
   "unavailable_ar": [

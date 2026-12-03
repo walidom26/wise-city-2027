@@ -89,8 +89,8 @@
     }
   },
   "current_status": "external_assets_included_cc0_and_cc_by",
-  "status_note_ar": "يحتوي المشروع فعليًا على أصول خارجية مرخّصة CC0 من Poly Haven و ambientCG و Kenney، وهي مضمّنة داخل اللعبة. كتلة catalog_only أدناه هي فهرس فئات مسموح بها لما ليس مضمّنًا، وليست وصفًا لما هو مضمّن. تم التحقق من كل ترخيص من صفحة المصدر الرسمية أو من ملف الترخيص المرفق بتاريخ 2026-11-21، ولم يُفترض أي ترخيص. أضيفت كذلك 25 مركبة أصلية مولّدة داخل المشروع بصيغة GLB، مع بيان أبعاد وترخيص مستقل؛ وهي أصول أصلية وليست سيارات تجارية منسوخة. أضيفت أيضًا 19 أصلًا قدّمها المستخدم من vinish.dev بترخيص CC BY 4.0؛ حُفظ ملف الترخيص لكل مجموعة بجوار النموذج، مع فهرس النسبة في docs/CITY_ASSET_ATTRIBUTION.md.",
-  "status_note_en": "The project bundles verified CC0 external assets (Poly Haven, ambientCG, Kenney). The catalog_only block lists allowed categories for future assets and is not a claim about what is bundled. Every licence was read from the provider's own page or bundled licence file on 2026-11-21; none was assumed. The project also includes 25 original in-project generated vehicle GLBs with a dedicated dimensions and provenance manifest; these are original fictional designs, not copied commercial vehicles. The user also supplied 19 vinish.dev models under CC BY 4.0; each group retains its license notice beside the model, with a consolidated attribution index at docs/CITY_ASSET_ATTRIBUTION.md.",
+  "status_note_ar": "يحتوي المشروع فعليًا على أصول خارجية مرخّصة CC0 من Poly Haven و ambientCG و Kenney، وهي مضمّنة داخل اللعبة. كتلة catalog_only أدناه هي فهرس فئات مسموح بها لما ليس مضمّنًا، وليست وصفًا لما هو مضمّن. تم التحقق من كل ترخيص من صفحة المصدر الرسمية أو من ملف الترخيص المرفق بتاريخ 2026-11-21، ولم يُفترض أي ترخيص. أضيفت كذلك 25 مركبة أصلية مولّدة داخل المشروع بصيغة GLB، مع بيان أبعاد وترخيص مستقل؛ وهي أصول أصلية وليست سيارات تجارية منسوخة. أضيفت أيضًا 19 أصلًا قدّمها المستخدم من vinish.dev بترخيص CC BY 4.0؛ حُفظ ملف الترخيص لكل مجموعة بجوار النموذج، مع فهرس النسبة في docs/CITY_ASSET_ATTRIBUTION.md. تم تفعيل أصلَي نخيل وأغاف من حزمة Costa Vista 3D بترخيص CC0، واستبدال تيجان الأشجار الكروية الإجرائية بنموذج نخيل مفصل في مواقع الأشجار الحضرية؛ كما فُعّلت خرائط الخشونة PBR الموجودة.",
+  "status_note_en": "The project bundles verified CC0 external assets (Poly Haven, ambientCG, Kenney). The catalog_only block lists allowed categories for future assets and is not a claim about what is bundled. Every licence was read from the provider's own page or bundled licence file on 2026-11-21; none was assumed. The project also includes 25 original in-project generated vehicle GLBs with a dedicated dimensions and provenance manifest; these are original fictional designs, not copied commercial vehicles. The user also supplied 19 vinish.dev models under CC BY 4.0; each group retains its license notice beside the model, with a consolidated attribution index at docs/CITY_ASSET_ATTRIBUTION.md. Two Costa Vista 3D CC0 foliage models (tall palm and agave) are now active in streamed districts; the palm replaces the old primitive spherical tree crowns, and existing PBR roughness maps are now consumed.",
   "included_assets": [
     {
       "name": "Modular Urban Apartments Facade",
@@ -222,7 +222,7 @@
         "Renamed to low_poly_tree.glb"
       ],
       "used_for_player_facing": false,
-      "usage_note": "Background filler beyond 120 m only; never a player-facing building, vehicle or character."
+      "usage_note": "Legacy CC0 filler retained for archival/optional distant fallback only; it is not instantiated by the current streamed city vegetation system. Player-facing and streamed tree placements use the detailed Costa Vista CC0 palm model."
     },
     {
       "name": "Asphalt012",
@@ -283,9 +283,37 @@
         "Colour 1024 px, normal/roughness 512 px"
       ],
       "used_for_player_facing": true
+    },
+    {
+      "name": "Palm Tall",
+      "provider": "Costa Vista 3D / Haotian Huang",
+      "license": "CC0 1.0 Universal",
+      "license_evidence_url": "assets/models/user_pack/costa_vista_cc0/LICENSE.txt",
+      "creator": "Haotian Huang (AI-generated with Claude)",
+      "project_path": "assets/models/user_pack/costa_vista_cc0/models/nature/palm_tall.glb",
+      "kind": "3D foliage model",
+      "modifications": [
+        "Fitted to 8 m target height for the streamed Mediterranean/coastal city tree positions"
+      ],
+      "used_for_player_facing": true,
+      "source_note": "Bundled Costa Vista 3D Lite pack; local CC0 notice and original asset catalog are preserved beside the models."
+    },
+    {
+      "name": "Agave Plant",
+      "provider": "Costa Vista 3D / Haotian Huang",
+      "license": "CC0 1.0 Universal",
+      "license_evidence_url": "assets/models/user_pack/costa_vista_cc0/LICENSE.txt",
+      "creator": "Haotian Huang (AI-generated with Claude)",
+      "project_path": "assets/models/user_pack/costa_vista_cc0/models/nature/plant_agave.glb",
+      "kind": "3D desert landscaping model",
+      "modifications": [
+        "Fitted to 1.45 m target height and placed in desert/mountain landscape sectors"
+      ],
+      "used_for_player_facing": true,
+      "source_note": "Bundled Costa Vista 3D Lite pack; local CC0 notice and original asset catalog are preserved beside the models."
     }
   ],
-  "included_asset_count": 12,
+  "included_asset_count": 14,
   "catalog_only": {
     "note": "Allowed categories for future assets. Vehicles now include 25 original procedural GLB models. Character, clothing, building, animation and audio packs are not fully populated.",
     "categories": [
@@ -365,5 +393,49 @@
       "assets/models/buildings/apartment_blocks/apartment-block-01.glb",
       "assets/models/buildings/apartment_blocks/apartment-block-02.glb"
     ]
-  }
+  },
+  "supplemental_packs": [
+    {
+      "id": "vinish_casual_people_2026",
+      "name": "Vinish Casual People — 12 rigged civilian NPCs",
+      "provider": "vinish.dev",
+      "source_url": "https://vinish.dev/free-3d-models/casual-people",
+      "download_url": "https://vinish-models.pages.dev/casual-people/casual-people.zip",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "Models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "project_path": "assets/models/user_pack/vinish_casual_people/",
+      "count": 12,
+      "format": "GLB 2.0",
+      "rig": "Shared 17-bone humanoid skeleton",
+      "embedded_animations": [
+        "Idle",
+        "Walk",
+        "Run"
+      ],
+      "usage": "Complete civilian NPC bodies with clothing baked into each model; not separate modular clothing for player customization.",
+      "validation": "Imported through the official source ZIP; workflow validates all 12 GLB headers, file lengths, and embedded clip names before LFS commit."
+    },
+    {
+      "id": "vinish_interior_furniture_2026",
+      "name": "Vinish Interior Furniture — 14 Chairs + 12 Sofas",
+      "provider": "vinish.dev",
+      "source_urls": [
+        "https://vinish.dev/free-3d-models/chairs",
+        "https://vinish.dev/free-3d-models/sofas"
+      ],
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "Models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "project_path": "assets/models/user_pack/vinish_interior_furniture/",
+      "count": 26,
+      "categories": {
+        "chairs": 14,
+        "sofas": 12
+      },
+      "format": "GLB 2.0",
+      "usage": "Real-scale interior/exterior seating props with embedded materials; used in apartment fallback, theatre seating, government waiting lounge, taxi office and mechanic office.",
+      "validation": "Imported from official ZIP archives; CI verifies GLB 2.0 headers, file sizes, embedded attribution, PackedScene import and renderable mesh."
+    }
+  ]
 }

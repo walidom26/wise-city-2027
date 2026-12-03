@@ -183,3 +183,130 @@ v37_location_ids = {str(item.get("id")) for item in world["locations"]}
 for location_id in ["downtown_skyline", "old_town", "oasis_estates", "industrial_district", "international_port", "international_airport", "desert_raceway", "military_highlands", "north_ice_palace", "north_festival_square", "gang_harbor_yard", "gang_desert_relay", "gang_north_market"]:
     require(location_id in v37_location_ids, f"V37 world location catalogued: {location_id}")
 print("V37 world-expansion static checks passed; Android device/export validation remains external.")
+
+# V48 streamed city asset audit: verify both legacy and new detailed
+# landmark packs are present and hydrated, not Git-LFS pointer stubs.
+import re
+world_source = (ROOT / "scripts/world_expansion.gd").read_text(encoding="utf-8")
+user_landmark_start = world_source.index("func _create_user_asset_landmarks")
+user_landmark_end = world_source.index("func _add_user_asset", user_landmark_start)
+user_landmark_source = world_source[user_landmark_start:user_landmark_end]
+new_material_start = world_source.index("func _create_new_material_landmarks")
+new_material_end = world_source.index("func _add_user_asset", new_material_start)
+new_material_source = world_source[new_material_start:new_material_end]
+legacy_city_assets = set(re.findall(r'"([^"]+\.glb)"', user_landmark_source))
+new_city_assets = {
+    asset + ".glb"
+    for asset in re.findall(r'"asset":\s*"([^"]+)"', new_material_source)
+}
+require(len(legacy_city_assets) >= 5, "streamed legacy districts reference 5+ detailed landmark GLBs")
+rich_quarter_source = user_landmark_source[user_landmark_source.index('"rich_quarter":'):user_landmark_source.index('"old_town":')]
+require("glass-hotel-tower.glb" in rich_quarter_source and "apartment-block-01.glb" in rich_quarter_source and "apartment-block-02 (1).glb" in rich_quarter_source, "V51 rich quarter uses multiple detailed residential landmark GLBs")
+require(len(new_city_assets) >= 10, "streamed new districts reference 10+ detailed landmark GLBs")
+for relative in sorted(legacy_city_assets):
+    asset_path = ROOT / "assets/models/user_pack" / relative
+    require(asset_path.is_file(), f"legacy city landmark exists: {relative}")
+    require(asset_path.stat().st_size > 100_000, f"legacy city landmark is hydrated from Git LFS: {relative}")
+for relative in sorted(new_city_assets):
+    asset_path = ROOT / "assets/models/user_pack/new_city_bundle" / relative
+    require(asset_path.is_file(), f"new city landmark exists: {relative}")
+    require(asset_path.stat().st_size > 100_000, f"new city landmark is hydrated from Git LFS: {relative}")
+print("V48 streamed city GLB integrity checks passed; scene scale, visual quality and Android GPU performance still require runtime review.")
+
+# V49 adaptive world ambience: server clock/weather controls the existing city sound bed.
+world_audio_source = (ROOT / "scripts/systems/world_audio.gd").read_text(encoding="utf-8")
+require('func set_world_state(hour: float, weather: String)' in world_audio_source, "V49 ambient audio accepts authoritative world time and weather")
+require('DAY_VOLUME_DB' in world_audio_source and 'NIGHT_VOLUME_DB' in world_audio_source, "V49 ambient audio differentiates day and night")
+require('"storm"' in world_audio_source and 'STORM_VOLUME_DB' in world_audio_source, "V49 storm ambience is reduced independently")
+require('world_audio.call("set_world_state", hour, world_weather)' in main_source, "V49 main world state drives adaptive ambience")
+require('WORLD_AUDIO_SCRIPT = preload("res://scripts/systems/world_audio.gd")' in main_source, "V49 world ambience service remains integrated")
+ambience_asset = ROOT / "assets/audio/world/city_ambience_loop.wav"
+require(ambience_asset.is_file(), "V49 city ambience WAV asset is present")
+if ambience_asset.is_file():
+    ambience_bytes = ambience_asset.read_bytes()
+    require(len(ambience_bytes) > 10_000, "V49 ambience audio is hydrated from Git LFS, not a pointer stub")
+    require(ambience_bytes[:4] == b"RIFF" and ambience_bytes[8:12] == b"WAVE", "V49 ambience asset has a valid WAV container header")
+print("V49 adaptive ambient audio static checks passed; actual speaker mix and mobile performance still require device testing.")
+
+# V50: streamed street lamps now emit warm light only after the authoritative
+# day/night state switches the city to night mode.
+world_lighting_source = (ROOT / "scripts/world_expansion.gd").read_text(encoding="utf-8")
+require('func set_night_lighting(enabled: bool)' in world_lighting_source, "V50 streamed world exposes day/night lamp control")
+require('OmniLight3D.new()' in world_lighting_source and 'glow.omni_range = 13.0' in world_lighting_source, "V50 street lamps use short-range real light sources")
+require('glow.shadow_enabled = false' in world_lighting_source, "V50 mobile street lights avoid per-lamp shadow cost")
+require('bulb_material.emission_enabled = true' in world_lighting_source and 'bulb_material.emission_energy_multiplier = 2.0' in world_lighting_source, "V50 street lamps have a warm emissive visible bulb")
+require('glow.visible = _night_lighting_enabled' in world_lighting_source, "V50 newly streamed street lights inherit current night state")
+require('world_expansion.call("set_night_lighting", on)' in main_source, "V50 authoritative day/night state controls streamed street lights")
+print("V50 mobile street-light integration static checks passed; night exposure and frame rate still require device review.")
+
+# CI must not invoke Blender for source-only .blend files. All runtime scenes use
+# imported GLB equivalents; Godot's documented project setting disables .blend import.
+project_config = (ROOT / "project.godot").read_text(encoding="utf-8")
+require("import/blender/enabled=false" in project_config, "CI disables optional Blender source import without removing source files")
+
+
+# V51: activate the existing CC0 coastal foliage pack instead of primitive tree crowns.
+world_v51 = (ROOT / "scripts/world_expansion.gd").read_text(encoding="utf-8")
+costa_catalog = json.loads((ROOT / "assets/models/user_pack/costa_vista_cc0/ASSET_CATALOG.json").read_text(encoding="utf-8"))
+costa_license = (ROOT / "assets/models/user_pack/costa_vista_cc0/LICENSE.txt").read_text(encoding="utf-8")
+require('models/nature/palm_tall.glb' in world_v51, "V51 detailed CC0 palm model is wired into streamed city trees")
+require('models/nature/plant_agave.glb' in world_v51, "V51 CC0 agave models are wired into desert and mountain landscaping")
+require('func _add_costa_vista_prop(' in world_v51 and 'bounds.size.y' in world_v51, "V51 imported foliage is fitted using measured model bounds")
+require('roughness_texture = load(roughness_path)' in world_v51, "V51 ground PBR materials use the available roughness maps")
+require('anchor.set_meta("asset_license", "CC0 1.0")' in world_v51, "V51 runtime foliage carries explicit CC0 provenance metadata")
+require(costa_catalog.get("license") == "CC0 1.0 Universal" and "Creative Commons Zero" in costa_license, "V51 foliage pack has an explicit CC0 license")
+for foliage in ["models/nature/palm_tall.glb", "models/nature/plant_agave.glb"]:
+    foliage_path = ROOT / "assets/models/user_pack/costa_vista_cc0" / foliage
+    require(foliage_path.is_file() and foliage_path.stat().st_size > 100_000, f"V51 CC0 foliage is hydrated: {foliage}")
+print("V51 licensed foliage and PBR integration checks passed; imported appearance and Android frame time still require runtime review.")
+
+# V51: prevent regression to primitive cylinder/sphere city trees.
+tree_fn_start = world_v51.index("func _add_tree(")
+tree_fn_end = world_v51.index("func _create_costa_vista_foliage(", tree_fn_start)
+tree_fn = world_v51[tree_fn_start:tree_fn_end]
+require('_add_costa_vista_prop("models/nature/palm_tall.glb"' in tree_fn, "V51 city tree placements instantiate the CC0 palm GLB")
+require('_tree_crowns.append' not in tree_fn and '_tree_trunks.append' not in tree_fn, "V51 primitive spherical tree placeholders are no longer generated")
+require('anchor.add_to_group("world_costa_vista_foliage")' in world_v51, "V51 foliage instances expose a runtime verification group")
+
+
+# V53: the licensed civilian crowd pack must contain real hydrated GLBs,
+# provenance, and the three embedded movement clips used by the live NPC visual.
+crowd_root = ROOT / "assets/models/user_pack/vinish_casual_people"
+crowd_manifest = json.loads((crowd_root / "manifest.json").read_text(encoding="utf-8"))
+crowd_license = (crowd_root / "LICENSE.txt").read_text(encoding="utf-8")
+crowd_visual_source = (ROOT / "scripts/crowd_npc_visual.gd").read_text(encoding="utf-8")
+require(crowd_manifest.get("count") == 12 and len(crowd_manifest.get("models", [])) == 12, "V53 includes 12 licensed civilian NPC models")
+require(crowd_manifest.get("license") == "CC BY 4.0" and "vinish.dev" in crowd_license, "V53 civilian NPC attribution and CC BY 4.0 notice are present")
+require(crowd_manifest.get("embedded_animations") == ["Idle", "Walk", "Run"], "V53 civilian NPC pack documents its embedded movement clips")
+require("CROWD_NPC_VISUAL_SCRIPT" in main_source and "set_script(CROWD_NPC_VISUAL_SCRIPT)" in main_source, "V53 pedestrian population uses the imported civilian NPC visual controller")
+require("AnimationPlayer" in crowd_visual_source and "set_motion" in crowd_visual_source, "V53 civilian NPC visual controller drives embedded animations")
+for record in crowd_manifest.get("models", []):
+    model_path = crowd_root / str(record.get("file", ""))
+    require(model_path.is_file(), f"V53 civilian model exists: {record.get('id')}")
+    if model_path.is_file():
+        model_bytes = model_path.read_bytes()
+        require(len(model_bytes) > 100_000 and model_bytes[:4] == b"glTF", f"V53 civilian model is a hydrated GLB: {record.get('id')}")
+        model_lower = model_bytes.lower()
+        require(all(clip in model_lower for clip in (b"idle", b"walk", b"run")), f"V53 civilian model contains Idle/Walk/Run clips: {record.get('id')}")
+print("V53 civilian NPC asset, attribution, hydration and integration checks passed; visual quality and Android frame time still require device review.")
+
+
+# V53: interior furniture is a real hydrated licensed GLB pack and is used by interiors.
+furniture_root = ROOT / "assets/models/user_pack/vinish_interior_furniture"
+furniture_manifest = json.loads((furniture_root / "manifest.json").read_text(encoding="utf-8"))
+furniture_license = (furniture_root / "LICENSE.txt").read_text(encoding="utf-8")
+require(furniture_manifest.get("license") == "CC BY 4.0", "V53 interior furniture CC BY 4.0 provenance is recorded")
+require("vinish.dev" in furniture_license, "V53 interior furniture attribution notice is present")
+require(furniture_manifest.get("packs", {}).get("chairs", {}).get("count") == 14, "V53 includes 14 chair models")
+require(furniture_manifest.get("packs", {}).get("sofas", {}).get("count") == 12, "V53 includes 12 sofa models")
+require("_add_vinish_furniture" in main_source and "world_vinish_interior_furniture" in main_source, "V53 interior furniture helper is integrated into the game")
+for category in ["chairs", "sofas"]:
+    records = furniture_manifest.get("packs", {}).get(category, {}).get("models", [])
+    for model_id in records:
+        model_path = furniture_root / category / (str(model_id) + ".glb")
+        require(model_path.is_file(), f"V53 furniture model exists: {category}/{model_id}")
+        if model_path.is_file():
+            model_bytes = model_path.read_bytes()
+            require(len(model_bytes) > 100_000 and model_bytes[:4] == b"glTF", f"V53 furniture GLB is hydrated: {category}/{model_id}")
+            require(b"vinish.dev" in model_bytes.lower(), f"V53 furniture attribution metadata is embedded: {category}/{model_id}")
+print("V53 interior furniture asset, attribution, hydration and integration checks passed.")

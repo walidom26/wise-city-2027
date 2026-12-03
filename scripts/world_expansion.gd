@@ -43,6 +43,7 @@ var _tree_trunks: Array[Transform3D] = []
 var _tree_crowns: Array[Transform3D] = []
 var _lamp_posts: Array[Transform3D] = []
 var _lamp_heads: Array[Transform3D] = []
+var _night_lighting_enabled := false
 var _building_count := 0
 var _building_catalog: Dictionary = {}
 var _region_areas: Dictionary = {}
@@ -53,6 +54,7 @@ var _stream_timer := 0.0
 var _stream_load_count := 0
 var _stream_unload_count := 0
 var _city_asset_scenes: Dictionary = {}
+var _costa_vista_scenes: Dictionary = {}
 var _city_asset_serial := 0
 
 
@@ -171,9 +173,12 @@ func _build_sector(sector_id: String) -> void:
 	_create_city_asset_pack(sector_id)
 	_create_user_asset_landmarks(sector_id)
 	_create_new_material_landmarks(sector_id)
+	_create_commercial_venues(sector_id)
 	_add_sector_safety_markers(sector_id)
 	_create_wayfinding_signs()
 	_create_lighting_and_street_furniture()
+	_create_costa_vista_foliage(sector_id)
+	_create_costa_vista_street_furniture(sector_id)
 	_flush_geometry(false)
 	_create_instanced_props()
 	var generated: Array[Node] = []
@@ -267,7 +272,14 @@ func _surface_material(texture_id: String, tint: Color, roughness_value: float) 
 		if ResourceLoader.exists(normal_path):
 			mat.normal_enabled = true
 			mat.normal_texture = load(normal_path) as Texture2D
-			mat.normal_scale = 0.45
+			mat.normal_scale = 0.55
+		var roughness_path := "res://assets/textures/pbr/%s_Roughness.jpg" % texture_id
+		if ResourceLoader.exists(roughness_path):
+			mat.roughness_texture = load(roughness_path) as Texture2D
+	# Keep texture detail crisp at oblique mobile-camera angles without forcing
+	# expensive parallax or tessellation on the Android renderer.
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.uv1_triplanar_sharpness = 0.62
 	return mat
 
 
@@ -504,9 +516,14 @@ func _create_user_asset_landmarks(sector_id: String) -> void:
 	var entries: Array = []
 	match sector_id:
 		"downtown":
-			entries = [["faction_buildings/city-police-station.glb", Vector3(-24, 0, 22), 0.55], ["landmarks/مبنا بي شقق كثيرة/glass-hotel-tower.glb", Vector3(126, 0, -48), 0.42], ["roads/صف المطاعم/restaurant-row.glb", Vector3(82, 0, -36), 0.70]]
+			entries = [["faction_buildings/city-police-station.glb", Vector3(-24, 0, 22), 0.55], ["landmarks/مبنا بي شقق كثيرة/glass-hotel-tower.glb", Vector3(126, 0, -48), 0.42], ]
 		"rich_quarter":
-			entries = [["landmarks/فندق منتجع شاطئ/beach-resort-hotel.glb", Vector3(180, 0, 146), 0.55]]
+			entries = [
+				["landmarks/فندق منتجع شاطئ/beach-resort-hotel.glb", Vector3(180, 0, 146), 0.55],
+				["landmarks/مبنا بي شقق كثيرة/glass-hotel-tower.glb", Vector3(228, 0, 70), 0.48],
+				["buildings/مبنى سكاني رقم 1/apartment-block-01.glb", Vector3(128, 0, 164), 0.58],
+				["buildings/مبنى سكاني رقم 2/apartment-block-02 (1).glb", Vector3(235, 0, 184), 0.58]
+			]
 		"old_town":
 			entries = [["buildings/مبنى سكاني رقم 1/apartment-block-01.glb", Vector3(-220, 0, 104), 0.72], ["buildings/مبنى سكاني رقم 2/apartment-block-02 (1).glb", Vector3(-182, 0, 148), 0.72]]
 		"winter":
@@ -586,6 +603,85 @@ func _create_new_material_landmarks(sector_id: String) -> void:
 			add_child(sign)
 
 
+## Commercial and social venues inspired by the real Medéa city layout.
+## Each building is streamed with its district; interactive entrances are resolved by main.gd.
+func _create_commercial_venues(sector_id: String) -> void:
+	var venues: Array[Dictionary] = []
+	match sector_id:
+		"downtown":
+			venues = [
+				{"id":"city_car_market","label":"سوق السيارات المستعملة • USED CARS","asset":"buildings/corner_shop_block","position":Vector3(-14,0,-14),"target":Vector3(28,14,22),"yaw":0.0},
+				{"id":"standard_dealership","label":"معرض وايز للسيارات • STANDARD","asset":"buildings/corner_shop_block","position":Vector3(112,0,30),"target":Vector3(34,15,25),"yaw":0.0},
+				{"id":"city_theatre","label":"مسرح وايز الوطني • THEATRE","asset":"landmarks/قصر/domed-palace","position":Vector3(62,0,14),"target":Vector3(32,18,26),"yaw":0.0},
+				{"id":"vehicle_auction","label":"قاعة مزاد المركبات • AUCTION","asset":"buildings/workshop_building","position":Vector3(-120,0,-20),"target":Vector3(32,14,24),"yaw":0.0},
+				{"id":"investment_exchange","label":"مركز الاستثمار والتداول • EXCHANGE","asset":"landmarks/مبنا بي شقق كثيرة/glass-hotel-tower","position":Vector3(62,0,-14),"target":Vector3(32,26,26),"yaw":0.0},
+				{"id":"restaurant_row","label":"مطاعم وسط المدية • RESTAURANTS","asset":"roads/صف المطاعم/restaurant-row","position":Vector3(150,0,-100),"target":Vector3(30,10,20),"yaw":0.0}
+			]
+		"rich_quarter":
+			venues = [
+				{"id":"luxury_dealership","label":"معرض وايز الفاخر • LUXURY","asset":"landmarks/مبنا بي شقق كثيرة/glass-hotel-tower","position":Vector3(300,0,88),"target":Vector3(36,27,30),"yaw":0.0},
+				{"id":"legendary_dealership","label":"معرض السيارات الأسطورية • LEGENDARY","asset":"landmarks/فندق منتجع شاطئ/beach-resort-hotel","position":Vector3(300,0,190),"target":Vector3(38,18,27),"yaw":0.0}
+			]
+		"old_town":
+			venues = [
+				{"id":"motorcycle_dealership","label":"معرض الدراجات النارية • MOTO","asset":"buildings/workshop_building","position":Vector3(-268,0,172),"target":Vector3(32,15,25),"yaw":0.0},
+				{"id":"night_lounge","label":"ردهة وايز • LOUNGE","asset":"buildings/corner_shop_block","position":Vector3(-150,0,190),"target":Vector3(25,13,20),"yaw":0.0},
+				{"id":"gang_headquarters","label":"مقر العصابة • CREW HQ","asset":"buildings/workshop_building","position":Vector3(-260,0,225),"target":Vector3(34,16,27),"yaw":0.0}
+			]
+		"desert":
+			venues = [
+				{"id":"sports_dealership","label":"معرض السيارات الرياضية • PERFORMANCE","asset":"buildings/workshop_building","position":Vector3(412,0,342),"target":Vector3(40,17,30),"yaw":0.0}
+			]
+		_:
+			pass
+	for venue in venues:
+		_add_commercial_venue(venue)
+
+
+func _add_commercial_venue(venue: Dictionary) -> void:
+	var relative_asset := str(venue.get("asset", ""))
+	var asset_path := "res://assets/models/user_pack/new_city_bundle/" + relative_asset + ".glb"
+	if relative_asset.begins_with("landmarks/") or relative_asset.begins_with("roads/"):
+		asset_path = "res://assets/models/user_pack/" + relative_asset + ".glb"
+	var position: Vector3 = venue.get("position", Vector3.ZERO)
+	var target: Vector3 = venue.get("target", Vector3(24,12,18))
+	var yaw := float(venue.get("yaw", 0.0))
+	var fitted: Node3D = USER_MATERIAL_FITTER.create_fitted(asset_path, position, target, yaw)
+	if not is_instance_valid(fitted):
+		push_warning("[CommercialVenue] Missing or invalid licensed building: " + asset_path)
+		return
+	fitted.name = "CommercialVenue_" + str(venue.get("id", "venue"))
+	fitted.set_meta("venue_id", str(venue.get("id", "")))
+	fitted.set_meta("venue_asset", asset_path)
+	fitted.add_to_group("city_commercial_venues")
+	add_child(fitted)
+	var sign := Label3D.new()
+	sign.name = "CommercialVenueSign_" + str(venue.get("id", "venue"))
+	sign.text = str(venue.get("label", "WISE CITY"))
+	sign.position = position + Vector3(0, maxf(target.y, 7.0) + 1.0, -target.z * 0.48)
+	sign.rotation.y = yaw
+	sign.font_size = 34
+	sign.outline_size = 7
+	sign.pixel_size = 0.009
+	sign.modulate = Color(0.96, 0.84, 0.58)
+	sign.add_to_group("city_commercial_venue_signs")
+	add_child(sign)
+	var blocker := StaticBody3D.new()
+	blocker.name = "CommercialVenueBlocker_" + str(venue.get("id", "venue"))
+	blocker.position = position + Vector3(0, target.y * 0.5, 0)
+	blocker.rotation.y = yaw
+	var shape := CollisionShape3D.new()
+	var bounds := BoxShape3D.new()
+	bounds.size = Vector3(maxf(2.0,target.x * 0.88), maxf(3.0,target.y), maxf(2.0,target.z * 0.88))
+	shape.shape = bounds
+	blocker.add_child(shape)
+	add_child(blocker)
+	_register_building(position, target)
+	for side in [-1.0, 1.0]:
+		_add_parking_bay(position + Vector3(side * target.x * 0.65, 0.09, target.z * 0.68), Vector2(4.6, 7.4))
+	print("[CommercialVenue] streamed id=%s asset=%s" % [str(venue.get("id","")), asset_path])
+
+
 func _add_user_asset(relative_path: String, position: Vector3, scale_value: float) -> void:
 	var path := "res://assets/models/user_pack/" + relative_path
 	if not ResourceLoader.exists(path):
@@ -602,6 +698,7 @@ func _add_user_asset(relative_path: String, position: Vector3, scale_value: floa
 	anchor.position = position
 	anchor.scale = Vector3.ONE * scale_value
 	anchor.set_meta("user_asset_source", relative_path)
+	anchor.add_to_group("world_user_landmark")
 	add_child(anchor)
 	anchor.add_child(instance)
 	for collision_object in instance.find_children("*", "CollisionObject3D", true, false):
@@ -1408,7 +1505,7 @@ func _create_lighting_and_street_furniture() -> void:
 	for lamp_pos in positions:
 		if _sector_for_position(lamp_pos) == _active_sector_id:
 			_add_lamp(lamp_pos)
-	var tree_positions := [Vector3(-330,0,-22), Vector3(-335,0,-145), Vector3(-465,0,-115), Vector3(431,0,-90), Vector3(473,0,81), Vector3(148,0,85), Vector3(198,0,157), Vector3(-225,0,155), Vector3(-177,0,95), Vector3(362,0,-387)]
+	var tree_positions := [Vector3(16,0,26), Vector3(-16,0,26), Vector3(16,0,46), Vector3(-16,0,46), Vector3(-330,0,-22), Vector3(-335,0,-145), Vector3(-465,0,-115), Vector3(431,0,-90), Vector3(473,0,81), Vector3(148,0,85), Vector3(198,0,157), Vector3(-225,0,155), Vector3(-177,0,95)]
 	for tree_pos in tree_positions:
 		if _sector_for_position(tree_pos) == _active_sector_id:
 			_add_tree(tree_pos, 0.75 + float(_tree_trunks.size() % 4) * 0.09)
@@ -1419,11 +1516,148 @@ func _add_lamp(pos: Vector3) -> void:
 	var basis := Basis.IDENTITY
 	_lamp_posts.append(Transform3D(basis.scaled(Vector3(0.14, height, 0.14)), pos + Vector3(0, height * 0.5, 0)))
 	_lamp_heads.append(Transform3D(basis.scaled(Vector3(0.72, 0.12, 0.36)), pos + Vector3(0.42, height - 0.08, 0)))
+	# Real local light sources are created only for streamed sectors. Shadows stay
+	# disabled and the short radius keeps the night scene affordable on Android.
+	var glow := OmniLight3D.new()
+	glow.name = "StreetLampGlow"
+	glow.position = pos + Vector3(0.42, height - 0.22, 0)
+	glow.light_color = Color("#ffd99a")
+	glow.light_energy = 1.35
+	glow.omni_range = 13.0
+	glow.omni_attenuation = 1.8
+	glow.shadow_enabled = false
+	glow.visible = _night_lighting_enabled
+	glow.add_to_group("world_street_lamp_light")
+	var bulb := MeshInstance3D.new()
+	bulb.name = "WarmLampBulb"
+	var bulb_mesh := SphereMesh.new()
+	bulb_mesh.radius = 0.11
+	bulb_mesh.height = 0.22
+	bulb.mesh = bulb_mesh
+	var bulb_material := StandardMaterial3D.new()
+	bulb_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bulb_material.albedo_color = Color("#ffe4b0")
+	bulb_material.emission_enabled = true
+	bulb_material.emission = Color("#ffca79")
+	bulb_material.emission_energy_multiplier = 2.0
+	bulb.material_override = bulb_material
+	glow.add_child(bulb)
+	add_child(glow)
+
+
+## Called by the root's authoritative day/night state. Only streamed lamps exist.
+func set_night_lighting(enabled: bool) -> void:
+	_night_lighting_enabled = enabled
+	for node in get_tree().get_nodes_in_group("world_street_lamp_light"):
+		if is_instance_valid(node):
+			node.visible = enabled
 
 
 func _add_tree(pos: Vector3, scale_value: float) -> void:
-	_tree_trunks.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.34, 1.65, 0.34) * scale_value), pos + Vector3(0, 0.83 * scale_value, 0)))
-	_tree_crowns.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1.22, 1.63, 1.22) * scale_value), pos + Vector3(0, 2.15 * scale_value, 0)))
+	# Use the licensed detailed coastal palm instead of the old cylinder + sphere
+	# placeholder. The imported mesh is fitted to a consistent real-world height.
+	_add_costa_vista_prop("models/nature/palm_tall.glb", pos, 8.0 * scale_value)
+
+
+## Build streamed street furniture from the Costa Vista CC0 pack.
+## Each instance is parented to the active sector and unloads with that sector.
+func _create_costa_vista_street_furniture(sector_id: String) -> void:
+	var placements: Array[Dictionary] = []
+	match sector_id:
+		"downtown":
+			placements = [
+				{"asset": "models/props/bus_shelter.glb", "position": Vector3(26, 0, -12), "height": 2.9},
+				{"asset": "models/props/bench_park.glb", "position": Vector3(43, 0, -18), "height": 1.15},
+				{"asset": "models/props/trash_bin.glb", "position": Vector3(24, 0, -31), "height": 0.92},
+				{"asset": "models/props/bench_park.glb", "position": Vector3(48, 0, -34), "height": 1.15}
+			]
+		"rich_quarter":
+			placements = [
+				{"asset": "models/props/cafe_table.glb", "position": Vector3(174, 0, 126), "height": 0.95},
+				{"asset": "models/props/cafe_chair.glb", "position": Vector3(171, 0, 128), "height": 0.9},
+				{"asset": "models/props/cafe_chair.glb", "position": Vector3(177, 0, 128), "height": 0.9},
+				{"asset": "models/props/trash_bin.glb", "position": Vector3(190, 0, 139), "height": 0.92}
+			]
+		"old_town":
+			placements = [
+				{"asset": "models/props/bench_park.glb", "position": Vector3(-208, 0, 124), "height": 1.15},
+				{"asset": "models/props/trash_bin.glb", "position": Vector3(-194, 0, 130), "height": 0.92},
+				{"asset": "models/props/bus_shelter.glb", "position": Vector3(-216, 0, 103), "height": 2.9}
+			]
+		"port_industry":
+			placements = [
+				{"asset": "models/props/bench_park.glb", "position": Vector3(-404, 0, -67), "height": 1.15},
+				{"asset": "models/props/trash_bin.glb", "position": Vector3(-398, 0, -78), "height": 0.92}
+			]
+		"airport":
+			placements = [
+				{"asset": "models/props/bench_park.glb", "position": Vector3(432, 0, -34), "height": 1.15},
+				{"asset": "models/props/trash_bin.glb", "position": Vector3(439, 0, -32), "height": 0.92}
+			]
+	for placement in placements:
+		var instance := _add_costa_vista_prop(
+			str(placement["asset"]),
+			placement["position"],
+			float(placement["height"])
+		)
+		if instance != null:
+			instance.add_to_group("world_costa_vista_street_furniture")
+			instance.set_meta("asset_category", "street_furniture")
+
+
+func _create_costa_vista_foliage(sector_id: String) -> void:
+	var agave_positions: Array[Vector3] = []
+	match sector_id:
+		"desert":
+			agave_positions = [
+				Vector3(304, 0, 218), Vector3(338, 0, 244), Vector3(474, 0, 344),
+				Vector3(284, 0, 333), Vector3(456, 0, 190), Vector3(315, 0, 355)
+			]
+		"mountain_base":
+			agave_positions = [
+				Vector3(292, 0, -390), Vector3(438, 0, -398), Vector3(322, 0, -470)
+			]
+	for plant_position in agave_positions:
+		_add_costa_vista_prop("models/nature/plant_agave.glb", plant_position, 1.45)
+
+
+func _add_costa_vista_prop(relative_path: String, position: Vector3, target_height: float) -> Node3D:
+	var path := "res://assets/models/user_pack/costa_vista_cc0/" + relative_path
+	var packed := _costa_vista_scenes.get(path) as PackedScene
+	if packed == null:
+		if not ResourceLoader.exists(path):
+			push_warning("[CostaVista] Missing licensed world asset: " + path)
+			return null
+		packed = load(path) as PackedScene
+		if packed == null:
+			push_warning("[CostaVista] Unable to import world asset: " + path)
+			return null
+		_costa_vista_scenes[path] = packed
+	var visual := packed.instantiate() as Node3D
+	if visual == null:
+		return null
+	var bounds := _city_asset_bounds(visual)
+	if bounds.size.y <= 0.01:
+		visual.free()
+		push_warning("[CostaVista] Licensed asset has invalid bounds: " + path)
+		return null
+	var fit_scale := target_height / bounds.size.y
+	var anchor := Node3D.new()
+	anchor.name = "LicensedFoliage_" + relative_path.get_file().trim_suffix(".glb")
+	anchor.position = position
+	anchor.scale = Vector3.ONE * fit_scale
+	anchor.set_meta("asset_source", path)
+	anchor.set_meta("asset_license", "CC0 1.0")
+	if relative_path.begins_with("models/props/"):
+		anchor.set_meta("asset_category", "street_furniture")
+		anchor.add_to_group("world_costa_vista_street_furniture")
+	else:
+		anchor.set_meta("asset_category", "foliage")
+		anchor.add_to_group("world_costa_vista_foliage")
+	visual.position = Vector3(-bounds.get_center().x, -bounds.position.y, -bounds.get_center().z)
+	add_child(anchor)
+	anchor.add_child(visual)
+	return anchor
 
 
 func _create_road_collision() -> void:

@@ -51,3 +51,37 @@ def test_pose_aoi_delivers_to_nearby_only():
         assert world.metrics["aoi_filtered"] == 1
 
     asyncio.run(scenario())
+
+
+def test_authoritative_input_rejects_replayed_and_stale_sequences():
+    world = LiveWorld()
+    ws = FakeWebSocket()
+    entry = {
+        "ws": ws,
+        "last_seq": -1,
+        "last_input_at": __import__("time").monotonic() - 0.10,
+        "state": {"x": 0.0, "y": 0.15, "z": 0.0, "heading": 0.0},
+    }
+    world.rooms["test"] = {1: entry}
+    world.by_account[1] = ("test", ws)
+
+    first = world.apply_input(1, 1.0, 0.0, False, 1, "walk")
+    assert first is not None
+    accepted_state = dict(entry["state"])
+    assert entry["last_seq"] == 1
+
+    # The same packet and an older packet must not move the player again.
+    assert world.apply_input(1, 1.0, 0.0, False, 1, "walk") is None
+    assert world.apply_input(1, 1.0, 0.0, False, 0, "walk") is None
+    assert entry["state"] == accepted_state
+    assert entry["last_seq"] == 1
+
+    # A corrupted/far-future sequence must not poison the session counter.
+    assert world.apply_input(1, 1.0, 0.0, False, 5000, "walk") is None
+    assert entry["last_seq"] == 1
+
+    entry["last_input_at"] = __import__("time").monotonic() - 0.10
+    second = world.apply_input(1, 1.0, 0.0, False, 2, "walk")
+    assert second is not None
+    assert entry["last_seq"] == 2
+    assert entry["state"]["x"] > accepted_state["x"]

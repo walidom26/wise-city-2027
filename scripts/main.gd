@@ -3,6 +3,7 @@ extends Node3D
 
 const WALKER_SCRIPT = preload("res://scripts/player.gd")
 const PEDESTRIAN_SCRIPT = preload("res://scripts/pedestrian.gd")
+const CROWD_NPC_VISUAL_SCRIPT = preload("res://scripts/crowd_npc_visual.gd")
 const VEHICLE_SCRIPT = preload("res://scripts/vehicle.gd")
 const VEHICLE_VISUAL_FACTORY = preload("res://scripts/vehicle_visual_factory.gd")
 const CHARACTER_VISUAL_SCRIPT = preload("res://scripts/character_visual.gd")
@@ -21,7 +22,6 @@ const EMS_HOSPITAL = preload("res://scripts/systems/ems_hospital.gd")
 const USER_MATERIAL_FITTER = preload("res://scripts/user_material_fitter.gd")
 const MECHANIC_TAXI_SERVICES = preload("res://scripts/systems/mechanic_taxi.gd")
 const WORLD_AUDIO_SCRIPT = preload("res://scripts/systems/world_audio.gd")
-const CHALLENGE_COURSE_MANAGER = preload("res://scripts/systems/challenge_course_manager.gd")
 const JOBS_SYSTEM = preload("res://scripts/systems/jobs_system.gd")
 
 var player: CharacterBody3D
@@ -61,7 +61,7 @@ var active_interior_role := ""
 var pending_landmark: Dictionary = {}
 var pending_landmark_access := false
 var delivery_active := false
-var delivery_target := Vector3(62, 0, -14)
+var delivery_target := Vector3(62, 0, -28)
 var delivery_started_at := 0.0
 var active_local_job_id := ""
 var active_local_job_target := Vector3.ZERO
@@ -104,6 +104,7 @@ var world_environment: WorldEnvironment
 var world_sun: DirectionalLight3D
 var weather_visuals: Node3D
 var world_weather := "clear"
+var world_audio: Node
 var world_traffic_level := 1
 var player_experience_ui: CanvasLayer
 var admin_dashboard: CanvasLayer
@@ -135,19 +136,11 @@ var mechanic_taxi_services: CanvasLayer
 var hospital_points: Array[Dictionary] = []
 var nearest_hospital_point := -1
 var hospital_floor := 0
-var challenge_panel: PanelContainer
-var challenge_status_label: Label
-var challenge_events_list: VBoxContainer
-var _challenge_registered_ids: Dictionary = {}
-var challenge_course_manager: Node3D
-var active_challenge_run_id := 0
-var active_challenge_event_id := ""
-var active_challenge_pending_checkpoint := 0
-var active_challenge_started_at := 0
-var active_challenge_max_duration := 600
+var auction_list_container: VBoxContainer
+var vehicle_sale_offer_container: VBoxContainer
 
 func _ready() -> void:
-    var world_audio := WORLD_AUDIO_SCRIPT.new()
+    world_audio = WORLD_AUDIO_SCRIPT.new()
     world_audio.name = "WorldAudio"
     add_child(world_audio)
     for arg in OS.get_cmdline_user_args():
@@ -165,11 +158,6 @@ func _ready() -> void:
     _load_touch_settings()
     _build_vehicle()
     vehicle.collision_damage.connect(_on_vehicle_collision_damage)
-    challenge_course_manager = CHALLENGE_COURSE_MANAGER.new()
-    challenge_course_manager.name = "ChallengeCourseManager"
-    add_child(challenge_course_manager)
-    challenge_course_manager.call("configure", player, vehicle)
-    challenge_course_manager.connect("checkpoint_reached", _on_challenge_checkpoint_reached)
     if is_instance_valid(world_expansion):
         world_expansion.call("set_stream_focus", player.global_position)
     _build_hud()
@@ -209,19 +197,36 @@ func _build_environment() -> void:
     var env := Environment.new()
     env.background_mode = Environment.BG_SKY
     env.sky = Sky.new()
-    env.sky.sky_material = ProceduralSkyMaterial.new()
+    var sky_material := ProceduralSkyMaterial.new()
+    # A restrained blue-hour gradient gives the city more depth than the
+    # default flat procedural sky while staying inexpensive on mobile GPUs.
+    sky_material.sky_top_color = Color(0.12, 0.22, 0.36)
+    sky_material.sky_horizon_color = Color(0.66, 0.76, 0.84)
+    sky_material.ground_bottom_color = Color(0.10, 0.12, 0.14)
+    sky_material.ground_horizon_color = Color(0.43, 0.47, 0.46)
+    sky_material.sun_angle_max = 18.0
+    sky_material.sun_curve = 0.12
+    env.sky.sky_material = sky_material
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color(0.69, 0.74, 0.82)
-    env.ambient_light_energy = 0.45
+    env.ambient_light_color = Color(0.63, 0.70, 0.80)
+    env.ambient_light_energy = 0.52
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.tonemap_exposure = 1.05
+    # Gentle aerial perspective separates distant blocks without hiding streets.
+    env.fog_enabled = true
+    env.fog_light_color = Color(0.68, 0.75, 0.82)
+    env.fog_density = 0.0012
+    env.fog_sun_scatter = 0.18
     world.environment = env
     add_child(world)
 
     var sun := DirectionalLight3D.new()
     world_sun = sun
     sun.rotation_degrees = Vector3(-48, -32, 0)
-    sun.light_energy = 1.0
+    sun.light_color = Color(1.0, 0.92, 0.80)
+    sun.light_energy = 1.12
     sun.shadow_enabled = true
+    sun.shadow_bias = 0.04
     add_child(sun)
 
 func _build_city() -> void:
@@ -265,18 +270,14 @@ func _build_city() -> void:
         Color(0.75, 0.62, 0.49), Color(0.54, 0.66, 0.57),
         Color(0.73, 0.73, 0.75), Color(0.66, 0.58, 0.53)
     ]
-    # V27.1: the generic cube blocks that used to stand here are replaced by the
-    # photoreal modular district (see _build_district). Every V26.2 landmark,
-    # street, park, outer district and gameplay system below is unchanged.
+    # V27.1+: the procedural district supplies roads and residential fabric.
+    # Commercial/entertainment landmarks stream as fitted GLB buildings by sector;
+    # faction and civic landmarks remain in this base scene.
     buildings.clear()
 
     _make_landmark("POLICE HQ", Vector3(14, 2.5, 14), Vector3(14, 5, 11), Color(0.19, 0.30, 0.45), Color(0.1, 0.18, 0.28))
     _make_landmark("WISE MOSQUE", Vector3(-14, 2.4, 14), Vector3(13, 4.8, 11), Color(0.81, 0.77, 0.65), Color(0.18, 0.49, 0.44))
     _build_hospital_exterior()
-    _make_landmark("CAR MARKET", Vector3(-14, 2.2, -14), Vector3(14, 4.4, 11), Color(0.30, 0.35, 0.39), Color(0.94, 0.67, 0.18))
-    _make_landmark("WISE THEATRE", Vector3(62, 3.0, 14), Vector3(18, 6, 14), Color(0.31, 0.23, 0.34), Color(0.88, 0.66, 0.25))
-    _make_landmark("CAR AUCTION HALL", Vector3(-62, 3.0, 14), Vector3(20, 6, 15), Color(0.24, 0.32, 0.39), Color(0.94, 0.67, 0.18))
-    _make_landmark("TRADING CENTER", Vector3(62, 2.5, -14), Vector3(17, 5, 13), Color(0.28, 0.39, 0.36), Color(0.25, 0.78, 0.62))
     _make_landmark("REPUBLICAN GUARD HQ", Vector3(-62, 2.5, -14), Vector3(18, 5, 14), Color(0.25, 0.29, 0.32), Color(0.80, 0.70, 0.35))
     # Three visible levels mark the Republican Guard HQ. Detailed interiors are a later build phase.
     for floor_y in [1.2, 3.4, 5.6]:
@@ -351,7 +352,7 @@ func _build_district() -> void:
     district.build(Vector3.ZERO, false, _v26_occupied_spots())
     district.set_night(district_night)
 
-## Every V26.2 landmark and feature position the district must not build on.
+## Reserved legacy and V54 venue footprints excluded from procedural building placement.
 func _v26_occupied_spots() -> Array[Vector3]:
     return [
         Vector3(14, 0, 14), Vector3(-14, 0, 14), Vector3(14, 0, -14),
@@ -359,12 +360,17 @@ func _v26_occupied_spots() -> Array[Vector3]:
         Vector3(62, 0, -14), Vector3(-62, 0, -14), Vector3(0, 0, 36),
         Vector3(82, 0, -48), Vector3(-82, 0, 48), Vector3(82, 0, 48),
         Vector3(-82, 0, -48), Vector3(165, 0, -225), Vector3(0, 0, 0),
+        Vector3(112, 0, 30), Vector3(300, 0, 88), Vector3(-268, 0, 172),
+        Vector3(412, 0, 342), Vector3(300, 0, 190), Vector3(150, 0, -100),
+        Vector3(-150, 0, 190), Vector3(-260, 0, 225), Vector3(-120, 0, -20),
     ]
 
 func _set_district_night(on: bool) -> void:
     district_night = on
     if is_instance_valid(district):
         district.set_night(on)
+    if is_instance_valid(world_expansion):
+        world_expansion.call("set_night_lighting", on)
 
 ## Applies capture hiding after _ready has built every layer.
 func _apply_capture_hide() -> void:
@@ -844,7 +850,8 @@ func _build_pedestrians() -> void:
         pedestrian.set_script(PEDESTRIAN_SCRIPT)
         var visual := Node3D.new()
         visual.name = "CharacterVisual"
-        visual.set_script(CHARACTER_VISUAL_SCRIPT)
+        visual.set_script(CROWD_NPC_VISUAL_SCRIPT)
+        visual.call("set_variant", i)
         pedestrian.add_child(visual)
         var collision := CollisionShape3D.new()
         var shape := CapsuleShape3D.new()
@@ -950,7 +957,6 @@ func _build_hud() -> void:
     _build_rp_menu(root)
     _build_vehicle_panel(root)
     _build_online_panel(root)
-    _build_challenge_panel(root)
 
 func _build_rp_menu(root: Control) -> void:
     var open_button := Button.new()
@@ -988,7 +994,9 @@ func _build_rp_menu(root: Control) -> void:
     _menu_item(column, "استلام آخر بلاغ محلي", "dispatch_accept")
     _menu_item(column, "إغلاق آخر بلاغ محلي", "dispatch_close")
     _menu_item(column, "مزاد السيارات", "auction")
-    _menu_item(column, "دوري تحديات المدينة", "challenge_league")
+    _menu_item(column, "الأعمال والاستثمارات", "businesses")
+    _menu_item(column, "سوق المركبات المستعملة", "used_vehicle_market")
+    _menu_item(column, "استيلاء العصابة على المنطقة القريبة", "gang_capture")
     _menu_item(column, "إعدادات الحساسية", "settings")
     _menu_item(column, "بدء مهمة توصيل", "delivery")
     _menu_item(column, "إيداع 500 نقدًا", "deposit")
@@ -1010,207 +1018,6 @@ func _build_rp_menu(root: Control) -> void:
         else:
             panel.visible = not panel.visible
     )
-
-func _build_challenge_panel(root: Control) -> void:
-    challenge_panel = PanelContainer.new()
-    challenge_panel.name = "V50ChallengeLeague"
-    var challenge_viewport := get_viewport().get_visible_rect().size
-    challenge_panel.position = Vector2(maxf(12.0, challenge_viewport.x - 448.0), 64.0)
-    challenge_panel.size = Vector2(minf(430.0, challenge_viewport.x - 24.0), maxf(220.0, challenge_viewport.y - 84.0))
-    challenge_panel.visible = false
-    challenge_panel.layout_direction = Control.LAYOUT_DIRECTION_RTL
-    var shell := StyleBoxFlat.new()
-    shell.bg_color = Color(0.035, 0.055, 0.085, 0.97)
-    shell.border_color = Color(0.72, 0.57, 0.29, 0.95)
-    shell.set_border_width_all(2)
-    shell.set_corner_radius_all(14)
-    shell.content_margin_left = 14
-    shell.content_margin_right = 14
-    shell.content_margin_top = 12
-    shell.content_margin_bottom = 12
-    challenge_panel.add_theme_stylebox_override("panel", shell)
-    root.add_child(challenge_panel)
-
-    var layout := VBoxContainer.new()
-    layout.add_theme_constant_override("separation", 9)
-    challenge_panel.add_child(layout)
-
-    var heading := Label.new()
-    heading.text = "WISE CITY  •  دوري تحديات المدينة"
-    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    heading.add_theme_font_size_override("font_size", 21)
-    heading.add_theme_color_override("font_color", Color(0.93, 0.78, 0.47))
-    layout.add_child(heading)
-
-    var subtitle := Label.new()
-    subtitle.text = "فعاليات منظمة • تسجيل خادمي • مقاعد محدودة"
-    subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    subtitle.add_theme_font_size_override("font_size", 13)
-    subtitle.add_theme_color_override("font_color", Color(0.72, 0.79, 0.87))
-    layout.add_child(subtitle)
-
-    challenge_status_label = Label.new()
-    challenge_status_label.text = "سجّل الدخول إلى الخادم لعرض الفعاليات والتسجيل."
-    challenge_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    challenge_status_label.add_theme_color_override("font_color", Color(0.88, 0.86, 0.78))
-    layout.add_child(challenge_status_label)
-
-    var scroll := ScrollContainer.new()
-    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    layout.add_child(scroll)
-    challenge_events_list = VBoxContainer.new()
-    challenge_events_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    challenge_events_list.add_theme_constant_override("separation", 8)
-    scroll.add_child(challenge_events_list)
-
-    var footer := HBoxContainer.new()
-    var refresh := Button.new()
-    refresh.text = "تحديث الفعاليات"
-    refresh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    refresh.pressed.connect(func():
-        var err: Error = ApiClient.v50_challenge_catalog()
-        if err != OK:
-            _set_challenge_status("تعذر تحديث الفعاليات: " + str(err))
-    )
-    footer.add_child(refresh)
-    var mine := Button.new()
-    mine.text = "تسجيلاتي"
-    mine.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    mine.pressed.connect(func():
-        var err: Error = ApiClient.v50_my_challenges()
-        if err != OK:
-            _set_challenge_status("سجّل الدخول أولاً لعرض تسجيلاتك.")
-    )
-    footer.add_child(mine)
-    var close := Button.new()
-    close.text = "إغلاق"
-    close.pressed.connect(func(): challenge_panel.visible = false)
-    footer.add_child(close)
-    layout.add_child(footer)
-
-
-func _set_challenge_status(message: String) -> void:
-    if is_instance_valid(challenge_status_label):
-        challenge_status_label.text = message
-
-
-func _render_challenge_events(payload: Dictionary) -> void:
-    if not is_instance_valid(challenge_events_list):
-        return
-    for child in challenge_events_list.get_children():
-        child.queue_free()
-    var events: Array = payload.get("events", [])
-    if events.is_empty():
-        _set_challenge_status("لا توجد فعاليات منشورة حالياً.")
-        return
-    _set_challenge_status("اختر فعالية للتسجيل. المقاعد والتسجيلات تُحفظ على الخادم.")
-    for item in events:
-        if not item is Dictionary:
-            continue
-        var event: Dictionary = item
-        var event_id := str(event.get("id", ""))
-        var card := PanelContainer.new()
-        var card_style := StyleBoxFlat.new()
-        card_style.bg_color = Color(0.075, 0.105, 0.145, 0.98)
-        card_style.border_color = Color(0.25, 0.34, 0.43, 1.0)
-        card_style.set_border_width_all(1)
-        card_style.set_corner_radius_all(9)
-        card_style.content_margin_left = 10
-        card_style.content_margin_right = 10
-        card_style.content_margin_top = 8
-        card_style.content_margin_bottom = 8
-        card.add_theme_stylebox_override("panel", card_style)
-        challenge_events_list.add_child(card)
-
-        var content := VBoxContainer.new()
-        content.add_theme_constant_override("separation", 5)
-        card.add_child(content)
-        var title := Label.new()
-        title.text = str(event.get("name", event_id))
-        title.add_theme_font_size_override("font_size", 17)
-        title.add_theme_color_override("font_color", Color(0.95, 0.82, 0.56))
-        content.add_child(title)
-        var description := Label.new()
-        description.text = str(event.get("description", ""))
-        description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-        description.add_theme_font_size_override("font_size", 12)
-        description.add_theme_color_override("font_color", Color(0.78, 0.82, 0.88))
-        content.add_child(description)
-        var is_registered := bool(_challenge_registered_ids.get(event_id, false))
-        var seats := Label.new()
-        seats.text = "أنت مسجل في هذه الفعالية" if is_registered else "المقاعد المتبقية: %d / %d" % [int(event.get("seats_left", 0)), int(event.get("capacity", 0))]
-        seats.add_theme_font_size_override("font_size", 12)
-        content.add_child(seats)
-        var actions := HBoxContainer.new()
-        var join := Button.new()
-        join.text = "تسجيل"
-        join.disabled = not bool(event.get("active", false)) or int(event.get("seats_left", 0)) <= 0 or is_registered
-        join.pressed.connect(_on_challenge_join_pressed.bind(event_id))
-        actions.add_child(join)
-        var leave := Button.new()
-        leave.text = "إلغاء التسجيل"
-        leave.disabled = not is_registered
-        leave.pressed.connect(_on_challenge_leave_pressed.bind(event_id))
-        actions.add_child(leave)
-        var start := Button.new()
-        start.text = "ابدأ"
-        start.disabled = not is_registered or not bool(event.get("active", false)) or active_challenge_run_id > 0
-        start.pressed.connect(_on_challenge_start_pressed.bind(event_id))
-        actions.add_child(start)
-        content.add_child(actions)
-        var board := Button.new()
-        board.text = "لوحة المتصدرين"
-        board.pressed.connect(_on_challenge_leaderboard_pressed.bind(event_id))
-        content.add_child(board)
-
-
-func _on_challenge_join_pressed(event_id: String) -> void:
-    if ApiClient.access_token.is_empty():
-        _set_challenge_status("يجب تسجيل الدخول إلى حسابك قبل التسجيل في الفعاليات.")
-        return
-    var err: Error = ApiClient.v50_challenge_join(event_id)
-    if err != OK:
-        _set_challenge_status("تعذر إرسال التسجيل: " + str(err))
-
-
-func _on_challenge_leave_pressed(event_id: String) -> void:
-    if ApiClient.access_token.is_empty():
-        _set_challenge_status("يجب تسجيل الدخول قبل إلغاء التسجيل.")
-        return
-    var err: Error = ApiClient.v50_challenge_leave(event_id)
-    if err != OK:
-        _set_challenge_status("تعذر إرسال طلب الإلغاء: " + str(err))
-
-
-func _on_challenge_start_pressed(event_id: String) -> void:
-    if ApiClient.access_token.is_empty():
-        _set_challenge_status("سجّل الدخول أولاً لبدء التحدي.")
-        return
-    if active_challenge_run_id > 0:
-        _set_challenge_status("لديك محاولة تحدٍ نشطة بالفعل.")
-        return
-    var err: Error = ApiClient.v50_challenge_start(event_id)
-    if err != OK:
-        _set_challenge_status("تعذر بدء التحدي: " + str(err))
-
-
-func _on_challenge_leaderboard_pressed(event_id: String) -> void:
-    var err: Error = ApiClient.v50_challenge_leaderboard(event_id)
-    if err != OK:
-        _set_challenge_status("تعذر تحميل لوحة المتصدرين: " + str(err))
-
-
-func _on_challenge_checkpoint_reached(checkpoint_index: int) -> void:
-    if active_challenge_run_id <= 0:
-        return
-    active_challenge_pending_checkpoint = checkpoint_index
-    var err: Error = ApiClient.v50_challenge_checkpoint(active_challenge_run_id, checkpoint_index)
-    if err != OK:
-        challenge_course_manager.call("confirm_checkpoint", checkpoint_index, false)
-        _set_challenge_status("تعذر الاتصال بالخادم؛ أعد عبور البوابة بعد عودة الاتصال.")
-
-
 
 func _build_vehicle_panel(root: Control) -> void:
     vehicle_panel = PanelContainer.new()
@@ -1753,74 +1560,9 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             pending_landmark_access = false
             _set_status("رفض الخادم دخول المبنى: " + str(payload.get("detail", "تعذر التحقق من صلاحية الدخول")))
             return
-        if operation.begins_with("v50_challenge_"):
-            if operation == "v50_challenge_checkpoint":
-                if int(payload.get("http_status", 0)) == 429:
-                    challenge_course_manager.call("confirm_checkpoint", active_challenge_pending_checkpoint, false)
-                    _set_challenge_status("اقتربت من البوابة بسرعة زائدة؛ أعد عبورها بعد لحظة.")
-                else:
-                    challenge_course_manager.call("deactivate_course")
-                    active_challenge_run_id = 0
-                    active_challenge_event_id = ""
-                    active_challenge_pending_checkpoint = 0
-                    active_challenge_started_at = 0
-                    _set_challenge_status("تم إيقاف المحاولة لرفض نقطة التحقق: " + str(payload.get("detail", payload)))
-            else:
-                _set_challenge_status("تعذر تنفيذ الطلب: " + str(payload.get("detail", payload)))
         _online_feedback("فشل " + operation + ": " + str(payload.get("detail", payload)))
         return
     match operation:
-        "v50_challenge_catalog":
-            _render_challenge_events(payload)
-        "v50_challenge_join":
-            _set_challenge_status("تم تسجيلك في الفعالية بنجاح. جارٍ تحديث القائمة...")
-            ApiClient.v50_challenge_catalog()
-            ApiClient.v50_my_challenges()
-        "v50_challenge_leave":
-            _set_challenge_status("تم إلغاء تسجيلك. جارٍ تحديث القائمة...")
-            ApiClient.v50_challenge_catalog()
-            ApiClient.v50_my_challenges()
-        "v50_challenge_start":
-            active_challenge_run_id = int(payload.get("run_id", 0))
-            active_challenge_event_id = str(payload.get("event_id", ""))
-            active_challenge_started_at = int(payload.get("started_at", Time.get_unix_time_from_system()))
-            active_challenge_max_duration = 900 if active_challenge_event_id in ["rooftop_parkour", "team_relay"] else 600
-            if active_challenge_run_id > 0 and challenge_course_manager.call("activate_course", active_challenge_event_id):
-                _set_challenge_status("بدأ التحدي! اعبر البوابات الذهبية بالترتيب. رقم المحاولة: " + str(active_challenge_run_id))
-            else:
-                active_challenge_run_id = 0
-                active_challenge_event_id = ""
-                active_challenge_started_at = 0
-                _set_challenge_status("تعذر تجهيز مسار هذه الفعالية على جهازك.")
-        "v50_challenge_checkpoint":
-            var accepted_checkpoint := int(payload.get("checkpoint", 0))
-            active_challenge_pending_checkpoint = 0
-            challenge_course_manager.call("confirm_checkpoint", accepted_checkpoint, true)
-            if str(payload.get("status", "")) == "completed":
-                active_challenge_run_id = 0
-                active_challenge_event_id = ""
-                active_challenge_started_at = 0
-                _set_challenge_status("أكملت التحدي! زمنك المسجل: " + str(float(payload.get("elapsed_ms", 0)) / 1000.0) + " ثانية.")
-                ApiClient.v50_challenge_leaderboard(str(payload.get("event_id", "")))
-            else:
-                _set_challenge_status("نقطة تحقق " + str(accepted_checkpoint) + " / 5 — تابع إلى البوابة التالية.")
-        "v50_challenge_leaderboard":
-            var results: Array = payload.get("results", [])
-            if results.is_empty():
-                _set_challenge_status("لا توجد نتائج مكتملة وموثقة لهذه الفعالية بعد.")
-            else:
-                var lines := ["أفضل نتائج الفعالية:"]
-                for result in results.slice(0, 10):
-                    if result is Dictionary:
-                        lines.append("%s. %s — %.2f ث" % [str(result.get("rank", "")), str(result.get("player", "Player")), float(result.get("elapsed_ms", 0)) / 1000.0])
-                _set_challenge_status("\n".join(lines))
-        "v50_my_challenges":
-            _challenge_registered_ids.clear()
-            for registration in payload.get("registrations", []):
-                if registration is Dictionary and str(registration.get("status", "")) == "registered":
-                    _challenge_registered_ids[str(registration.get("event_id", ""))] = true
-            _set_challenge_status("تم تحميل تسجيلاتك المحفوظة على الخادم. الفعاليات المسجل فيها ستظهر بحالة خاصة.")
-            ApiClient.v50_challenge_catalog()
         "register", "login":
             _online_feedback("تم التحقق من الحساب. جارٍ تحميل بيانات اللاعب...")
             ApiClient.fetch_profile()
@@ -1964,6 +1706,31 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         "v23_police_warrants": _show_police_warrants(payload)
         "shop_buy": _online_feedback("تم الشراء وإضافة الغرض إلى المخزون.")
         "vehicle_buy": _online_feedback("تم شراء المركبة وتسجيل ملكيتها.")
+        "auction_list": _render_auction_list(payload)
+        "auction_create":
+            _online_feedback("تم إنشاء المزاد على الخادم. تُحجز المركبة حتى انتهاء المزاد.")
+            ApiClient.fetch_auctions()
+        "auction_bid":
+            _online_feedback("تم تسجيل المزايدة وحجز المبلغ في البنك.")
+            ApiClient.fetch_auctions()
+        "auction_buy_now":
+            _online_feedback("اكتمل الشراء الفوري ونقل ملكية المركبة.")
+            ApiClient.fetch_auctions()
+        "business_mine", "v22_businesses":
+            _online_feedback("بيانات الأعمال والاستثمارات من الخادم: " + str(payload))
+        "gang_territory_capture":
+            _online_feedback(("تم الاستيلاء على المنطقة والسيطرة عليها! " if bool(payload.get("captured",false)) else "تقدم نفوذ العصابة: ") + str(payload.get("influence",0)) + "%")
+            ApiClient.fetch_gang_territories()
+        "vehicle_sale_offers": _render_vehicle_sale_offers(payload)
+        "vehicle_sale_offer":
+            _online_feedback("تم إنشاء عرض البيع المباشر. ينتظر تأكيد الطرفين.")
+            ApiClient.fetch_vehicle_sale_offers()
+        "vehicle_sale_confirm":
+            _online_feedback("تم تسجيل التأكيد. إذا أكد الطرف الآخر أيضاً ستُنقل الملكية ويُحوّل المبلغ.")
+            ApiClient.fetch_vehicle_sale_offers()
+        "vehicle_sale_cancel":
+            _online_feedback("تم إلغاء عرض البيع.")
+            ApiClient.fetch_vehicle_sale_offers()
         "vehicle_catalog": _online_feedback("كتالوج الخادم: " + str(payload.get("items", []).size()) + " طرازاً قابلًا للشراء أو متاحاً للفصائل.")
         "vehicle_mine":
             var owned_list: Array = payload.get("items", [])
@@ -2112,21 +1879,14 @@ func _handle_menu(action: String) -> void:
         "vehicle_panel":
             if is_instance_valid(vehicle_panel):
                 vehicle_panel.visible = not vehicle_panel.visible
-        "challenge_league":
-            if is_instance_valid(challenge_panel):
-                challenge_panel.visible = not challenge_panel.visible
-                if challenge_panel.visible:
-                    var challenge_error: Error = ApiClient.v50_challenge_catalog()
-                    if challenge_error != OK:
-                        _set_challenge_status("تعذر إرسال طلب تحميل الفعاليات: " + str(challenge_error))
         "profile":
             GameCore.profile.last_spawn = [player.global_position.x, player.global_position.y, player.global_position.z]
             var saved := GameCore.save_local()
             _set_status("الملف: " + str(GameCore.profile.name) + " | نقد: " + str(GameCore.profile.cash) + " | البنك: " + str(GameCore.profile.bank) + (" | تم الحفظ" if saved else " | تعذر الحفظ"))
-        "map": _set_status("خريطة المدينة: وسط المدينة، أحياء سكنية شرقًا، منطقة صناعية شمال غرب، ميناء غربًا، مدرج المطار شرقًا، البلدية، الورشة، مركز EMS ومستودع التاكسي.")
+        "map": _set_status("خريطة المدية: وسط المدينة ومعارض السيارات العادية والفاخرة والرياضية والأسطورية والدراجات، سوق المستعمل والمزاد، المطاعم والمسرح ومركز الاستثمار؛ الحي الراقي والمدينة القديمة والردهة ومقر العصابة، الميناء والمطار والصحراء والحي الشمالي.")
         "jobs":
             _set_status("الوظائف المحلية: توصيل، تاكسي، ميكانيكي متنقل، نقل وشحن، مزارع وصياد. اختر وظيفة لبدء نقطة عمل.")
-        "job_delivery": _start_local_job("delivery", "Delivery Driver", Vector3(62, 0, -14), "مركز التداول")
+        "job_delivery": _start_local_job("delivery", "Delivery Driver", Vector3(62, 0, -28), "مركز التداول")
         "job_taxi": _start_local_job("taxi", "Taxi Driver", Vector3(-82, 0, -48), "مركز سيارات الأجرة")
         "job_mechanic": _start_local_job("mechanic", "Mobile Mechanic", Vector3(82, 0, -63), "مركز صيانة الميكانيك")
         "job_trucker": _start_local_job("trucker", "Trucker", Vector3(-298, 0, -82), "ميناء وايز الصناعي")
@@ -2135,7 +1895,7 @@ func _handle_menu(action: String) -> void:
         "guard_system": _show_guard_command_window()
         "bank": _set_status("الرصيد النقدي: " + str(GameCore.profile.cash) + " | رصيد البنك: " + str(GameCore.profile.bank) + ". استخدم أزرار الإيداع والسحب لإجراء معاملة محلية.")
         "delivery":
-            _start_local_job("delivery", "Delivery Driver", Vector3(62, 0, -14), "مركز التداول")
+            _start_local_job("delivery", "Delivery Driver", Vector3(62, 0, -28), "مركز التداول")
         "deposit":
             var deposit_ok: bool = GameCore.deposit(500)
             _set_status(("تم إيداع 500. " if deposit_ok else "تعذر الإيداع: تحقق من النقد المتاح. ") + "النقد " + str(GameCore.profile.cash) + " | البنك " + str(GameCore.profile.bank))
@@ -2216,7 +1976,25 @@ func _handle_menu(action: String) -> void:
                     break
             var closed_ok := closed_id >= 0 and GameCore.close_dispatch(closed_id, closing_unit)
             _set_status("تم إغلاق البلاغ المحلي رقم " + str(closed_id) if closed_ok else "لا يوجد بلاغ مستلم من وحدتك لإغلاقه.")
-        "auction": _set_status("نظام المزاد التجريبي متوفر داخل GameCore؛ نقل ملكية آمن وEscrow يحتاج قاعدة بيانات وخادمًا موثوقًا.")
+        "auction":
+            var auction_error: Error = ApiClient.fetch_auctions()
+            _set_status("جارٍ تحميل مزادات المركبات من الخادم..." if auction_error == OK else "تعذر تحميل المزادات: " + str(auction_error))
+        "businesses":
+            var business_error: Error = ApiClient.fetch_v22_businesses()
+            _set_status("جارٍ تحميل محفظة الأعمال والاستثمارات..." if business_error == OK else "تعذر تحميل الأعمال: " + str(business_error))
+        "used_vehicle_market":
+            var market_error: Error = ApiClient.fetch_auctions()
+            _set_status("جارٍ تحميل عروض المركبات المستعملة..." if market_error == OK else "تعذر تحميل السوق: " + str(market_error))
+        "gang_capture":
+            if ApiClient.access_token.is_empty():
+                _set_status("سجّل الدخول وادخل جلسة اللعب الجماعي قبل محاولة الاستيلاء.")
+            else:
+                var territory_key := _nearest_gang_territory_key()
+                if territory_key.is_empty():
+                    _set_status("أنت خارج مناطق الاستيلاء. انتقل إلى ساحة الحاويات أو محطة الإرسال القديمة أو الحي الشمالي.")
+                else:
+                    var capture_error: Error = ApiClient.capture_gang_territory(territory_key)
+                    _set_status("تم إرسال طلب الاستيلاء على " + territory_key + "؛ الخادم سيتحقق من موقعك وعضويتك ورتبتك." if capture_error == OK else "تعذر إرسال طلب الاستيلاء: " + str(capture_error))
         "settings": _show_touch_settings()
         "audit": _set_status("عدد أحداث السجل المحلي: " + str(GameCore.audit_log.size()) + ".")
         "close":
@@ -2494,10 +2272,6 @@ func _try_enter_landmark() -> bool:
         {"name":"مركز الشرطة","pos":Vector3(14,0,14),"role":"Police"},
         {"name":"المسجد الكبير","pos":Vector3(-14,0,14),"role":"Mosque"},
         {"name":"مستشفى وايز سيتي العام","pos":Vector3(14,0,-31),"role":"Hospital"},
-        {"name":"سوق السيارات","pos":Vector3(-14,0,-14),"role":"Car Market"},
-        {"name":"المسرح","pos":Vector3(62,0,14),"role":"Theatre"},
-        {"name":"قاعة مزاد السيارات","pos":Vector3(-62,0,14),"role":"Auction Hall"},
-        {"name":"مركز التداول","pos":Vector3(62,0,-14),"role":"Trading Center"},
         {"name":"مقر الحرس الجمهوري","pos":Vector3(-62,0,-14),"role":"Republican Guard"},
         {"name":"دار البلدية","pos":Vector3(-82,0,48),"role":"Government"},
         {"name":"عيادة الإسعاف","pos":Vector3(82,0,48),"role":"EMS"},
@@ -2508,6 +2282,7 @@ func _try_enter_landmark() -> bool:
         {"name":"مخفر الصحراء","pos":Vector3(205,0,205),"role":"Desert Outpost"},
         {"name":"القصر الشتوي","pos":Vector3(-185,0,-235),"role":"Winter Palace"}
     ]
+    landmarks.append_array(_load_city_venue_landmarks())
     var nearest: Dictionary = {}
     var best_distance := 999999.0
     for item in landmarks:
@@ -2545,6 +2320,50 @@ func _try_enter_landmark() -> bool:
     _enter_interior(str(nearest.name), str(nearest.role), nearest.pos)
     return true
 
+
+
+func _nearest_gang_territory_key() -> String:
+    if not is_instance_valid(player):
+        return ""
+    var territories := [
+        {"key":"harbor_yard","position":Vector3(-380,0,-28),"radius":50.0},
+        {"key":"desert_relay","position":Vector3(322,0,229),"radius":42.0},
+        {"key":"north_market","position":Vector3(-34,0,-375),"radius":35.0}
+    ]
+    var best_key := ""
+    var best_distance := 999999.0
+    for territory in territories:
+        var distance := player.global_position.distance_to(territory.position)
+        if distance <= float(territory.radius) and distance < best_distance:
+            best_distance = distance
+            best_key = str(territory.key)
+    return best_key
+
+func _load_city_venue_landmarks() -> Array[Dictionary]:
+    var result: Array[Dictionary] = []
+    var catalog_path := "res://data/city_venues_catalog.json"
+    if not FileAccess.file_exists(catalog_path):
+        push_warning("[CityVenues] Missing venue catalog: " + catalog_path)
+        return result
+    var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(catalog_path))
+    if not parsed is Dictionary:
+        push_warning("[CityVenues] Invalid venue catalog JSON.")
+        return result
+    for record in parsed.get("venues", []):
+        if not record is Dictionary:
+            continue
+        var coordinates: Array = record.get("entry_position", record.get("position", []))
+        if coordinates.size() != 3:
+            continue
+        var entry := Vector3(float(coordinates[0]), float(coordinates[1]), float(coordinates[2]))
+        result.append({
+            "name": str(record.get("name_ar", record.get("id", "موقع"))),
+            "pos": entry,
+            "role": str(record.get("role", "")),
+            "venue_id": str(record.get("id", ""))
+        })
+    return result
+
 func _landmark_access(role: String) -> Dictionary:
     # Public reception rooms are still checked by the authoritative server.
     # This mapping links existing city entrances to their actual faction room IDs.
@@ -2558,6 +2377,7 @@ func _landmark_access(role: String) -> Dictionary:
         "Winter Palace": return {"faction_id":"republican_guard", "room_id":"ceremonial_hall"}
         "Mechanic": return {"faction_id":"mechanic", "room_id":"service_reception"}
         "Taxi": return {"faction_id":"taxi", "room_id":"dispatch_desk"}
+        "Gang HQ": return {"faction_id":"gang", "room_id":"crew_room"}
     return {}
 
 func _enter_interior(display_name: String, role: String, origin: Vector3) -> void:
@@ -2614,6 +2434,16 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         player.global_position = offset + Vector3(0,0.25,3.5)
         _set_status("شقتك في واحة ريزيدنس — اضغط دخول/خروج للعودة إلى المبنى.")
         return
+    if role == "Auction Hall" or role == "Car Market":
+        _build_auction_interior(offset)
+        player.global_position = offset + Vector3(0,0.25,7.0)
+        _set_status("سوق المركبات المستعملة — العروض والمزايدات ونقل الملكية تتم عبر الخادم.")
+        return
+    if role in ["Standard Dealership", "Luxury Dealership", "Motorcycle Dealership", "Sports Dealership", "Legendary Dealership"]:
+        _build_dealership_interior(offset, role)
+        player.global_position = offset + Vector3(0,0.25,11.0)
+        _set_status("دخلت المعرض: " + display_name + " — اختر مركبة للمعاينة أو الشراء من البنك.")
+        return
     _interior_box("InteriorFloor", offset + Vector3(0,-0.12,0), Vector3(20,0.25,18), Color(0.38,0.39,0.40))
     _interior_box("InteriorBackWall", offset + Vector3(0,2.0,-9), Vector3(20,4,0.25), Color(0.72,0.72,0.69))
     _interior_box("InteriorLeftWall", offset + Vector3(-10,2.0,0), Vector3(0.25,4,18), Color(0.65,0.67,0.68))
@@ -2630,18 +2460,134 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
     sign.font_size = 48
     sign.modulate = Color(1.0,0.88,0.55)
     interior_root.add_child(sign)
-    if role == "Theatre":
+    if role == "Restaurant":
+        _interior_box("RestaurantServiceCounter", offset + Vector3(0,0.65,-5.5), Vector3(8.0,1.3,1.2), Color(0.30,0.20,0.13))
+        _interior_box("RestaurantMenuBoard", offset + Vector3(0,2.4,-8.75), Vector3(5.0,1.5,0.12), Color(0.12,0.20,0.19))
+        for row in range(2):
+            for col in range(3):
+                var table_pos := offset + Vector3(-5.5 + col*5.5,0.0,-1.0 + row*6.0)
+                _interior_box("RestaurantTable", table_pos + Vector3(0,0.78,0), Vector3(1.5,0.12,1.5), Color(0.28,0.17,0.11))
+                for side in [-1.0,1.0]:
+                    _add_vinish_furniture("chairs/bentwood-chair", table_pos + Vector3(side*1.25,0,0), PI*0.5, Vector3(0.7,0.95,0.7))
+        _build_food_service_panel("مطعم وايز • الطلب من الخادم", [["sandwich","طلب وجبة"],["water","طلب ماء"]])
+    elif role == "Bar":
+        _interior_box("LoungeBarCounter", offset + Vector3(0,0.72,-5.0), Vector3(9.0,1.4,1.4), Color(0.20,0.12,0.09))
+        _interior_box("LoungeBackBar", offset + Vector3(0,2.3,-8.5), Vector3(8.0,2.4,0.35), Color(0.25,0.16,0.10))
+        _add_vinish_furniture("sofas/curved-velvet-sofa", offset + Vector3(0,0,3.0), PI, Vector3(2.8,1.0,1.2))
+        for x in [-5.5,5.5]:
+            _add_vinish_furniture("chairs/wingback-chair", offset + Vector3(x,0,2.4), PI, Vector3(0.95,1.1,1.0))
+        for x in [-4.0,0.0,4.0]:
+            _add_vinish_furniture("chairs/counter-stool", offset + Vector3(x,0,-2.7), PI, Vector3(0.58,0.92,0.58))
+        _build_food_service_panel("وايز لاونج • مشروبات غير كحولية", [["water","طلب مشروب"],["sandwich","طلب وجبة خفيفة"]])
+    elif role == "Trading Center":
+        _interior_box("TradingMarketWall", offset + Vector3(0,2.4,-8.7), Vector3(13.0,3.0,0.16), Color(0.06,0.16,0.20))
+        _interior_box("TradingTicker", offset + Vector3(0,3.65,-8.55), Vector3(10.0,0.35,0.12), Color(0.10,0.48,0.39))
+        for x in [-5.0,0.0,5.0]:
+            _interior_box("TradingDesk", offset + Vector3(x,0.58,0.5), Vector3(3.2,1.0,1.1), Color(0.22,0.25,0.27))
+            _add_vinish_furniture("chairs/stacking-chair", offset + Vector3(x,0,2.0), PI, Vector3(0.55,0.9,0.6))
+        var business_button := Button.new()
+        business_button.text = "تحديث محفظة الأعمال والاستثمارات"
+        business_button.pressed.connect(func():
+            var err: Error = ApiClient.fetch_v22_businesses()
+            if err != OK: _set_status("تعذر جلب محفظة الأعمال: " + str(err))
+        )
+        var collect_button := Button.new()
+        collect_button.text = "جمع أرباح الأعمال"
+        collect_button.pressed.connect(func():
+            var err: Error = ApiClient.collect_business_income()
+            if err != OK: _set_status("تعذر جمع الأرباح: " + str(err))
+        )
+        var withdraw_button := Button.new()
+        withdraw_button.text = "سحب أرباح الأعمال"
+        withdraw_button.pressed.connect(func():
+            var err: Error = ApiClient.withdraw_business_income()
+            if err != OK: _set_status("تعذر سحب الأرباح: " + str(err))
+        )
+        var layer := CanvasLayer.new()
+        layer.layer = 20
+        interior_root.add_child(layer)
+        var panel := PanelContainer.new()
+        panel.position = Vector2(18,90)
+        panel.size = Vector2(360,540)
+        layer.add_child(panel)
+        var scroll := ScrollContainer.new()
+        panel.add_child(scroll)
+        var button_column := VBoxContainer.new()
+        scroll.add_child(button_column)
+        button_column.add_child(business_button)
+        button_column.add_child(collect_button)
+        button_column.add_child(withdraw_button)
+        var trade_heading := Label.new()
+        trade_heading.text = "التداول المباشر بين اللاعبين • مركبات"
+        button_column.add_child(trade_heading)
+        var trade_vehicle_id := LineEdit.new()
+        trade_vehicle_id.placeholder_text = "رقم مركبتك المخزنة"
+        trade_vehicle_id.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+        button_column.add_child(trade_vehicle_id)
+        var trade_buyer_id := LineEdit.new()
+        trade_buyer_id.placeholder_text = "رقم حساب المشتري"
+        trade_buyer_id.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+        button_column.add_child(trade_buyer_id)
+        var trade_price := LineEdit.new()
+        trade_price.placeholder_text = "سعر البيع WC$"
+        trade_price.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+        button_column.add_child(trade_price)
+        var create_trade := Button.new()
+        create_trade.text = "إنشاء عرض بيع مباشر"
+        create_trade.pressed.connect(func():
+            if ApiClient.access_token.is_empty():
+                _set_status("سجّل الدخول لإنشاء عرض تداول.")
+                return
+            var vehicle_value := int(trade_vehicle_id.text)
+            var buyer_value := int(trade_buyer_id.text)
+            var price_value := int(trade_price.text)
+            var err: Error = ApiClient.create_vehicle_sale_offer(vehicle_value,buyer_value,price_value)
+            if err != OK: _set_status("تعذر إنشاء العرض: " + str(err))
+            else: _set_status("تم إرسال عرض البيع إلى الخادم...")
+        )
+        button_column.add_child(create_trade)
+        var refresh_trades := Button.new()
+        refresh_trades.text = "تحديث عروض البيع الموجهة إليّ"
+        refresh_trades.pressed.connect(func():
+            var err: Error = ApiClient.fetch_vehicle_sale_offers()
+            if err != OK: _set_status("تعذر جلب عروض التداول: " + str(err))
+        )
+        button_column.add_child(refresh_trades)
+        vehicle_sale_offer_container = VBoxContainer.new()
+        vehicle_sale_offer_container.name = "VehicleSaleOffers"
+        button_column.add_child(vehicle_sale_offer_container)
+        if not ApiClient.access_token.is_empty():
+            ApiClient.fetch_vehicle_sale_offers()
+    elif role == "Gang HQ":
+        _interior_box("GangOpsTable", offset + Vector3(0,0.6,0.0), Vector3(7.0,1.0,2.0), Color(0.15,0.17,0.18))
+        _interior_box("GangTerritoryBoard", offset + Vector3(0,2.1,-8.7), Vector3(7.0,2.2,0.14), Color(0.10,0.20,0.22))
+        _interior_box("GangStorageDoor", offset + Vector3(-7.5,1.5,-2.0), Vector3(0.2,3.0,3.0), Color(0.18,0.20,0.21))
+        for x in [-5.0,-2.5,2.5,5.0]:
+            _add_vinish_furniture("chairs/wingback-chair", offset + Vector3(x,0,2.5), PI, Vector3(0.95,1.1,1.0))
+        var territory_button := Button.new()
+        territory_button.text = "تحديث خريطة نفوذ العصابات"
+        territory_button.pressed.connect(func():
+            var err: Error = ApiClient.fetch_gang_territories()
+            if err != OK: _set_status("تعذر جلب مناطق النفوذ: " + str(err))
+        )
+        var gang_layer := CanvasLayer.new()
+        gang_layer.layer = 20
+        interior_root.add_child(gang_layer)
+        var gang_panel := PanelContainer.new()
+        gang_panel.position = Vector2(18,110)
+        gang_panel.size = Vector2(340,90)
+        gang_layer.add_child(gang_panel)
+        gang_panel.add_child(territory_button)
+    elif role == "Theatre":
         _interior_box("Stage", offset + Vector3(0,0.35,-6.4), Vector3(12,0.7,3), Color(0.28,0.12,0.15))
         for row in range(3):
             for col in range(7):
-                _interior_box("TheatreSeat", offset + Vector3(-6 + col*2.0,0.5,1 + row*2.0), Vector3(1.2,0.9,0.8), Color(0.48,0.08,0.10))
+                _add_vinish_furniture("chairs/wingback-chair",
+                    offset + Vector3(-6 + col*2.0,0.0,1 + row*2.0),
+                    PI, Vector3(0.95,1.1,1.0))
     elif role == "Mosque":
         for row in range(3):
             _interior_box("PrayerRow", offset + Vector3(0,0.04,-1.0 + row*2.0), Vector3(13,0.04,0.08), Color(0.15,0.48,0.35))
-    elif role == "Auction Hall" or role == "Car Market":
-        _interior_box("VehicleDisplayPlatform", offset + Vector3(0,0.18,2.2), Vector3(7,0.36,4.5), Color(0.72,0.53,0.20))
-        _interior_box("DisplayVehicleBody", offset + Vector3(0,0.85,2.2), Vector3(2.1,0.7,3.8), Color(0.12,0.32,0.78))
-        _interior_box("DisplayVehicleCabin", offset + Vector3(0,1.35,2.0), Vector3(1.4,0.45,1.7), Color(0.12,0.18,0.22))
     elif role == "Hospital":
         for x in [-5,0,5]:
             _interior_box("HospitalBed", offset + Vector3(x,0.45,2.0), Vector3(2.2,0.5,3.2), Color(0.85,0.88,0.88))
@@ -2659,6 +2605,12 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         _interior_box("CityHallCounter", offset + Vector3(0,0.65,-3.0), Vector3(8.0,1.2,1.0), Color(0.38,0.34,0.27))
         for x in [-5.5,5.5]:
             _interior_box("GovernmentOfficeDesk", offset + Vector3(x,0.55,1.0), Vector3(2.8,1.0,1.2), Color(0.30,0.23,0.16))
+        _add_vinish_furniture("sofas/tufted-leather-sofa", offset + Vector3(0,0,2.7),
+            PI, Vector3(2.2,0.95,1.0))
+        _add_vinish_furniture("chairs/wingback-chair", offset + Vector3(-3.7,0,2.3),
+            PI * 0.5, Vector3(0.95,1.1,1.0))
+        _add_vinish_furniture("chairs/wingback-chair", offset + Vector3(3.7,0,2.3),
+            -PI * 0.5, Vector3(0.95,1.1,1.0))
     elif role == "EMS":
         for x in [-5.0,0.0,5.0]:
             _interior_box("EMSBed", offset + Vector3(x,0.35,1.5), Vector3(2.2,0.45,3.0), Color(0.83,0.88,0.89))
@@ -2667,11 +2619,14 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         for x in [-5.5, 0.0, 5.5]:
             _interior_box("MechanicServiceBay", offset + Vector3(x,0.12,1.0), Vector3(4.2,0.24,6.0), Color(0.24,0.27,0.29))
             _interior_box("MechanicToolCabinet", offset + Vector3(x,1.0,-3.5), Vector3(1.8,2.0,0.65), Color(0.78,0.38,0.12))
+            _add_vinish_furniture("chairs/counter-stool",
+                offset + Vector3(x,0,4.2), PI, Vector3(0.58,0.92,0.58))
         _interior_box("MechanicReception", offset + Vector3(0,0.65,-6.0), Vector3(6.0,1.2,1.0), Color(0.26,0.29,0.31))
     elif role == "Taxi":
         _interior_box("TaxiDispatchCounter", offset + Vector3(0,0.65,-4.5), Vector3(7.0,1.2,1.0), Color(0.25,0.28,0.30))
         for x in [-5.0, 0.0, 5.0]:
-            _interior_box("TaxiDriverSeat", offset + Vector3(x,0.5,1.5), Vector3(1.0,1.0,1.0), Color(0.18,0.22,0.25))
+            _add_vinish_furniture("chairs/stacking-chair",
+                offset + Vector3(x,0,1.5), PI, Vector3(0.55,0.9,0.6))
         _interior_box("TaxiDispatchScreen", offset + Vector3(0,2.0,-8.7), Vector3(4.5,1.5,0.12), Color(0.10,0.28,0.33))
     elif role == "Mountain Military":
         _interior_box("MountainOpsTable", offset + Vector3(0,0.6,0.5), Vector3(7.0,1.0,2.0), Color(0.25,0.30,0.26))
@@ -2724,6 +2679,367 @@ func _add_fitted_user_material(relative_path: String, pos: Vector3, target_size:
     return instance
 
 
+func _add_vinish_furniture(relative_path: String, pos: Vector3, yaw: float = 0.0,
+        collision_size: Vector3 = Vector3.ZERO) -> Node3D:
+    if not is_instance_valid(interior_root):
+        return null
+    var asset_path := "res://assets/models/user_pack/vinish_interior_furniture/" + relative_path + ".glb"
+    if not ResourceLoader.exists(asset_path):
+        push_warning("[InteriorFurniture] Missing licensed furniture: " + asset_path)
+        return null
+    var packed := load(asset_path) as PackedScene
+    if packed == null:
+        push_warning("[InteriorFurniture] Could not import furniture: " + asset_path)
+        return null
+    var prop := StaticBody3D.new()
+    prop.name = "InteriorFurniture_" + relative_path.replace("/", "_").replace("-", "_")
+    prop.position = pos
+    prop.rotation.y = yaw
+    var visual := packed.instantiate() as Node3D
+    if visual == null:
+        prop.free()
+        push_warning("[InteriorFurniture] Furniture root is not Node3D: " + asset_path)
+        return null
+    prop.add_child(visual)
+    if collision_size.x > 0.0 and collision_size.y > 0.0 and collision_size.z > 0.0:
+        var collision := CollisionShape3D.new()
+        var shape := BoxShape3D.new()
+        shape.size = collision_size
+        collision.shape = shape
+        collision.position.y = collision_size.y * 0.5
+        prop.add_child(collision)
+    prop.set_meta("asset_source", asset_path)
+    prop.set_meta("asset_license", "CC BY 4.0")
+    prop.set_meta("asset_creator", "vinish.dev")
+    prop.add_to_group("world_vinish_interior_furniture")
+    interior_root.add_child(prop)
+    return prop
+
+
+func _render_vehicle_sale_offers(payload: Dictionary) -> void:
+    if not is_instance_valid(vehicle_sale_offer_container):
+        _online_feedback("تم تحديث عروض التداول. افتح مركز الاستثمار لعرضها.")
+        return
+    for child in vehicle_sale_offer_container.get_children():
+        child.queue_free()
+    var items: Array = payload.get("items", [])
+    if items.is_empty():
+        var empty := Label.new()
+        empty.text = "لا توجد عروض بيع مباشرة معلقة لحسابك."
+        vehicle_sale_offer_container.add_child(empty)
+        return
+    for offer in items:
+        if not offer is Dictionary:
+            continue
+        var offer_id := int(offer.get("id",0))
+        var line := Label.new()
+        line.text = "عرض #" + str(offer_id) + " • مركبة #" + str(offer.get("vehicle_id",0)) + "\nالبائع: " + str(offer.get("seller_id",0)) + " • المشتري: " + str(offer.get("buyer_id",0)) + "\nالسعر: " + str(offer.get("price",0)) + " WC$"
+        vehicle_sale_offer_container.add_child(line)
+        var state := Label.new()
+        state.text = "تأكيد البائع: " + ("نعم" if bool(offer.get("seller_confirmed",false)) else "لا") + " | تأكيد المشتري: " + ("نعم" if bool(offer.get("buyer_confirmed",false)) else "لا")
+        vehicle_sale_offer_container.add_child(state)
+        var confirm_button := Button.new()
+        confirm_button.text = "تأكيد العرض من حسابي"
+        confirm_button.pressed.connect(_confirm_vehicle_sale_offer.bind(offer_id))
+        vehicle_sale_offer_container.add_child(confirm_button)
+        var cancel_button := Button.new()
+        cancel_button.text = "إلغاء العرض"
+        cancel_button.pressed.connect(_cancel_vehicle_sale_offer.bind(offer_id))
+        vehicle_sale_offer_container.add_child(cancel_button)
+
+
+func _confirm_vehicle_sale_offer(offer_id: int) -> void:
+    var err: Error = ApiClient.confirm_vehicle_sale_offer(offer_id)
+    if err != OK: _set_status("تعذر تأكيد عرض البيع: " + str(err))
+
+
+func _cancel_vehicle_sale_offer(offer_id: int) -> void:
+    var err: Error = ApiClient.cancel_vehicle_sale_offer(offer_id)
+    if err != OK: _set_status("تعذر إلغاء عرض البيع: " + str(err))
+
+
+
+func _build_food_service_panel(title_text: String, items: Array) -> void:
+    var layer := CanvasLayer.new()
+    layer.layer = 22
+    interior_root.add_child(layer)
+    var panel := PanelContainer.new()
+    panel.position = Vector2(18,110)
+    panel.size = Vector2(320,180)
+    layer.add_child(panel)
+    var column := VBoxContainer.new()
+    panel.add_child(column)
+    var heading := Label.new()
+    heading.text = title_text
+    column.add_child(heading)
+    for item in items:
+        var item_id := str(item[0])
+        var item_label := str(item[1])
+        var order_button := Button.new()
+        order_button.text = item_label
+        order_button.pressed.connect(_order_venue_item.bind(item_id,item_label))
+        column.add_child(order_button)
+
+
+func _order_venue_item(item_id: String, item_label: String) -> void:
+    if ApiClient.access_token.is_empty():
+        _set_status("سجّل الدخول أولاً لطلب " + item_label + " وحفظه في المخزون.")
+        return
+    var err: Error = ApiClient.buy_shop_item(item_id)
+    if err != OK:
+        _set_status("تعذر إرسال طلب " + item_label + ": " + str(err))
+    else:
+        _set_status("تم إرسال طلب " + item_label + " إلى الخادم. انتظر تأكيد الشراء.")
+
+
+
+func _build_auction_interior(offset: Vector3) -> void:
+    _interior_box("AuctionHallFloor", offset + Vector3(0,-0.12,0), Vector3(28,0.24,22), Color(0.20,0.22,0.25))
+    _interior_box("AuctionStage", offset + Vector3(0,0.35,-7.0), Vector3(14,0.7,3.0), Color(0.33,0.25,0.15))
+    _interior_box("AuctionDisplayWall", offset + Vector3(0,2.8,-10.7), Vector3(14,4.8,0.18), Color(0.07,0.16,0.21))
+    _interior_box("AuctionGoldTrim", offset + Vector3(0,5.25,-10.55), Vector3(12,0.18,0.16), Color(0.72,0.55,0.24))
+    for x in [-9.0,9.0]:
+        for z in [0.0,5.0]:
+            _add_vinish_furniture("chairs/wingback-chair", offset + Vector3(x,0,z), PI, Vector3(0.95,1.1,1.0))
+    var display := Node3D.new()
+    display.name = "AuctionFeaturedVehicle"
+    display.position = offset + Vector3(0,0.18,-4.0)
+    interior_root.add_child(display)
+    VEHICLE_VISUAL_FACTORY.apply_model(display,"sport_coupe")
+    var layer := CanvasLayer.new()
+    layer.layer = 25
+    interior_root.add_child(layer)
+    var panel := PanelContainer.new()
+    panel.name = "AuctionHousePanel"
+    panel.position = Vector2(18,92)
+    panel.size = Vector2(365,540)
+    layer.add_child(panel)
+    var scroll := ScrollContainer.new()
+    panel.add_child(scroll)
+    var column := VBoxContainer.new()
+    scroll.add_child(column)
+    var heading := Label.new()
+    heading.text = "مزاد وايز للمركبات • مزايدة آمنة"
+    column.add_child(heading)
+    var refresh := Button.new()
+    refresh.text = "تحديث المزادات المفتوحة"
+    refresh.pressed.connect(func():
+        var err: Error = ApiClient.fetch_auctions()
+        if err != OK: _set_status("تعذر تحديث المزادات: " + str(err))
+    )
+    column.add_child(refresh)
+    var vehicle_id := LineEdit.new()
+    vehicle_id.placeholder_text = "رقم مركبتك المخزنة في المرآب"
+    vehicle_id.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    column.add_child(vehicle_id)
+    var start_price := LineEdit.new()
+    start_price.placeholder_text = "سعر بداية المزاد (WC$)"
+    start_price.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    column.add_child(start_price)
+    var buy_now := LineEdit.new()
+    buy_now.placeholder_text = "سعر الشراء الفوري (اختياري)"
+    buy_now.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    column.add_child(buy_now)
+    var create_button := Button.new()
+    create_button.text = "عرض مركبتي في المزاد لمدة 24 ساعة"
+    create_button.pressed.connect(func():
+        if ApiClient.access_token.is_empty():
+            _set_status("سجّل الدخول أولاً لإنشاء مزاد.")
+            return
+        var id_value := int(vehicle_id.text)
+        var start_value := int(start_price.text)
+        var buy_value := int(buy_now.text)
+        if id_value <= 0 or start_value <= 0:
+            _set_status("أدخل رقم مركبة مخزنة وسعر بداية صحيحاً.")
+            return
+        var err: Error = ApiClient.create_auction("vehicle",id_value,"WISE CITY • Vehicle",start_value,buy_value,24)
+        if err != OK: _set_status("تعذر إنشاء المزاد: " + str(err))
+        else: _set_status("تم إرسال طلب إنشاء المزاد إلى الخادم...")
+    )
+    column.add_child(create_button)
+    var divider := HSeparator.new()
+    column.add_child(divider)
+    var list_title := Label.new()
+    list_title.text = "المزادات المفتوحة"
+    column.add_child(list_title)
+    auction_list_container = VBoxContainer.new()
+    auction_list_container.name = "AuctionListings"
+    column.add_child(auction_list_container)
+    if not ApiClient.access_token.is_empty():
+        ApiClient.fetch_auctions()
+    else:
+        var login_hint := Label.new()
+        login_hint.text = "يمكن استعراض المزادات بعد الاتصال بالخادم."
+        auction_list_container.add_child(login_hint)
+
+
+func _render_auction_list(payload: Dictionary) -> void:
+    if not is_instance_valid(auction_list_container):
+        _online_feedback("تم تحديث المزادات على الخادم. افتح قاعة المزاد لعرضها.")
+        return
+    for child in auction_list_container.get_children():
+        child.queue_free()
+    var items: Array = payload.get("items", [])
+    if items.is_empty():
+        var empty := Label.new()
+        empty.text = "لا توجد مزادات مفتوحة حالياً."
+        auction_list_container.add_child(empty)
+        return
+    for listing in items:
+        if not listing is Dictionary:
+            continue
+        var listing_id := int(listing.get("id",0))
+        var start_value := int(listing.get("start_price",0))
+        var highest := int(listing.get("highest_bid",0))
+        var buy_value := int(listing.get("buy_now_price",0))
+        var minimum := maxi(start_value,highest+1)
+        var card := VBoxContainer.new()
+        var title := Label.new()
+        title.text = "#" + str(listing_id) + " • " + str(listing.get("title","مركبة")) + "\nبداية: " + str(start_value) + " | أعلى مزايدة: " + str(highest)
+        card.add_child(title)
+        var bid_button := Button.new()
+        bid_button.text = "زايد " + str(minimum) + " WC$"
+        bid_button.pressed.connect(_bid_on_auction.bind(listing_id,minimum))
+        card.add_child(bid_button)
+        if buy_value > 0:
+            var buy_button := Button.new()
+            buy_button.text = "شراء فوري • " + str(buy_value) + " WC$"
+            buy_button.pressed.connect(_buy_auction_now.bind(listing_id))
+            card.add_child(buy_button)
+        auction_list_container.add_child(card)
+
+
+func _bid_on_auction(listing_id: int, amount: int) -> void:
+    if ApiClient.access_token.is_empty():
+        _set_status("سجّل الدخول للمزايدة.")
+        return
+    var err: Error = ApiClient.bid_auction(listing_id,amount)
+    if err != OK: _set_status("تعذر إرسال المزايدة: " + str(err))
+
+
+func _buy_auction_now(listing_id: int) -> void:
+    if ApiClient.access_token.is_empty():
+        _set_status("سجّل الدخول للشراء الفوري.")
+        return
+    var err: Error = ApiClient.buy_auction_now(listing_id)
+    if err != OK: _set_status("تعذر إرسال طلب الشراء: " + str(err))
+
+
+
+func _showroom_models_for_role(role: String) -> Array[String]:
+    match role:
+        "Standard Dealership":
+            return ["compact_sedan","economy_hatch","family_sedan","family_suv","pickup","offroad_4x4"]
+        "Luxury Dealership":
+            return ["luxury_sedan","electric_sedan","luxury_limousine"]
+        "Motorcycle Dealership":
+            return ["sport_motorcycle","chopper_motorcycle","scooter_motorcycle","moped_motorcycle","enduro_motorcycle"]
+        "Sports Dealership":
+            return ["sport_coupe","grand_tourer","drag_coupe","track_day_coupe","rear_engine_sports_coupe"]
+        "Legendary Dealership":
+            return ["hypercar","grand_tourer","luxury_limousine"]
+    return []
+
+
+func _showroom_model_label(model_id: String) -> String:
+    var labels := {
+        "compact_sedan":"سيدان وايز","economy_hatch":"هاتشباك اقتصادية","family_sedan":"سيدان عائلية",
+        "family_suv":"دفع رباعي عائلي","pickup":"بيك أب","offroad_4x4":"طرق وعرة",
+        "luxury_sedan":"سيدان تنفيذية فاخرة","electric_sedan":"سيدان كهربائية","luxury_limousine":"ليموزين فاخرة",
+        "sport_motorcycle":"دراجة رياضية","chopper_motorcycle":"دراجة كروزر","scooter_motorcycle":"سكوتر",
+        "moped_motorcycle":"دراجة خفيفة","enduro_motorcycle":"دراجة إندورو",
+        "sport_coupe":"كوبيه رياضية","grand_tourer":"جراند تورر","drag_coupe":"كوبيه دراغ",
+        "track_day_coupe":"كوبيه حلبات","rear_engine_sports_coupe":"كوبيه بمحرك خلفي","hypercar":"هايبركار أسطورية"
+    }
+    return str(labels.get(model_id, model_id))
+
+
+func _build_dealership_interior(offset: Vector3, role: String) -> void:
+    var model_ids := _showroom_models_for_role(role)
+    _interior_box("ShowroomFloor", offset + Vector3(0,-0.12,0), Vector3(34,0.24,26), Color(0.20,0.22,0.24))
+    _interior_box("ShowroomBackWall", offset + Vector3(0,3.4,-13), Vector3(34,6.8,0.25), Color(0.10,0.14,0.18))
+    _interior_box("ShowroomLeftWall", offset + Vector3(-17,3.4,0), Vector3(0.25,6.8,26), Color(0.22,0.25,0.27))
+    _interior_box("ShowroomRightWall", offset + Vector3(17,3.4,0), Vector3(0.25,6.8,26), Color(0.22,0.25,0.27))
+    _interior_box("ShowroomGlassFacade", offset + Vector3(0,3.0,12.9), Vector3(33,6.0,0.16), Color(0.10,0.24,0.31))
+    _interior_box("ShowroomGoldCanopy", offset + Vector3(0,6.4,11.8), Vector3(34,0.28,2.2), Color(0.65,0.48,0.22))
+    _interior_box("ShowroomBrandWall", offset + Vector3(0,5.1,-12.75), Vector3(16,1.2,0.18), Color(0.08,0.20,0.25))
+    var title := Label3D.new()
+    title.text = "WISE CITY • " + role.to_upper()
+    title.position = offset + Vector3(0,5.15,-12.55)
+    title.font_size = 42
+    title.modulate = Color(0.96,0.82,0.53)
+    interior_root.add_child(title)
+    for index in range(model_ids.size()):
+        var model_id := model_ids[index]
+        var row := index / 3
+        var col := index % 3
+        var display_position := offset + Vector3(-10.0 + float(col)*10.0,0.12,6.0 - float(row)*9.0)
+        _interior_box("ShowroomDisplayPlinth", display_position + Vector3(0,0.10,0), Vector3(6.0,0.20,7.0), Color(0.34,0.37,0.39))
+        var display := Node3D.new()
+        display.name = "ShowroomVehicle_" + model_id
+        display.position = display_position + Vector3(0,0.18,0)
+        display.rotation.y = PI
+        interior_root.add_child(display)
+        if not VEHICLE_VISUAL_FACTORY.apply_model(display, model_id):
+            push_warning("[Showroom] Vehicle model unavailable: " + model_id)
+        display.set_meta("showroom_model_id", model_id)
+        var label := Label3D.new()
+        label.text = _showroom_model_label(model_id)
+        label.position = display_position + Vector3(0,1.5,-3.8)
+        label.font_size = 25
+        label.outline_size = 5
+        label.modulate = Color(0.95,0.91,0.80)
+        interior_root.add_child(label)
+    for x in [-13.0,13.0]:
+        var spot := SpotLight3D.new()
+        spot.position = offset + Vector3(x,6.0,0)
+        spot.rotation_degrees = Vector3(-70,0,0)
+        spot.spot_range = 18.0
+        spot.spot_angle = 52.0
+        spot.light_energy = 1.4
+        spot.light_color = Color(1.0,0.86,0.65)
+        interior_root.add_child(spot)
+    _add_vinish_furniture("sofas/tufted-leather-sofa", offset + Vector3(0,0,-8.5), PI, Vector3(2.4,1.0,1.1))
+    _build_showroom_purchase_panel(role, model_ids)
+
+
+func _build_showroom_purchase_panel(role: String, model_ids: Array[String]) -> void:
+    var layer := CanvasLayer.new()
+    layer.layer = 25
+    interior_root.add_child(layer)
+    var panel := PanelContainer.new()
+    panel.name = "ShowroomPurchasePanel"
+    panel.position = Vector2(18,100)
+    panel.size = Vector2(330,420)
+    layer.add_child(panel)
+    var column := VBoxContainer.new()
+    panel.add_child(column)
+    var heading := Label.new()
+    heading.text = "شراء من " + role + " • الدفع من البنك"
+    column.add_child(heading)
+    for model_id in model_ids:
+        var purchase := Button.new()
+        purchase.text = "شراء " + _showroom_model_label(model_id)
+        purchase.pressed.connect(_purchase_showroom_vehicle.bind(model_id))
+        column.add_child(purchase)
+    var close_button := Button.new()
+    close_button.text = "إغلاق قائمة الشراء"
+    close_button.pressed.connect(func(): layer.queue_free())
+    column.add_child(close_button)
+
+
+func _purchase_showroom_vehicle(model_id: String) -> void:
+    if ApiClient.access_token.is_empty():
+        _set_status("سجّل الدخول أولاً لشراء المركبة وحفظ ملكيتها في حسابك.")
+        return
+    var err: Error = ApiClient.buy_vehicle(model_id)
+    if err != OK:
+        _set_status("تعذر إرسال طلب شراء " + _showroom_model_label(model_id) + ": " + str(err))
+    else:
+        _set_status("تم إرسال طلب شراء " + _showroom_model_label(model_id) + " إلى الخادم. انتظر تأكيد العملية.")
+
+
+
 func _build_apartment_interior(o: Vector3) -> void:
     var warm_wall := Color(0.70, 0.67, 0.60)
     _interior_box("Apartment_Floor", o + Vector3(0,-0.12,0), Vector3(12,0.24,10), Color(0.48,0.43,0.36))
@@ -2734,8 +3050,13 @@ func _build_apartment_interior(o: Vector3) -> void:
     _interior_collision_box("Apartment_FrontBoundaryRight", o + Vector3(4.5,2.1,5), Vector3(3,4.2,0.25), warm_wall)
     var room := _add_fitted_user_material("buildings/apartment_room", o, Vector3(12,4.3,10))
     if not is_instance_valid(room):
-        _interior_box("Apartment_FallbackSofa", o + Vector3(0,0.5,-1.8), Vector3(3.2,1,1.1), Color(0.35,0.28,0.22))
         _interior_box("Apartment_FallbackTable", o + Vector3(0,0.55,1.2), Vector3(1.6,1.1,1.0), Color(0.26,0.19,0.13))
+        _add_vinish_furniture("sofas/corner-sofa", o + Vector3(0,0,-1.6),
+            0.0, Vector3(2.9,0.95,2.2))
+        _add_vinish_furniture("chairs/wingback-chair", o + Vector3(-4.1,0,1.4),
+            -PI * 0.35, Vector3(0.95,1.1,1.0))
+        _add_vinish_furniture("chairs/wingback-chair", o + Vector3(4.1,0,1.4),
+            PI * 0.35, Vector3(0.95,1.1,1.0))
     var sign := Label3D.new()
     sign.text = "واحة ريزيدنس\nشقة سكنية مفروشة"
     sign.position = o + Vector3(0,3.1,-4.4)
@@ -3291,15 +3612,6 @@ func _exit_interior() -> void:
     active_interior_role = ""
 
 func _process(delta: float) -> void:
-    if active_challenge_run_id > 0 and active_challenge_started_at > 0:
-        var challenge_elapsed := int(Time.get_unix_time_from_system()) - active_challenge_started_at
-        if challenge_elapsed > active_challenge_max_duration:
-            challenge_course_manager.call("deactivate_course")
-            active_challenge_run_id = 0
-            active_challenge_event_id = ""
-            active_challenge_pending_checkpoint = 0
-            active_challenge_started_at = 0
-            _set_challenge_status("انتهت مهلة التحدي محلياً؛ يمكنك بدء محاولة جديدة.")
     if is_instance_valid(world_expansion) and is_instance_valid(player):
         var stream_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
         world_expansion.call("set_stream_focus", stream_target.global_position)
@@ -3449,6 +3761,8 @@ func _apply_world_state(payload: Dictionary) -> void:
     var hour := day_seconds / 3600.0
     var daylight := clampf(sin((hour - 6.0) * PI / 12.0) * 0.5 + 0.5, 0.08, 1.0)
     world_weather = str(state.get("weather", "clear"))
+    if is_instance_valid(world_audio):
+        world_audio.call("set_world_state", hour, world_weather)
     world_traffic_level = int(state.get("traffic_level", 1))
     if is_instance_valid(world_sun):
         world_sun.light_energy = lerpf(0.16, 1.0, daylight)

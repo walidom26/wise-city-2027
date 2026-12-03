@@ -1196,6 +1196,16 @@ class LiveWorld:
         entry = self.rooms.get(room, {}).get(account_id)
         if not entry or entry.get("ws") is not ws:
             return None
+        # Reject duplicate, stale, malformed, and implausibly far-ahead input
+        # sequence numbers. Replaying a previously accepted input must never
+        # advance the authoritative player position a second time.
+        try:
+            input_seq = int(seq)
+            last_seq = int(entry.get("last_seq", -1))
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if input_seq <= last_seq or input_seq > last_seq + 1000:
+            return None
         now = time.monotonic()
         dt = max(0.0, min(0.10, now - float(entry.get("last_input_at", now))))
         entry["last_input_at"] = now
@@ -1223,7 +1233,7 @@ class LiveWorld:
         state["z"] = round(state["z"] + az * speed * dt, 3)
         if length > 0.01:
             state["heading"] = round(math.degrees(math.atan2(-ax, -az)) % 360.0, 2)
-        entry["last_seq"] = max(int(entry.get("last_seq", -1)) + 1, int(seq))
+        entry["last_seq"] = input_seq
         entry["state"] = state
         self._index_pose(room, account_id, entry, state)
         self.last_pose[account_id] = (state["x"], state["y"], state["z"], now, entry["last_seq"])
@@ -1593,6 +1603,16 @@ VEHICLE_CATALOG = {
     "pickup":{"name":"Wise Pickup","price":36000,"category":"pickup","seats":5,"max_speed":38,"acceleration":8.5,"fuel_rate":1.00},
     "electric_sedan":{"name":"Wise Electric","price":61000,"category":"electric","seats":5,"max_speed":48,"acceleration":12.0,"fuel_rate":0.35},
     "sport_motorcycle":{"name":"Wise Moto","price":9000,"category":"motorcycle","seats":2,"max_speed":58,"acceleration":14.0,"fuel_rate":0.40},
+    "chopper_motorcycle":{"name":"Wise Chopper","price":18000,"category":"motorcycle","seats":2,"max_speed":44,"acceleration":9.0,"fuel_rate":0.55},
+    "scooter_motorcycle":{"name":"Wise City Scooter","price":4500,"category":"motorcycle","seats":2,"max_speed":28,"acceleration":6.0,"fuel_rate":0.22},
+    "moped_motorcycle":{"name":"Wise Moped","price":6500,"category":"motorcycle","seats":2,"max_speed":32,"acceleration":6.8,"fuel_rate":0.25},
+    "enduro_motorcycle":{"name":"Wise Enduro","price":22000,"category":"motorcycle","seats":2,"max_speed":52,"acceleration":11.0,"fuel_rate":0.48},
+    "luxury_limousine":{"name":"Wise Imperial Limousine","price":280000,"category":"luxury","seats":6,"max_speed":50,"acceleration":8.5,"fuel_rate":1.35},
+    "grand_tourer":{"name":"Wise Grand Tourer","price":145000,"category":"sports","seats":2,"max_speed":68,"acceleration":14.0,"fuel_rate":1.20},
+    "drag_coupe":{"name":"Wise Drag Coupe","price":185000,"category":"sports","seats":2,"max_speed":76,"acceleration":17.0,"fuel_rate":1.55},
+    "track_day_coupe":{"name":"Wise Track Day","price":210000,"category":"sports","seats":2,"max_speed":72,"acceleration":16.0,"fuel_rate":1.45},
+    "rear_engine_sports_coupe":{"name":"Wise Rear Engine GT","price":245000,"category":"sports","seats":2,"max_speed":74,"acceleration":16.5,"fuel_rate":1.50},
+    "hypercar":{"name":"Wise Hyperion X","price":650000,"category":"legendary","seats":2,"max_speed":88,"acceleration":20.0,"fuel_rate":1.85},
     "taxi_sedan":{"name":"City Taxi","price":22000,"category":"taxi","seats":5,"max_speed":40,"acceleration":8.5,"fuel_rate":0.75},
     "delivery_van":{"name":"Delivery Van","price":29000,"category":"delivery","seats":3,"max_speed":34,"acceleration":7.0,"fuel_rate":0.95},
     "city_bus":{"name":"City Bus","price":90000,"category":"bus","seats":28,"max_speed":28,"acceleration":5.5,"fuel_rate":1.55},
@@ -1663,29 +1683,6 @@ def complete_job(data: JobCompleteIn, account: Account = Depends(current_account
 @app.get("/vehicles/catalog")
 def vehicle_catalog():
     return [{"id":key,**value,"available_to_players":value["price"] > 0} for key,value in VEHICLE_CATALOG.items()]
-
-# V49: distinct civilian showrooms reuse the authoritative V19 vehicle catalog.
-VEHICLE_SHOWROOMS = {
-    "standard": {"name": "معرض السيارات العادية", "categories": {"economy", "family", "suv", "offroad", "pickup", "electric", "delivery", "bus", "truck", "taxi"}},
-    "luxury": {"name": "المعرض الفاخر", "categories": {"luxury", "sports"}},
-    "motorcycles": {"name": "معرض الدراجات النارية", "categories": {"motorcycle"}},
-}
-
-@app.get("/vehicles/showrooms")
-def vehicle_showrooms():
-    result = []
-    for showroom_id, showroom in VEHICLE_SHOWROOMS.items():
-        vehicles = [
-            {"id": key, **value}
-            for key, value in VEHICLE_CATALOG.items()
-            if value.get("price", 0) > 0 and value.get("category") in showroom["categories"]
-        ]
-        result.append({
-            "id": showroom_id,
-            "name": showroom["name"],
-            "vehicles": sorted(vehicles, key=lambda item: (item["price"], item["name"])),
-        })
-    return result
 
 @app.post("/vehicles/buy")
 def buy_vehicle(data: PurchaseIn, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
@@ -2690,10 +2687,19 @@ def review_player_report(report_id:int,data:ReportReviewIn,actor:Account=Depends
 
 @app.get("/gangs/territories")
 def list_territories(db:Session=Depends(db_dep)):
+    defaults = [
+        ("market_district","الحي التجاري"),("industrial_zone","المنطقة الصناعية"),
+        ("old_town","المدينة القديمة"),("harbor","الميناء"),
+        ("harbor_yard","ساحة الحاويات"),("desert_relay","محطة الإرسال القديمة"),
+        ("north_market","الحي الشمالي")
+    ]
     rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
-    if not rows:
-        for key,name in [("market_district","الحي التجاري"),("industrial_zone","المنطقة الصناعية"),("old_town","المدينة القديمة"),("harbor","الميناء")]: db.add(GangTerritory(territory_key=key,display_name=name))
-        db.commit(); rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
+    existing={row.territory_key for row in rows}
+    missing=[GangTerritory(territory_key=key,display_name=name) for key,name in defaults if key not in existing]
+    if missing:
+        db.add_all(missing)
+        db.commit()
+        rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
     return [{"id":r.id,"key":r.territory_key,"name":r.display_name,"gang":r.controlling_gang,"influence":r.influence} for r in rows]
 
 @app.patch("/admin/gangs/territories/{territory_id}")
@@ -2703,6 +2709,62 @@ def update_territory(territory_id:int,data:TerritoryUpdateIn,actor:Account=Depen
     row.controlling_gang=data.controlling_gang; row.influence=data.influence; row.updated_at=datetime.now(timezone.utc)
     db.add(AdminAudit(actor_account_id=actor.id,action="territory_update",reason=f"{row.territory_key}: {data.controlling_gang} / {data.influence}")); db.commit()
     return {"success":True,"key":row.territory_key,"gang":row.controlling_gang,"influence":row.influence}
+
+GANG_TERRITORY_CAPTURE_POINTS = {
+    "harbor_yard": (-380.0, -28.0, 50.0),
+    "desert_relay": (322.0, 229.0, 42.0),
+    "north_market": (-34.0, -375.0, 35.0),
+}
+
+@app.post("/gangs/territories/{territory_key}/capture")
+def capture_gang_territory(territory_key: str, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
+    if territory_key not in GANG_TERRITORY_CAPTURE_POINTS:
+        raise HTTPException(404, "Unknown territory")
+    membership = db.execute(text(
+        "SELECT g.name AS gang_name, m.rank AS rank FROM v24_gang_members m "
+        "JOIN v24_gangs g ON g.id=m.gang_id "
+        "WHERE m.account_id=:aid AND m.active=1 LIMIT 1"
+    ), {"aid": account.id}).mappings().first()
+    if not membership:
+        raise HTTPException(403, "Active gang membership is required")
+    rank = {"member": 1, "officer": 3, "deputy": 5, "leader": 6}.get(str(membership["rank"]), 1)
+    if rank < 3:
+        raise HTTPException(403, "Gang officer rank or higher is required to lead a territory action")
+    session = live_world.by_account.get(account.id)
+    pose = live_world.last_pose.get(account.id)
+    if not session or not pose or time.monotonic() - float(pose[3]) > 8.0:
+        raise HTTPException(409, "An active multiplayer session and fresh server pose are required")
+    center_x, center_z, radius = GANG_TERRITORY_CAPTURE_POINTS[territory_key]
+    if math.hypot(float(pose[0]) - center_x, float(pose[2]) - center_z) > radius:
+        raise HTTPException(403, "Move into the territory before starting a capture")
+    row = db.scalar(select(GangTerritory).where(GangTerritory.territory_key == territory_key).with_for_update())
+    if row is None:
+        raise HTTPException(404, "Territory record not found")
+    now = datetime.now(timezone.utc)
+    last_update = row.updated_at
+    if last_update.tzinfo is None:
+        last_update = last_update.replace(tzinfo=timezone.utc)
+    if row.controlling_gang not in ("", "none") and (now - last_update).total_seconds() < 15:
+        raise HTTPException(429, "Territory is contested; wait before the next action")
+    gang_name = str(membership["gang_name"])
+    if row.controlling_gang in ("", "none", gang_name):
+        row.controlling_gang = gang_name
+        row.influence = min(100, int(row.influence) + 20)
+    else:
+        row.influence = max(0, int(row.influence) - 20)
+        if row.influence == 0:
+            row.controlling_gang = gang_name
+            row.influence = 20
+    row.updated_at = now
+    db.commit()
+    return {
+        "success": True,
+        "key": row.territory_key,
+        "gang": row.controlling_gang,
+        "influence": row.influence,
+        "captured": row.influence >= 100 and row.controlling_gang == gang_name,
+        "next_action_seconds": 15,
+    }
 
 @app.post("/rewards/daily")
 def claim_daily_reward(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
@@ -3754,14 +3816,6 @@ register_v28(app, engine, current_account, db_dep, Profile, WalletTransaction, F
 # V39: playable mechanic workshop and taxi dispatch, billing and trip records.
 from app.v39_services import register_v39
 register_v39(app, engine, current_account, db_dep, Profile, WalletTransaction, FactionMembership, OwnedVehicle)
-
-# V50: persistent city challenge event board (registration only; no unverified rewards).
-from app.v50_challenge_league import register_v50
-register_v50(app, engine, SessionLocal, current_account, admin_account)
-
-# V50: server-side challenge run state, ordered checkpoints and provisional leaderboard.
-from app.v50_challenge_runs import register_v50_runs
-register_v50_runs(app, engine, SessionLocal, current_account, Profile)
 
 # V40: one authoritative command/uniform contract for the four main factions.
 from app.faction_command_v40 import register_v40
