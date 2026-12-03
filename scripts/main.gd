@@ -3733,6 +3733,10 @@ func _show_faction_task_board(payload: Dictionary) -> void:
     header.text = "احجز مهمة متاحة لفصيلك، نفّذها داخل RP، ثم أرسل تقرير الإتمام. الخادم يتحقق من الرتبة والوحدة والدوام."
     header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(header)
+    var duty_state := Label.new()
+    duty_state.text = "حالة الدوام: " + ("في الدوام" if bool(payload.get("on_duty", false)) else "خارج الدوام — يلزم بدء الدوام لاستلام المهام")
+    duty_state.horizontal_alignment = HORIZONTAL_ALIGNMENT.CENTER
+    column.add_child(duty_state)
     var scroll := ScrollContainer.new()
     scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
     column.add_child(scroll)
@@ -3747,12 +3751,19 @@ func _show_faction_task_board(payload: Dictionary) -> void:
     for task in tasks:
         if not task is Dictionary: continue
         var task_id := int(task.get("id", 0))
-        var task_title := str(task.get("title", "مهمة شرطة"))
+        var task_title := str(task.get("title", "مهمة"))
+        var task_description := str(task.get("description", ""))
+        var task_unit := str(task.get("unit_id", "general"))
+        var task_min_rank := int(task.get("min_rank", 1))
         var task_button := Button.new()
         var task_status := str(task.get("status", "open"))
         task_button.text = task_title + (" — حجز المهمة" if task_status == "open" else " — إرسال تقرير الإتمام" if task_status == "claimed" else " — مكتملة")
         task_button.disabled = not bool(task.get("available", false)) or not task_status in ["open", "claimed"]
         task_button.custom_minimum_size.y = 52
+        var detail := Label.new()
+        detail.text = task_description + "\nالوحدة: %s | الرتبة المطلوبة: %d" % [task_unit, task_min_rank]
+        detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        list.add_child(detail)
         var captured_task_id := task_id
         var captured_status := task_status
         task_button.pressed.connect(func():
