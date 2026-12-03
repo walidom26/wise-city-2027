@@ -19,12 +19,12 @@ MODEL_ROOT = ROOT / "assets" / "models"
 CATEGORY_PATHS = {
     "characters": ["characters", "characters/base_meshes"],
     "clothing": ["clothing"],
-    "vehicles": ["vehicles", "vehicles/generated", "vehicles/external/cc0_vehicles", "external/cc0_vehicles", "generated/vehicles"],
-    "buildings": ["buildings", "external/cc0_buildings", "generated/buildings"],
+    "vehicles": ["vehicles", "vehicles/external/cc0_vehicles", "external/cc0_vehicles"],
+    "buildings": ["buildings", "external/cc0_buildings"],
     "props": ["props"],
     "vegetation": ["vegetation"],
     "interiors": ["interiors"],
-    "prototype_assets": ["generated/urban", "generated/interiors"],
+    "prototype_assets": ["generated/buildings", "generated/vehicles", "generated/urban", "generated/interiors"],
 }
 CATEGORIES = tuple(CATEGORY_PATHS)
 PROTOTYPE_TRIANGLES = 5_000
