@@ -17,7 +17,11 @@ except ImportError:
 ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
 MODEL_ROOT = ROOT / "assets" / "models"
 CATEGORY_PATHS = {
-    "characters": ["characters", "characters/base_meshes", "user_pack/characters", "user_pack/vinish_casual_people"],
+    "characters": [
+        "characters", "characters/base_meshes", "user_pack/characters",
+        "user_pack/vinish_casual_people", "user_pack/vinish_assets/soldiers",
+        "user_pack/vinish_assets/workers_and_jobs",
+    ],
     "clothing": ["clothing", "user_pack/clothing"],
     "vehicles": [
         "vehicles", "vehicles/external/cc0_vehicles", "external/cc0_vehicles",
@@ -35,6 +39,8 @@ CATEGORY_PATHS = {
         "interiors", "user_pack/vinish_interior_furniture",
         "user_pack/hotel_interior", "user_pack/hospital_interior",
         "user_pack/new_city_bundle/hospital",
+        "user_pack/vinish_assets/hospital_room",
+        "user_pack/vinish_assets/medical_equipment",
     ],
     "roads": ["roads", "user_pack/roads", "user_pack/new_city_bundle/roads"],
     "prototype_assets": ["generated/buildings", "generated/vehicles", "generated/urban", "generated/interiors"],
