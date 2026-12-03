@@ -2739,6 +2739,30 @@ func _interior_collision_box(label: String, pos: Vector3, size: Vector3, color: 
     return body
 
 
+func _add_vinish_hospital_asset(pack_id: String, asset_id: String, pos: Vector3,
+        yaw: float = 0.0) -> Node3D:
+    if not is_instance_valid(interior_root):
+        return null
+    var path := "res://assets/models/user_pack/vinish_assets/%s/%s.glb" % [pack_id, asset_id]
+    var packed := load(path) as PackedScene
+    if packed == null:
+        push_warning("[HospitalAssets] Missing authored GLB: " + path)
+        return null
+    var instance := packed.instantiate() as Node3D
+    if instance == null:
+        push_warning("[HospitalAssets] GLB root is not Node3D: " + path)
+        return null
+    instance.name = "VinishHospital_%s_%s" % [pack_id, asset_id.replace("-", "_")]
+    instance.position = pos
+    instance.rotation.y += yaw
+    instance.add_to_group("hospital_vinish_assets")
+    instance.set_meta("asset_source", path)
+    instance.set_meta("asset_license", "CC BY 4.0")
+    instance.set_meta("asset_origin", "vinish.dev")
+    interior_root.add_child(instance)
+    return instance
+
+
 func _add_mint_cc0_asset(asset_id: String, pos: Vector3, target_size: Vector3,
         yaw: float = 0.0) -> Node3D:
     if not is_instance_valid(interior_root):
@@ -3171,18 +3195,41 @@ func _build_hospital_interior(o: Vector3) -> void:
         _interior_box("Hospital_ClinicalPartition",o+Vector3(x,1.55,-3),Vector3(0.18,3.1,10),wall)
     for x in [-9,-4,4,9]:
         _interior_box("Hospital_ClinicalCrossWall",o+Vector3(x,1.55,2.2),Vector3(4.3,3.1,0.18),wall)
-    for x in [-7.0,0.0,7.0]:
-        _add_mint_cc0_asset("adjustable-hospital-bed",o+Vector3(x,0.0,-0.25),Vector3(1.15,1.15,2.15))
+    _add_vinish_hospital_asset("medical_equipment","examination-couch",o+Vector3(-7.0,0.0,-0.25),PI/2.0)
+    _add_vinish_hospital_asset("medical_equipment","examination-couch",o+Vector3(0.0,0.0,-0.25),PI/2.0)
+    _add_vinish_hospital_asset("medical_equipment","ultrasound-machine",o+Vector3(7.0,0.0,-0.25))
+    _add_vinish_hospital_asset("medical_equipment","ecg-machine",o+Vector3(-5.6,0.0,-2.5))
+    _add_vinish_hospital_asset("medical_equipment","mobile-x-ray",o+Vector3(1.8,0.0,-2.8))
+    _add_vinish_hospital_asset("medical_equipment","ct-scanner",o+Vector3(0.0,0.0,-7.0))
+    _add_vinish_hospital_asset("medical_equipment","mri-scanner",o+Vector3(7.0,0.0,-7.0))
     # Real medical equipment is placed on the clinical work surfaces, not represented by primitive boxes.
     _add_mint_cc0_asset("medical-stethoscope",o+Vector3(1.0,0.95,-2.0),Vector3(0.30,0.20,0.30))
     _add_mint_cc0_asset("plastic-medical-syringe",o+Vector3(-1.0,0.95,-2.0),Vector3(0.18,0.16,0.18))
-    _add_mint_cc0_asset("steel-wheelchair",o+Vector3(-14.0,0.0,7.0),Vector3(0.90,1.20,1.05))
+    _add_vinish_hospital_asset("hospital_room","wheelchair",o+Vector3(-14.0,0.0,7.0))
     _add_mint_cc0_asset("laboratory-microscope",o+Vector3(-13.5,2.2,10.5),Vector3(0.42,0.58,0.42))
+    _add_vinish_hospital_asset("hospital_room","iv-drip-stand",o+Vector3(-12.4,0.0,5.0))
+    _add_vinish_hospital_asset("hospital_room","iv-drip-stand",o+Vector3(-12.4,0.0,9.0))
+    _add_vinish_hospital_asset("hospital_room","patient-monitor",o+Vector3(-8.8,0.0,5.0))
+    _add_vinish_hospital_asset("hospital_room","patient-monitor",o+Vector3(-8.8,0.0,9.0))
+    _add_vinish_hospital_asset("hospital_room","privacy-curtain",o+Vector3(-10.5,0.0,7.0))
+    _add_vinish_hospital_asset("hospital_room","overbed-table",o+Vector3(-10.5,0.0,3.5))
+    _add_vinish_hospital_asset("hospital_room","bedside-cabinet",o+Vector3(-9.3,0.0,5.0))
+    _add_vinish_hospital_asset("hospital_room","bedside-cabinet",o+Vector3(-9.3,0.0,9.0))
+    _add_vinish_hospital_asset("hospital_room","bedhead-panel",o+Vector3(-10.5,1.45,3.6))
+    _add_vinish_hospital_asset("hospital_room","stretcher",o+Vector3(13.8,0.0,-3.8))
+    _add_vinish_hospital_asset("hospital_room","exam-light",o+Vector3(-7.0,0.0,1.5))
+
     _interior_box("Hospital_ORFloor",o+Vector3(10.2,0.015,7.4),Vector3(10.7,0.06,10.8),Color(0.20,0.39,0.38))
-    _add_mint_cc0_asset("adjustable-hospital-bed",o+Vector3(10.2,0.0,7.2),Vector3(1.15,1.15,2.15),PI/2.0)
+    _add_vinish_hospital_asset("medical_equipment","operating-table",o+Vector3(10.2,0.0,7.2),PI/2.0)
+    _add_vinish_hospital_asset("medical_equipment","surgical-light",o+Vector3(10.2,2.1,7.2))
+    _add_vinish_hospital_asset("hospital_room","crash-cart",o+Vector3(13.2,0.0,9.5))
+    _add_vinish_hospital_asset("hospital_room","ventilator",o+Vector3(13.0,0.0,5.4))
+    _add_vinish_hospital_asset("medical_equipment","aed-defibrillator",o+Vector3(14.0,0.0,-1.8))
+    _add_vinish_hospital_asset("medical_equipment","oxygen-concentrator",o+Vector3(12.5,0.0,4.2))
+    _add_vinish_hospital_asset("medical_equipment","infant-incubator",o+Vector3(-14.0,0.0,9.0))
+    _add_vinish_hospital_asset("medical_equipment","physician-scale",o+Vector3(-13.5,0.0,10.5))
     for z in [5.0,9.0]:
-        _add_mint_cc0_asset("adjustable-hospital-bed",o+Vector3(-10.5,0.0,z),Vector3(1.15,1.15,2.15))
-    _interior_box("Hospital_PharmaceuticalCabinet",o+Vector3(-13.5,1.1,10.5),Vector3(2,2.2,0.7),Color(0.74,0.80,0.77))
+        _add_vinish_hospital_asset("hospital_room","hospital-bed",o+Vector3(-10.5,0.0,z),PI/2.0)
     _interior_box("Hospital_Elevator",o+Vector3(0,1.5,10.2),Vector3(3.2,3,0.25),blue)
     _interior_box("Hospital_UpperFloor",o+Vector3(0,4.65,0),Vector3(31.5,0.22,25.5),Color(0.66,0.70,0.69))
     _interior_box("Hospital_UpperCeiling",o+Vector3(0,8.9,0),Vector3(32,0.2,26),white)
@@ -3192,9 +3239,7 @@ func _build_hospital_interior(o: Vector3) -> void:
     _interior_box("Hospital_UpperEastPartition",o+Vector3(4.8,6.2,0),Vector3(0.18,3.1,23),wall)
     _interior_box("Hospital_UpperWardPartition",o+Vector3(-4.8,6.2,2),Vector3(0.18,3.1,18),wall)
     for z in [-7.0,-1.0,5.0]:
-        _add_mint_cc0_asset("adjustable-hospital-bed",o+Vector3(-10.0,4.65,z),Vector3(1.15,1.15,2.15))
-    _interior_box("Hospital_UpperNurseStation",o+Vector3(10.3,5.3,-5),Vector3(4.5,1.1,1.0),blue)
-    _interior_box("Hospital_UpperOfficeDesk",o+Vector3(10.5,5.25,5),Vector3(3,1,1.4),Color(0.35,0.27,0.19))
+        _add_vinish_hospital_asset("hospital_room","hospital-bed",o+Vector3(-10.0,4.65,z))
     # Modular upper-floor extension follows the supplied floor plan: wards, treatment and staff rooms.
     var upper_floor := Color(0.66,0.70,0.69)
     _interior_box("Hospital_UpperCorridorExtensionFloor",o+Vector3(0,4.65,28),Vector3(14,0.22,32),upper_floor)
