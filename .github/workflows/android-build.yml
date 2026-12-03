@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v3, asset-expansion-cc0-v4, asset-expansion-cc0-v5, asset-expansion-cc0-v6, asset-expansion-cc0-v7, asset-expansion-cc0-v8]
   pull_request:
-    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v3, asset-expansion-cc0-v4, asset-expansion-cc0-v5, asset-expansion-cc0-v6, asset-expansion-cc0-v7]
+    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v3, asset-expansion-cc0-v4, asset-expansion-cc0-v5, asset-expansion-cc0-v6, asset-expansion-cc0-v7, asset-expansion-cc0-v8]
   workflow_dispatch:
 
 permissions:
@@ -32,6 +32,8 @@ jobs:
         run: python tools/fetch_cc0_animations.py
       - name: Fetch and validate licensed character and hospital GLB packs
         run: python tools/fetch_vinish_cc_by_packs.py
+      - name: Download and verify CC-BY civilian NPC and interior seating packs
+        run: python tools/fetch_vinish_casual_and_furniture.py
       - name: Fetch and verify pinned CC0 city and interior models
         run: python tools/fetch_cc0_city_assets.py
       - name: Fetch MakeHuman CC0 body, clothing and hair assets
@@ -324,6 +326,8 @@ jobs:
           python-version: "3.11"
       - name: Fetch and validate licensed character and hospital GLB packs
         run: python tools/fetch_vinish_cc_by_packs.py
+      - name: Download and verify CC-BY civilian NPC and interior seating packs
+        run: python tools/fetch_vinish_casual_and_furniture.py
       - name: Fetch and verify pinned CC0 city and interior models
         run: python tools/fetch_cc0_city_assets.py
       - name: Fetch MakeHuman CC0 body, clothing and hair assets
