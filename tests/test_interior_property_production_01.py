@@ -32,7 +32,7 @@ class InteriorPropertyProductionTests(unittest.TestCase):
         self.assertNotIn('"status":"approved"',self.source)
 
     def test_registry_has_access_and_floor_loading(self):
-        for token in ("get_floor_scene","can_access","request_floor_access","access_denied","floor_unavailable"):
+        for token in ("get_floor_scene","can_access","request_floor_access","access_denied","floor_unavailable","FACTION_FLOOR_RANKS"):
             self.assertIn(token,self.registry)
 
     def test_registry_is_registered_as_autoload(self):
