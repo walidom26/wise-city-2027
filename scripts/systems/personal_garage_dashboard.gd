@@ -391,6 +391,11 @@ func _buy_vehicle_auction_now(listing_id: int) -> void:
         return
     _send_vehicle_action("vehicle_auction_buy_now", "جارٍ تنفيذ الشراء الفوري...", func(): return ApiClient.buy_auction_now(listing_id))
 
+func _cancel_vehicle_auction(listing_id: int) -> void:
+    if listing_id <= 0:
+        return
+    _send_vehicle_action("vehicle_auction_cancel", "جارٍ إلغاء المزاد وإرجاع السيارة إلى المرآب...", func(): return ApiClient.cancel_auction(listing_id))
+
 func _render_vehicle_auctions(rows: Array) -> void:
     for child in _auction_list.get_children():
         child.queue_free()
@@ -426,6 +431,10 @@ func _render_vehicle_auctions(rows: Array) -> void:
             var own_note := Label.new()
             own_note.text = "هذا إعلان سيارتك — لا يمكنك المزايدة على إعلانك."
             content.add_child(own_note)
+            if highest <= 0:
+                var own_actions := HBoxContainer.new()
+                content.add_child(own_actions)
+                _add_action_button(own_actions, "إلغاء الإعلان وإرجاع السيارة", func(): _cancel_vehicle_auction(listing_id))
         else:
             var bid_input := LineEdit.new()
             bid_input.placeholder_text = "مزايدتك بالدولار — الحد الأدنى %d" % minimum
@@ -603,6 +612,16 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         _set_controls_disabled(false)
         var history_rows: Variant = payload.get("items", [])
         _render_auction_history(history_rows if history_rows is Array else [])
+        return
+    if operation == "vehicle_auction_cancel":
+        if success:
+            _pending_operation = ""
+            _set_controls_disabled(false)
+            _status.text = "تم إلغاء المزاد وإرجاع السيارة إلى المرآب بأمان."
+            _load_vehicles()
+            _load_vehicle_auctions()
+        else:
+            _end_request("تعذر إلغاء المزاد: " + str(payload.get("detail", "لا يمكن الإلغاء بعد بدء المزايدات.")))
         return
     if operation in ["vehicle_auction_create", "vehicle_auction_bid", "vehicle_auction_buy_now"]:
         if success:
