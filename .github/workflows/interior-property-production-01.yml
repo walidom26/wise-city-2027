@@ -28,7 +28,7 @@ jobs:
             BLENDER_VERSION="4.5.17"
             ARCHIVE="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
             curl --fail --location --retry 3 --retry-delay 2 "https://download.blender.org/release/Blender4.5/${ARCHIVE}" -o "/tmp/${ARCHIVE}"
-            curl --fail --location --retry 3 --retry-delay 2 "https://download.blender.org/release/Blender4.5/${ARCHIVE}.sha256" -o /tmp/blender.sha256
+            curl --fail --location --retry 3 --retry-delay 2 "https://download.blender.org/release/Blender4.5/blender-${BLENDER_VERSION}.sha256" -o /tmp/blender.sha256
             grep "${ARCHIVE}" /tmp/blender.sha256 | sha256sum --check -
             tar -xJf "/tmp/${ARCHIVE}" -C "${RUNNER_TEMP}"
             echo "${RUNNER_TEMP}/blender-${BLENDER_VERSION}-linux-x64" >> "${GITHUB_PATH}"
