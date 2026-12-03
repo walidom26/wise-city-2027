@@ -1,0 +1,30 @@
+name: WISE CITY vehicle catalogue consistency
+
+on:
+  push:
+    branches: [asset-production-batch-01]
+    paths:
+      - "assets/models/vehicles/vehicle_asset_manifest.json"
+      - "data/vehicles_catalog.json"
+      - "backend/tests/test_vehicle_catalog_manifest_consistency.py"
+      - ".github/workflows/vehicle-catalog-sync.yml"
+  pull_request:
+    paths:
+      - "assets/models/vehicles/vehicle_asset_manifest.json"
+      - "data/vehicles_catalog.json"
+      - "backend/tests/test_vehicle_catalog_manifest_consistency.py"
+      - ".github/workflows/vehicle-catalog-sync.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  consistency:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Check all vehicle models are represented in the catalogue
+        run: python3 backend/tests/test_vehicle_catalog_manifest_consistency.py
