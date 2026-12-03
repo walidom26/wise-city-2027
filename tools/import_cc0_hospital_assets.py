@@ -45,7 +45,14 @@ def download_asset(record: dict) -> dict:
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists():
         current = destination.read_bytes()
-        if hashlib.sha256(current).hexdigest() != actual_sha:
+        is_lfs_pointer = current.startswith(b"version https://git-lfs.github.com/spec/v1")
+        if hashlib.sha256(current).hexdigest() == actual_sha:
+            pass
+        elif is_lfs_pointer:
+            # The targeted import workflow skips the repository-wide LFS download;
+            # hydrate only this pinned model and let git-lfs clean/push its payload.
+            destination.write_bytes(data)
+        else:
             raise ValueError(f"Refusing to overwrite different asset: {destination}")
     else:
         destination.write_bytes(data)
