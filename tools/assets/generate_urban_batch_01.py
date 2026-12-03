@@ -57,7 +57,6 @@ def curve_pipe(name, pts, radius, material):
 
 def reset(name):
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
-    bpy.context.scene.collection.name=name
 
 def export(name):
     bpy.ops.object.select_all(action="SELECT")
