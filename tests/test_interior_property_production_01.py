@@ -75,7 +75,7 @@ class InteriorPropertyProductionTests(unittest.TestCase):
             self.assertIn(token,self.runtime)
 
     def test_city_landmarks_use_generated_interior_runtime(self):
-        for token in ('"Police": return "police"','"Mountain Military": return "army"','"Republican Guard": return "guard"','"Hospital": return "hospital"','"Theatre": return "theatre"','"Auction Hall", "Car Market": return "dealership"','"Trading Center": return "trading"','"Bar": return "bar"','"Gang HQ": return "gang"','"Apartment": return "starter_apartment"','open_building','_interior_access_context'):
+        for token in ('"Police": return "police"','"Mountain Military": return "army"','"Republican Guard": return "guard"','"Hospital": return "hospital"','"Theatre": return "theatre"','"Auction Hall", "Car Market": return "dealership"','"Trading Center": return "trading"','"Bar": return "bar"','"Gang HQ": return "gang"','"Apartment": return "starter_apartment"','open_building','_interior_access_context','not active_generated_building_id.is_empty()'):
             self.assertIn(token,self.main)
 
 
