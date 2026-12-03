@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import tempfile
+import struct
 import urllib.request
 import zipfile
 
@@ -63,15 +64,22 @@ def install() -> dict:
                 suffix = Path(member.filename).suffix.lower()
                 if suffix not in {".glb", ".gltf"}:
                     continue
-                target_name = Path(member.filename).name
-                if not target_name:
+                member_path = PurePosixPath(member.filename)
+                relative_parts = member_path.parts[1:] if len(member_path.parts) > 1 else member_path.parts
+                if not relative_parts:
                     continue
-                target = DEST / target_name
+                relative_path = Path(*relative_parts)
+                target = DEST / relative_path
                 if target.exists():
-                    raise RuntimeError(f"Duplicate animation filename: {target_name}")
+                    raise RuntimeError(f"Duplicate animation path: {relative_path.as_posix()}")
                 data = bundle.read(member)
-                if len(data) < 20 or (suffix == ".glb" and data[:4] != b"glTF"):
-                    raise RuntimeError(f"Invalid GLB payload: {member.filename}")
+                if len(data) < 20:
+                    raise RuntimeError(f"Invalid animation payload: {member.filename}")
+                if suffix == ".glb":
+                    version, declared_length = struct.unpack("<II", data[4:12])
+                    if data[:4] != b"glTF" or version != 2 or declared_length != len(data):
+                        raise RuntimeError(f"Invalid GLB header/length: {member.filename}")
+                target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data)
                 extracted.append({
                     "file": target.relative_to(ROOT).as_posix(),
