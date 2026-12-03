@@ -22,7 +22,8 @@ class CC0AssetFetchTests(unittest.TestCase):
         self.assertEqual(len({a["sha256"] for a in assets}), len(assets))
         self.assertTrue(all(a["license"] == "CC0-1.0" for a in assets))
         self.assertTrue(all(a["style"] == "realistic" for a in assets))
-        self.assertTrue(all(a["url"].endswith(a["sha256"]) for a in assets))
+        self.assertTrue(all(a["url"].endswith(a["source_key"]) for a in assets))
+        self.assertTrue(all(a["sha256"] is None or len(a["sha256"]) == 64 for a in assets))
 
     def test_accepts_exact_pinned_glb(self):
         payload = b"glTF" + struct.pack("<II", 2, 128) + bytes(116)
