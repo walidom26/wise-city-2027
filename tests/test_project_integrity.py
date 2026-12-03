@@ -316,3 +316,18 @@ for category in ["chairs", "sofas"]:
             require(len(model_bytes) > 100_000 and model_bytes[:4] == b"glTF", f"V53 furniture GLB is hydrated: {category}/{model_id}")
             require(b"vinish.dev" in model_bytes.lower(), f"V53 furniture attribution metadata is embedded: {category}/{model_id}")
 print("V53 interior furniture asset, attribution, hydration and integration checks passed.")
+
+
+# Imported CC0 medical equipment: every payload must be hydrated and traceable.
+cc0_manifest_path = ROOT / "assets/models/external/mint_cc0/asset_manifest.json"
+require(cc0_manifest_path.is_file(), "CC0 medical asset manifest exists")
+cc0_manifest = json.loads(cc0_manifest_path.read_text(encoding="utf-8"))
+require(cc0_manifest.get("license") == "CC0-1.0", "CC0 medical asset license is explicit")
+require(cc0_manifest.get("asset_count") == 5, "five distinct CC0 hospital models are catalogued")
+for asset in cc0_manifest.get("assets", []):
+    rel = str(asset.get("path", "")).replace("res://", "")
+    asset_path = ROOT / rel
+    require(asset_path.is_file(), f"CC0 medical GLB exists: {asset.get('id')}")
+    require(asset_path.stat().st_size == int(asset.get("file_size", 0)), f"CC0 medical GLB is hydrated: {asset.get('id')}")
+    require(str(asset.get("license")) == "CC0-1.0", f"CC0 medical license recorded: {asset.get('id')}")
+print("CC0 hospital asset integrity checks passed; Godot import/runtime is covered by the dedicated runtime test.")
