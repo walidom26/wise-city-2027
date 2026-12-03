@@ -137,6 +137,21 @@ jobs:
             exit 1
           fi
 
+      - name: Verify licensed furniture placement in faction headquarters
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_faction_interior_furniture_runtime.gd 2>&1 | tee /tmp/godot-faction-interior-furniture.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\\[FactionInteriorFurnitureTest\\] FAIL)' /tmp/godot-faction-interior-furniture.log; then
+            echo "Faction headquarters furniture integration test failed."
+            exit 1
+          fi
+
       - name: Verify streamed CC0 street furniture at runtime
         run: |
           set -o pipefail
