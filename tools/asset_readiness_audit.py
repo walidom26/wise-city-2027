@@ -27,7 +27,7 @@ CATEGORY_PATHS = {
         "assets/models/buildings", "assets/models/user_pack/buildings",
         "assets/models/user_pack/landmarks", "assets/models/user_pack/faction_buildings",
         "assets/models/user_pack/new_city_bundle/buildings",
-        "assets/models/external/cc0_buildings",
+        "assets/models/external/cc0_buildings", "assets/models/external/cc0_mint/buildings",
     ],
     "props": [
         "assets/models/props", "assets/models/user_pack/costa_vista_cc0/models/props",
@@ -44,13 +44,13 @@ CATEGORY_PATHS = {
     "faction_uniform_models": ["assets/models/user_pack/vinish_assets/soldiers"],
     "hospital_equipment": [
         "assets/models/user_pack/vinish_assets/hospital_room",
-        "assets/models/user_pack/vinish_assets/medical_equipment",
+        "assets/models/user_pack/vinish_assets/medical_equipment", "assets/models/external/mint_cc0/medical",
     ],
     "interior_furniture": [
         "assets/models/user_pack/vinish_interior_furniture/chairs",
         "assets/models/user_pack/vinish_interior_furniture/sofas",
         "assets/models/user_pack/hospital_interior",
-        "assets/models/user_pack/hotel_interior",
+        "assets/models/user_pack/hotel_interior", "assets/models/external/cc0_mint/furniture",
         "assets/models/user_pack/vinish_assets/hospital_room",
         "assets/models/user_pack/vinish_assets/medical_equipment",
     ],
@@ -87,7 +87,13 @@ def validate_payload(path: Path, data: bytes) -> str | None:
         return "invalid JPEG payload"
     elif suffix == ".webp" and not (data.startswith(b"RIFF") and data[8:12] == b"WEBP"):
         return "invalid WebP payload"
-    if len(data) <= 100:
+    if suffix == ".png":
+        if len(data) < 24:
+            return "truncated PNG payload"
+        width, height = struct.unpack(">II", data[16:24])
+        if width < 2 or height < 2:
+            return "PNG dimensions are too small for a production texture"
+    elif len(data) <= 100:
         return "suspiciously small asset payload"
     return None
 
