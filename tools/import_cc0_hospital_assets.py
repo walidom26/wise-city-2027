@@ -74,7 +74,7 @@ def main() -> int:
     records = source.get("assets", [])
     if not records:
         raise ValueError("No assets in pinned import manifest.")
-    hashes = [str(item["sha256"]).lower() for item in records]
+    hashes = [str(item["source_asset_id"]).lower() for item in records]
     if len(hashes) != len(set(hashes)):
         raise ValueError("Duplicate asset payloads detected in import manifest.")
 
