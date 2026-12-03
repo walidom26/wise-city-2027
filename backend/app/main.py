@@ -2012,7 +2012,7 @@ def _settle_expired_auction(db: Session, row: AuctionListing, now: int) -> dict:
 
 
 @app.get("/auction/listings")
-def auction_list(db:Session=Depends(db_dep)):
+def auction_list(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
     now = int(time.time())
     expired = db.scalars(select(AuctionListing).where(
         AuctionListing.status == "open", AuctionListing.ends_at <= now
@@ -2022,7 +2022,7 @@ def auction_list(db:Session=Depends(db_dep)):
     if expired:
         db.commit()
     rows=db.scalars(select(AuctionListing).where(AuctionListing.status=="open",AuctionListing.ends_at>now).order_by(AuctionListing.id.desc()).limit(100)).all()
-    return [{"id":r.id,"seller_id":r.seller_id,"item_type":r.item_type,"title":r.title,"start_price":r.start_price,"highest_bid":r.highest_bid,"buy_now_price":r.buy_now_price,"ends_at":r.ends_at} for r in rows]
+    return [{"id":r.id,"seller_id":r.seller_id,"is_owner":r.seller_id == account.id,"item_type":r.item_type,"title":r.title,"start_price":r.start_price,"highest_bid":r.highest_bid,"buy_now_price":r.buy_now_price,"ends_at":r.ends_at} for r in rows]
 
 
 @app.post("/auction/listings/{listing_id}/settle")
