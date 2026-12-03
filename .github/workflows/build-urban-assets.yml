@@ -1,0 +1,29 @@
+name: Build generated urban GLB assets
+on:
+  push:
+    branches: [asset-production-v1]
+    paths:
+      - 'tools/assets/**'
+      - '.github/workflows/build-urban-assets.yml'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+      - name: Generate GLB assets
+        run: blender --background --python tools/assets/generate_urban_batch_01.py
+      - name: Commit generated assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/models/generated/urban
+          if ! git diff --cached --quiet; then
+            git commit -m "Generate urban street furniture GLB batch 01"
+            git push
+          fi
