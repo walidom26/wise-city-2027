@@ -110,6 +110,22 @@ class OwnedVehicle(Base):
     last_reported_speed: Mapped[float] = mapped_column(Float, default=0.0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
+class VehicleOwnershipEvent(Base):
+    __tablename__ = "vehicle_ownership_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    vehicle_id: Mapped[int] = mapped_column(ForeignKey("owned_vehicles.id"), index=True)
+    plate_snapshot: Mapped[str] = mapped_column(String(16))
+    model_id_snapshot: Mapped[str] = mapped_column(String(48))
+    event_type: Mapped[str] = mapped_column(String(24), index=True)
+    from_owner_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True)
+    to_owner_id: Mapped[int] = mapped_column(Integer, index=True)
+    from_display_name: Mapped[str] = mapped_column(String(24), default="")
+    to_display_name: Mapped[str] = mapped_column(String(24), default="")
+    price: Mapped[int] = mapped_column(Integer, default=0)
+    reference_id: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 class VehicleSaleOffer(Base):
     __tablename__ = "vehicle_sale_offers"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -268,6 +284,15 @@ class AuctionListing(Base):
     buy_now_price: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(16), default="open")
     ends_at: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+class AuctionBid(Base):
+    __tablename__ = "auction_bids"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    listing_id: Mapped[int] = mapped_column(ForeignKey("auction_listings.id"), index=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
+    amount: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="leading", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class BusinessOwnership(Base):
@@ -1051,10 +1076,82 @@ def reply_ticket(ticket_id: int, data: TicketReplyIn, account: Account = Depends
     db.commit(); db.refresh(row)
     return {"success":True,"message_id":row.id,"ticket_status":ticket.status}
 
+@app.get("/vehicles/{vehicle_id}/ownership-history")
+def vehicle_ownership_history(vehicle_id: int, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
+    vehicle = db.get(OwnedVehicle, vehicle_id)
+    events = db.scalars(select(VehicleOwnershipEvent).where(
+        VehicleOwnershipEvent.vehicle_id == vehicle_id
+    ).order_by(VehicleOwnershipEvent.id.asc()).limit(200)).all()
+    if not vehicle and not events:
+        raise HTTPException(404, "Vehicle history not found")
+    participant = vehicle is not None and vehicle.owner_account_id == account.id
+    if not participant:
+        participant = any(e.from_owner_id == account.id or e.to_owner_id == account.id for e in events)
+    if not participant:
+        raise HTTPException(403, "Only current or previous owners can view this history")
+    return {
+        "vehicle_id": vehicle_id,
+        "plate": vehicle.plate if vehicle else (events[-1].plate_snapshot if events else ""),
+        "items": [{
+            "event_id": e.id,
+            "event_type": e.event_type,
+            "event_type_ar": {
+                "purchase": "شراء من المعرض",
+                "direct_sale": "بيع مباشر بين اللاعبين",
+                "auction_sale": "انتقال ملكية عبر المزاد",
+                "auction_buy_now": "شراء فوري من المزاد"
+            }.get(e.event_type, "تغيير ملكية"),
+            "from_owner": e.from_display_name or ("المعرض" if e.from_owner_id is None else "مالك سابق"),
+            "to_owner": e.to_display_name,
+            "price": e.price,
+            "currency": "USD",
+            "reference_id": e.reference_id,
+            "created_at": int(e.created_at.replace(tzinfo=timezone.utc).timestamp()) if e.created_at.tzinfo is None else int(e.created_at.timestamp())
+        } for e in events]
+    }
+
+
 @app.get("/vehicles/mine")
 def my_vehicles(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
-    rows = db.scalars(select(OwnedVehicle).where(OwnedVehicle.owner_account_id == account.id)).all()
-    return [vehicle_payload(v) for v in rows]
+    rows = db.scalars(select(OwnedVehicle).where(OwnedVehicle.owner_account_id == account.id).order_by(OwnedVehicle.id.desc())).all()
+    now = int(time.time())
+    items = []
+    for vehicle in rows:
+        payload = vehicle_payload(vehicle)
+        impound = db.scalar(select(VehicleImpound).where(VehicleImpound.vehicle_id == vehicle.id, VehicleImpound.released == False))
+        auction = db.scalar(select(AuctionListing).where(
+            AuctionListing.item_type == "vehicle",
+            AuctionListing.item_ref == str(vehicle.id),
+            AuctionListing.status == "open"
+        ))
+        offer = db.scalar(select(VehicleSaleOffer).where(
+            VehicleSaleOffer.vehicle_id == vehicle.id,
+            VehicleSaleOffer.status == "pending",
+            VehicleSaleOffer.expires_at > now
+        ).order_by(VehicleSaleOffer.id.desc()))
+        if impound:
+            market_status = "impounded"
+        elif auction:
+            market_status = "auction_listed"
+        elif offer:
+            market_status = "sale_offer_pending"
+        elif vehicle.stored:
+            market_status = "garage"
+        else:
+            market_status = "in_use"
+        payload["market_status"] = market_status
+        payload["market_status_ar"] = {
+            "impounded": "محجوزة لدى الشرطة",
+            "auction_listed": "معروضة في المزاد",
+            "sale_offer_pending": "لديها عرض بيع مباشر",
+            "garage": "متاحة في المرآب",
+            "in_use": "خارج المرآب / قيد الاستخدام"
+        }[market_status]
+        payload["active_auction_id"] = auction.id if auction else 0
+        payload["active_sale_offer_id"] = offer.id if offer else 0
+        payload["market_locked"] = bool(impound or auction or offer)
+        items.append(payload)
+    return items
 
 @app.get("/properties/mine")
 def my_properties(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
@@ -1637,6 +1734,32 @@ FACTION_FLEET = {
     "mechanic":["mechanic_tow"],
     "taxi":["taxi_minivan"],
 }
+def _record_vehicle_ownership_event(
+    db: Session,
+    vehicle: OwnedVehicle,
+    event_type: str,
+    from_owner_id: Optional[int],
+    to_owner_id: int,
+    price: int = 0,
+    reference_id: int = 0
+) -> None:
+    """Append-only ownership ledger entry; callers commit it with the transfer."""
+    from_profile = db.scalar(select(Profile).where(Profile.account_id == from_owner_id)) if from_owner_id else None
+    to_profile = db.scalar(select(Profile).where(Profile.account_id == to_owner_id))
+    db.add(VehicleOwnershipEvent(
+        vehicle_id=vehicle.id,
+        plate_snapshot=vehicle.plate,
+        model_id_snapshot=vehicle.model_id,
+        event_type=event_type,
+        from_owner_id=from_owner_id,
+        to_owner_id=to_owner_id,
+        from_display_name=from_profile.display_name if from_profile else "",
+        to_display_name=to_profile.display_name if to_profile else "",
+        price=max(0, int(price)),
+        reference_id=max(0, int(reference_id))
+    ))
+
+
 def vehicle_payload(v: OwnedVehicle) -> dict:
     return {"id":v.id,"owner_account_id":v.owner_account_id,"model_id":v.model_id,"display_name":v.display_name,"plate":v.plate,"color":v.color,"health":v.health,"fuel":round(v.fuel,2),"odometer":round(v.odometer,2),"stored":v.stored,"locked":v.locked,"wheel_style":v.wheel_style,"engine_level":v.engine_level,"brakes_level":v.brakes_level,"suspension_level":v.suspension_level,"performance_level":v.performance_level,"extras":json.loads(v.extras_json or "[]"),"insurance_until":v.insurance_until,"position":{"x":v.world_x,"y":v.world_y,"z":v.world_z,"heading":v.world_heading}}
 PROPERTY_CATALOG = {
@@ -1680,9 +1803,37 @@ def complete_job(data: JobCompleteIn, account: Account = Depends(current_account
     db.commit()
     return {"success":True,"reward":reward,"cash":profile.cash,"xp":profile.xp}
 
+VEHICLE_DEALERSHIPS = {
+    "regular": {"name": "المعرض العادي", "description": "سيارات المدينة والعائلة والعمل", "categories": {"economy", "family", "suv", "offroad", "pickup", "electric", "taxi", "delivery", "bus", "truck"}},
+    "luxury": {"name": "المعرض الفاخر", "description": "سيارات الرفاهية والليموزين", "categories": {"luxury"}},
+    "motorcycles": {"name": "معرض الدراجات", "description": "دراجات المدينة والطرقات الوعرة", "categories": {"motorcycle"}},
+    "sports": {"name": "معرض السيارات الرياضية", "description": "سيارات الأداء والسباقات", "categories": {"sports"}},
+    "legendary": {"name": "المعرض الأسطوري", "description": "السيارات النادرة وفائقة الأداء", "categories": {"legendary"}},
+}
+VEHICLE_CATEGORY_AR = {
+    "economy": "اقتصادية", "family": "عائلية", "suv": "دفع رباعي", "offroad": "طرق وعرة",
+    "pickup": "بيك أب", "electric": "كهربائية", "taxi": "أجرة", "delivery": "توصيل",
+    "bus": "حافلة", "truck": "شاحنة", "luxury": "فاخرة", "motorcycle": "دراجة نارية",
+    "sports": "رياضية", "legendary": "أسطورية", "police": "شرطة", "swat": "وحدات خاصة",
+    "army": "جيش", "republican_guard": "حرس جمهوري", "ambulance": "إسعاف", "fire": "إطفاء", "mechanic": "صيانة",
+}
+
 @app.get("/vehicles/catalog")
 def vehicle_catalog():
-    return [{"id":key,**value,"available_to_players":value["price"] > 0} for key,value in VEHICLE_CATALOG.items()]
+    rows = []
+    for key, value in VEHICLE_CATALOG.items():
+        category = value.get("category", "")
+        dealership_id = next((dealer_id for dealer_id, dealer in VEHICLE_DEALERSHIPS.items() if category in dealer["categories"]), "")
+        dealer = VEHICLE_DEALERSHIPS.get(dealership_id)
+        if dealer is None:
+            dealership_id = "fleet" if value["price"] <= 0 else "regular"
+            dealer = {"name": "أسطول الفصائل" if dealership_id == "fleet" else VEHICLE_DEALERSHIPS["regular"]["name"],
+                      "description": "مركبات مخصصة للفصائل وصلاحياتها" if dealership_id == "fleet" else VEHICLE_DEALERSHIPS["regular"]["description"]}
+        rows.append({"id": key, **value, "available_to_players": value["price"] > 0,
+                     "dealership_id": dealership_id, "dealership_name": dealer["name"],
+                     "dealership_description": dealer["description"],
+                     "category_ar": VEHICLE_CATEGORY_AR.get(category, category)})
+    return rows
 
 @app.post("/vehicles/buy")
 def buy_vehicle(data: PurchaseIn, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
@@ -1695,7 +1846,9 @@ def buy_vehicle(data: PurchaseIn, account: Account = Depends(current_account), d
     profile.bank -= price
     plate = "WCS" + secrets.token_hex(3).upper()
     vehicle = OwnedVehicle(owner_account_id=account.id, model_id=data.item_id, display_name=name, plate=plate,world_x=4.0,world_y=0.55,world_z=1.0)
-    db.add(vehicle); db.add(WalletTransaction(account_id=account.id, amount=-price, kind="vehicle_purchase", reason=data.item_id)); db.commit(); db.refresh(vehicle)
+    db.add(vehicle); db.flush()
+    _record_vehicle_ownership_event(db, vehicle, "purchase", None, account.id, price, 0)
+    db.add(WalletTransaction(account_id=account.id, amount=-price, kind="vehicle_purchase", reason=data.item_id)); db.commit(); db.refresh(vehicle)
     return {"success":True,"vehicle_id":vehicle.id,"plate":vehicle.plate,"bank":profile.bank}
 
 @app.get("/properties/catalog")
@@ -1912,7 +2065,10 @@ def auction_create(data:AuctionCreateIn,account:Account=Depends(current_account)
         now=int(time.time()); ref=str(item.id)
         active=db.scalar(select(AuctionListing).where(AuctionListing.item_type=="vehicle",AuctionListing.item_ref==ref,AuctionListing.status=="open"))
         offer=db.scalar(select(VehicleSaleOffer).where(VehicleSaleOffer.vehicle_id==item.id,VehicleSaleOffer.status=="pending",VehicleSaleOffer.expires_at>now))
+        impound=db.scalar(select(VehicleImpound).where(VehicleImpound.vehicle_id==item.id,VehicleImpound.released==False))
         if active or offer: raise HTTPException(409,"Vehicle already has an active sale or auction")
+        if impound: raise HTTPException(409,"Impounded vehicles cannot be auction-listed")
+        if item.lease_token or item.lease_until>now: raise HTTPException(409,"Vehicle has an active driving lease")
         item.stored=False; item.locked=True; item.lease_token=None; item.lease_until=0
     else:
         item=db.get(OwnedProperty,data.item_id)
@@ -1921,10 +2077,137 @@ def auction_create(data:AuctionCreateIn,account:Account=Depends(current_account)
     row=AuctionListing(seller_id=account.id,item_type=data.item_type,item_ref=ref,title=data.title.strip(),start_price=data.start_price,buy_now_price=data.buy_now_price,ends_at=int(time.time())+data.duration_hours*3600)
     db.add(row); db.commit(); db.refresh(row); return {"success":True,"listing_id":row.id,"ends_at":row.ends_at}
 
+
+@app.post("/auction/listings/{listing_id}/cancel")
+def auction_cancel(listing_id:int,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+    row=db.scalar(select(AuctionListing).where(AuctionListing.id==listing_id).with_for_update())
+    if not row or row.status!="open":
+        raise HTTPException(404,"Open auction listing not found")
+    if row.seller_id!=account.id:
+        raise HTTPException(403,"Only the seller can cancel this listing")
+    if row.highest_bidder_id is not None or row.highest_bid>0:
+        raise HTTPException(409,"An auction with bids cannot be cancelled")
+    if row.item_type=="vehicle":
+        try:
+            vehicle_id=int(row.item_ref)
+        except (TypeError,ValueError):
+            row.status="review"
+            db.commit()
+            raise HTTPException(409,"Invalid vehicle reference; listing sent for review")
+        vehicle=db.scalar(select(OwnedVehicle).where(OwnedVehicle.id==vehicle_id).with_for_update())
+        if not vehicle or vehicle.owner_account_id!=account.id or vehicle.stored or vehicle.lease_token or vehicle.lease_until>int(time.time()):
+            row.status="review"
+            db.commit()
+            raise HTTPException(409,"Vehicle state mismatch; listing sent for review")
+        vehicle.stored=True
+        vehicle.locked=True
+        vehicle.lease_token=None
+        vehicle.lease_until=0
+    elif row.item_type!="property":
+        row.status="review"
+        db.commit()
+        raise HTTPException(409,"Unsupported listing type; sent for review")
+    row.status="cancelled"
+    db.commit()
+    return {"success":True,"status":"cancelled","returned_to_garage":row.item_type=="vehicle"}
+
+def _settle_expired_auction(db: Session, row: AuctionListing, now: int) -> dict:
+    """Settle one expired listing exactly once; bids are already held in bank escrow."""
+    if row.status != "open":
+        return {"settled": False, "status": row.status}
+    if row.ends_at > now:
+        return {"settled": False, "status": "open"}
+    vehicle = None
+    prop = None
+    if row.item_type == "vehicle":
+        try:
+            vehicle_id = int(row.item_ref)
+        except (TypeError, ValueError):
+            row.status = "review"
+            return {"settled": True, "status": "review", "reason": "invalid_vehicle_reference"}
+        vehicle = db.scalar(select(OwnedVehicle).where(OwnedVehicle.id == vehicle_id).with_for_update())
+        if not vehicle or vehicle.owner_account_id != row.seller_id or vehicle.stored or vehicle.lease_token or vehicle.lease_until > now:
+            row.status = "review"
+            return {"settled": True, "status": "review", "reason": "vehicle_state_conflict"}
+    elif row.item_type == "property":
+        try:
+            property_id = int(row.item_ref)
+        except (TypeError, ValueError):
+            row.status = "review"
+            return {"settled": True, "status": "review", "reason": "invalid_property_reference"}
+        prop = db.scalar(select(OwnedProperty).where(OwnedProperty.id == property_id).with_for_update())
+        if not prop or prop.owner_account_id != row.seller_id:
+            row.status = "review"
+            return {"settled": True, "status": "review", "reason": "property_state_conflict"}
+    else:
+        row.status = "review"
+        return {"settled": True, "status": "review", "reason": "unsupported_item_type"}
+
+    if row.highest_bidder_id and row.highest_bid > 0:
+        seller = db.scalar(select(Profile).where(Profile.account_id == row.seller_id).with_for_update())
+        winner = db.scalar(select(Profile).where(Profile.account_id == row.highest_bidder_id).with_for_update())
+        if not seller or not winner:
+            row.status = "review"
+            return {"settled": True, "status": "review", "reason": "missing_financial_profile"}
+        # The winning bid was debited when placed. Do not debit the winner a second time.
+        winning_bid = db.scalar(select(AuctionBid).where(
+            AuctionBid.listing_id == row.id,
+            AuctionBid.account_id == row.highest_bidder_id,
+            AuctionBid.status == "leading"
+        ).order_by(AuctionBid.id.desc()).with_for_update())
+        if winning_bid:
+            winning_bid.status = "won"
+        seller.bank += row.highest_bid
+        if vehicle:
+            previous_owner_id = vehicle.owner_account_id
+            vehicle.owner_account_id = row.highest_bidder_id
+            vehicle.stored = True
+            vehicle.locked = True
+            vehicle.lease_token = None
+            vehicle.lease_until = 0
+            _record_vehicle_ownership_event(db, vehicle, "auction_sale", previous_owner_id, row.highest_bidder_id, row.highest_bid, row.id)
+        if prop:
+            prop.owner_account_id = row.highest_bidder_id
+        db.add(WalletTransaction(account_id=row.seller_id, amount=row.highest_bid, kind="auction_sale", reason=f"Auction #{row.id} settled"))
+        row.status = "sold"
+        return {"settled": True, "status": "sold", "winner_id": row.highest_bidder_id, "price": row.highest_bid}
+
+    # No bids: close the listing and return a vehicle to the seller's garage.
+    if vehicle:
+        vehicle.stored = True
+        vehicle.locked = True
+        vehicle.lease_token = None
+        vehicle.lease_until = 0
+    row.status = "expired"
+    return {"settled": True, "status": "expired", "returned_to_seller": True}
+
+
 @app.get("/auction/listings")
-def auction_list(db:Session=Depends(db_dep)):
-    rows=db.scalars(select(AuctionListing).where(AuctionListing.status=="open",AuctionListing.ends_at>int(time.time())).order_by(AuctionListing.id.desc()).limit(100)).all()
-    return [{"id":r.id,"seller_id":r.seller_id,"item_type":r.item_type,"title":r.title,"start_price":r.start_price,"highest_bid":r.highest_bid,"buy_now_price":r.buy_now_price,"ends_at":r.ends_at} for r in rows]
+def auction_list(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+    now = int(time.time())
+    expired = db.scalars(select(AuctionListing).where(
+        AuctionListing.status == "open", AuctionListing.ends_at <= now
+    ).order_by(AuctionListing.id.asc()).limit(100).with_for_update()).all()
+    for listing in expired:
+        _settle_expired_auction(db, listing, now)
+    if expired:
+        db.commit()
+    rows=db.scalars(select(AuctionListing).where(AuctionListing.status=="open",AuctionListing.ends_at>now).order_by(AuctionListing.id.desc()).limit(100)).all()
+    return [{"id":r.id,"seller_id":r.seller_id,"is_owner":r.seller_id == account.id,"item_type":r.item_type,"title":r.title,"start_price":r.start_price,"highest_bid":r.highest_bid,"buy_now_price":r.buy_now_price,"ends_at":r.ends_at} for r in rows]
+
+
+@app.post("/auction/listings/{listing_id}/settle")
+def auction_settle(listing_id:int,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+    row=db.scalar(select(AuctionListing).where(AuctionListing.id==listing_id).with_for_update())
+    if not row:
+        raise HTTPException(404, "Auction listing not found")
+    if row.status != "open":
+        return {"success":True,"settled":False,"status":row.status}
+    if row.ends_at > int(time.time()):
+        raise HTTPException(409, "Auction has not ended yet")
+    result = _settle_expired_auction(db, row, int(time.time()))
+    db.commit()
+    return {"success":True, **result}
 
 @app.post("/auction/listings/{listing_id}/bid")
 def auction_bid(listing_id:int,data:AuctionBidIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
@@ -1942,9 +2225,18 @@ def auction_bid(listing_id:int,data:AuctionBidIn,account:Account=Depends(current
     old_bid = row.highest_bid
     old_bidder_id = row.highest_bidder_id
     if old_bidder_id:
+        previous_bid = db.scalar(select(AuctionBid).where(
+            AuctionBid.listing_id == row.id,
+            AuctionBid.account_id == old_bidder_id,
+            AuctionBid.status == "leading"
+        ).order_by(AuctionBid.id.desc()).with_for_update())
+        if previous_bid:
+            previous_bid.status = "outbid"
+    if old_bidder_id:
         old=db.scalar(select(Profile).where(Profile.account_id==old_bidder_id))
         if old: old.bank+=old_bid
     bidder.bank-=data.amount; row.highest_bid=data.amount; row.highest_bidder_id=account.id
+    db.add(AuctionBid(listing_id=row.id,account_id=account.id,amount=data.amount,status="leading"))
     db.add(WalletTransaction(account_id=account.id,amount=-data.amount,kind="auction_escrow",reason=f"Auction #{row.id}"))
     if old_bidder_id: db.add(WalletTransaction(account_id=old_bidder_id,amount=old_bid,kind="auction_refund",reason=f"Outbid on auction #{row.id}"))
     db.commit(); return {"success":True,"highest_bid":row.highest_bid}
@@ -1964,13 +2256,84 @@ def auction_buy_now(listing_id:int,account:Account=Depends(current_account),db:S
     if row.highest_bidder_id:
         previous=db.scalar(select(Profile).where(Profile.account_id==row.highest_bidder_id))
         if previous: previous.bank+=row.highest_bid
+        leading_bid = db.scalar(select(AuctionBid).where(
+            AuctionBid.listing_id == row.id,
+            AuctionBid.account_id == row.highest_bidder_id,
+            AuctionBid.status == "leading"
+        ).order_by(AuctionBid.id.desc()).with_for_update())
+        if leading_bid:
+            leading_bid.status = "refunded"
+        db.add(WalletTransaction(account_id=row.highest_bidder_id,amount=row.highest_bid,kind="auction_refund",reason=f"Buy-now closed auction #{row.id}"))
     buyer.bank-=row.buy_now_price; seller.bank+=row.buy_now_price
     if row.item_type=="vehicle":
+        previous_owner_id=auction_vehicle.owner_account_id
         auction_vehicle.owner_account_id=account.id; auction_vehicle.stored=True; auction_vehicle.locked=True; auction_vehicle.lease_token=None; auction_vehicle.lease_until=0
+        _record_vehicle_ownership_event(db, auction_vehicle, "auction_buy_now", previous_owner_id, account.id, row.buy_now_price, row.id)
     else:
         obj=db.get(OwnedProperty,int(row.item_ref)); obj.owner_account_id=account.id
     row.status="sold"; db.add(WalletTransaction(account_id=account.id,amount=-row.buy_now_price,kind="auction_purchase",reason=f"Auction #{row.id}")); db.add(WalletTransaction(account_id=row.seller_id,amount=row.buy_now_price,kind="auction_sale",reason=f"Auction #{row.id}")); db.commit()
     return {"success":True,"status":"sold","price":row.buy_now_price}
+
+@app.get("/auction/bids/mine")
+def auction_bid_history(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+    bids=db.scalars(select(AuctionBid).where(
+        AuctionBid.account_id==account.id
+    ).order_by(AuctionBid.id.desc()).limit(100)).all()
+    listing_ids=list({bid.listing_id for bid in bids})
+    listings={}
+    if listing_ids:
+        for listing in db.scalars(select(AuctionListing).where(AuctionListing.id.in_(listing_ids))).all():
+            listings[listing.id]=listing
+    items=[]
+    for bid in bids:
+        listing=listings.get(bid.listing_id)
+        if not listing:
+            continue
+        status=bid.status
+        if status=="leading" and listing.status=="open" and listing.highest_bidder_id==account.id:
+            status="leading"
+        elif status=="leading" and listing.status=="sold" and listing.highest_bidder_id==account.id:
+            status="won"
+        elif status=="leading" and listing.status in ("expired","cancelled","review"):
+            status="refunded" if listing.status=="cancelled" else "review"
+        elif status=="leading":
+            status="outbid"
+        items.append({
+            "bid_id":bid.id,"listing_id":listing.id,"title":listing.title,
+            "amount":bid.amount,"bid_status":status,"auction_status":listing.status,
+            "highest_bid":listing.highest_bid,"ends_at":listing.ends_at,
+            "created_at":int(bid.created_at.replace(tzinfo=timezone.utc).timestamp()) if bid.created_at.tzinfo is None else int(bid.created_at.timestamp())
+        })
+    return {"items":items}
+
+@app.get("/auction/mine")
+def auction_mine(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+    now = int(time.time())
+    rows = db.scalars(select(AuctionListing).where(
+        or_(AuctionListing.seller_id == account.id, AuctionListing.highest_bidder_id == account.id)
+    ).order_by(AuctionListing.id.desc()).limit(50).with_for_update()).all()
+    changed = False
+    for listing in rows:
+        if listing.status == "open" and listing.ends_at <= now:
+            _settle_expired_auction(db, listing, now)
+            changed = True
+    if changed:
+        db.commit()
+    return {"items":[
+        {
+            "id":r.id,
+            "title":r.title,
+            "item_type":r.item_type,
+            "status":r.status,
+            "role":"seller" if r.seller_id == account.id else "bidder",
+            "seller_id":r.seller_id,
+            "highest_bidder_id":r.highest_bidder_id,
+            "highest_bid":r.highest_bid,
+            "start_price":r.start_price,
+            "ends_at":r.ends_at
+        } for r in rows
+    ]}
+
 
 @app.get("/business/catalog")
 def business_catalog():
@@ -2031,37 +2394,18 @@ def list_furniture(property_id:int,account:Account=Depends(current_account),db:S
 
 @app.post("/auction/settle-expired")
 def settle_expired_auctions(actor:Account=Depends(admin_account),db:Session=Depends(db_dep)):
-    now=int(time.time()); rows=db.scalars(select(AuctionListing).where(AuctionListing.status=="open",AuctionListing.ends_at<=now).with_for_update()).all(); settled=[]
+    now=int(time.time())
+    rows=db.scalars(select(AuctionListing).where(
+        AuctionListing.status=="open",
+        AuctionListing.ends_at<=now
+    ).order_by(AuctionListing.id.asc()).with_for_update()).all()
+    settled=[]
     for row in rows:
-        if row.highest_bidder_id:
-            seller=db.scalar(select(Profile).where(Profile.account_id==row.seller_id)); buyer=db.scalar(select(Profile).where(Profile.account_id==row.highest_bidder_id))
-            if seller and buyer:
-                if row.item_type=="vehicle":
-                    obj=db.scalar(select(OwnedVehicle).where(OwnedVehicle.id==int(row.item_ref)).with_for_update())
-                    if obj and obj.owner_account_id==row.seller_id and not obj.stored and not obj.lease_token and obj.lease_until<=now:
-                        obj.owner_account_id=row.highest_bidder_id; obj.stored=True; obj.locked=True; obj.lease_token=None; obj.lease_until=0
-                        seller.bank+=row.highest_bid; row.status="sold"
-                        db.add(WalletTransaction(account_id=row.seller_id,amount=row.highest_bid,kind="auction_sale",reason=f"Auction #{row.id}"))
-                    else:
-                        buyer.bank+=row.highest_bid; row.status="cancelled"
-                        db.add(WalletTransaction(account_id=row.highest_bidder_id,amount=row.highest_bid,kind="auction_refund",reason=f"Invalid vehicle auction #{row.id}"))
-                else:
-                    obj=db.get(OwnedProperty,int(row.item_ref))
-                    if obj and obj.owner_account_id==row.seller_id:
-                        obj.owner_account_id=row.highest_bidder_id; seller.bank+=row.highest_bid; row.status="sold"
-                        db.add(WalletTransaction(account_id=row.seller_id,amount=row.highest_bid,kind="auction_sale",reason=f"Auction #{row.id}"))
-                    else:
-                        buyer.bank+=row.highest_bid; row.status="cancelled"
-                        db.add(WalletTransaction(account_id=row.highest_bidder_id,amount=row.highest_bid,kind="auction_refund",reason=f"Invalid property auction #{row.id}"))
-            else: row.status="cancelled"
-        else:
-            if row.item_type=="vehicle":
-                obj=db.scalar(select(OwnedVehicle).where(OwnedVehicle.id==int(row.item_ref)).with_for_update())
-                if obj and obj.owner_account_id==row.seller_id:
-                    obj.stored=True; obj.locked=True; obj.lease_token=None; obj.lease_until=0
-            row.status="expired"
-        settled.append({"listing_id":row.id,"status":row.status})
-    db.commit(); return {"success":True,"settled":settled}
+        result=_settle_expired_auction(db,row,now)
+        settled.append({"listing_id":row.id,**result})
+    if rows:
+        db.commit()
+    return {"success":True,"settled":settled}
 
 
 def _faction_leave_leader_threshold(faction_id: str) -> int:
@@ -2540,9 +2884,16 @@ def confirm_vehicle_sale_offer(offer_id:int,account:Account=Depends(current_acco
         vehicle=db.scalar(select(OwnedVehicle).where(OwnedVehicle.id==offer.vehicle_id).with_for_update())
         seller=db.scalar(select(Profile).where(Profile.account_id==offer.seller_id).with_for_update())
         buyer=db.scalar(select(Profile).where(Profile.account_id==offer.buyer_id).with_for_update())
-        if not vehicle or vehicle.owner_account_id!=offer.seller_id or not vehicle.stored: raise HTTPException(409,"Vehicle ownership or storage changed")
+        active_auction=db.scalar(select(AuctionListing).where(AuctionListing.item_type=="vehicle",AuctionListing.item_ref==str(offer.vehicle_id),AuctionListing.status=="open"))
+        impound=db.scalar(select(VehicleImpound).where(VehicleImpound.vehicle_id==offer.vehicle_id,VehicleImpound.released==False))
+        if not vehicle or vehicle.owner_account_id!=offer.seller_id or not vehicle.stored or vehicle.lease_token or vehicle.lease_until>now:
+            raise HTTPException(409,"Vehicle ownership, storage or driving lease changed")
+        if active_auction or impound:
+            raise HTTPException(409,"Vehicle is auction-listed or impounded; sale cannot complete")
         if not seller or not buyer or buyer.bank<offer.price: raise HTTPException(400,"Buyer has insufficient bank balance")
+        previous_owner_id=vehicle.owner_account_id
         vehicle.owner_account_id=offer.buyer_id; vehicle.stored=True; vehicle.locked=True; vehicle.lease_token=None; vehicle.lease_until=0
+        _record_vehicle_ownership_event(db, vehicle, "direct_sale", previous_owner_id, offer.buyer_id, offer.price, offer.id)
         buyer.bank-=offer.price; seller.bank+=offer.price; offer.status="completed"
         db.add(WalletTransaction(account_id=offer.buyer_id,amount=-offer.price,kind="vehicle_sale_buy",reason=f"Sale offer #{offer.id}"))
         db.add(WalletTransaction(account_id=offer.seller_id,amount=offer.price,kind="vehicle_sale_sell",reason=f"Sale offer #{offer.id}"))
@@ -3825,3 +4176,9 @@ register_v40(app, {"Base": Base, "engine": engine, "FactionMembership": FactionM
                    "V23FactionRecord": V23FactionRecord, "V23_FACTIONS": V23_FACTIONS,
                    "FACTION_FLEET": FACTION_FLEET, "current_account": current_account,
                    "db_dep": db_dep, "official_uniform_payload": official_uniform_payload})
+
+# V52: 100-player racing championships and a separate Gold wallet.
+from app.v52_racing import register_v52
+register_v52(app, {"Base": Base, "engine": engine, "Account": Account, "Profile": Profile,
+                   "WalletTransaction": WalletTransaction, "OwnedVehicle": OwnedVehicle, "PlayerState": PlayerState,
+                   "current_account": current_account, "admin_account": admin_account, "db_dep": db_dep})

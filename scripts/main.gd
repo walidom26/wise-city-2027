@@ -20,9 +20,13 @@ const ARMY_HEADQUARTERS = preload("res://scripts/army_headquarters.gd")
 const GUARD_FACILITIES = preload("res://scripts/republican_guard_facilities.gd")
 const EMS_HOSPITAL = preload("res://scripts/systems/ems_hospital.gd")
 const USER_MATERIAL_FITTER = preload("res://scripts/user_material_fitter.gd")
+const CC0_ASSET_FACTORY = preload("res://scripts/cc0_asset_factory.gd")
 const MECHANIC_TAXI_SERVICES = preload("res://scripts/systems/mechanic_taxi.gd")
 const WORLD_AUDIO_SCRIPT = preload("res://scripts/systems/world_audio.gd")
 const JOBS_SYSTEM = preload("res://scripts/systems/jobs_system.gd")
+const RACING_DASHBOARD = preload("res://scripts/systems/racing_dashboard.gd")
+const VEHICLE_DEALERSHIP_DASHBOARD = preload("res://scripts/systems/vehicle_dealership_dashboard.gd")
+const PERSONAL_GARAGE_DASHBOARD = preload("res://scripts/systems/personal_garage_dashboard.gd")
 
 var player: CharacterBody3D
 var vehicle: CharacterBody3D
@@ -118,6 +122,8 @@ var police_hq_floor := 0
 var nearest_hq_point := -1
 var pending_hq_action := ""
 var pending_hq_floor := -1
+var pending_swat_briefing := false
+var pending_faction_command_panel := false
 var police_equipment_view := "armory"
 var police_custody_roster_view := false
 var police_range_hits := 0
@@ -136,6 +142,9 @@ var mechanic_taxi_services: CanvasLayer
 var hospital_points: Array[Dictionary] = []
 var nearest_hospital_point := -1
 var hospital_floor := 0
+var racing_dashboard
+var vehicle_dealership_dashboard
+var personal_garage_dashboard
 var auction_list_container: VBoxContainer
 var vehicle_sale_offer_container: VBoxContainer
 
@@ -170,6 +179,19 @@ func _ready() -> void:
     add_child(mechanic_taxi_services)
     mechanic_taxi_services.configure(self)
     ApiClient.request_finished.connect(_on_api_request_finished)
+    racing_dashboard = RACING_DASHBOARD.new()
+    racing_dashboard.name = "RacingDashboard"
+    add_child(racing_dashboard)
+    racing_dashboard.configure(self)
+    vehicle_dealership_dashboard = VEHICLE_DEALERSHIP_DASHBOARD.new()
+    vehicle_dealership_dashboard.name = "VehicleDealershipDashboard"
+    add_child(vehicle_dealership_dashboard)
+    vehicle_dealership_dashboard.configure(self)
+    personal_garage_dashboard = PERSONAL_GARAGE_DASHBOARD.new()
+    personal_garage_dashboard.name = "PersonalGarageDashboard"
+    add_child(personal_garage_dashboard)
+    personal_garage_dashboard.configure(self)
+    personal_garage_dashboard.store_requested.connect(_on_personal_garage_store_requested)
     ApiClient.live_player_update.connect(_on_live_player_update)
     ApiClient.live_player_avatar.connect(_on_live_player_avatar)
     ApiClient.world_player_left.connect(_on_world_player_left)
@@ -638,6 +660,18 @@ func _build_hospital_exterior() -> void:
     var concrete := Color(0.77,0.81,0.82)
     var glass := Color(0.12,0.28,0.36)
     var red := Color(0.76,0.12,0.16)
+    # Use the licensed, textured hospital GLB for the visible exterior.
+    # The box bodies below remain invisible gameplay collision volumes only.
+    var hospital_visual := USER_MATERIAL_FITTER.create_fitted(
+        "res://assets/models/user_pack/new_city_bundle/buildings/hospital_building.glb",
+        c + Vector3(0, 0.0, 0),
+        Vector3(31.0, 16.0, 27.0)
+    )
+    if is_instance_valid(hospital_visual):
+        hospital_visual.name = "WiseCityHospital_RealisticExterior"
+        add_child(hospital_visual)
+    else:
+        push_warning("Hospital exterior GLB unavailable; keep collision shell and report missing asset.")
     _box_collision_only("Hospital_MainTower",c+Vector3(0,6.2,1.2),Vector3(25,12.4,17),concrete)
     _box_collision_only("Hospital_EmergencyWing",c+Vector3(0,2.5,-10),Vector3(23,5,7),Color(0.88,0.89,0.87))
     _box_collision_only("Hospital_ClinicalWing",c+Vector3(-13.4,4.2,3.5),Vector3(6.2,8.4,14),Color(0.83,0.86,0.86))
@@ -1547,6 +1581,17 @@ func _refresh_player_uniform() -> void:
 func _on_api_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
     if is_instance_valid(ems_hospital): ems_hospital.call("handle_api_result", operation, success, payload)
     if not success:
+        if operation == "v40_faction_profile" and pending_swat_briefing:
+            pending_swat_briefing = false
+            _set_status("تعذر تحميل ملف وحدة SWAT: " + str(payload.get("detail", "خطأ اتصال")))
+            return
+        if operation == "v27_faction_roster" and pending_faction_command_panel:
+            pending_faction_command_panel = false
+            _set_status("تعذر تحميل قائمة أعضاء الفصيل: " + str(payload.get("detail", "خطأ اتصال")))
+            return
+        if operation == "v40_faction_appoint":
+            _set_status("رفض الخادم التعيين: " + str(payload.get("detail", "تحقق من الرتبة والوحدة وصلاحيتك")))
+            return
         if operation == "faction_membership":
             GameCore.profile.police_on_duty = false
             _refresh_player_uniform()
@@ -1605,7 +1650,21 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
                 GameCore.profile.police_on_leave = false
                 GameCore.profile.leave_ends_at = 0
             _refresh_player_uniform()
+        "v27_faction_roster":
+            if pending_faction_command_panel:
+                pending_faction_command_panel = false
+                _show_faction_command_panel(payload)
+        "v40_faction_appoint":
+            _set_status("تم حفظ التعيين في سجل الفصيل من الخادم. جارٍ تحديث القائمة...")
+            pending_faction_command_panel = true
+            var updated_roster_error: Error = ApiClient.fetch_v27_faction_roster()
+            if updated_roster_error != OK:
+                pending_faction_command_panel = false
+                _set_status("تم التعيين، لكن تعذر تحديث القائمة: " + str(updated_roster_error))
         "v40_faction_profile":
+            if pending_swat_briefing:
+                pending_swat_briefing = false
+                _show_swat_briefing_panel(payload)
             var v40_member := bool(payload.get("member", false))
             if v40_member:
                 var v40_faction_id := str(payload.get("faction_id", "")).to_lower()
@@ -1654,13 +1713,14 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             GameCore.profile.police_on_duty = false
             _refresh_player_uniform()
             _online_feedback("تم تسجيل نهاية الدوام الشرطي على الخادم وإخفاء تجهيزات الدوام.")
-        "v27_faction_tasks": _show_police_task_board(payload)
-        "v27_faction_task_claim": _online_feedback("تم حجز المهمة على الخادم. بعد تنفيذ RP سجّل تقريرها من واجهة المهام.")
-        "v27_faction_task_complete":
-            _online_feedback("تم حفظ تقرير إتمام المهمة واحتساب نقاط الشرطة المؤهلة على الخادم.")
+        "v27_faction_tasks": _show_faction_task_board(payload)
+        "v27_faction_task_claim": _online_feedback("تم حجز المهمة للفصيل على الخادم. جارٍ تحديث لوحة المهام.")
             ApiClient.fetch_v27_faction_tasks()
-        "v27_faction_fleet": _show_police_fleet(payload)
-        "v27_faction_vehicle_return": _online_feedback("تم تسجيل إرجاع مركبة الشرطة وإقفال عهدتها على الخادم.")
+        "v27_faction_task_complete":
+            _online_feedback("تم حفظ تقرير المهمة واحتساب النقاط المؤهلة على الخادم.")
+            ApiClient.fetch_v27_faction_tasks()
+        "v27_faction_fleet": _show_faction_fleet(payload)
+        "v27_faction_vehicle_return": _online_feedback("تم تسجيل إرجاع مركبة الفصيل وإقفال عهدتها على الخادم.")
         "my_fines": _show_police_fines(payload)
         "pay_fine":
             _online_feedback("تم تسجيل تسوية المخالفة على الخادم.")
@@ -1687,7 +1747,7 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             _online_feedback("تم إرجاع العهدة إلى مخزون الشرطة.")
             ApiClient.fetch_v23_police_equipment_catalog()
         "v23_police_points": _online_feedback("رصيد نقاط الشرطة: " + str(payload.get("points", 0)))
-        "v23_training_exam": _show_police_training_exam(payload)
+        "v23_training_exam": _show_faction_training_exam(payload)
         "v23_training_submit": _online_feedback("نتيجة التدريب: %d/%d — %s" % [int(payload.get("score", 0)), int(payload.get("total", 0)), "اجتياز مسجل على الخادم" if bool(payload.get("passed", false)) else "لم تجتز الاختبار؛ يمكنك المحاولة مرة أخرى"])
         "v23_police_custody_self": _show_police_custody_panel(payload, false)
         "v23_police_custody_roster": _show_police_custody_panel(payload, true)
@@ -1851,6 +1911,16 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             _online_feedback("تم تغيير حالة العالم على الخادم والمشهد.")
         "v26_incident_create": _online_feedback("تم إنشاء حادثة خادمية وستظهر للاعبين المتصلين: " + str(payload))
         _: _online_feedback("نجح الطلب: " + operation)
+
+func _on_personal_garage_store_requested(vehicle_id: int) -> void:
+    if vehicle_id <= 0 or active_server_vehicle_id != vehicle_id or active_vehicle_lease_token.is_empty():
+        personal_garage_dashboard.store_request_failed("هذه ليست المركبة النشطة حالياً أو انتهت عهدة القيادة.")
+        _online_feedback("يجب أن تكون هذه المركبة هي المركبة النشطة التي تقودها لإرجاعها.")
+        return
+    var err := ApiClient.store_owned_vehicle(vehicle_id, active_vehicle_lease_token)
+    if err != OK:
+        personal_garage_dashboard.store_request_failed("تعذر إرسال طلب الإرجاع: " + str(err))
+        _online_feedback("تعذر إرسال طلب إرجاع المركبة: " + str(err))
 
 func _on_vehicle_collision_damage(amount: int, _remaining_health: float, impact_speed: float) -> void:
     if active_server_vehicle_id <= 0 or active_vehicle_lease_token.is_empty():
@@ -3089,18 +3159,16 @@ func _build_hospital_interior(o: Vector3) -> void:
     for x in [-9,-4,4,9]:
         _interior_box("Hospital_ClinicalCrossWall",o+Vector3(x,1.55,2.2),Vector3(4.3,3.1,0.18),wall)
     for x in [-7.0,0.0,7.0]:
-        _interior_box("Hospital_ExamBed",o+Vector3(x,0.42,-0.25),Vector3(2.3,0.48,3.4),Color(0.84,0.91,0.92))
-        _interior_box("Hospital_ExamPillow",o+Vector3(x,0.72,-1.25),Vector3(1.25,0.18,0.7),white)
-        _interior_box("Hospital_VitalMonitor",o+Vector3(x+1.2,1.45,-2.5),Vector3(0.75,1.05,0.22),Color(0.10,0.18,0.20))
-        _interior_box("Hospital_MonitorScreen",o+Vector3(x+1.2,1.52,-2.63),Vector3(0.55,0.38,0.04),Color(0.13,0.72,0.56))
-        _interior_box("Hospital_InstrumentCart",o+Vector3(x-1.2,0.58,1.15),Vector3(0.8,1,0.65),Color(0.73,0.77,0.77))
+        CC0_ASSET_FACTORY.add_model(interior_root,"medical","adjustable-hospital-bed",o+Vector3(x,0,-0.25),Vector3(2.3,1.4,3.5))
+        CC0_ASSET_FACTORY.add_model(interior_root,"medical","medical-stethoscope",o+Vector3(x-1.2,0.92,1.15),Vector3(0.32,0.12,0.32))
+        CC0_ASSET_FACTORY.add_model(interior_root,"medical","plastic-medical-syringe",o+Vector3(x-1.0,0.88,1.15),Vector3(0.22,0.08,0.22))
     _interior_box("Hospital_ORFloor",o+Vector3(10.2,0.015,7.4),Vector3(10.7,0.06,10.8),Color(0.20,0.39,0.38))
     _interior_box("Hospital_OperatingTable",o+Vector3(10.2,0.72,7.2),Vector3(2.7,0.55,4.2),Color(0.85,0.88,0.86))
     _interior_box("Hospital_SurgicalLamp",o+Vector3(10.2,3.35,7.2),Vector3(3.2,0.25,1.4),Color(0.91,0.89,0.70))
     _interior_box("Hospital_ORMonitor",o+Vector3(13.6,1.55,6),Vector3(0.65,1.2,0.25),blue)
     for z in [5.0,9.0]:
-        _interior_box("Hospital_WardBed",o+Vector3(-10.5,0.42,z),Vector3(2.25,0.48,3.3),Color(0.83,0.89,0.91))
-        _interior_box("Hospital_WardMonitor",o+Vector3(-8.9,1.45,z-0.8),Vector3(0.6,1,0.22),teal)
+        CC0_ASSET_FACTORY.add_model(interior_root,"medical","adjustable-hospital-bed",o+Vector3(-10.5,0,z),Vector3(2.3,1.4,3.5))
+    CC0_ASSET_FACTORY.add_model(interior_root,"medical","steel-wheelchair",o+Vector3(12.7,0,3.2),Vector3(0.95,1.25,1.0))
     _interior_box("Hospital_PharmaceuticalCabinet",o+Vector3(-13.5,1.1,10.5),Vector3(2,2.2,0.7),Color(0.74,0.80,0.77))
     _interior_box("Hospital_Elevator",o+Vector3(0,1.5,10.2),Vector3(3.2,3,0.25),blue)
     _interior_box("Hospital_UpperFloor",o+Vector3(0,4.65,0),Vector3(31.5,0.22,25.5),Color(0.66,0.70,0.69))
@@ -3111,8 +3179,7 @@ func _build_hospital_interior(o: Vector3) -> void:
     _interior_box("Hospital_UpperEastPartition",o+Vector3(4.8,6.2,0),Vector3(0.18,3.1,23),wall)
     _interior_box("Hospital_UpperWardPartition",o+Vector3(-4.8,6.2,2),Vector3(0.18,3.1,18),wall)
     for z in [-7.0,-1.0,5.0]:
-        _interior_box("Hospital_UpperWardBed",o+Vector3(-10.0,4.98,z),Vector3(2.2,0.45,3.1),Color(0.83,0.89,0.91))
-        _interior_box("Hospital_UpperWardMonitor",o+Vector3(-8.5,6.0,z-0.7),Vector3(0.62,0.95,0.22),teal)
+        CC0_ASSET_FACTORY.add_model(interior_root,"medical","adjustable-hospital-bed",o+Vector3(-10.0,4.65,z),Vector3(2.3,1.4,3.5))
     _interior_box("Hospital_UpperNurseStation",o+Vector3(10.3,5.3,-5),Vector3(4.5,1.1,1.0),blue)
     _interior_box("Hospital_UpperOfficeDesk",o+Vector3(10.5,5.25,5),Vector3(3,1,1.4),Color(0.35,0.27,0.19))
     # Modular upper-floor extension follows the supplied floor plan: wards, treatment and staff rooms.
@@ -3357,8 +3424,197 @@ func _handle_hq_room_access(payload: Dictionary) -> void:
         "investigations":
             _set_status("تم التحقق من صلاحية التحقيقات. جارٍ تحميل سجلات القضايا المتاحة...")
             ApiClient.fetch_court_cases()
-        "swat": _set_status("تم التحقق من تصريح SWAT. واجهة العمليات الخاصة لم تُدمج بعد.")
-        "leadership": _set_status("تم التحقق من صلاحية القيادة العليا على الخادم.")
+        "swat":
+            _set_status("تم التحقق من تصريح SWAT. جارٍ تحميل ملف الوحدة...")
+            pending_swat_briefing = true
+            var swat_profile_error: Error = ApiClient.fetch_v40_faction_profile()
+            if swat_profile_error != OK:
+                pending_swat_briefing = false
+                _set_status("تعذر تحميل ملف وحدة SWAT: " + str(swat_profile_error))
+        "leadership":
+            _set_status("تم التحقق من صلاحية القيادة. جارٍ تحميل سجل الأعضاء...")
+            pending_faction_command_panel = true
+            var roster_error: Error = ApiClient.fetch_v27_faction_roster()
+            if roster_error != OK:
+                pending_faction_command_panel = false
+                _set_status("تعذر تحميل سجل الأعضاء: " + str(roster_error))
+
+
+func _show_faction_command_panel(roster: Dictionary) -> void:
+    var faction_id := str(roster.get("faction_id", GameCore.profile.faction_id)).to_lower()
+    var faction_rank := int(GameCore.profile.faction_rank)
+    var faction_names := {"police":"قيادة الشرطة", "army":"قيادة الجيش", "ems":"إدارة الإسعاف", "republican_guard":"قيادة الحرس الجمهوري"}
+    var units := {
+        "police":[["عام","general"],["الدوريات","patrol"],["المرور","traffic"],["التحقيقات","investigations"],["التدريب FTO","fto"],["SWAT","swat"],["القوات الخاصة UFS","ufs"]],
+        "army":[["عام","general"],["المشاة","infantry"],["التدريب","training"],["أمن القاعدة","base_security"],["الإمداد","logistics"],["العمليات","operations"]],
+        "ems":[["عام","general"],["الإسعاف","ambulance"],["الطوارئ","emergency"],["الفرز الطبي","triage"],["المركز الطبي","medical_center"],["النقل","transport"]],
+        "republican_guard":[["عام","general"],["الحماية الشخصية","personal_protection"],["حماية الحكومة","government_protection"],["المواكب","convoy"],["المراسم","ceremonial"],["العمليات","operations"],["الآليات الثقيلة","heavy_vehicles"]]
+    }
+    var window := Window.new()
+    window.title = "إدارة أعضاء " + str(faction_names.get(faction_id, "الفصيل"))
+    window.size = Vector2i(620, 650)
+    window.unresizable = false
+    add_child(window)
+    var margin := MarginContainer.new()
+    margin.add_theme_constant_override("margin_left", 16)
+    margin.add_theme_constant_override("margin_right", 16)
+    margin.add_theme_constant_override("margin_top", 14)
+    margin.add_theme_constant_override("margin_bottom", 14)
+    margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    window.add_child(margin)
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 8)
+    margin.add_child(column)
+    var heading := Label.new()
+    heading.text = "سجل الأعضاء والترقيات والتعيين في الوحدات"
+    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(heading)
+    var roster_box := RichTextLabel.new()
+    roster_box.bbcode_enabled = false
+    roster_box.fit_content = false
+    roster_box.custom_minimum_size = Vector2(0, 190)
+    roster_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    var members: Array = roster.get("members", [])
+    if members.is_empty():
+        roster_box.text = "لا يوجد أعضاء مسجلون في هذا الفصيل."
+    else:
+        var lines: PackedStringArray = ["المعرّف | الرتبة | الوحدة | الحالة"]
+        for member_data in members:
+            lines.append("%s | %s | %s | %s" % [str(member_data.get("account_id", "")), str(member_data.get("rank", "")), str(member_data.get("unit_id", "general")), ("في الدوام" if bool(member_data.get("on_duty", false)) else "خارج الدوام")])
+        roster_box.text = "\n".join(lines)
+    column.add_child(roster_box)
+    column.add_child(HSeparator.new())
+    var account_label := Label.new()
+    account_label.text = "معرّف حساب العضو المستهدف"
+    column.add_child(account_label)
+    var account_input := LineEdit.new()
+    account_input.placeholder_text = "مثال: 125"
+    column.add_child(account_input)
+    var rank_label := Label.new()
+    rank_label.text = "الرتبة الجديدة (رتبتك الحالية: %d)" % faction_rank
+    column.add_child(rank_label)
+    var rank_input := SpinBox.new()
+    rank_input.min_value = 1
+    rank_input.max_value = max(1, faction_rank - 1)
+    rank_input.value = max(1, faction_rank - 1)
+    rank_input.step = 1
+    column.add_child(rank_input)
+    var unit_label := Label.new()
+    unit_label.text = "الوحدة المعتمدة"
+    column.add_child(unit_label)
+    var unit_select := OptionButton.new()
+    for unit_item in units.get(faction_id, [["عام", "general"]]):
+        unit_select.add_item(str(unit_item[0]))
+        unit_select.set_item_metadata(unit_select.item_count - 1, str(unit_item[1]))
+    column.add_child(unit_select)
+    var reason_label := Label.new()
+    reason_label.text = "سبب القرار (إلزامي للتوثيق)"
+    column.add_child(reason_label)
+    var reason_input := LineEdit.new()
+    reason_input.placeholder_text = "اكتب سبباً واضحاً لا يقل عن 5 أحرف"
+    column.add_child(reason_input)
+    var buttons := HBoxContainer.new()
+    column.add_child(buttons)
+    var submit := Button.new()
+    submit.text = "حفظ التعيين"
+    submit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    submit.custom_minimum_size.y = 46
+    submit.pressed.connect(func():
+        var account_id := int(account_input.text.strip_edges())
+        var reason := reason_input.text.strip_edges()
+        if account_id <= 0 or reason.length() < 5:
+            _set_status("أدخل معرّف عضو صحيحاً وسبباً لا يقل عن 5 أحرف.")
+            return
+        var selected_unit := str(unit_select.get_item_metadata(unit_select.selected))
+        var request_error: Error = ApiClient.appoint_v40_faction_member(account_id, int(rank_input.value), selected_unit, reason)
+        if request_error != OK:
+            _set_status("تعذر إرسال قرار التعيين: " + str(request_error))
+            return
+        window.queue_free()
+        _set_status("جارٍ التحقق من الترقية والوحدة وتسجيل القرار على الخادم...")
+    )
+    buttons.add_child(submit)
+    var refresh := Button.new()
+    refresh.text = "تحديث القائمة"
+    refresh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    refresh.custom_minimum_size.y = 46
+    refresh.pressed.connect(func():
+        pending_faction_command_panel = true
+        var refresh_error: Error = ApiClient.fetch_v27_faction_roster()
+        if refresh_error != OK:
+            pending_faction_command_panel = false
+            _set_status("تعذر تحديث قائمة الأعضاء: " + str(refresh_error))
+    )
+    buttons.add_child(refresh)
+    var close := Button.new()
+    close.text = "إغلاق"
+    close.custom_minimum_size.y = 42
+    close.pressed.connect(window.queue_free)
+    column.add_child(close)
+    window.popup_centered()
+
+
+func _show_swat_briefing_panel(profile: Dictionary) -> void:
+    var faction_id := str(profile.get("faction_id", ""))
+    var unit_id := str(profile.get("unit_id", "general"))
+    var rank := int(profile.get("rank", 0))
+    var on_duty := bool(profile.get("on_duty", false))
+    var qualified := faction_id == "police" and unit_id == "swat" and rank >= 7 and on_duty
+    if not qualified:
+        _set_status("تم رفض فتح لوحة SWAT: يلزم الانتماء لوحدة SWAT والرتبة 7 أو أعلى والدوام الفعال.")
+        return
+    var window := Window.new()
+    window.title = "غرفة عمليات SWAT"
+    window.size = Vector2i(460, 390)
+    window.unresizable = false
+    add_child(window)
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 10)
+    column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    window.add_child(column)
+    var heading := Label.new()
+    heading.text = "إحاطة الوحدة الخاصة — SWAT"
+    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(heading)
+    var details := Label.new()
+    details.text = "الرتبة: %d | الوحدة: SWAT | الحالة: في الدوام\\nالتصريح: مؤكد من الخادم" % rank
+    details.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(details)
+    column.add_child(HSeparator.new())
+    var missions := Button.new()
+    missions.text = "مهام الوحدة والدوريات"
+    missions.custom_minimum_size.y = 48
+    missions.pressed.connect(func():
+        window.queue_free()
+        var err: Error = ApiClient.fetch_v27_faction_tasks()
+        if err != OK: _set_status("تعذر تحميل مهام الوحدة: " + str(err))
+    )
+    column.add_child(missions)
+    var dispatch := Button.new()
+    dispatch.text = "بلاغات ونداءات العمليات"
+    dispatch.custom_minimum_size.y = 48
+    dispatch.pressed.connect(func():
+        window.queue_free()
+        var err: Error = ApiClient.fetch_dispatch_calls("police")
+        if err != OK: _set_status("تعذر تحميل البلاغات: " + str(err))
+    )
+    column.add_child(dispatch)
+    var warrants := Button.new()
+    warrants.text = "قائمة المطلوبين وأوامر البحث"
+    warrants.custom_minimum_size.y = 48
+    warrants.pressed.connect(func():
+        window.queue_free()
+        var err: Error = ApiClient.fetch_v23_police_warrants()
+        if err != OK: _set_status("تعذر تحميل المطلوبين: " + str(err))
+    )
+    column.add_child(warrants)
+    var close := Button.new()
+    close.text = "إغلاق"
+    close.custom_minimum_size.y = 42
+    close.pressed.connect(window.queue_free)
+    column.add_child(close)
+    window.popup_centered()
 
 func _show_police_duty_actions() -> void:
     var window := Window.new()
@@ -3473,9 +3729,9 @@ func _show_faction_leave_requests(payload: Dictionary) -> void:
         list.add_child(request_box)
     window.popup_centered()
 
-func _show_police_task_board(payload: Dictionary) -> void:
+func _show_faction_task_board(payload: Dictionary) -> void:
     var window := Window.new()
-    window.title = "مهام الشرطة المحفوظة على الخادم"
+    window.title = "مهام " + str({"police":"الشرطة","army":"الجيش","ems":"الإسعاف","republican_guard":"الحرس الجمهوري","mechanic":"الميكانيك","taxi":"سيارات الأجرة","media":"الإعلام","government":"الإدارة","gang":"العصابة"}.get(str(payload.get("faction_id", "")), "الفصيل"))
     window.size = Vector2i(480, 520)
     window.unresizable = false
     add_child(window)
@@ -3484,9 +3740,13 @@ func _show_police_task_board(payload: Dictionary) -> void:
     column.add_theme_constant_override("separation", 8)
     window.add_child(column)
     var header := Label.new()
-    header.text = "احجز مهمة مفتوحة، ثم أرسل تقرير RP لإتمام المهمة المسندة. التحقق والنقاط على الخادم."
+    header.text = "احجز مهمة متاحة لفصيلك، نفّذها داخل RP، ثم أرسل تقرير الإتمام. الخادم يتحقق من الرتبة والوحدة والدوام."
     header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(header)
+    var duty_state := Label.new()
+    duty_state.text = "حالة الدوام: " + ("في الدوام" if bool(payload.get("on_duty", false)) else "خارج الدوام — يلزم بدء الدوام لاستلام المهام")
+    duty_state.horizontal_alignment = HORIZONTAL_ALIGNMENT.CENTER
+    column.add_child(duty_state)
     var scroll := ScrollContainer.new()
     scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
     column.add_child(scroll)
@@ -3501,17 +3761,24 @@ func _show_police_task_board(payload: Dictionary) -> void:
     for task in tasks:
         if not task is Dictionary: continue
         var task_id := int(task.get("id", 0))
-        var task_title := str(task.get("title", "مهمة شرطة"))
+        var task_title := str(task.get("title", "مهمة"))
+        var task_description := str(task.get("description", ""))
+        var task_unit := str(task.get("unit_id", "general"))
+        var task_min_rank := int(task.get("min_rank", 1))
         var task_button := Button.new()
         var task_status := str(task.get("status", "open"))
         task_button.text = task_title + (" — حجز المهمة" if task_status == "open" else " — إرسال تقرير الإتمام" if task_status == "claimed" else " — مكتملة")
         task_button.disabled = not bool(task.get("available", false)) or not task_status in ["open", "claimed"]
         task_button.custom_minimum_size.y = 52
+        var detail := Label.new()
+        detail.text = task_description + "\nالوحدة: %s | الرتبة المطلوبة: %d" % [task_unit, task_min_rank]
+        detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        list.add_child(detail)
         var captured_task_id := task_id
         var captured_status := task_status
         task_button.pressed.connect(func():
             if captured_status == "claimed":
-                _show_task_report_form(captured_task_id)
+                _show_task_report_form(captured_task_id, str({"police":"الشرطة","army":"الجيش","ems":"الإسعاف","republican_guard":"الحرس الجمهوري","mechanic":"الميكانيك","taxi":"سيارات الأجرة","media":"الإعلام","government":"الإدارة","gang":"العصابة"}.get(str(payload.get("faction_id", "")), "الفصيل")))
             else:
                 window.queue_free()
                 var err: Error = ApiClient.claim_v27_faction_task(captured_task_id)
@@ -3561,9 +3828,9 @@ func _show_police_fines(payload: Dictionary) -> void:
         list.add_child(button)
     window.popup_centered()
 
-func _show_police_fleet(payload: Dictionary) -> void:
+func _show_faction_fleet(payload: Dictionary) -> void:
     var window := Window.new()
-    window.title = "مرآب أسطول الشرطة"
+    window.title = "مرآب أسطول " + str({"police":"الشرطة","army":"الجيش","ems":"الإسعاف","republican_guard":"الحرس الجمهوري"}.get(str(payload.get("faction_id", "")), "الفصيل"))
     window.size = Vector2i(460, 460)
     add_child(window)
     var column := VBoxContainer.new()
@@ -3616,7 +3883,11 @@ func _process(delta: float) -> void:
         var stream_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
         world_expansion.call("set_stream_focus", stream_target.global_position)
     _position_save_elapsed += delta
-    if _position_save_elapsed >= 20.0 and not ApiClient.access_token.is_empty():
+    var race_position_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
+    if is_instance_valid(racing_dashboard) and is_instance_valid(race_position_target):
+        racing_dashboard.update_local_position(race_position_target.global_position)
+    var position_save_interval := 1.5 if is_instance_valid(racing_dashboard) and racing_dashboard.is_live_racing() else 20.0
+    if _position_save_elapsed >= position_save_interval and not ApiClient.access_token.is_empty():
         _position_save_elapsed = 0.0
         var save_target: Node3D = vehicle if in_vehicle else player
         ApiClient.save_player_position(save_target.global_position, save_target.rotation.y)
@@ -3931,8 +4202,8 @@ func _show_police_equipment(payload: Dictionary) -> void:
         buttons.add_child(buy_button)
     window.popup_centered()
 
-func _show_police_training_exam(payload: Dictionary) -> void:
-    var ui := _police_window("اختبار الشرطة: " + str(payload.get("title", "التدريب")), Vector2i(560, 600))
+func _show_faction_training_exam(payload: Dictionary) -> void:
+    var ui := _police_window("اختبار الفصيل: " + str(payload.get("title", "التدريب")), Vector2i(560, 600))
     var window: Window = ui["window"]
     var column: VBoxContainer = ui["column"]
     var course_id := str(payload.get("course_id", "police_basic"))
@@ -4272,8 +4543,8 @@ func _show_dispatch_calls(payload: Dictionary) -> void:
     window.popup_centered()
 
 
-func _show_task_report_form(task_id: int) -> void:
-    var ui := _police_window("تقرير إتمام مهمة الشرطة", Vector2i(500, 380))
+func _show_task_report_form(task_id: int, faction_name: String = "الفصيل") -> void:
+    var ui := _police_window("تقرير إتمام مهمة " + faction_name, Vector2i(500, 380))
     var window: Window = ui["window"]
     var column: VBoxContainer = ui["column"]
     var report := TextEdit.new()
@@ -4385,11 +4656,23 @@ func _show_army_duty_window() -> void:
 func _show_army_training_window() -> void:
     var ui := _army_window("التدريب والاختبارات العسكرية", Vector2i(520, 420))
     var column: VBoxContainer = ui.column
-    _army_label(column, "النجاح يتطلب 70/100 ويُحفظ في سجل الخدمة.")
-    for course in ["army_basic", "army_logistics", "army_security", "army_operations"]:
+    _army_label(column, "اختر التأهيل المطلوب. الأسئلة والتصحيح وحفظ النتيجة تتم على الخادم؛ لا تُمنح شهادة بنتيجة محلية ثابتة.")
+    var courses := [
+        {"id":"army_basic","name":"التأهيل العسكري الأساسي"},
+        {"id":"army_logistics","name":"تأهيل الإمداد والتموين"}
+    ]
+    for course in courses:
+        var course_id := str(course.id)
         var button := Button.new()
-        button.text = "اختبار " + course
-        button.pressed.connect(func(): _set_status("تم اجتياز الاختبار" if ArmyFactionSystem.complete_training(course, 85) else "فشل الاختبار أو لا توجد عضوية"))
+        button.text = "بدء الاختبار: " + str(course.name)
+        var captured_course := course_id
+        button.pressed.connect(func():
+            if ApiClient.access_token.is_empty():
+                _set_status("سجّل الدخول أولاً لبدء اختبار عسكري محفوظ على الخادم.")
+                return
+            var err: Error = ApiClient.fetch_v23_training_exam(captured_course)
+            if err != OK: _set_status("تعذر فتح الاختبار: " + str(err))
+        )
         column.add_child(button)
     ui.window.popup_centered()
 
@@ -4567,10 +4850,22 @@ func _show_guard_duty_training_window() -> void:
     end.pressed.connect(func(): _guard_request_status("إنهاء الدوام", ApiClient.end_v27_faction_duty())); column.add_child(end)
     var status := Button.new(); status.text = "فحص حالة الدوام"
     status.pressed.connect(func(): _guard_request_status("حالة الدوام", ApiClient.fetch_v27_faction_duty_status())); column.add_child(status)
-    for course in ["guard_basic", "guard_palace_security", "guard_convoy", "guard_ceremonial"]:
-        var exam := Button.new(); exam.text = "فتح اختبار: " + course
-        var captured_course: String = str(course)
-        exam.pressed.connect(func(): _guard_request_status("اختبار " + captured_course, ApiClient.fetch_v23_training_exam(captured_course))); column.add_child(exam)
+    var courses := [
+        {"id":"guard_security","name":"تأهيل حراسة المنشآت"},
+        {"id":"guard_convoy","name":"تأهيل المرافقة والمواكب"}
+    ]
+    for course in courses:
+        var captured_course := str(course.id)
+        var exam := Button.new()
+        exam.text = "بدء الاختبار: " + str(course.name)
+        exam.pressed.connect(func():
+            if ApiClient.access_token.is_empty():
+                _set_status("سجّل الدخول أولاً لبدء اختبار الحرس المحفوظ على الخادم.")
+                return
+            var err: Error = ApiClient.fetch_v23_training_exam(captured_course)
+            if err != OK: _set_status("تعذر فتح الاختبار: " + str(err))
+        )
+        column.add_child(exam)
     ui.window.popup_centered()
 
 func _show_guard_vehicle_window() -> void:

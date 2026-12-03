@@ -11,25 +11,58 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSET_ROOT = ROOT / "assets"
 EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".png", ".jpg", ".jpeg", ".webp", ".wav", ".ogg", ".mp3", ".ttf", ".otf"}
 CATEGORY_PATHS = {
-    "characters": ["assets/models/characters"],
-    "clothing": ["assets/models/clothing"],
-    "vehicles": ["assets/models/vehicles"],
-    "buildings": ["assets/models/buildings", "assets/models/user_pack/new_city_bundle"],
-    "props": ["assets/models/props", "assets/models/user_pack/costa_vista_cc0/models/props"],
+    # Keep modular player clothing separate from fully dressed civilian NPCs.
+    "characters": ["assets/models/characters", "assets/models/user_pack/characters"],
+    "clothing": ["assets/models/clothing", "assets/models/user_pack/clothing"],
+    "vehicles": [
+        "assets/models/vehicles", "assets/models/external/cc0_vehicles", "assets/models/user_pack/vehicles",
+        "assets/models/user_pack/luxury_vehicles", "assets/models/user_pack/motorcycles",
+        "assets/models/user_pack/police_vehicles", "assets/models/user_pack/taxi",
+    ],
+    "buildings": [
+        "assets/models/buildings", "assets/models/user_pack/buildings",
+        "assets/models/user_pack/landmarks", "assets/models/user_pack/faction_buildings",
+        "assets/models/user_pack/new_city_bundle/buildings",
+        "assets/models/external/cc0_buildings", "assets/models/external/cc0_mint/buildings",
+    ],
+    "props": [
+        "assets/models/props", "assets/models/user_pack/costa_vista_cc0/models/props",
+    ],
+    "roads": ["assets/models/roads", "assets/models/user_pack/roads", "assets/models/user_pack/new_city_bundle/roads"],
     "animations": ["assets/animations"],
     "embedded_animations": ["assets/models/user_pack/vinish_casual_people"],
     "civilian_npc_outfits": ["assets/models/user_pack/vinish_casual_people"],
     "interior_furniture": [
         "assets/models/user_pack/vinish_interior_furniture/chairs",
         "assets/models/user_pack/vinish_interior_furniture/sofas",
+        "assets/models/user_pack/hospital_interior",
+        "assets/models/user_pack/hotel_interior", "assets/models/external/cc0_mint/furniture",
     ],
+    "medical_assets": ["assets/models/external/cc0_mint/medical"],
     "pbr_textures": ["assets/textures/pbr"],
     "audio": ["assets/audio"],
+    "prototype_assets": [
+        "assets/models/generated/buildings", "assets/models/generated/vehicles",
+        "assets/models/generated/urban", "assets/models/generated/interiors",
+    ],
 }
 
 
 def is_lfs_pointer(data: bytes) -> bool:
     return data.startswith(b"version https://git-lfs.github.com/spec/v1")
+
+
+def png_dimensions(data: bytes) -> tuple[int, int] | None:
+    if len(data) < 24 or not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return None
+    return struct.unpack(">II", data[16:24])
+
+
+def is_tiny_png_swatch(path: Path, data: bytes) -> bool:
+    if path.suffix.lower() != ".png" or len(data) > 100:
+        return False
+    dimensions = png_dimensions(data)
+    return bool(dimensions and 1 <= dimensions[0] <= 2 and 1 <= dimensions[1] <= 2)
 
 
 def validate_payload(path: Path, data: bytes) -> str | None:
@@ -52,6 +85,8 @@ def validate_payload(path: Path, data: bytes) -> str | None:
         return "invalid JPEG payload"
     elif suffix == ".webp" and not (data.startswith(b"RIFF") and data[8:12] == b"WEBP"):
         return "invalid WebP payload"
+    if is_tiny_png_swatch(path, data):
+        return None
     if len(data) <= 100:
         return "suspiciously small asset payload"
     return None
@@ -61,11 +96,22 @@ def build_report(root: Path = ROOT) -> dict:
     asset_root = root / "assets"
     files = sorted(p for p in asset_root.rglob("*") if p.is_file() and p.suffix.lower() in EXTENSIONS)
     invalid = []
+    tiny_swatches = []
     for path in files:
         try:
             data = path.read_bytes()
         except OSError as exc:
             invalid.append({"path": str(path.relative_to(root)), "error": f"read failed: {exc}"})
+            continue
+        if is_tiny_png_swatch(path, data):
+            width, height = png_dimensions(data)
+            tiny_swatches.append({
+                "path": str(path.relative_to(root)),
+                "width": width,
+                "height": height,
+                "bytes": len(data),
+                "classification": "valid palette swatch; not a production PBR map",
+            })
             continue
         problem = validate_payload(path, data)
         if problem:
@@ -90,10 +136,12 @@ def build_report(root: Path = ROOT) -> dict:
         "asset_file_count": len(files),
         "invalid_or_unhydrated_count": len(invalid),
         "invalid_or_unhydrated": invalid,
+        "tiny_texture_swatch_count": len(tiny_swatches),
+        "tiny_texture_swatches": tiny_swatches,
         "categories": categories,
         "missing_categories": missing,
         "production_ready": not invalid and not missing,
-        "note": "Presence and file-format validation do not prove visual quality, runtime integration, licensing, animation retargeting, or Android performance.",
+        "note": "Presence and file-format validation do not prove visual quality, runtime integration, licensing, animation retargeting, or Android performance. Valid 1x1/2x2 PNG palette swatches are reported separately and are not counted as production PBR materials.",
     }
 
 
@@ -107,6 +155,7 @@ def main() -> int:
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Asset files scanned: {report['asset_file_count']}")
     print(f"Invalid/unhydrated files: {report['invalid_or_unhydrated_count']}")
+    print(f"Valid tiny palette swatches (not PBR maps): {report['tiny_texture_swatch_count']}")
     print(f"Missing asset categories: {', '.join(report['missing_categories']) or 'none'}")
     print(f"Production asset readiness: {'READY' if report['production_ready'] else 'INCOMPLETE'}")
     if report["invalid_or_unhydrated"]:

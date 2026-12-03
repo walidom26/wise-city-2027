@@ -163,7 +163,7 @@ print("V26.2 static integration checks passed; device/Android/audio-server tests
 
 # V27.1.2 original vehicle asset pack and runtime integration.
 vehicle_assets = json.loads((ROOT / "assets/models/vehicles/vehicle_asset_manifest.json").read_text(encoding="utf-8"))
-require(vehicle_assets.get("count") == 25 and len(vehicle_assets.get("vehicles", [])) == 25, "V27.1.2 includes 25 original vehicle GLBs")
+require(vehicle_assets.get("count") == 35 and len(vehicle_assets.get("vehicles", [])) == 35, "V27.1.2 includes 35 unique vehicle GLBs")
 require((ROOT / "scripts/vehicle_visual_factory.gd").is_file(), "V27.1.2 vehicle visual factory exists")
 main_source = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
 require("VEHICLE_VISUAL_FACTORY.apply_model(vehicle, model_id" in main_source, "Owned vehicle spawn loads model-specific GLB")
@@ -208,7 +208,13 @@ for relative in sorted(legacy_city_assets):
     require(asset_path.is_file(), f"legacy city landmark exists: {relative}")
     require(asset_path.stat().st_size > 100_000, f"legacy city landmark is hydrated from Git LFS: {relative}")
 for relative in sorted(new_city_assets):
-    asset_path = ROOT / "assets/models/user_pack/new_city_bundle" / relative
+    # New-city bundle roads live under new_city_bundle; only landmarks and the
+    # legacy restaurant-row road resolve from the shared user_pack root.
+    asset_root = "assets/models/user_pack"
+    # Only the legacy restaurant-row road is outside new_city_bundle.
+    if not relative.startswith("landmarks/") and not relative.startswith("roads/صف المطاعم/"):
+        asset_root += "/new_city_bundle"
+    asset_path = ROOT / asset_root / relative
     require(asset_path.is_file(), f"new city landmark exists: {relative}")
     require(asset_path.stat().st_size > 100_000, f"new city landmark is hydrated from Git LFS: {relative}")
 print("V48 streamed city GLB integrity checks passed; scene scale, visual quality and Android GPU performance still require runtime review.")
@@ -310,3 +316,24 @@ for category in ["chairs", "sofas"]:
             require(len(model_bytes) > 100_000 and model_bytes[:4] == b"glTF", f"V53 furniture GLB is hydrated: {category}/{model_id}")
             require(b"vinish.dev" in model_bytes.lower(), f"V53 furniture attribution metadata is embedded: {category}/{model_id}")
 print("V53 interior furniture asset, attribution, hydration and integration checks passed.")
+
+
+# CC0 realistic humanoid body, modular garments and hair pack.
+cc_root = ROOT / "assets/models/characters/charactercreator_cc0"
+cc_clothing_root = ROOT / "assets/models/clothing/charactercreator_cc0"
+cc_manifest = json.loads((cc_root / "import_manifest.json").read_text(encoding="utf-8"))
+cc_clothing = json.loads((cc_clothing_root / "clothing.json").read_text(encoding="utf-8"))
+cc_hair = json.loads((cc_root / "hair.json").read_text(encoding="utf-8"))
+require(cc_manifest.get("license") == "CC0-1.0", "CharacterCreator generated outputs are explicitly CC0")
+require(cc_manifest.get("asset_count") == 28 and cc_manifest.get("glb_count") == 23, "CharacterCreator import manifest contains 23 GLBs and 5 data files")
+require(len(cc_clothing.get("items", [])) == 14, "CharacterCreator clothing catalog contains 14 modular garments")
+require(len(cc_hair.get("styles", [])) == 8, "CharacterCreator hair catalog contains 8 styles")
+body_model = cc_root / "base_body_anim.glb"
+require(body_model.is_file() and body_model.stat().st_size > 8_000_000, "realistic CC0 base body with embedded animation is hydrated")
+for record in cc_manifest.get("assets", []):
+    rel = str(record.get("path", "")).replace("res://", "")
+    payload = ROOT / rel
+    require(payload.is_file(), f"CharacterCreator payload exists: {record.get('name')}")
+    require(payload.stat().st_size == int(record.get("size", 0)), f"CharacterCreator payload is hydrated: {record.get('name')}")
+    require(record.get("license") == "CC0-1.0", f"CharacterCreator license recorded: {record.get('name')}")
+print("CharacterCreator CC0 body, clothing, hair and provenance checks passed; Godot rig compatibility is covered by a dedicated runtime test.")

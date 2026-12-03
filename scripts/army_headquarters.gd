@@ -4,6 +4,8 @@ const OLIVE := Color(0.28,0.42,0.25)
 const SAND := Color(0.58,0.53,0.39)
 const DARK := Color(0.08,0.13,0.12)
 const MARK := Color(0.86,0.66,0.20)
+const USER_MATERIAL_FITTER = preload("res://scripts/user_material_fitter.gd")
+const CC0_ASSET_FACTORY = preload("res://scripts/cc0_asset_factory.gd")
 static func build(root: Node3D, offset: Vector3) -> Array[Dictionary]:
     var points: Array[Dictionary] = []
     for floor in range(3):
@@ -18,6 +20,7 @@ static func build(root: Node3D, offset: Vector3) -> Array[Dictionary]:
         for x in [-10.0,0.0,10.0]:
             var light := OmniLight3D.new(); light.position = offset + Vector3(x,y+3.1,0); light.light_color = Color(0.85,0.74,0.42); light.light_energy = 0.55; light.omni_range = 7; light.shadow_enabled = false; root.add_child(light)
     _add_exterior_facade(root, offset)
+    _add_motorpool_hangar(root, offset)
     _label(root, offset + Vector3(-10,2.7,-10), "بوابة التفتيش والحراسة", 24, Color(0.83,0.92,0.78))
     for slot in range(5):
         var x := -11.5 + slot * 5.7
@@ -35,7 +38,7 @@ static func build(root: Node3D, offset: Vector3) -> Array[Dictionary]:
     _label(root, offset+Vector3(0,FLOOR_HEIGHT*2+2.7,-10.8), "مكتب قائد الجيش ونواب القيادة", 25, Color(0.95,0.82,0.46))
     for x in [-10,0,10]: _desk(root,offset+Vector3(x,FLOOR_HEIGHT*2,-4),Color(0.29,0.22,0.14))
     _label(root, offset+Vector3(0,FLOOR_HEIGHT*2+2.3,6), "غرفة الإحاطة والتصاريح", 21, Color(0.90,0.88,0.74))
-    _part(root,"BriefingTable",offset+Vector3(0,FLOOR_HEIGHT*2+0.6,5),Vector3(12,1.1,2.5),Color(0.22,0.29,0.23),false)
+    CC0_ASSET_FACTORY.add_model(root,"furniture","oak-dining-table",offset+Vector3(0,FLOOR_HEIGHT*2,5),Vector3(12,1.1,2.5))
     _marker(root,points,offset+Vector3(0,0.08,11.5),"الخروج من القاعدة","exit")
     _marker(root,points,offset+Vector3(-10,0.08,4.5),"بدء/إنهاء الدوام","duty")
     _marker(root,points,offset+Vector3(0,0.08,-8.0),"طلب الانضمام والتدريب","training")
@@ -46,6 +49,20 @@ static func build(root: Node3D, offset: Vector3) -> Array[Dictionary]:
     _marker(root,points,offset+Vector3(0,FLOOR_HEIGHT*2+0.08,7.0),"مكتب القيادة والتعيينات","leadership")
     _marker(root,points,offset+Vector3(15,FLOOR_HEIGHT*2+0.08,0),"المصعد","elevator")
     return points
+static func _add_motorpool_hangar(root: Node3D, offset: Vector3) -> void:
+    # Licensed CC0 aircraft hangar reused only as a military vehicle depot annex.
+    var hangar := USER_MATERIAL_FITTER.create_fitted(
+        "res://assets/models/user_pack/new_city_bundle/buildings/aircraft_hangar.glb",
+        offset + Vector3(36.0, 0.0, -1.0),
+        Vector3(25.0, 10.0, 22.0)
+    )
+    if is_instance_valid(hangar):
+        hangar.name = "ArmyMotorpoolHangar_Visual"
+        root.add_child(hangar)
+        _label(root, offset + Vector3(36.0, 3.0, 11.0), "ملحق المرآب والصيانة العسكرية", 22, Color(0.90,0.84,0.64))
+    else:
+        push_warning("Army motorpool hangar asset unavailable; existing motorpool remains active.")
+
 static func _add_exterior_facade(root: Node3D, offset: Vector3) -> void:
     var trim := Color(0.12,0.20,0.15)
     var stone := Color(0.66,0.61,0.47)
@@ -77,4 +94,4 @@ static func _part(root:Node3D,n:String,pos:Vector3,size:Vector3,color:Color,coll
     root.add_child(body)
 static func _label(root:Node3D,pos:Vector3,text:String,size:int,color:Color)->void:
     var l:=Label3D.new(); l.text=text; l.position=pos; l.font_size=size; l.outline_size=5; l.modulate=color; root.add_child(l)
-static func _desk(root:Node3D,pos:Vector3,color:Color)->void: _part(root,"ArmyDesk",pos+Vector3(0,1,0),Vector3(3.4,1,1.2),color,false)
+static func _desk(root:Node3D,pos:Vector3,color:Color)->void: CC0_ASSET_FACTORY.add_model(root,"furniture","wooden-office-desk",pos,Vector3(3.4,1.0,1.2))

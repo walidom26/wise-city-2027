@@ -16,6 +16,7 @@ const ROOF := "roof"
 const ROAD_MEDIAN_PATH := "res://assets/models/roads/median-barrier-glare-screen.glb"
 const CITY_MODEL_ROOT := "res://assets/models/"
 const USER_MATERIAL_FITTER := preload("res://scripts/user_material_fitter.gd")
+const CC0_ASSET_FACTORY := preload("res://scripts/cc0_asset_factory.gd")
 const STREAM_LOAD_RADIUS := 275.0
 const STREAM_UNLOAD_RADIUS := 345.0
 const STREAM_UPDATE_INTERVAL := 0.35
@@ -39,10 +40,7 @@ var _road_faces := PackedVector3Array()
 var _road_records: Array[Dictionary] = []
 var _region_records: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
-var _tree_trunks: Array[Transform3D] = []
-var _tree_crowns: Array[Transform3D] = []
-var _lamp_posts: Array[Transform3D] = []
-var _lamp_heads: Array[Transform3D] = []
+var _tree_serial := 0
 var _night_lighting_enabled := false
 var _building_count := 0
 var _building_catalog: Dictionary = {}
@@ -134,10 +132,6 @@ func _build_sector(sector_id: String) -> void:
 	var first_generated_child := get_child_count()
 	_active_sector_id = sector_id
 	_visual_tools.clear()
-	_tree_trunks.clear()
-	_tree_crowns.clear()
-	_lamp_posts.clear()
-	_lamp_heads.clear()
 	match sector_id:
 		"downtown":
 			_create_downtown_landmarks()
@@ -173,14 +167,16 @@ func _build_sector(sector_id: String) -> void:
 	_create_city_asset_pack(sector_id)
 	_create_user_asset_landmarks(sector_id)
 	_create_new_material_landmarks(sector_id)
+	_create_cc0_asset_landmarks(sector_id)
 	_create_commercial_venues(sector_id)
 	_add_sector_safety_markers(sector_id)
 	_create_wayfinding_signs()
 	_create_lighting_and_street_furniture()
 	_create_costa_vista_foliage(sector_id)
 	_create_costa_vista_street_furniture(sector_id)
+	_create_licensed_city_furniture(sector_id)
 	_flush_geometry(false)
-	_create_instanced_props()
+
 	var generated: Array[Node] = []
 	for i in range(first_generated_child, get_child_count()):
 		var child := get_child(i)
@@ -603,6 +599,53 @@ func _create_new_material_landmarks(sector_id: String) -> void:
 			add_child(sign)
 
 
+## Distinct CC0 architectural landmarks; one authored model per location, streamed with its district.
+## These are static exterior landmarks. Existing faction/interior systems remain responsible for usable interiors.
+func _create_cc0_asset_landmarks(sector_id: String) -> void:
+	var entries: Array[Dictionary] = []
+	match sector_id:
+		"downtown":
+			entries = [
+				{"id": "art-deco-skyscraper", "position": Vector3(150, 0, -105), "target": Vector3(20, 52, 20)},
+				{"id": "city-block-corner-building", "position": Vector3(165, 0, 30), "target": Vector3(28, 28, 24)},
+				{"id": "neoclassical-bank-building", "position": Vector3(-72, 0, 38), "target": Vector3(24, 18, 22)},
+				{"id": "hotel-building", "position": Vector3(210, 0, -75), "target": Vector3(28, 30, 24)},
+				{"id": "modern-office-skyscraper", "position": Vector3(80, 0, -155), "target": Vector3(22, 48, 22)},
+				{"id": "large-city-hospital", "position": Vector3(-95, 0, -120), "target": Vector3(52, 24, 46)},
+				{"id": "hospital-building", "position": Vector3(34, 0, -60), "target": Vector3(28, 24, 22)}
+			]
+		"rich_quarter":
+			entries = [
+				{"id": "apartment-tower-block", "position": Vector3(130, 0, 205), "target": Vector3(26, 48, 22)},
+				{"id": "brick-apartment-building", "position": Vector3(255, 0, 145), "target": Vector3(26, 24, 20)},
+				{"id": "shopping-mall-building", "position": Vector3(285, 0, 25), "target": Vector3(40, 18, 40)},
+				{"id": "restaurant-building", "position": Vector3(195, 0, 165), "target": Vector3(22, 12, 18)}
+			]
+		"old_town":
+			entries = [
+				{"id": "police-station-building", "position": Vector3(-280, 0, 135), "target": Vector3(28, 18, 22)}
+			]
+		"airport":
+			entries = [
+				{"id": "airport-terminal-building", "position": Vector3(475, 0, -145), "target": Vector3(80, 24, 40)}
+			]
+		_:
+			pass
+
+	for entry in entries:
+		var asset_id := str(entry["id"])
+		var position: Vector3 = entry["position"]
+		var target: Vector3 = entry["target"]
+		var yaw := float(entry.get("yaw", 0.0))
+		var instance: Node3D = CC0_ASSET_FACTORY.add_model(self, "buildings", asset_id, position, target, yaw)
+		if not is_instance_valid(instance):
+			continue
+		instance.add_to_group("world_cc0_building_landmarks")
+		var fitted_bounds: Vector3 = instance.get_meta("fitted_bounds", target)
+		_register_building(position, fitted_bounds)
+		print("[CC0Landmark] streamed id=%s bounds=%s" % [asset_id, str(fitted_bounds)])
+
+
 ## Commercial and social venues inspired by the real Medéa city layout.
 ## Each building is streamed with its district; interactive entrances are resolved by main.gd.
 func _create_commercial_venues(sector_id: String) -> void:
@@ -641,7 +684,7 @@ func _create_commercial_venues(sector_id: String) -> void:
 func _add_commercial_venue(venue: Dictionary) -> void:
 	var relative_asset := str(venue.get("asset", ""))
 	var asset_path := "res://assets/models/user_pack/new_city_bundle/" + relative_asset + ".glb"
-	if relative_asset.begins_with("landmarks/") or relative_asset.begins_with("roads/"):
+	if relative_asset.begins_with("landmarks/") or relative_asset.begins_with("roads/صف المطاعم/"):
 		asset_path = "res://assets/models/user_pack/" + relative_asset + ".glb"
 	var position: Vector3 = venue.get("position", Vector3.ZERO)
 	var target: Vector3 = venue.get("target", Vector3(24,12,18))
@@ -1508,41 +1551,26 @@ func _create_lighting_and_street_furniture() -> void:
 	var tree_positions := [Vector3(16,0,26), Vector3(-16,0,26), Vector3(16,0,46), Vector3(-16,0,46), Vector3(-330,0,-22), Vector3(-335,0,-145), Vector3(-465,0,-115), Vector3(431,0,-90), Vector3(473,0,81), Vector3(148,0,85), Vector3(198,0,157), Vector3(-225,0,155), Vector3(-177,0,95)]
 	for tree_pos in tree_positions:
 		if _sector_for_position(tree_pos) == _active_sector_id:
-			_add_tree(tree_pos, 0.75 + float(_tree_trunks.size() % 4) * 0.09)
+			_add_tree(tree_pos, 0.75 + float(_tree_serial % 4) * 0.09)
 
 
 func _add_lamp(pos: Vector3) -> void:
-	var height := 5.4
-	var basis := Basis.IDENTITY
-	_lamp_posts.append(Transform3D(basis.scaled(Vector3(0.14, height, 0.14)), pos + Vector3(0, height * 0.5, 0)))
-	_lamp_heads.append(Transform3D(basis.scaled(Vector3(0.72, 0.12, 0.36)), pos + Vector3(0.42, height - 0.08, 0)))
-	# Real local light sources are created only for streamed sectors. Shadows stay
-	# disabled and the short radius keeps the night scene affordable on Android.
+	# Use the licensed, textured street-light GLB; never build a lamp from boxes.
+	var anchor := _add_city_furniture_prop("lighting/street-light", pos, 5.4)
+	if anchor == null:
+		return
+	var source_bounds: Vector3 = anchor.get_meta("source_bounds", Vector3(0.0, 5.4, 0.0))
 	var glow := OmniLight3D.new()
 	glow.name = "StreetLampGlow"
-	glow.position = pos + Vector3(0.42, height - 0.22, 0)
+	glow.position = Vector3(0.0, maxf(source_bounds.y - 0.28, 0.0), 0.0)
 	glow.light_color = Color("#ffd99a")
-	glow.light_energy = 1.35
+	glow.light_energy = 1.15
 	glow.omni_range = 13.0
 	glow.omni_attenuation = 1.8
 	glow.shadow_enabled = false
 	glow.visible = _night_lighting_enabled
 	glow.add_to_group("world_street_lamp_light")
-	var bulb := MeshInstance3D.new()
-	bulb.name = "WarmLampBulb"
-	var bulb_mesh := SphereMesh.new()
-	bulb_mesh.radius = 0.11
-	bulb_mesh.height = 0.22
-	bulb.mesh = bulb_mesh
-	var bulb_material := StandardMaterial3D.new()
-	bulb_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bulb_material.albedo_color = Color("#ffe4b0")
-	bulb_material.emission_enabled = true
-	bulb_material.emission = Color("#ffca79")
-	bulb_material.emission_energy_multiplier = 2.0
-	bulb.material_override = bulb_material
-	glow.add_child(bulb)
-	add_child(glow)
+	anchor.add_child(glow)
 
 
 ## Called by the root's authoritative day/night state. Only streamed lamps exist.
@@ -1554,8 +1582,8 @@ func set_night_lighting(enabled: bool) -> void:
 
 
 func _add_tree(pos: Vector3, scale_value: float) -> void:
-	# Use the licensed detailed coastal palm instead of the old cylinder + sphere
-	# placeholder. The imported mesh is fitted to a consistent real-world height.
+	# Use a licensed full tree model; no primitive trunk/crown fallback.
+	_tree_serial += 1
 	_add_costa_vista_prop("models/nature/palm_tall.glb", pos, 8.0 * scale_value)
 
 
@@ -1603,6 +1631,65 @@ func _create_costa_vista_street_furniture(sector_id: String) -> void:
 		if instance != null:
 			instance.add_to_group("world_costa_vista_street_furniture")
 			instance.set_meta("asset_category", "street_furniture")
+
+
+## Stream only licensed, authored city-furniture GLBs in player-facing districts.
+## Procedural box-built props are kept out of the production world.
+func _create_licensed_city_furniture(sector_id: String) -> void:
+	var placements: Array[Dictionary] = []
+	match sector_id:
+		"downtown":
+			placements = [
+				{"asset":"emergency/fire-hydrant", "position":Vector3(18,0,-8), "height":1.25},
+				{"asset":"traffic/traffic-signal", "position":Vector3(59,0,-16), "height":4.0},
+				{"asset":"commerce/vending-machine", "position":Vector3(21,0,-39), "height":2.05},
+				{"asset":"parks/bike-rack", "position":Vector3(47,0,-42), "height":0.82}
+			]
+		"rich_quarter":
+			placements = [
+				{"asset":"traffic/parking-meter", "position":Vector3(198,0,130), "height":1.65},
+				{"asset":"traffic/street-bollard", "position":Vector3(165,0,139), "height":0.95}
+			]
+		"old_town":
+			placements = [
+				{"asset":"signs/street-name-sign", "position":Vector3(-226,0,119), "height":3.0},
+				{"asset":"signs/stop-sign", "position":Vector3(-188,0,147), "height":2.35},
+				{"asset":"parks/litter-bin", "position":Vector3(-196,0,112), "height":0.95}
+			]
+		"port_industry":
+			placements = [
+				{"asset":"traffic/concrete-barrier", "position":Vector3(-421,0,-92), "height":0.95},
+				{"asset":"service/dumpster", "position":Vector3(-390,0,-83), "height":1.55},
+				{"asset":"service/wheelie-bin", "position":Vector3(-402,0,-63), "height":1.05}
+			]
+		"airport":
+			placements = [
+				{"asset":"commerce/vending-machine", "position":Vector3(426,0,-34), "height":2.05},
+				{"asset":"traffic/parking-meter", "position":Vector3(451,0,-48), "height":1.65}
+			]
+		"desert":
+			placements = [
+				{"asset":"signs/speed-limit-sign", "position":Vector3(384,0,266), "height":2.4},
+				{"asset":"traffic/street-bollard", "position":Vector3(414,0,254), "height":0.95}
+		]
+	for placement in placements:
+		_add_city_furniture_prop(str(placement["asset"]), placement["position"], float(placement["height"]), float(placement.get("yaw", 0.0)))
+
+
+func _add_city_furniture_prop(relative_path: String, position: Vector3, target_height: float, yaw: float = 0.0) -> Node3D:
+	var path := "res://assets/models/props/city_furniture/" + relative_path + ".glb"
+	var anchor := USER_MATERIAL_FITTER.create_fitted(path, position, Vector3(0.0, target_height, 0.0), yaw)
+	if anchor == null:
+		push_warning("[CityFurniture] Could not load licensed prop: " + path)
+		return null
+	anchor.name = "LicensedCityFurniture_" + relative_path.replace("/", "_").replace("-", "_")
+	anchor.add_to_group("world_realistic_street_furniture")
+	anchor.set_meta("asset_source", path)
+	anchor.set_meta("asset_license", "CC BY 4.0")
+	anchor.set_meta("asset_origin", "vinish.dev")
+	anchor.set_meta("asset_category", "street_furniture")
+	add_child(anchor)
+	return anchor
 
 
 func _create_costa_vista_foliage(sector_id: String) -> void:
@@ -1859,62 +1946,3 @@ func _flush_surface_tool(st: SurfaceTool, material_key: String, node_name: Strin
 	mesh_instance.visibility_range_end = 760.0
 	mesh_instance.visibility_range_end_margin = 30.0
 	add_child(mesh_instance)
-
-
-func _create_instanced_props() -> void:
-	_add_multimesh("StreetLights", _make_box_mesh(Vector3(0.14, 1.0, 0.14)), _lamp_posts, METAL, 0.0, 620.0)
-	_add_multimesh("StreetLightHeads", _make_box_mesh(Vector3(1.0, 1.0, 1.0)), _lamp_heads, PAINT, 0.0, 360.0)
-	_add_multimesh("TreeTrunks", _make_cylinder_mesh(Color("#70503a")), _tree_trunks, "tree_trunk", 0.0, 540.0)
-	_add_multimesh("TreeCrowns", _make_sphere_mesh(Color("#294937")), _tree_crowns, "tree_crown", 0.0, 540.0)
-
-
-func _make_box_mesh(size: Vector3) -> Mesh:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	return mesh
-
-
-func _make_cylinder_mesh(color: Color) -> Mesh:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.12
-	mesh.bottom_radius = 0.18
-	mesh.height = 1.0
-	mesh.radial_segments = 6
-	var mat := _colored_material(color, 0.0, 0.94)
-	mesh.material = mat
-	return mesh
-
-
-func _make_sphere_mesh(color: Color) -> Mesh:
-	var mesh := SphereMesh.new()
-	mesh.radius = 1.0
-	mesh.height = 2.0
-	mesh.radial_segments = 8
-	mesh.rings = 5
-	var mat := _colored_material(color, 0.0, 0.92)
-	mesh.material = mat
-	return mesh
-
-
-func _add_multimesh(node_name: String, mesh: Mesh, transforms: Array[Transform3D], material_key: String, begin_distance: float, end_distance: float) -> void:
-	if mesh == null or transforms.is_empty():
-		return
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = transforms.size()
-	for i in range(transforms.size()):
-		mm.set_instance_transform(i, transforms[i])
-	var instance := MultiMeshInstance3D.new()
-	instance.name = node_name
-	instance.multimesh = mm
-	instance.visibility_range_begin = begin_distance
-	instance.visibility_range_end = end_distance
-	instance.visibility_range_end_margin = 15.0
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if material_key in ["tree_trunk", "tree_crown"]:
-		# Materials are embedded in their primitive meshes to avoid per-instance overrides.
-		pass
-	else:
-		instance.material_override = _get_material(material_key)
-	add_child(instance)

@@ -28,7 +28,6 @@ const PLANTER_PATH := "res://assets/models/props/planter_box_01/planter_box_01.g
 const BARRIER_PATH := "res://assets/models/props/concrete_road_barrier/concrete_road_barrier.glb"
 const UTILITY_PATH := "res://assets/models/props/utility_box_01/utility_box_01.glb"
 const TREE_PATH := "res://assets/models/vegetation/quiver_tree_01/quiver_tree_01.glb"
-const FILLER_TREE_PATH := "res://assets/models/vegetation/filler_tree/low_poly_tree.glb"
 const CATALOG_COURTHOUSE_PATH := "res://assets/models/catalog/civic/city-courthouse-and-records-office-city--5a4acb9c-starter-scene.glb"
 const CATALOG_FIRE_STATION_PATH := "res://assets/models/catalog/emergency/fire-and-emergency-services-station-turn-9a0dc357-starter-scene.glb"
 
@@ -546,7 +545,6 @@ func _build_vegetation() -> void:
 	var tree_lod := _decimate(tree_mesh, 0.06)
 	if tree_lod == null:
 		tree_lod = tree_mesh
-	var filler := _first_mesh(_scene(FILLER_TREE_PATH))
 	if tree_mesh == null:
 		return
 	var extent := BLOCKS * PITCH * 0.5
@@ -575,7 +573,7 @@ func _build_vegetation() -> void:
 	_add_multimesh(_inst_root, "TreesNear", tree_mesh, near, 0.0, 24.0)
 	_add_multimesh(_inst_root, "TreesNearLOD", tree_lod, near_lod, 20.0, 52.0)
 	_add_multimesh(_inst_root, "TreesMid", tree_lod, mid, 48.0, 90.0)
-	_add_multimesh(_inst_root, "TreesFar", filler if filler else tree_lod, far, 86.0, 400.0)
+	_add_multimesh(_inst_root, "TreesFar", tree_lod, far, 86.0, 400.0)
 
 
 func _build_props() -> void:

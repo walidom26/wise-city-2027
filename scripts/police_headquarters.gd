@@ -6,6 +6,7 @@ const WALL := Color(0.79, 0.82, 0.85)
 const DARK := Color(0.10, 0.16, 0.22)
 const WOOD := Color(0.29, 0.22, 0.16)
 const GLASS := Color(0.22, 0.46, 0.58, 0.72)
+const CC0_ASSET_FACTORY := preload("res://scripts/cc0_asset_factory.gd")
 
 static func build(root: Node3D, offset: Vector3) -> Array[Dictionary]:
 	var points: Array[Dictionary] = []
@@ -55,13 +56,13 @@ static func build(root: Node3D, offset: Vector3) -> Array[Dictionary]:
 			_prop(root, "HQ_RangeTarget_%d" % target_index, offset + Vector3(8.8 + (target_index % 5) * 1.25, 1.4, -5.5 + float(target_index / 5) * 2.3), Vector3(0.8, 1.7, 0.12), Color(0.72, 0.18, 0.18), 0.0)
 	_add_label(root, offset + Vector3(10.4, 2.2, 4.2), "غرفة العلاج والعودة", 19, Color(0.85, 0.95, 0.92))
 	for bed_x in [8.8, 11.0]:
-		_prop(root, "HQ_MedicalBed", offset + Vector3(bed_x, 0.48, 7.0), Vector3(1.8, 0.55, 3.2), Color(0.84, 0.88, 0.89), 0.0)
+		CC0_ASSET_FACTORY.add_model(root, "medical", "adjustable-hospital-bed", offset + Vector3(bed_x, 0.0, 7.0), Vector3(2.2, 1.25, 3.6))
 
 	# First floor: reception, citizen services, recruitment, interview and custody.
 	_furniture_table(root, offset + Vector3(0, FLOOR_HEIGHT, 8.5), Color(0.26, 0.20, 0.15), Vector3(6.5, 1.15, 1.2))
 	_add_label(root, offset + Vector3(0, FLOOR_HEIGHT + 2.4, 10.2), "الاستقبال الرئيسي | WISE CITY POLICE", 24, Color(0.10, 0.29, 0.40))
 	for seat_x in [-4.5, -2.5, 2.5, 4.5]:
-		_prop(root, "HQ_WaitSeat", offset + Vector3(seat_x, FLOOR_HEIGHT + 0.45, 7.0), Vector3(1.2, 0.72, 0.72), Color(0.15, 0.26, 0.34), 0.0)
+		CC0_ASSET_FACTORY.add_model(root, "furniture", "leather-armchair", offset + Vector3(seat_x, FLOOR_HEIGHT, 7.0), Vector3(1.25, 1.1, 1.1))
 	for x in [-12.0, -9.0, 9.0, 12.0]:
 		_furniture_table(root, offset + Vector3(x, FLOOR_HEIGHT, -5.0), Color(0.29, 0.23, 0.18), Vector3(2.7, 1.0, 1.0))
 	_add_label(root, offset + Vector3(-10.5, FLOOR_HEIGHT + 2.4, -7.0), "مقابلات وشكاوى", 19, Color(0.16, 0.32, 0.43))
@@ -95,7 +96,7 @@ static func build(root: Node3D, offset: Vector3) -> Array[Dictionary]:
 	_furniture_table(root, offset + Vector3(-10.0, FLOOR_HEIGHT * 2, 7.5), Color(0.18, 0.22, 0.24), Vector3(4.2, 1.0, 1.4))
 	_furniture_table(root, offset + Vector3(10.0, FLOOR_HEIGHT * 2, 7.5), Color(0.21, 0.25, 0.28), Vector3(4.2, 1.0, 1.4))
 	for x in [-11.0, -7.5, 7.5, 11.0]:
-		_prop(root, "HQ_BriefingChair", offset + Vector3(x, FLOOR_HEIGHT * 2 + 0.45, 9.0), Vector3(0.85, 0.8, 0.8), Color(0.12, 0.19, 0.25), 0.0)
+		CC0_ASSET_FACTORY.add_model(root, "furniture", "office-desk-chair", offset + Vector3(x, FLOOR_HEIGHT * 2, 9.0), Vector3(0.9, 1.25, 0.9))
 	_add_label(root, offset + Vector3(0, FLOOR_HEIGHT * 2 + 2.6, 9.8), "قاعة الاجتماعات", 19, Color(0.84, 0.87, 0.89))
 
 	# Third floor: command offices and formal conference suite.
@@ -103,13 +104,13 @@ static func build(root: Node3D, offset: Vector3) -> Array[Dictionary]:
 	for office_x in [-10.0, 0.0, 10.0]:
 		_part(root, "HQ_CommandOfficeWall", offset + Vector3(office_x, FLOOR_HEIGHT * 3 + 1.4, -6.8), Vector3(0.12, 2.8, 7.5), Color(0.70, 0.72, 0.74), false, 0.0)
 		_furniture_table(root, offset + Vector3(office_x, FLOOR_HEIGHT * 3, -5.5), Color(0.30, 0.23, 0.16), Vector3(4.0, 1.2, 1.6))
-		_prop(root, "HQ_ExecutiveChair", offset + Vector3(office_x, FLOOR_HEIGHT * 3 + 0.55, -3.4), Vector3(1.1, 1.1, 1.0), Color(0.15, 0.19, 0.23), 0.0)
+		CC0_ASSET_FACTORY.add_model(root, "furniture", "leather-armchair", offset + Vector3(office_x, FLOOR_HEIGHT * 3, -3.4), Vector3(1.15, 1.15, 1.1))
 	_add_label(root, offset + Vector3(0, FLOOR_HEIGHT * 3 + 2.5, 1.5), "قاعة اجتماعات قادة الفصائل", 22, Color(0.89, 0.85, 0.76))
 	_furniture_table(root, offset + Vector3(0, FLOOR_HEIGHT * 3, 5.5), Color(0.28, 0.22, 0.16), Vector3(10.0, 1.05, 2.2))
 	for chair in range(8):
 		var cx := -7.0 + float(chair % 4) * 4.6
 		var cz := 3.7 if chair < 4 else 7.4
-		_prop(root, "HQ_CommandChair", offset + Vector3(cx, FLOOR_HEIGHT * 3 + 0.5, cz), Vector3(0.9, 0.9, 0.9), Color(0.17, 0.21, 0.24), 0.0)
+		CC0_ASSET_FACTORY.add_model(root, "furniture", "office-desk-chair", offset + Vector3(cx, FLOOR_HEIGHT * 3, cz), Vector3(0.95, 1.2, 0.95))
 
 	# High-contrast blue floor circles; service logic is handled by the main scene.
 	_add_marker(root, points, offset + Vector3(0, 0.04, 10.8), "دخول / خروج المركز", "exit", "public_lobby")
@@ -240,9 +241,8 @@ static func _add_label(root: Node3D, pos: Vector3, text_value: String, size: int
 	root.add_child(label)
 
 static func _furniture_table(root: Node3D, pos: Vector3, color: Color, size: Vector3 = Vector3(3.0, 1.0, 1.15)) -> void:
-	_prop(root, "HQ_DeskTop", pos + Vector3(0, 1.0, 0), size, color, 0.16)
-	_prop(root, "HQ_DeskLeg", pos + Vector3(-size.x * 0.42, 0.48, 0), Vector3(0.12, 0.95, 0.12), DARK, 0.45)
-	_prop(root, "HQ_DeskLeg", pos + Vector3(size.x * 0.42, 0.48, 0), Vector3(0.12, 0.95, 0.12), DARK, 0.45)
+	var model_id := "oak-dining-table" if size.x >= 6.0 else "wooden-office-desk"
+	CC0_ASSET_FACTORY.add_model(root, "furniture", model_id, pos, Vector3(size.x, maxf(size.y, 0.8), size.z))
 
 static func _add_parked_unit(root: Node3D, pos: Vector3, index: int) -> void:
 	var body_color := Color(0.08, 0.16, 0.25) if index != 2 else Color(0.12, 0.14, 0.17)
