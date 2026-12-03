@@ -52,6 +52,21 @@ class CC0ExtraBuildingTests(unittest.TestCase):
             digests.add(digest)
             self.assertGreater(path.stat().st_size, 500_000, item["id"])
 
+    def test_no_payload_duplicates_the_canonical_cc0_mint_building_pack(self):
+        canonical = json.loads(
+            (ROOT / "assets/models/external/cc0_mint/asset_manifest.json").read_text(encoding="utf-8")
+        )
+        canonical_hashes = {
+            item["sha256"] for item in canonical["assets"]
+            if item.get("category") == "buildings"
+        }
+        extra_hashes = {item["sha256"] for item in self.records}
+        self.assertFalse(canonical_hashes.intersection(extra_hashes))
+
+    def test_license_document_lists_all_seventeen_unique_sources(self):
+        license_text = (EXTRA_DIR / "CC0_LICENSES.md").read_text(encoding="utf-8")
+        self.assertEqual(license_text.count("https://mint.gg/free-3d-models/"), 17)
+
     def test_removed_duplicate_copies_and_generated_runtime_clones_are_absent(self):
         for filename in REMOVED_DUPLICATE_FILES:
             self.assertFalse((EXTRA_DIR / filename).exists(), filename)
