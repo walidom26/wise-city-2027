@@ -99,7 +99,7 @@ jobs:
               raise SystemExit("Missing or invalid interior GLB outputs: " + ", ".join(missing))
           print(f"Validated {len(names)} interior GLB files")
           PY
-      - name: Download realistic CC0 building models
+      - name: Download 17 unique realistic CC0 building models
         run: |
           set -euo pipefail
           mkdir -p assets/models/external/cc0_buildings
@@ -108,64 +108,45 @@ jobs:
             test "$(stat -c%s "assets/models/external/cc0_buildings/${name}.glb")" -gt 500000
             test "$(head -c 4 "assets/models/external/cc0_buildings/${name}.glb")" = "glTF"
           done <<'MODELS'
-          police_station 3735a255e18f9a2669aca3b3db7bb6106250d1cbd14f56e8cbba2e0f1312b41f
-          hospital_building 7145cfefcea5448e0b982084d66776ac8f4704b14d091b013fff5e789a679ba0
-          large_city_hospital cb4efd37968233987fce2ea0f9991f4408464e6263efb62daefed638e6ece365
-          apartment_tower_block 7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a
-          concrete_parking_garage ef94b0faf68e7a6731f38661742dc35e799a0c094cc56aedbcc08c2c6f6abc6d
-          corner_cafe_building 415af433b5aedff34ee3cf16cd2e05400102b698e2a2e60eb72c4853a47b98ce
-          modern_office_skyscraper 3813934feb63127fbfd85f8a1fa064a7411cea0307b5ded2b934db55f7f2dc6f
-          hotel_building 3c23c3e7b524492964a6dc6908b386bbd5702182c69782342ed1e5bb7361c9e0
-          industrial_factory_building 6fa192df616f841564f0d19e7c47346f162561f7f17d2f2a16681fa6b75eb2aa
-          corner_grocery_store 98be8e5dbb7f27c0bd4a03982d93c1a660a00a6c6c6f500614614b17ffa1fa31
-          shopping_mall_building 7b6a6573322528ef70927fa84f26453428da0aec312e9524473bfc6f442d93e8
-          supermarket_building 0fe1779dd8df90abec4b2b977eedac1b5ead7e1f534f1a907913e7fe9bd14bf9
-          restaurant_building 9e43fb48436e271f8f97aa4e9d03b70fa6766f1c0ce6c0ebb928b326369d4bfc
-          airport_control_tower c9c9b1b9a43743bdd6a8a2b709f1251912cc5521fe824a6c489f9c107366b5d4
-          airport_terminal_building 3ff748b22f7e8c63afecdd97421bcf81c8d9490cd3100fcbd8b06037a730db85
-          art_deco_skyscraper dfd0c5d6dc684b42bf181111962e4f791d7caebd12ac6ec6843167a7b465c888
-          baseball_stadium ef8ef78e9cfcb94158276b9bca94fa460c7bcabf6dde1b4b6d124d4a01b2f3fe
-          brick_train_station 60a6fa986ad502b599a176424c7a9dc33696545f1e7cf51752f780c4b0f33685
-          city_block_corner_building 755780e1d5ce97112c255008026282102e9467e74457754a84561f0cd90d16dc
-          domed_government_capitol b841306068d5b227ba456d6bb08c9177a36e69e8c07032cfbd165f309ef27105
-          downtown_storefront_row c50a50e3a3df5ddd1d2ea5a95c7147283b17b88644f43d9045376b93600f5e8f
-          football_stadium 91f3a020821e97fa6a51d0488aae4196f762b2a254e90ccd8975068dd056e949
-          glass_skyscraper_tower 344966f3f7e93949ec04f2784ab0794af65a7be9d2b60511ea62427061bbccae
-          industrial_metal_warehouse 1362ea0e251fc8d42c38025e6acfee6ef4029f38a0058409a5dd23436cc2d3f3
-          mid_rise_office_building ffeaa96d4fd75ca1755a39aa202f4a5605df828abdd73edeec50c3739fdb49b6
-          modern_school_building 4e0a384df94c63ab28cd6e3188426d125eb013ec6656a7ebf2b2572cdd4a6d01
-          movie_theater_building 76ba9af5d8d7b78c4a898780d48e5434113672d771d41d4f74649c9abdf2d68e
-          neoclassical_bank_building 00a62da34f2850768b5352865ad1ca9960dc8b260e0c352ed9cc3218ef0b61a8
-          public_library_building 3a83a1b7ee0c33a00522b2f21bd4cb68c90a29ed39bbe2e084b2db49d6706dce
+          airport_control_tower 8264c7de19ba511a50103a883a0e47341d4d5134a4ffe5cc061cbd4ca65c8c01
+          baseball_stadium 9c44fb7432fabff12c26d4769b24419641817204734cd5a6b21288b74f013ebe
+          brick_train_station 887f22c36f02e2e6e95b138974c87bfe46414acc1bf8c833f65869a773b13a12
+          concrete_parking_garage cd9a09cd6f3ec25f648706bfb7e85b596404979269a4f8e07d15d3fbac8db3b0
+          corner_cafe_building 9fe9fbf27bd9612a4086a24d02091c566fa8c777ca698257c99ba55d04f75018
+          corner_grocery_store cd4d2813b7852c55011ae0c9b03852be2a2339b5c0fbd8d56d40e9f59d392ad6
+          domed_government_capitol cfa27ab370a736adc78cb4a27c5e45c18a941fe7dfd87f4905a2bedbe0964cda
+          downtown_storefront_row a905b19dafcb8206e47d269e3e9fcce3ae2343c3f457950a99de63eb796a673e
+          football_stadium c924357f38fc2b097bb1c3feb08b34bbebdff7757d8fa71e15e73f46de802e82
+          glass_skyscraper_tower f0d04ded47b1645bb094d7ff6569b262d852b5099c65325ee638705a87ed6daf
+          industrial_factory_building 2879a73a6d2507c72d1ff67276daaa54645ed6b76ba6e026b1b606d9fd2bdf32
+          industrial_metal_warehouse 0a0570a5310c02b26bf926d7d904e1241e2fa9dee645770ddacdca178e6960f4
+          mid_rise_office_building 13679ceaf52dec9bf4b8d28b822891d744872c52e994219dc83686f0740ebbab
+          modern_school_building ed78b238b35f3c59679942ca91a821f16edb1af6609f02ee2f18cb3021fc1496
+          movie_theater_building 2d04e2b12db51577608371c2e6ca05dbf0aa91501b46da5732f44c25b05a65c6
+          public_library_building e6ef185c5d0016811d90f6a60abc5800835ed4c75ac86073ba7b038be21f17b8
+          supermarket_building 63bba881d75a291c752d2c7a34794a803ee5daa5a943b9f16532e8638b0430e7
           MODELS
-          cat > assets/models/external/cc0_buildings/CC0_LICENSES.md <<'EOF'
-          # Realistic building models — CC0 1.0
-          These GLB models are sourced from Mint's realistic building library. Each model page identifies the asset as CC0 1.0 Universal, permits commercial use, and includes embedded textures. No attribution is required by CC0; source links are retained here for provenance.
-          - Police Station Building: https://mint.gg/free-3d-models/police-station-building
-          - Hospital Building: https://mint.gg/free-3d-models/hospital-building
-          - Large City Hospital: https://mint.gg/free-3d-models/large-city-hospital
-          - Apartment Tower Block: https://mint.gg/free-3d-models/apartment-tower-block
-          - Concrete Parking Garage: https://mint.gg/free-3d-models/concrete-parking-garage
-          - Corner Cafe Building: https://mint.gg/free-3d-models/corner-cafe-building
-          - Modern Office Skyscraper: https://mint.gg/free-3d-models/modern-office-skyscraper
-          - Hotel Building: https://mint.gg/free-3d-models/hotel-building
-          - Industrial Factory Building: https://mint.gg/free-3d-models/industrial-factory-building
-          - Corner Grocery Store: https://mint.gg/free-3d-models/corner-grocery-store
-          - Shopping Mall Building: https://mint.gg/free-3d-models/shopping-mall-building
-          - Supermarket Building: https://mint.gg/free-3d-models/supermarket-building
-          - Restaurant Building: https://mint.gg/free-3d-models/restaurant-building
-          EOF
-      - name: Normalize CC0 buildings to game scale
+      - name: Validate CC0 building manifest, payload hashes and unique models
         run: |
-          set -euo pipefail
-          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python-exit-code 1 --python tools/buildings/normalize_cc0_buildings.py
           python3 - <<'PY'
+          import hashlib, json
           from pathlib import Path
-          root = Path("assets/models/generated/buildings")
-          files = sorted(root.glob("*.glb"))
-          if len(files) != 29 or any(p.stat().st_size < 500000 for p in files):
-              raise SystemExit(f"Expected 29 valid normalized building GLBs, got {len(files)}")
-          print("Validated 29 normalized building GLBs")
+          manifest = json.loads(Path("assets/models/external/cc0_buildings/asset_manifest.json").read_text(encoding="utf-8"))
+          assets = manifest["assets"]
+          if manifest["asset_count"] != 17 or len(assets) != 17:
+              raise SystemExit("Expected exactly 17 unique additional CC0 buildings")
+          hashes = set()
+          for asset in assets:
+              path = Path(asset["path"].replace("res://", ""))
+              if not path.is_file() or path.stat().st_size != asset["file_size"]:
+                  raise SystemExit("Missing or wrong-size CC0 building: " + str(path))
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              if digest != asset["sha256"]:
+                  raise SystemExit("SHA-256 mismatch for CC0 building: " + str(path))
+              if digest in hashes:
+                  raise SystemExit("Duplicate CC0 building payload: " + str(path))
+              hashes.add(digest)
+          print("Validated 17 unique CC0 building GLBs and their SHA-256 provenance")
           PY
       - name: Download CC0 vehicle batch
         run: |
