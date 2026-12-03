@@ -448,7 +448,19 @@ def register_v27(app, engine, Account, current_account, db_dep, ns):
       return {"success":True,"faction_id":member.faction_id,"on_duty":member.on_duty}
     @app.get("/v27/factions/training-catalog")
     def training_catalog():
-      return {"courses":[{"id":"swat_qualification","name":"تأهيل SWAT","faction":"police","unit":"swat","required":"اختبار قيادة وتدريب"},{"id":"army_basic","name":"التأهيل العسكري الأساسي","faction":"army","required":"تدريب القاعدة"},{"id":"army_logistics","name":"تأهيل النقل والإمداد","faction":"army","required":"تدريب النقل"},{"id":"guard_security","name":"تأهيل الحماية","faction":"republican_guard","required":"تدريب الحماية"}],"note":"catalogue only; courses need instructor/session integration"}
+      # Keep this catalogue aligned with the authoritative V23 exam registry.
+      courses = [
+        {"id":"police_basic","name":"أساسيات الشرطة","faction":"police","unit":"general"},
+        {"id":"police_traffic","name":"تأهيل المرور","faction":"police","unit":"traffic"},
+        {"id":"swat_qualification","name":"تأهيل SWAT","faction":"police","unit":"swat"},
+        {"id":"army_basic","name":"التدريب العسكري الأساسي","faction":"army","unit":"general"},
+        {"id":"army_logistics","name":"تأهيل الإمداد والتموين","faction":"army","unit":"logistics"},
+        {"id":"guard_security","name":"حراسة المنشآت","faction":"republican_guard","unit":"general"},
+        {"id":"guard_convoy","name":"المرافقة والمواكب","faction":"republican_guard","unit":"convoy"},
+        {"id":"ems_first_aid","name":"الإسعاف الأولي والفرز","faction":"ems","unit":"ambulance"},
+        {"id":"ems_advanced","name":"تأهيل الطوارئ المتقدم","faction":"ems","unit":"emergency"}
+      ]
+      return {"courses":courses,"exam_endpoint":"/v23/factions/training/{course_id}","completion_endpoint":"/v23/factions/training/{course_id}/submit","authority":"server_scored_and_persisted","practical_sessions":"not_yet_integrated"}
     @app.get("/v27/factions/animation-catalog")
     def animation_catalog():
       return {"animations":ANIMATIONS,"integration":"catalogue_only; animation assets and player-controller bindings are not included yet"}
