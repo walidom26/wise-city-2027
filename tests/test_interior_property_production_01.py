@@ -1,5 +1,6 @@
 from pathlib import Path
 import re
+import ast
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -26,6 +27,22 @@ class InteriorPropertyProductionTests(unittest.TestCase):
         self.assertIn('export_format="GLB"',self.source)
         self.assertIn('"floor":floor',self.source)
         self.assertIn('"format":"glb"',self.source)
+
+
+    def test_generator_python_syntax_and_partition_material_arguments(self):
+        tree=ast.parse(self.source, filename=str(GEN))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id=="partition":
+                # partition(x, y, width, depth, z=0, mat=None): materials must never occupy z.
+                if len(node.args) >= 5:
+                    self.assertFalse(
+                        isinstance(node.args[4], ast.Subscript),
+                        f"Material passed as z at line {node.lineno}"
+                    )
+                for kw in node.keywords:
+                    if kw.arg=="z":
+                        self.assertFalse(isinstance(kw.value, ast.Subscript),
+                                         f"Material passed as z at line {node.lineno}")
 
     def test_no_asset_is_marked_approved_before_visual_review(self):
         self.assertIn("generated_pending_visual_review_Godot_import_collision_lighting_and_mobile_profiling",self.source)
