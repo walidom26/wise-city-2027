@@ -27,6 +27,16 @@ CATEGORY_PATHS = {
         "assets/models/user_pack/vinish_assets/workers_and_jobs",
         "assets/models/submitted_materials/source_archive/222",
     ],
+    # Full-body NPC outfits are not interchangeable player wardrobe pieces.
+    "modular_player_clothing": [
+        "assets/models/clothing", "assets/models/user_pack/clothing",
+        "assets/models/user_pack/garments", "assets/models/user_pack/modular_clothing",
+    ],
+    # Vehicle body GLBs do not prove that cockpit/dashboard/seat interiors are authored.
+    "vehicle_interiors": [
+        "assets/models/vehicle_interiors", "assets/models/user_pack/vehicle_interiors",
+        "assets/models/user_pack/car_interiors",
+    ],
     "vehicles": [
         "assets/models/vehicles", "assets/models/external/cc0_vehicles", "assets/models/user_pack/vehicles",
         "assets/models/user_pack/luxury_vehicles", "assets/models/user_pack/motorcycles",
