@@ -162,3 +162,5 @@ cube("Timetable display",(1.23,-.065,1.75),(.25,.018,.55),BLACK,.008)
 export("bus_stop_glass_shelter")
 
 print("WISE CITY RP: exported 8 urban GLB assets to", OUT)
+
+# Export validation is enforced by the GitHub Actions workflow after Blender exits.
