@@ -88,9 +88,9 @@ class AssetReadinessAuditTests(unittest.TestCase):
             )
 
         width = height = 16
-        scanlines = b"".join(b"\\x00" + bytes((120, 120, 120, 255)) * width for _ in range(height))
+        scanlines = b"".join(b"\x00" + bytes((120, 120, 120, 255)) * width for _ in range(height))
         png = (
-            b"\\x89PNG\\r\\n\\x1a\\n"
+            b"\x89PNG\r\n\x1a\n"
             + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(scanlines))
             + chunk(b"IEND", b"")
