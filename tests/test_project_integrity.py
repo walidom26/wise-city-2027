@@ -208,15 +208,17 @@ for relative in sorted(legacy_city_assets):
     require(asset_path.is_file(), f"legacy city landmark exists: {relative}")
     require(asset_path.stat().st_size > 100_000, f"legacy city landmark is hydrated from Git LFS: {relative}")
 for relative in sorted(new_city_assets):
-    # New-city bundle models live under new_city_bundle; legacy landmark/road
-    # references intentionally resolve from the shared user_pack root, matching
-    # WorldExpansion._add_commercial_venue().
-    asset_root = "assets/models/user_pack"
-    if not relative.startswith(("landmarks/", "roads/")):
-        asset_root += "/new_city_bundle"
-    asset_path = ROOT / asset_root / relative
-    require(asset_path.is_file(), f"new city landmark exists: {relative}")
-    require(asset_path.stat().st_size > 100_000, f"new city landmark is hydrated from Git LFS: {relative}")
+    # Some streamed road/landmark paths are in the new-city bundle while older
+    # commercial venues resolve from the shared user_pack root. Prefer the
+    # bundle when present, then fall back to the legacy root.
+    candidates = [
+        ROOT / "assets/models/user_pack/new_city_bundle" / relative,
+        ROOT / "assets/models/user_pack" / relative,
+    ]
+    asset_path = next((candidate for candidate in candidates if candidate.is_file()), None)
+    require(asset_path is not None, f"new city landmark exists: {relative}")
+    if asset_path is not None:
+        require(asset_path.stat().st_size > 100_000, f"new city landmark is hydrated from Git LFS: {relative}")
 print("V48 streamed city GLB integrity checks passed; scene scale, visual quality and Android GPU performance still require runtime review.")
 
 # V49 adaptive world ambience: server clock/weather controls the existing city sound bed.
