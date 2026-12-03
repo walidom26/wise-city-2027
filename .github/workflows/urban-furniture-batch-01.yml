@@ -21,13 +21,10 @@ jobs:
       - name: Install Blender and Git LFS
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender git-lfs python3-pip
+          sudo apt-get install -y blender git-lfs
           git lfs install
       - name: Generate original GLB assets
-        run: BLENDER_PY=$(blender --background --python-expr "import bpy; print('BLENDER_PYTHON=' + bpy.app.binary_path_python)" 2>/dev/null | sed -n 's/^BLENDER_PYTHON=//p' | tail -1)
-          test -x "$BLENDER_PY"
-          "$BLENDER_PY" -m ensurepip --upgrade
-          "$BLENDER_PY" -m pip install --upgrade pip numpy
+        run: |
           blender --background --python tools/blender/produce_urban_props.py
       - name: Validate GLB containers and manifest
         run: |
