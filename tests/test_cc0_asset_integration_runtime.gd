@@ -1,5 +1,5 @@
 extends SceneTree
-## End-to-end check for newly streamed CC0 exteriors and real interior furniture.
+## End-to-end check for CC0 city exteriors and real faction interior furniture.
 
 func _initialize() -> void:
     call_deferred("_run")
@@ -18,9 +18,23 @@ func _run() -> void:
     if landmarks.size() < 5:
         _fail("expected at least five streamed downtown CC0 landmarks, found %d" % landmarks.size())
         return
+
+    if not game.has_method("_enter_interior"):
+        _fail("main scene does not expose the existing faction interior entry flow")
+        return
+    game.call("_enter_interior", "Police HQ", "Police", Vector3.ZERO)
+    for _frame in range(2):
+        await process_frame
+    game.call("_enter_interior", "Army HQ", "Mountain Military", Vector3.ZERO)
+    for _frame in range(2):
+        await process_frame
+    game.call("_enter_interior", "Republican Guard HQ", "Republican Guard", Vector3.ZERO)
+    for _frame in range(2):
+        await process_frame
+
     var furniture := get_nodes_in_group("world_cc0_furniture")
     if furniture.size() < 15:
-        _fail("expected real CC0 furniture in faction headquarters, found %d" % furniture.size())
+        _fail("expected real CC0 furniture across faction headquarters, found %d" % furniture.size())
         return
     var medical := get_nodes_in_group("world_cc0_medical")
     if medical.size() < 2:
@@ -41,7 +55,7 @@ func _run() -> void:
         if node.find_children("*", "MeshInstance3D", true, false).is_empty():
             _fail("an imported asset has no visible mesh: " + source)
 
-    print("[CC0AssetIntegrationTest] PASS: %d landmarks, %d furniture props, %d medical props" % [landmarks.size(), furniture.size(), medical.size()])
+    print("[CC0AssetIntegrationTest] PASS: %d landmarks, %d faction furniture props, %d medical props" % [landmarks.size(), furniture.size(), medical.size()])
     quit(0)
 
 func _fail(message: String) -> void:
