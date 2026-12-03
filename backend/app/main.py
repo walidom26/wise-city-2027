@@ -270,6 +270,15 @@ class AuctionListing(Base):
     ends_at: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
+class AuctionBid(Base):
+    __tablename__ = "auction_bids"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    listing_id: Mapped[int] = mapped_column(ForeignKey("auction_listings.id"), index=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
+    amount: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="leading", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
 class BusinessOwnership(Base):
     __tablename__ = "business_ownership"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -2022,6 +2031,13 @@ def _settle_expired_auction(db: Session, row: AuctionListing, now: int) -> dict:
             row.status = "review"
             return {"settled": True, "status": "review", "reason": "missing_financial_profile"}
         # The winning bid was debited when placed. Do not debit the winner a second time.
+        winning_bid = db.scalar(select(AuctionBid).where(
+            AuctionBid.listing_id == row.id,
+            AuctionBid.account_id == row.highest_bidder_id,
+            AuctionBid.status == "leading"
+        ).order_by(AuctionBid.id.desc()).with_for_update())
+        if winning_bid:
+            winning_bid.status = "won"
         seller.bank += row.highest_bid
         if vehicle:
             vehicle.owner_account_id = row.highest_bidder_id
@@ -2088,9 +2104,18 @@ def auction_bid(listing_id:int,data:AuctionBidIn,account:Account=Depends(current
     old_bid = row.highest_bid
     old_bidder_id = row.highest_bidder_id
     if old_bidder_id:
+        previous_bid = db.scalar(select(AuctionBid).where(
+            AuctionBid.listing_id == row.id,
+            AuctionBid.account_id == old_bidder_id,
+            AuctionBid.status == "leading"
+        ).order_by(AuctionBid.id.desc()).with_for_update())
+        if previous_bid:
+            previous_bid.status = "outbid"
+    if old_bidder_id:
         old=db.scalar(select(Profile).where(Profile.account_id==old_bidder_id))
         if old: old.bank+=old_bid
     bidder.bank-=data.amount; row.highest_bid=data.amount; row.highest_bidder_id=account.id
+    db.add(AuctionBid(listing_id=row.id,account_id=account.id,amount=data.amount,status="leading"))
     db.add(WalletTransaction(account_id=account.id,amount=-data.amount,kind="auction_escrow",reason=f"Auction #{row.id}"))
     if old_bidder_id: db.add(WalletTransaction(account_id=old_bidder_id,amount=old_bid,kind="auction_refund",reason=f"Outbid on auction #{row.id}"))
     db.commit(); return {"success":True,"highest_bid":row.highest_bid}
@@ -2110,6 +2135,14 @@ def auction_buy_now(listing_id:int,account:Account=Depends(current_account),db:S
     if row.highest_bidder_id:
         previous=db.scalar(select(Profile).where(Profile.account_id==row.highest_bidder_id))
         if previous: previous.bank+=row.highest_bid
+        leading_bid = db.scalar(select(AuctionBid).where(
+            AuctionBid.listing_id == row.id,
+            AuctionBid.account_id == row.highest_bidder_id,
+            AuctionBid.status == "leading"
+        ).order_by(AuctionBid.id.desc()).with_for_update())
+        if leading_bid:
+            leading_bid.status = "refunded"
+        db.add(WalletTransaction(account_id=row.highest_bidder_id,amount=row.highest_bid,kind="auction_refund",reason=f"Buy-now closed auction #{row.id}"))
     buyer.bank-=row.buy_now_price; seller.bank+=row.buy_now_price
     if row.item_type=="vehicle":
         auction_vehicle.owner_account_id=account.id; auction_vehicle.stored=True; auction_vehicle.locked=True; auction_vehicle.lease_token=None; auction_vehicle.lease_until=0
@@ -2117,6 +2150,38 @@ def auction_buy_now(listing_id:int,account:Account=Depends(current_account),db:S
         obj=db.get(OwnedProperty,int(row.item_ref)); obj.owner_account_id=account.id
     row.status="sold"; db.add(WalletTransaction(account_id=account.id,amount=-row.buy_now_price,kind="auction_purchase",reason=f"Auction #{row.id}")); db.add(WalletTransaction(account_id=row.seller_id,amount=row.buy_now_price,kind="auction_sale",reason=f"Auction #{row.id}")); db.commit()
     return {"success":True,"status":"sold","price":row.buy_now_price}
+
+@app.get("/auction/bids/mine")
+def auction_bid_history(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+    bids=db.scalars(select(AuctionBid).where(
+        AuctionBid.account_id==account.id
+    ).order_by(AuctionBid.id.desc()).limit(100)).all()
+    listing_ids=list({bid.listing_id for bid in bids})
+    listings={}
+    if listing_ids:
+        for listing in db.scalars(select(AuctionListing).where(AuctionListing.id.in_(listing_ids))).all():
+            listings[listing.id]=listing
+    items=[]
+    for bid in bids:
+        listing=listings.get(bid.listing_id)
+        if not listing:
+            continue
+        status=bid.status
+        if status=="leading" and listing.status=="open" and listing.highest_bidder_id==account.id:
+            status="leading"
+        elif status=="leading" and listing.status=="sold" and listing.highest_bidder_id==account.id:
+            status="won"
+        elif status=="leading" and listing.status in ("expired","cancelled","review"):
+            status="refunded" if listing.status=="cancelled" else "review"
+        elif status=="leading":
+            status="outbid"
+        items.append({
+            "bid_id":bid.id,"listing_id":listing.id,"title":listing.title,
+            "amount":bid.amount,"bid_status":status,"auction_status":listing.status,
+            "highest_bid":listing.highest_bid,"ends_at":listing.ends_at,
+            "created_at":int(bid.created_at.replace(tzinfo=timezone.utc).timestamp()) if bid.created_at.tzinfo is None else int(bid.created_at.timestamp())
+        })
+    return {"items":items}
 
 @app.get("/auction/mine")
 def auction_mine(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
