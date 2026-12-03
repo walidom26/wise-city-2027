@@ -27,6 +27,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y blender git-lfs python3-numpy
           git lfs install
+      - name: Run static asset uniqueness and license tests
+        run: python3 tests/test_urban_infrastructure_batch_02.py
       - name: Generate ten original infrastructure models
         run: |
           blender --background --python-expr "import sys; sys.path.append('/usr/lib/python3/dist-packages'); import numpy; print('NumPy ready:', numpy.__version__)" --python tools/blender/produce_urban_infrastructure_02.py
