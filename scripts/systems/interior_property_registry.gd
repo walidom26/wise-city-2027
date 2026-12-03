@@ -13,7 +13,7 @@ const FACTION_BUILDINGS := {
     "guard": "republican_guard",
     "hospital": "medical"
 }
-const PROPERTY_BUILDINGS := [
+const FACTION_FLOOR_RANKS := {\n    "police": {1: 0, 2: 2, 3: 4},\n    "army": {1: 0, 2: 2, 3: 4},\n    "guard": {1: 0, 2: 3, 3: 5},\n    "hospital": {1: 0, 2: 2, 3: 4}\n}\nconst PROPERTY_BUILDINGS := [
     "starter_apartment", "luxury_apartment", "penthouse",
     "luxury_villa", "estate_mansion"
 ]
@@ -60,14 +60,14 @@ func get_floor_scene(building_id: String, floor: int) -> PackedScene:
         return null
     return load(path) as PackedScene
 
-func can_access(building_id: String, player: Dictionary) -> bool:
+func can_access(building_id: String, player: Dictionary, floor: int = 1) -> bool:
     if building_id in PUBLIC_BUILDINGS:
         return true
     var player_id := str(player.get("player_id", ""))
     if player_id.is_empty():
         return false
     if FACTION_BUILDINGS.has(building_id):
-        return str(player.get("faction_id", "")) == FACTION_BUILDINGS[building_id]
+        if str(player.get("faction_id", "")) != FACTION_BUILDINGS[building_id]:\n            return false\n        var minimum_rank := int(FACTION_FLOOR_RANKS.get(building_id, {}).get(floor, 99))\n        return int(player.get("faction_rank", -1)) >= minimum_rank
     if building_id == "gang":
         return bool(player.get("gang_member", false)) and bool(player.get("gang_access_granted", false))
     if building_id in PROPERTY_BUILDINGS:
@@ -77,7 +77,7 @@ func can_access(building_id: String, player: Dictionary) -> bool:
 
 func request_floor_access(building_id: String, floor: int, player: Dictionary) -> Dictionary:
     var player_id := str(player.get("player_id", ""))
-    if not can_access(building_id, player):
+    if not can_access(building_id, player, floor):
         interior_access_denied.emit(player_id, building_id, "access_denied")
         return {"ok": false, "reason": "access_denied"}
     var scene := get_floor_scene(building_id, floor)
