@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v3, asset-expansion-cc0-v4, asset-expansion-cc0-v5, asset-expansion-cc0-v6]
+    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v3, asset-expansion-cc0-v4, asset-expansion-cc0-v5, asset-expansion-cc0-v6, asset-expansion-cc0-v7]
   pull_request:
     branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v3, asset-expansion-cc0-v4, asset-expansion-cc0-v5, asset-expansion-cc0-v6]
   workflow_dispatch:
@@ -191,6 +191,21 @@ jobs:
             exit 1
           fi
 
+      - name: Verify live civilian CharacterVisual uses MakeHuman outfits
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_makehuman_character_visual_runtime.gd 2>&1 | tee /tmp/godot-makehuman-character-visual.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:)' /tmp/godot-makehuman-character-visual.log || grep -F '[MakeHumanCharacterVisualTest] FAIL' /tmp/godot-makehuman-character-visual.log; then
+            echo "Live MakeHuman CharacterVisual test failed."
+            exit 1
+          fi
+
       - name: Verify MakeHuman body, clothing and hair rig in Godot
         run: |
           set -o pipefail
@@ -353,7 +368,7 @@ jobs:
 
   persist_cc0_city_assets:
     name: Persist verified CC0 and CC-BY city, furniture, clothing and role models
-    if: github.event_name == 'push' && github.ref_name == 'asset-expansion-cc0-v6'
+    if: github.event_name == 'push' && github.ref_name == 'asset-expansion-cc0-v7'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
