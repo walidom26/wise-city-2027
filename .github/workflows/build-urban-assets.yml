@@ -163,9 +163,9 @@ jobs:
           from pathlib import Path
           root = Path("assets/models/generated/buildings")
           files = sorted(root.glob("*.glb"))
-          if len(files) != 13 or any(p.stat().st_size < 500000 for p in files):
-              raise SystemExit(f"Expected 13 valid normalized building GLBs, got {len(files)}")
-          print("Validated 13 normalized building GLBs")
+          if len(files) != 29 or any(p.stat().st_size < 500000 for p in files):
+              raise SystemExit(f"Expected 29 valid normalized building GLBs, got {len(files)}")
+          print("Validated 29 normalized building GLBs")
           PY
       - name: Download CC0 vehicle batch
         run: |
