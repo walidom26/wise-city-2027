@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main, master, ai-development, asset-production-v1]
+    branches: [main, master, ai-development, asset-production-v1, asset-expansion-cc0-v3]
   pull_request:
     branches: [main, master, ai-development, asset-production-v1]
   workflow_dispatch:
@@ -32,6 +32,8 @@ jobs:
         run: python tools/fetch_cc0_animations.py
       - name: Fetch and validate licensed character and hospital GLB packs
         run: python tools/fetch_vinish_cc_by_packs.py
+      - name: Fetch and verify pinned CC0 city and interior models
+        run: python tools/fetch_cc0_city_assets.py
 
       - name: Clear stale Godot import cache
         run: rm -rf .godot/imported .godot/exported
@@ -187,6 +189,21 @@ jobs:
             exit 1
           fi
 
+      - name: Verify CC0 architecture and faction furniture at runtime
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_cc0_asset_integration_runtime.gd 2>&1 | tee /tmp/godot-cc0-architecture.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:)' /tmp/godot-cc0-architecture.log || grep -F '[CC0AssetIntegrationTest] FAIL' /tmp/godot-cc0-architecture.log; then
+            echo "CC0 architecture/faction furniture runtime test failed."
+            exit 1
+          fi
+
       - name: Verify imported CC0 hospital assets at runtime
         run: |
           set -o pipefail
@@ -273,6 +290,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Fetch and verify pinned CC0 city and interior models
+        run: python tools/fetch_cc0_city_assets.py
+
 
       - name: Install dependencies
         run: |
@@ -290,6 +310,7 @@ jobs:
           python tests/test_city_venues.py
           python tests/test_asset_readiness_audit.py
           python tests/test_asset_inventory.py
+          python tests/test_cc0_asset_fetcher.py
           python tests/test_animation_importer.py
           python tests/test_vinish_asset_packs.py
           python -m pytest -q tests/test_visual_asset_exclusions.py
@@ -307,3 +328,35 @@ jobs:
           path: build/asset_readiness_report.json
           if-no-files-found: warn
           retention-days: 30
+
+  persist_cc0_city_assets:
+    name: Persist checksum-verified CC0 city and furniture models
+    if: github.event_name == 'push' && github.ref_name == 'asset-expansion-cc0-v3'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download and verify all pinned CC0 models
+        run: python tools/fetch_cc0_city_assets.py
+      - name: Commit verified city and furniture payloads
+        env:
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/models/external/cc0_mint
+          if git diff --cached --quiet; then
+            echo "All pinned CC0 city/furniture models are already committed."
+          else
+            git commit -m "assets: import verified CC0 city and furniture models [skip ci]"
+            git push origin "HEAD:${BRANCH_NAME}"
+          fi
