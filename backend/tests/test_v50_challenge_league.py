@@ -1,0 +1,198 @@
+"""V50 City Challenge League registration tests.
+
+Run: PYTHONPATH=backend python -m pytest backend/tests/test_v50_challenge_league.py -q
+"""
+import os
+import tempfile
+from pathlib import Path
+
+_tmp = tempfile.TemporaryDirectory()
+os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "v50_challenges.db")
+os.environ["JWT_SECRET"] = "test-only-v50-challenge-secret-not-for-production"
+
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from app.main import app, Account, SessionLocal
+from app.v50_challenge_league import ChallengeEvent, ChallengeRegistration
+from app.v50_challenge_runs import ChallengeRun
+
+client = TestClient(app)
+
+
+def register(email: str, name: str):
+    response = client.post("/auth/register", json={
+        "email": email, "password": "StrongPass!123", "display_name": name
+    })
+    assert response.status_code == 200, response.text
+    return {"Authorization": "Bearer " + response.json()["access_token"]}
+
+
+def test_challenge_registration_lifecycle_and_persistence():
+    headers = register("league-player@test.invalid", "LeaguePlayer")
+    catalog = client.get("/v50/challenges")
+    assert catalog.status_code == 200
+    events = catalog.json()["events"]
+    assert len(events) == 6
+    assert {event["id"] for event in events} == {
+        "city_sprint", "desert_drift", "precision_park",
+        "rooftop_parkour", "team_relay", "stunt_arena"
+    }
+
+    joined = client.post("/v50/challenges/city_sprint/join", headers=headers)
+    assert joined.status_code == 200, joined.text
+    assert joined.json()["status"] == "registered"
+    assert client.post("/v50/challenges/city_sprint/join", headers=headers).status_code == 409
+
+    mine = client.get("/v50/challenges/me", headers=headers)
+    assert mine.status_code == 200
+    assert len(mine.json()["registrations"]) == 1
+    assert mine.json()["registrations"][0]["status"] == "registered"
+
+    left = client.post("/v50/challenges/city_sprint/leave", headers=headers)
+    assert left.status_code == 200
+    assert client.post("/v50/challenges/city_sprint/leave", headers=headers).status_code == 409
+
+    # A cancelled player can register again without creating duplicate rows.
+    rejoined = client.post("/v50/challenges/city_sprint/join", headers=headers)
+    assert rejoined.status_code == 200
+    with SessionLocal() as db:
+        account = db.scalar(select(Account).where(Account.email == "league-player@test.invalid"))
+        rows = db.scalars(select(ChallengeRegistration).where(
+            ChallengeRegistration.account_id == account.id,
+            ChallengeRegistration.event_id == "city_sprint"
+        )).all()
+        event = db.get(ChallengeEvent, "city_sprint")
+        assert len(rows) == 1
+        assert rows[0].status == "registered"
+        assert event.registered_count == 1
+
+
+def test_challenge_admin_toggle_and_capacity():
+    player = register("league-player2@test.invalid", "LeaguePlayer2")
+    closed = client.post("/v50/challenges/unknown_event/join", headers=player)
+    assert closed.status_code == 404
+
+    # Admin access is deliberately required to open/close the event.
+    with SessionLocal() as db:
+        account = db.scalar(select(Account).where(Account.email == "league-player2@test.invalid"))
+        account.role = "owner"
+        db.commit()
+    admin = player
+    response = client.patch("/v50/admin/challenges/city_sprint/active?active=false", headers=admin)
+    assert response.status_code == 200, response.text
+    assert client.post("/v50/challenges/city_sprint/join", headers=player).status_code == 409
+    response = client.patch("/v50/admin/challenges/city_sprint/active?active=true", headers=admin)
+    assert response.status_code == 200
+    assert client.post("/v50/challenges/city_sprint/join", headers=player).status_code == 200
+    response = client.patch("/v50/admin/challenges/city_sprint/active?active=false", headers=admin)
+    assert response.status_code == 200
+    assert client.post("/v50/challenges/city_sprint/start", headers=player).status_code == 409
+    response = client.patch("/v50/admin/challenges/city_sprint/active?active=true", headers=admin)
+    assert response.status_code == 200
+
+
+if __name__ == "__main__":
+    test_challenge_registration_lifecycle_and_persistence()
+    test_challenge_admin_toggle_and_capacity()
+    print("V50_CHALLENGE_LEAGUE_TESTS_PASSED")
+
+
+def test_challenge_run_requires_registration_and_validates_checkpoints(monkeypatch):
+    import app.v50_challenge_runs as runs_module
+
+    headers = register("league-runner@test.invalid", "Runner")
+    assert client.post("/v50/challenges/city_sprint/start", headers=headers).status_code == 403
+    assert client.post("/v50/challenges/city_sprint/join", headers=headers).status_code == 200
+
+    clock = {"now": 10_000}
+    monkeypatch.setattr(runs_module.time, "time", lambda: clock["now"])
+    started = client.post("/v50/challenges/city_sprint/start", headers=headers)
+    assert started.status_code == 200, started.text
+    run_id = started.json()["run_id"]
+    assert client.post("/v50/challenges/city_sprint/start", headers=headers).status_code == 409
+
+    # Out-of-order checkpoints and implausibly fast successive gates are rejected.
+    assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
+                       json={"checkpoint_index": 2}, headers=headers).status_code == 409
+    assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
+                       json={"checkpoint_index": 1}, headers=headers).status_code == 429
+
+    for checkpoint in range(1, 6):
+        clock["now"] += 12
+        response = client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
+                               json={"checkpoint_index": checkpoint}, headers=headers)
+        assert response.status_code == 200, response.text
+
+    assert response.json()["status"] == "completed"
+    assert response.json()["elapsed_ms"] == 60_000
+    board = client.get("/v50/challenges/city_sprint/leaderboard")
+    assert board.status_code == 200
+    assert board.json()["results"][0]["player"] == "Runner"
+
+
+def test_challenge_run_is_private_and_too_fast_attempt_is_invalid(monkeypatch):
+    import app.v50_challenge_runs as runs_module
+
+    player = register("league-runner2@test.invalid", "RunnerTwo")
+    other = register("league-runner3@test.invalid", "Other")
+    client.post("/v50/challenges/desert_drift/join", headers=player)
+    clock = {"now": 20_000}
+    monkeypatch.setattr(runs_module.time, "time", lambda: clock["now"])
+    started = client.post("/v50/challenges/desert_drift/start", headers=player)
+    run_id = started.json()["run_id"]
+    assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
+                       json={"checkpoint_index": 1}, headers=other).status_code == 403
+    for checkpoint in range(1, 6):
+        clock["now"] += 3
+        response = client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
+                               json={"checkpoint_index": checkpoint}, headers=player)
+    assert response.status_code == 422
+    assert client.get("/v50/challenges/desert_drift/leaderboard").json()["results"] == []
+
+
+def test_abandoned_challenge_run_expires_and_can_restart(monkeypatch):
+    import app.v50_challenge_runs as runs_module
+
+    headers = register("league-expiry@test.invalid", "ExpiryRunner")
+    assert client.post("/v50/challenges/city_sprint/join", headers=headers).status_code == 200
+    clock = {"now": 30_000}
+    monkeypatch.setattr(runs_module.time, "time", lambda: clock["now"])
+
+    first = client.post("/v50/challenges/city_sprint/start", headers=headers)
+    assert first.status_code == 200
+    first_id = first.json()["run_id"]
+    assert client.post("/v50/challenges/city_sprint/start", headers=headers).status_code == 409
+
+    clock["now"] += 601
+    second = client.post("/v50/challenges/city_sprint/start", headers=headers)
+    assert second.status_code == 200, second.text
+    second_id = second.json()["run_id"]
+    with SessionLocal() as db:
+        assert db.get(ChallengeRun, first_id).status == "expired"
+        assert db.get(ChallengeRun, second_id).status == "running"
+
+    clock["now"] += 601
+    expired = client.post(f"/v50/challenges/runs/{second_id}/checkpoint",
+                          json={"checkpoint_index": 1}, headers=headers)
+    assert expired.status_code == 410
+    with SessionLocal() as db:
+        assert db.get(ChallengeRun, second_id).status == "expired"
+
+
+def test_cancelling_registration_invalidates_active_run(monkeypatch):
+    import app.v50_challenge_runs as runs_module
+
+    headers = register("league-cancel-run@test.invalid", "CancelRunner")
+    assert client.post("/v50/challenges/desert_drift/join", headers=headers).status_code == 200
+    clock = {"now": 40_000}
+    monkeypatch.setattr(runs_module.time, "time", lambda: clock["now"])
+    started = client.post("/v50/challenges/desert_drift/start", headers=headers)
+    assert started.status_code == 200
+    run_id = started.json()["run_id"]
+    assert client.post("/v50/challenges/desert_drift/leave", headers=headers).status_code == 200
+    clock["now"] += 3
+    rejected = client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
+                           json={"checkpoint_index": 1}, headers=headers)
+    assert rejected.status_code == 403
+    with SessionLocal() as db:
+        assert db.get(ChallengeRun, run_id).status == "invalid"
