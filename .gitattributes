@@ -14,3 +14,5 @@
 assets/models/external/cc0_mint/** -filter -diff -merge -text
 # Imported MakeHuman CC0 output assets are regular Git blobs, not LFS pointers.
 assets/models/characters/makehuman/** -filter -diff -merge -text
+# Verified CC-BY Vinish packs are committed as regular GLB blobs with adjacent attribution manifests.
+assets/models/user_pack/vinish_assets/** -filter -diff -merge -text
