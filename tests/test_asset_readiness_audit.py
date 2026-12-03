@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for the asset payload/LFS audit."""
 import struct
+import zlib
 import tempfile
 import unittest
 import sys
@@ -22,6 +23,21 @@ class AssetReadinessAuditTests(unittest.TestCase):
 
     def test_rejects_invalid_glb_header(self):
         self.assertIn("invalid GLB", validate_payload(Path("model.glb"), bytes(128)))
+
+    def test_accepts_small_valid_png_atlas_tiles_only_in_tiles_directories(self):
+        def chunk(kind, payload):
+            checksum = zlib.crc32(kind + payload) & 0xFFFFFFFF
+            return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", checksum)
+
+        png = (
+            b"\\x89PNG\\r\\n\\x1a\\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"\\x00\\xff\\xff\\xff\\xff"))
+            + chunk(b"IEND", b"")
+        )
+        self.assertLessEqual(len(png), 100)
+        self.assertIsNone(validate_payload(Path("pack/Tiles/tile_0001.png"), png))
+        self.assertIn("suspiciously small", validate_payload(Path("pack/ui_icon.png"), png))
 
     def test_generated_primitive_batches_are_separated_from_production_props(self):
         with tempfile.TemporaryDirectory() as tmp:

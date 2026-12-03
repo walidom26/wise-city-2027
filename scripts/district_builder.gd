@@ -121,6 +121,24 @@ func _load_materials() -> void:
 			"grass": mat.uv1_scale = Vector3(0.10, 0.10, 0.10)
 		_mats[key] = mat
 
+	var polyhaven_profiles: Dictionary = {
+		"sand": {"id": "sand_01", "tint": Color(0.95, 0.82, 0.62), "uv": 0.13, "rough": 1.0, "metal": 0.0},
+		"snow": {"id": "snow_02", "tint": Color(0.92, 0.97, 1.0), "uv": 0.12, "rough": 0.92, "metal": 0.0},
+		"rock": {"id": "rock_01", "tint": Color(0.78, 0.76, 0.72), "uv": 0.13, "rough": 0.95, "metal": 0.0},
+		"brick": {"id": "brick_wall_001", "tint": Color(0.88, 0.84, 0.79), "uv": 0.10, "rough": 0.92, "metal": 0.0},
+		"wood": {"id": "wood_floor", "tint": Color(0.92, 0.86, 0.75), "uv": 0.12, "rough": 0.82, "metal": 0.0},
+		"metal": {"id": "metal_plate", "tint": Color(0.82, 0.86, 0.88), "uv": 0.10, "rough": 0.58, "metal": 0.78},
+		"gravel": {"id": "gravel_ground_01", "tint": Color(0.82, 0.78, 0.70), "uv": 0.13, "rough": 0.96, "metal": 0.0},
+	}
+	for key in polyhaven_profiles:
+		var profile: Dictionary = polyhaven_profiles[key]
+		var material := WiseMaterialQuality.load_polyhaven_surface(
+			str(profile["id"]), profile["tint"], float(profile["uv"]),
+			float(profile["rough"]), float(profile["metal"])
+		)
+		if material != null:
+			_mats[key] = material
+
 
 func _load_tex(path: String) -> Texture2D:
 	if not ResourceLoader.exists(path):

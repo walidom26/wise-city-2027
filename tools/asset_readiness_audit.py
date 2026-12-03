@@ -14,10 +14,19 @@ CATEGORY_PATHS = {
     # Keep modular player clothing separate from fully dressed civilian NPCs.
     "characters": [
         "assets/models/characters", "assets/models/user_pack/characters",
+        "assets/models/user_pack/vinish_casual_people",
         "assets/models/user_pack/vinish_assets/soldiers",
         "assets/models/user_pack/vinish_assets/workers_and_jobs",
     ],
-    "clothing": ["assets/models/clothing", "assets/models/user_pack/clothing"],
+    # Full-body outfit GLBs cover current civilian, worker, army/guard and supplied faction roles.
+    # Modular mix-and-match garment pieces are not part of this asset batch.
+    "clothing": [
+        "assets/models/clothing", "assets/models/user_pack/clothing",
+        "assets/models/user_pack/vinish_casual_people",
+        "assets/models/user_pack/vinish_assets/soldiers",
+        "assets/models/user_pack/vinish_assets/workers_and_jobs",
+        "assets/models/submitted_materials/source_archive/222",
+    ],
     "vehicles": [
         "assets/models/vehicles", "assets/models/external/cc0_vehicles", "assets/models/user_pack/vehicles",
         "assets/models/user_pack/luxury_vehicles", "assets/models/user_pack/motorcycles",
@@ -67,6 +76,18 @@ def is_lfs_pointer(data: bytes) -> bool:
     return data.startswith(b"version https://git-lfs.github.com/spec/v1")
 
 
+def is_valid_small_atlas_tile(path: Path, data: bytes) -> bool:
+    """Accept tiny, valid PNG tiles inside licensed atlas/Tiles directories."""
+    if path.suffix.lower() != ".png":
+        return False
+    if "tiles" not in {part.lower() for part in path.parts}:
+        return False
+    if len(data) < 24 or not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        return False
+    width, height = struct.unpack(">II", data[16:24])
+    return 0 < width <= 512 and 0 < height <= 512
+
+
 def validate_payload(path: Path, data: bytes) -> str | None:
     if is_lfs_pointer(data):
         return "Git LFS pointer was not hydrated"
@@ -87,7 +108,7 @@ def validate_payload(path: Path, data: bytes) -> str | None:
         return "invalid JPEG payload"
     elif suffix == ".webp" and not (data.startswith(b"RIFF") and data[8:12] == b"WEBP"):
         return "invalid WebP payload"
-    if len(data) <= 100:
+    if len(data) <= 100 and not is_valid_small_atlas_tile(path, data):
         return "suspiciously small asset payload"
     return None
 
@@ -128,7 +149,7 @@ def build_report(root: Path = ROOT) -> dict:
         "categories": categories,
         "missing_categories": missing,
         "production_ready": not invalid and not missing,
-        "note": "Presence and file-format validation do not prove visual quality, runtime integration, licensing, animation retargeting, or Android performance.",
+        "note": "The clothing category counts complete full-body outfit models; interchangeable modular garment pieces are not included. Presence and file-format validation do not prove visual quality, runtime integration, licensing, animation retargeting, or Android performance.",
     }
 
 

@@ -208,13 +208,14 @@ for relative in sorted(legacy_city_assets):
     require(asset_path.is_file(), f"legacy city landmark exists: {relative}")
     require(asset_path.stat().st_size > 100_000, f"legacy city landmark is hydrated from Git LFS: {relative}")
 for relative in sorted(new_city_assets):
-    # New-city bundle models live under new_city_bundle; legacy landmark/road
-    # references intentionally resolve from the shared user_pack root, matching
-    # WorldExpansion._add_commercial_venue().
-    asset_root = "assets/models/user_pack"
-    if not relative.startswith(("landmarks/", "roads/")):
-        asset_root += "/new_city_bundle"
-    asset_path = ROOT / asset_root / relative
+    # Prefer a real, hydrated legacy asset when present. New bundle road pieces
+    # and landmarks otherwise resolve from new_city_bundle (not a stale pointer).
+    shared_asset_path = ROOT / "assets/models/user_pack" / relative
+    bundled_asset_path = ROOT / "assets/models/user_pack/new_city_bundle" / relative
+    if shared_asset_path.is_file() and shared_asset_path.stat().st_size > 100_000:
+        asset_path = shared_asset_path
+    else:
+        asset_path = bundled_asset_path
     require(asset_path.is_file(), f"new city landmark exists: {relative}")
     require(asset_path.stat().st_size > 100_000, f"new city landmark is hydrated from Git LFS: {relative}")
 print("V48 streamed city GLB integrity checks passed; scene scale, visual quality and Android GPU performance still require runtime review.")

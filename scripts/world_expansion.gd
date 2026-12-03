@@ -12,6 +12,9 @@ const GLASS := "glass"
 const METAL := "metal"
 const PAINT := "paint"
 const ROOF := "roof"
+const BRICK := "brick"
+const WOOD := "wood"
+const GRAVEL := "gravel"
 
 const ROAD_MEDIAN_PATH := "res://assets/models/roads/median-barrier-glare-screen.glb"
 const CITY_MODEL_ROOT := "res://assets/models/"
@@ -239,16 +242,29 @@ func get_world_summary() -> Dictionary:
 
 func _setup_materials() -> void:
 	_materials[ASPHALT] = _surface_material("Asphalt012", Color(0.32, 0.34, 0.36), 0.95)
-	_materials[CONCRETE] = _surface_material("Concrete034", Color(0.55, 0.54, 0.50), 0.92)
-	_materials[STONE] = _surface_material("Concrete034", Color(0.70, 0.65, 0.55), 0.90)
+	_materials[CONCRETE] = _polyhaven_or_fallback("concrete_floor_01", Color(0.82, 0.82, 0.79), 0.90, 0.0, 0.16, "Concrete034")
+	_materials[STONE] = _polyhaven_or_fallback("rock_01", Color(0.78, 0.76, 0.72), 0.95, 0.0, 0.13, "Concrete034")
 	_materials[GRASS] = _surface_material("Grass004", Color(0.34, 0.42, 0.28), 1.0)
-	_materials[SAND] = _surface_material("", Color(0.68, 0.53, 0.34), 1.0)
-	_materials[SNOW] = _surface_material("", Color(0.79, 0.86, 0.90), 0.92)
+	_materials[SAND] = _polyhaven_or_fallback("sand_01", Color(0.95, 0.82, 0.62), 1.0, 0.0, 0.13, "")
+	_materials[SNOW] = _polyhaven_or_fallback("snow_02", Color(0.92, 0.97, 1.0), 0.92, 0.0, 0.12, "")
 	_materials[GLASS] = _colored_material(Color(0.10, 0.28, 0.36), 0.25, 0.35)
-	_materials[METAL] = _colored_material(Color(0.20, 0.25, 0.28), 0.78, 0.45)
+	_materials[METAL] = _polyhaven_or_fallback("metal_plate", Color(0.82, 0.86, 0.88), 0.58, 0.78, 0.10, "")
+	_materials[BRICK] = _polyhaven_or_fallback("brick_wall_001", Color(0.88, 0.84, 0.79), 0.92, 0.0, 0.10, "")
+	_materials[WOOD] = _polyhaven_or_fallback("wood_floor", Color(0.92, 0.86, 0.75), 0.82, 0.0, 0.12, "")
+	_materials[GRAVEL] = _polyhaven_or_fallback("gravel_ground_01", Color(0.82, 0.78, 0.70), 0.96, 0.0, 0.13, "")
 	_materials[PAINT] = _colored_material(Color(0.90, 0.77, 0.49), 0.06, 0.75)
 	_materials[ROOF] = _colored_material(Color(0.27, 0.26, 0.24), 0.0, 0.93)
 	_materials["wayfinding_board"] = _colored_material(Color("#174b3a"), 0.12, 0.42)
+
+
+func _polyhaven_or_fallback(asset_id: String, tint: Color, roughness_value: float,
+		metallic_value: float, uv_scale: float, fallback_texture_id: String) -> StandardMaterial3D:
+	var material := WiseMaterialQuality.load_polyhaven_surface(asset_id, tint, uv_scale, roughness_value, metallic_value)
+	if material != null:
+		return material
+	var fallback := _surface_material(fallback_texture_id, tint, roughness_value)
+	fallback.metallic = metallic_value
+	return fallback
 
 
 func _surface_material(texture_id: String, tint: Color, roughness_value: float) -> StandardMaterial3D:

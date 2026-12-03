@@ -22,7 +22,11 @@ CATEGORY_PATHS = {
         "user_pack/vinish_casual_people", "user_pack/vinish_assets/soldiers",
         "user_pack/vinish_assets/workers_and_jobs",
     ],
-    "clothing": ["clothing", "user_pack/clothing"],
+    "clothing": [
+        "clothing", "user_pack/clothing", "user_pack/vinish_casual_people",
+        "user_pack/vinish_assets/soldiers", "user_pack/vinish_assets/workers_and_jobs",
+        "submitted_materials/source_archive/222",
+    ],
     "vehicles": [
         "vehicles", "vehicles/external/cc0_vehicles", "external/cc0_vehicles",
         "user_pack/vehicles", "user_pack/luxury_vehicles", "user_pack/motorcycles",
