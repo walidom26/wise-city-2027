@@ -345,6 +345,9 @@ func fetch_auctions() -> Error:
 func fetch_my_auctions() -> Error:
     return _send("auction_mine", "/auction/mine", HTTPClient.METHOD_GET, {}, true)
 
+func fetch_my_auction_bids() -> Error:
+    return _send("auction_bid_history", "/auction/bids/mine", HTTPClient.METHOD_GET, {}, true)
+
 func bid_auction(listing_id: int, amount: int) -> Error:
     return _send("auction_bid", "/auction/listings/" + str(listing_id) + "/bid", HTTPClient.METHOD_POST, {"amount":amount}, true)
 
