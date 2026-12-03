@@ -659,6 +659,18 @@ func _build_hospital_exterior() -> void:
     var concrete := Color(0.77,0.81,0.82)
     var glass := Color(0.12,0.28,0.36)
     var red := Color(0.76,0.12,0.16)
+    # Use the licensed, textured hospital GLB for the visible exterior.
+    # The box bodies below remain invisible gameplay collision volumes only.
+    var hospital_visual := USER_MATERIAL_FITTER.create_fitted(
+        "res://assets/models/user_pack/new_city_bundle/buildings/hospital_building.glb",
+        c + Vector3(0, 0.0, 0),
+        Vector3(31.0, 16.0, 27.0)
+    )
+    if is_instance_valid(hospital_visual):
+        hospital_visual.name = "WiseCityHospital_RealisticExterior"
+        add_child(hospital_visual)
+    else:
+        push_warning("Hospital exterior GLB unavailable; keep collision shell and report missing asset.")
     _box_collision_only("Hospital_MainTower",c+Vector3(0,6.2,1.2),Vector3(25,12.4,17),concrete)
     _box_collision_only("Hospital_EmergencyWing",c+Vector3(0,2.5,-10),Vector3(23,5,7),Color(0.88,0.89,0.87))
     _box_collision_only("Hospital_ClinicalWing",c+Vector3(-13.4,4.2,3.5),Vector3(6.2,8.4,14),Color(0.83,0.86,0.86))
