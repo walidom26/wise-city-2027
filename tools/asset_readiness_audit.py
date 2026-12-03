@@ -11,17 +11,34 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSET_ROOT = ROOT / "assets"
 EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".png", ".jpg", ".jpeg", ".webp", ".wav", ".ogg", ".mp3", ".ttf", ".otf"}
 CATEGORY_PATHS = {
-    "characters": ["assets/models/characters", "assets/models/characters/base_meshes"],
-    "clothing": ["assets/models/clothing"],
-    "vehicles": ["assets/models/vehicles", "assets/models/external/cc0_vehicles", "assets/models/generated/vehicles"],
-    "buildings": ["assets/models/buildings", "assets/models/user_pack/new_city_bundle", "assets/models/external/cc0_buildings", "assets/models/generated/buildings"],
-    "props": ["assets/models/props", "assets/models/user_pack/costa_vista_cc0/models/props", "assets/models/generated/urban"],
+    # Keep modular player clothing separate from fully dressed civilian NPCs.
+    "characters": ["assets/models/characters", "assets/models/user_pack/characters"],
+    "clothing": ["assets/models/clothing", "assets/models/user_pack/clothing"],
+    "vehicles": [
+        "assets/models/vehicles", "assets/models/external/cc0_vehicles",
+        "assets/models/generated/vehicles", "assets/models/user_pack/vehicles",
+        "assets/models/user_pack/luxury_vehicles", "assets/models/user_pack/motorcycles",
+        "assets/models/user_pack/police_vehicles", "assets/models/user_pack/taxi",
+    ],
+    "buildings": [
+        "assets/models/buildings", "assets/models/user_pack/buildings",
+        "assets/models/user_pack/landmarks", "assets/models/user_pack/faction_buildings",
+        "assets/models/user_pack/new_city_bundle/buildings",
+        "assets/models/external/cc0_buildings", "assets/models/generated/buildings",
+    ],
+    "props": [
+        "assets/models/props", "assets/models/user_pack/costa_vista_cc0/models/props",
+        "assets/models/generated/urban",
+    ],
+    "roads": ["assets/models/roads", "assets/models/user_pack/roads", "assets/models/user_pack/new_city_bundle/roads"],
     "animations": ["assets/animations"],
     "embedded_animations": ["assets/models/user_pack/vinish_casual_people"],
     "civilian_npc_outfits": ["assets/models/user_pack/vinish_casual_people"],
     "interior_furniture": [
         "assets/models/user_pack/vinish_interior_furniture/chairs",
         "assets/models/user_pack/vinish_interior_furniture/sofas",
+        "assets/models/user_pack/hospital_interior",
+        "assets/models/user_pack/hotel_interior",
         "assets/models/generated/interiors",
     ],
     "pbr_textures": ["assets/textures/pbr"],
