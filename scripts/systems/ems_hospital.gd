@@ -27,6 +27,7 @@ var _dispatch_poll_clock := 0.0
 var _dispatch_request_pending := false
 var online_dispatch_id := 0
 var pending_incident_status := ""
+var treatment_request_pending := false
 var call_marker: Node3D
 
 func _ready() -> void:
@@ -225,10 +226,12 @@ func _at_scene() -> bool:
 func _first_aid() -> void:
     if mission_stage != "scene" or not _at_scene(): _notice("يجب الوصول إلى المصاب وتقييمه أولاً."); return
     if bool(active_call.get("online",false)):
+        if treatment_request_pending: _notice("انتظر تأكيد العلاج السابق من الخادم."); return
         var treatment_error: Error = ApiClient.treat_rp_emergency_patient(int(active_call.get("id",0)), "first_aid")
         if treatment_error != OK:
             _notice("تعذر إرسال الإسعاف الأولي إلى الخادم: %s" % error_string(treatment_error))
         else:
+            treatment_request_pending = true
             _notice("جارٍ اعتماد الإسعاف الأولي وتحديث حالة المصاب من الخادم...")
         return
     patient_hp = mini(100,patient_hp+28)
@@ -240,10 +243,12 @@ func _first_aid() -> void:
 func _use_kit() -> void:
     if mission_stage != "scene" or not _at_scene(): _notice("عدة الإسعاف تُستخدم بجانب المصاب فقط."); return
     if bool(active_call.get("online",false)):
+        if treatment_request_pending: _notice("انتظر تأكيد العلاج السابق من الخادم."); return
         var treatment_error: Error = ApiClient.treat_rp_emergency_patient(int(active_call.get("id",0)), "medical_kit")
         if treatment_error != OK:
             _notice("تعذر إرسال استخدام حقيبة الإسعاف إلى الخادم: %s" % error_string(treatment_error))
         else:
+            treatment_request_pending = true
             _notice("أُرسل طلب استخدام حقيبة الإسعاف. سيعتمد الخادم الاستهلاك والعلاج.")
         return
     if not GameCore.use_inventory_item("medical_kit", 1):
@@ -493,6 +498,7 @@ func handle_api_result(operation: String, success: bool, payload: Dictionary) ->
             _notice("رفض الخادم تحديث حالة البلاغ: %s. لم تُعتمد الخطوة أو مكافأتها." % payload.get("detail","خطأ غير معروف"))
             _save_data(); _refresh()
     elif operation == "rp_emergency_treat":
+        treatment_request_pending = false
         if success:
             patient_hp = int(payload.get("health_after",patient_hp))
             patient_condition = "تم تسجيل العلاج الطبي على الخادم"
