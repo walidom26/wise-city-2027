@@ -3014,7 +3014,8 @@ async def police_custody(data: CustodyIn, actor: Account = Depends(current_accou
         raise HTTPException(409, "Target must be handcuffed before custody transfer")
     if profile.jail_until > now:
         raise HTTPException(409, "Target is already in custody")
-    target_faction = profile.faction.strip().lower()
+    target_membership = db.get(FactionMembership, target.id)
+    target_faction = target_membership.faction_id if target_membership else profile.faction.strip().lower()
     if member.faction_id == "police":
         if data.prison_type != "civilian":
             raise HTTPException(403, "Police custody is limited to the city detention facility")
