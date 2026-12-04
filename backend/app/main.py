@@ -832,7 +832,8 @@ def _guard_record_discipline_event(db: Session, account_id: int, event_type: str
         GuardDisciplineEvent.event_type == "guard_fine",
         GuardDisciplineEvent.created_at >= day_start
     )) or 0
-    should_ban = week_count > 5 or day_count > 5
+    # Trigger on the sixth event only; do not re-ban on unrelated later events while a rolling window remains above threshold.
+    should_ban = week_count == 6 or day_count == 6
     banned = False
     if should_ban:
         active = db.scalar(select(Punishment).where(
