@@ -242,11 +242,16 @@ def register_v53_businesses(app, Base, engine, current_account, db_dep, Profile,
         )).all()
         if recent:
             raise HTTPException(409, "Payroll was already processed recently")
-        business.balance -= total
+        # Validate every recipient before mutating balances. Skipping a missing
+        # profile after debiting the business would silently destroy payroll funds.
+        employee_profiles = []
         for employee in employees:
             profile = db.scalar(select(Profile).where(Profile.account_id == employee.employee_account_id).with_for_update())
             if not profile:
-                continue
+                raise HTTPException(409, "An employee profile is missing; payroll was not processed")
+            employee_profiles.append((employee, profile))
+        business.balance -= total
+        for employee, profile in employee_profiles:
             profile.cash += rate
             db.add(WalletTransaction(account_id=employee.employee_account_id, amount=rate,
                                      kind="business_payroll", reason=f"V53:business:{business_id}"))
