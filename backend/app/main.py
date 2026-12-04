@@ -3751,7 +3751,9 @@ def rp_update_emergency_status(incident_id: int, data: RpEmergencyStatusIn, acco
             if row.service == "ems":
                 x, y, z = _rp_player_position(db, account.id)
                 hospital_distance = math.sqrt((x - 14.0) ** 2 + y ** 2 + (z + 14.0) ** 2)
-                if row.status != "transporting" or hospital_distance > 30.0:
+                # Hospital interior is isolated below the city at y=-150.
+                inside_hospital_interior = abs(x) <= 18.0 and -160.0 <= y <= -140.0 and -15.0 <= z <= 15.0
+                if row.status != "transporting" or (hospital_distance > 30.0 and not inside_hospital_interior):
                     raise HTTPException(409, "EMS responder must complete patient handoff at the hospital")
             elif _rp_incident_distance(db, row, account.id) > 45.0:
                 raise HTTPException(409, "Responder must be at the incident location")
