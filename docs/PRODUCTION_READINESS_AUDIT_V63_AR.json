@@ -222,6 +222,7 @@
     "audio_asset_count": 4
   },
   "production_blockers": [
+    "محفظة الذهب المستقلة غير منفذة بعد؛ لا يوجد رصيد ذهب موثوق أو سجل معاملات ذهب مستقل.",
     "لا توجد مكتبة ملابس/معدات مستقلة مؤكدة الارتباط بهيكل الشخصية.",
     "يلزم تدقيق ترخيص ومصدر كل ملف صوتي قبل اعتماده للإصدار الإنتاجي.",
     "عدد ملفات المركبات لا يثبت واقعيتها أو اكتمال التصادم والمقاعد والأبواب؛ يلزم فحص بصري وتشغيلي داخل Godot.",
@@ -235,7 +236,18 @@
     "backend_full_suite": "NOT VERIFIED in this audit",
     "godot_import_and_runtime": "NOT RUN in this audit",
     "android_apk_and_device": "NOT RUN in this audit",
-    "multiplayer_load_and_authority": "NOT VERIFIED in this audit"
+    "multiplayer_load_and_authority": "NOT VERIFIED in this audit",
+    "economy_currency_consistency": "PASS",
+    "gold_wallet": "NOT IMPLEMENTED"
   },
-  "release_decision": "NOT_PRODUCTION_READY"
+  "release_decision": "NOT_PRODUCTION_READY",
+  "economy": {
+    "canonical_currency": "USD",
+    "catalog_currencies": {
+      "data/world_catalog.json": "USD",
+      "data/vehicles_catalog.json": "USD",
+      "data/roleplay_catalog_v12.json": "USD"
+    },
+    "gold_wallet": "NOT_IMPLEMENTED"
+  }
 }
