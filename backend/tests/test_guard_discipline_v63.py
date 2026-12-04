@@ -43,7 +43,7 @@ admin = make("guard-admin@test.invalid", "Admin")
 excluded = make("guard-excluded@test.invalid", "Excluded")
 with SessionLocal() as db:
     admin_account = db.get(Account, admin["account_id"])
-    admin_account.role = "admin"
+    admin_account.role = "administrator"
     db.add(GuardPermanentExclusion(
         account_id=excluded["account_id"],
         reason="Permanent dismissal",
