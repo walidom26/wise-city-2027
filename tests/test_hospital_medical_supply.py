@@ -66,6 +66,7 @@ class HospitalMedicalSupplyTests(unittest.TestCase):
         complete_mission = EMS[complete_start:complete_end]
         self.assertNotIn('"resolved"', load_patient)
         self.assertIn('ApiClient.update_rp_emergency_incident(int(active_call.get("id",0)), "resolved"', complete_mission)
+        self.assertIn('["enroute", "on_scene", "transporting", "resolved"]', EMS)
         self.assertLess(complete_mission.index("if not _at_hospital():"), complete_mission.index('"resolved"'))
 
 
