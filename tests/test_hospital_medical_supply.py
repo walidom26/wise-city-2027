@@ -83,6 +83,9 @@ class HospitalMedicalSupplyTests(unittest.TestCase):
                         first_aid.index("patient_hp = mini(100,patient_hp+28)"))
         self.assertIn('elif operation == "rp_emergency_treat":', EMS)
         self.assertIn('patient_hp = int(payload.get("health_after",patient_hp))', EMS)
+        self.assertIn("var treatment_request_pending := false", EMS)
+        self.assertIn("if treatment_request_pending: _notice", EMS)
+        self.assertIn("treatment_request_pending = false", EMS)
 
     def test_online_transport_and_arrival_wait_for_server_ack(self):
         assess_start = EMS.index("func _assess() -> void:")
