@@ -3626,7 +3626,7 @@ class RpEmergencyCreateIn(BaseModel):
     description: str = Field(min_length=5, max_length=500)
 
 class RpEmergencyStatusIn(BaseModel):
-    status: str = Field(pattern="^(enroute|on_scene|resolved|cancelled)$")
+    status: str = Field(pattern="^(enroute|on_scene|transporting|resolved|cancelled)$")
     outcome: str = Field(default="", max_length=300)
 
 class RpMedicalCareIn(BaseModel):
@@ -3673,7 +3673,7 @@ def rp_create_emergency_incident(data: RpEmergencyCreateIn, account: Account = D
     now = int(time.time())
     active = db.scalar(select(RpEmergencyIncident).where(
         RpEmergencyIncident.caller_id == account.id,
-        RpEmergencyIncident.status.in_(["open", "accepted", "enroute", "on_scene"])
+        RpEmergencyIncident.status.in_(["open", "accepted", "enroute", "on_scene", "transporting"])
     ).order_by(RpEmergencyIncident.id.desc()))
     if active:
         raise HTTPException(409, f"An active incident already exists: {active.id}")
@@ -3702,7 +3702,7 @@ def rp_list_emergency_incidents(service: str, account: Account = Depends(current
     _rp_emergency_responder(account, db, service)
     rows = db.scalars(select(RpEmergencyIncident).where(
         RpEmergencyIncident.service == service,
-        RpEmergencyIncident.status.in_(["open", "accepted", "enroute", "on_scene"])
+        RpEmergencyIncident.status.in_(["open", "accepted", "enroute", "on_scene", "transporting"])
     ).order_by(RpEmergencyIncident.created_at.asc()).limit(100)).all()
     return {"service": service, "incidents": [_rp_incident_payload(row) for row in rows]}
 
@@ -3738,11 +3738,22 @@ def rp_update_emergency_status(incident_id: int, data: RpEmergencyStatusIn, acco
         _rp_emergency_responder(account, db, row.service)
         if row.assigned_to != account.id:
             raise HTTPException(403, "Only the assigned responder can update this incident")
-        allowed = {"accepted": "enroute", "enroute": "on_scene", "on_scene": "resolved"}
+        allowed = {"accepted": "enroute", "enroute": "on_scene", "on_scene": "transporting", "transporting": "resolved"}
         if allowed.get(row.status) != data.status:
             raise HTTPException(409, "Invalid incident status transition")
-        if data.status in ("on_scene", "resolved"):
-            if _rp_incident_distance(db, row, account.id) > (35.0 if data.status == "on_scene" else 45.0):
+        if data.status == "on_scene":
+            if _rp_incident_distance(db, row, account.id) > 35.0:
+                raise HTTPException(409, "Responder must be at the incident location")
+        elif data.status == "transporting":
+            if row.status != "on_scene" or _rp_incident_distance(db, row, account.id) > 45.0:
+                raise HTTPException(409, "Responder must be at the incident before transport")
+        elif data.status == "resolved":
+            if row.service == "ems":
+                x, y, z = _rp_player_position(db, account.id)
+                hospital_distance = math.sqrt((x - 14.0) ** 2 + y ** 2 + (z + 14.0) ** 2)
+                if row.status != "transporting" or hospital_distance > 30.0:
+                    raise HTTPException(409, "EMS responder must complete patient handoff at the hospital")
+            elif _rp_incident_distance(db, row, account.id) > 45.0:
                 raise HTTPException(409, "Responder must be at the incident location")
     now = int(time.time())
     row.status = data.status
