@@ -1081,8 +1081,9 @@ def login(data: LoginIn, db: Session = Depends(db_dep)):
         Punishment.target_account_id == account.id,
         Punishment.action == "ban",
         Punishment.active == True,
-    ).order_by(Punishment.id.desc()).limit(1))
-    if active_ban and (active_ban.expires_at == 0 or active_ban.expires_at > now):
+        or_(Punishment.expires_at == 0, Punishment.expires_at > now),
+    ).limit(1))
+    if active_ban:
         raise HTTPException(403, "Account is banned")
     return {"access_token":make_token(account.id), "token_type":"bearer", "account_id":account.id}
 @app.get("/me")
