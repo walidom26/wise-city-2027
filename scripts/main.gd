@@ -3199,13 +3199,38 @@ func _interact_hospital() -> void:
     match str(hospital_points[nearest_hospital_point].action):
         "exit", "garage_exit": _exit_interior()
         "ambulance_bay": _set_status("مرآب الإسعاف: منطقة تحميل ونزول سيارات الطوارئ. استخدم مدخل المركبات المخصص.")
-        "medical_store": _set_status("مخزن المستلزمات الطبية: صرف المعدات للمناوبين عبر سجل الفصيل الطبي.")
+        "medical_store": _issue_hospital_medical_supply()
         "reception": ems_hospital.call("_toggle")
         "triage", "exam", "ward": ems_hospital.call("_examine")
         "surgery": ems_hospital.call("_treat_hospital")
         "pharmacy": _set_status("الصيدلية: صرف المستلزمات الطبية عبر سجل الحالة.")
         "elevator": _use_hospital_elevator()
         "admin": _set_status("إدارة المستشفى: سجلات المناوبات والموظفين متاحة من لوحة هيئة الإسعاف.")
+
+func _issue_hospital_medical_supply() -> void:
+    # Online inventory is server-authoritative. Do not grant local-only items to an online character.
+    if not ApiClient.access_token.is_empty():
+        _set_status("صرف المستلزمات عبر مخزون الفصيل على الخادم غير مفعّل بعد؛ لم تتم إضافة أي عنصر محلياً.")
+        return
+    if str(GameCore.profile.get("faction", "")) not in ["EMS", "Medical"]:
+        _set_status("مخزن المستلزمات مخصص لأعضاء هيئة الإسعاف فقط.")
+        return
+    if not is_instance_valid(ems_hospital) or str(ems_hospital.get("current_rank")) == "مواطن" or not bool(ems_hospital.get("on_duty")):
+        _set_status("يجب قبول العضوية وبدء المناوبة قبل صرف حقيبة الإسعاف.")
+        return
+    var today := Time.get_date_string_from_system()
+    if str(GameCore.profile.get("medical_supply_issue_day", "")) == today and bool(GameCore.profile.get("medical_supply_issued_today", false)):
+        _set_status("تم صرف حقيبة الإسعاف اليومية لهذا الموظف بالفعل.")
+        return
+    if not GameCore.add_inventory_item("medical_kit", 1):
+        _set_status("تعذر إضافة حقيبة الإسعاف إلى المخزون؛ تحقق من مساحة المخزون.")
+        return
+    GameCore.profile["medical_supply_issue_day"] = today
+    GameCore.profile["medical_supply_issued_today"] = true
+    GameCore.add_audit("medical supply issued", "medical_kit", "EMS hospital stockroom")
+    GameCore.save_local()
+    _set_status("تم صرف حقيبة إسعاف واحدة وحفظها في مخزونك. الصرف التالي بعد تجدد الحصة اليومية.")
+
 
 func _use_hospital_elevator() -> void:
     hospital_floor = (hospital_floor + 1) % 3
