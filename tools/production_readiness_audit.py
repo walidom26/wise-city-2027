@@ -38,6 +38,8 @@ CATEGORY_PATHS = {
     "animations": ["assets/animations", "assets/models/user_pack/vinish_casual_people"],
 }
 AUDIO_PATHS = ["assets/audio"]
+BACKEND_MAIN = ROOT / "backend/app/main.py"
+CURRENCY_CATALOGS = ["data/world_catalog.json", "data/vehicles_catalog.json", "data/roleplay_catalog_v12.json"]
 
 
 def release_version() -> str:
@@ -71,6 +73,10 @@ def inventory_entry(paths):
 def main():
     version = release_version()
     manifest_path = ROOT / "assets/asset_manifest.json"
+    backend_source = BACKEND_MAIN.read_text(encoding="utf-8")
+    catalog_currencies = {path: json.loads((ROOT / path).read_text(encoding="utf-8")).get("currency") for path in CURRENCY_CATALOGS}
+    canonical_currency_ok = all(value == "USD" for value in catalog_currencies.values()) and '"currency":"USD"' in backend_source.replace(" ", "")
+    gold_wallet_implemented = bool(re.search(r"gold_balance|gold_wallet", backend_source, re.IGNORECASE))
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
 
     inventory = {}
@@ -80,6 +86,10 @@ def main():
     inventory["audio"] = inventory_entry(audio_files)
 
     blockers = []
+    if not canonical_currency_ok:
+        blockers.append("توجد تسميات عملة غير موحدة بين الخادم وكتالوجات اللعبة؛ يجب أن تكون العملة الأساسية USD.")
+    if not gold_wallet_implemented:
+        blockers.append("محفظة الذهب المستقلة غير منفذة بعد؛ لا يوجد رصيد ذهب موثوق أو سجل معاملات ذهب مستقل.")
     if not inventory["characters"]["file_count"]:
         blockers.append("لا توجد نماذج شخصيات ضمن المسارات المعتمدة للاستخدام داخل اللعبة.")
     if not inventory["clothing"]["file_count"]:
@@ -116,10 +126,13 @@ def main():
         "audit_type": "static_player_facing_asset_inventory_and_release_blockers",
         "manifest_status_claim": manifest.get("current_status"),
         "inventory": inventory,
+        "economy": {"canonical_currency": "USD" if canonical_currency_ok else "INCONSISTENT", "catalog_currencies": catalog_currencies, "gold_wallet": "IMPLEMENTED" if gold_wallet_implemented else "NOT_IMPLEMENTED"},
         "summary": summary,
         "production_blockers": blockers,
         "verified_tests": {
             "asset_inventory": "PASS (repository file inventory only; no visual quality claim)",
+            "economy_currency_consistency": "PASS" if canonical_currency_ok else "FAIL",
+            "gold_wallet": "PASS" if gold_wallet_implemented else "NOT IMPLEMENTED",
             "backend_full_suite": "NOT VERIFIED in this audit",
             "godot_import_and_runtime": "NOT RUN in this audit",
             "android_apk_and_device": "NOT RUN in this audit",
