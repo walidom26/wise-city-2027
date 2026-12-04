@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, func
 from app.main import (
     app, SessionLocal, Account, Punishment, GuardDisciplineEvent,
+    GuardPermanentExclusion, FactionApplication,
     _guard_record_discipline_event,
 )
 
@@ -37,6 +38,40 @@ response = client.post(
 )
 assert response.status_code == 200, response.text
 assert response.json()["status"] == "pending"
+
+admin = make("guard-admin@test.invalid", "Admin")
+excluded = make("guard-excluded@test.invalid", "Excluded")
+with SessionLocal() as db:
+    admin_account = db.get(Account, admin["account_id"])
+    admin_account.role = "admin"
+    db.add(GuardPermanentExclusion(
+        account_id=excluded["account_id"],
+        reason="Permanent dismissal",
+        dismissed_by=admin["account_id"],
+        created_at=int(time.time()),
+    ))
+    blocked_application = FactionApplication(
+        account_id=excluded["account_id"],
+        faction_id="republican_guard",
+        note="Should never be accepted",
+        status="pending",
+    )
+    db.add(blocked_application)
+    db.commit()
+    blocked_application_id = blocked_application.id
+
+excluded_apply = client.post(
+    "/factions/apply",
+    headers={"Authorization": "Bearer " + excluded["access_token"]},
+    json={"faction_id": "republican_guard", "note": "Reapply"},
+)
+assert excluded_apply.status_code == 403, excluded_apply.text
+excluded_approval = client.patch(
+    f"/admin/faction-applications/{blocked_application_id}",
+    headers={"Authorization": "Bearer " + admin["access_token"]},
+    json={"status": "approved"},
+)
+assert excluded_approval.status_code == 403, excluded_approval.text
 
 actor = make("guard-officer@test.invalid", "Officer")
 jail_target = make("guard-jail-target@test.invalid", "JailTarget")
@@ -116,4 +151,4 @@ with SessionLocal() as db:
     assert jail_events == 6
     assert fine_events == 6
 
-print("PASS: unrestricted interview application, 6th jail/fine auto-ban, duplicate-event idempotency, 10-hour ban, and login rejection")
+print("PASS: open interview applications, permanent-exclusion enforcement, 6th jail/fine auto-ban, duplicate-event idempotency, 10-hour ban, and login rejection")
