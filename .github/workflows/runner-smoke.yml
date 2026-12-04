@@ -1,4 +1,4 @@
-name: Runner allocation diagnostic
+name: Runner allocation diagnostic Ubuntu 24.04
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   runner-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
       - name: Confirm hosted runner allocation
