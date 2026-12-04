@@ -25,6 +25,7 @@ class ProductionAuditTests(unittest.TestCase):
         self.assertGreaterEqual(report["summary"]["character_model_count"], 2)
         self.assertGreaterEqual(report["summary"]["building_model_count"], 5)
         self.assertGreater(report["summary"]["interior_model_count"], 0)
+        self.assertGreaterEqual(report["summary"]["animation_model_count"], 12)
         self.assertGreaterEqual(report["summary"]["audio_asset_count"], 4)
         self.assertEqual(report["summary"]["clothing_model_count"], 0)
         self.assertTrue(any("ترخيص" in item for item in report["production_blockers"]))
