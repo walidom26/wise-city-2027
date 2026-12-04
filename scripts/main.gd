@@ -174,6 +174,7 @@ func _ready() -> void:
     ApiClient.live_player_avatar.connect(_on_live_player_avatar)
     ApiClient.world_player_left.connect(_on_world_player_left)
     ApiClient.world_connection_changed.connect(_on_world_connection_changed)
+    ApiClient.world_protocol_notice.connect(_on_world_protocol_notice)
     ApiClient.admin_notification.connect(_on_admin_notification)
     player_experience_ui = PLAYER_EXPERIENCE_UI.new()
     add_child(player_experience_ui)
@@ -3804,6 +3805,16 @@ func _on_world_player_left(account_id: int) -> void:
     if is_instance_valid(remote):
         remote.queue_free()
     remote_players.erase(account_id)
+
+func _on_world_protocol_notice(kind: String, payload: Dictionary) -> void:
+    if kind == "restraint_update":
+        if bool(payload.get("restrained", false)):
+            _set_status("تم تقييد شخصيتك بالأصفاد. لا يمكنك الحركة حتى فكها.")
+        else:
+            _set_status("تم فك الأصفاد. يمكنك الحركة مجدداً.")
+    elif kind == "input_rejected" and str(payload.get("reason", "")) == "restrained":
+        _set_status("حركتك موقوفة بسبب الأصفاد. اطلب من الضابط فكها.")
+
 
 func _on_world_connection_changed(connected: bool) -> void:
     if connected:
