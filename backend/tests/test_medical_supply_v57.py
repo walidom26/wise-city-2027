@@ -81,7 +81,7 @@ r = client.patch(f"/rp/emergency/incidents/{incident_id}/status", headers=medic_
 assert r.status_code == 409, r.text
 with SessionLocal() as db:
     medic_state = db.get(PlayerState, medic_id)
-    medic_state.x, medic_state.y, medic_state.z = 14, 0, -14
+    medic_state.x, medic_state.y, medic_state.z = 0, -149.75, 9.5
     db.commit()
 r = client.patch(f"/rp/emergency/incidents/{incident_id}/status", headers=medic_headers, json={"status": "resolved", "outcome": "Patient handed over at hospital"})
 assert r.status_code == 200 and r.json()["incident"]["status"] == "resolved", r.text
