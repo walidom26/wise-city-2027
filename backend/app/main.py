@@ -1443,6 +1443,23 @@ def refresh_socket_restraint(account_id: int, session: dict) -> bool:
     session["restrained"] = restrained
     return restrained
 
+def custody_position_for_account(account_id: int) -> dict:
+    now = int(time.time())
+    with SessionLocal() as db:
+        row = db.scalar(select(Punishment).where(
+            Punishment.target_account_id == account_id,
+            Punishment.action == "jail",
+            Punishment.active == True,
+            Punishment.expires_at > now,
+        ).order_by(Punishment.id.desc()).limit(1))
+        facility = row.reason.split(";", 1)[0].split("=", 1)[1] if row and row.reason.startswith("facility=") else "police_civilian"
+    positions = {
+        "guard_civilian": GUARD_CIVILIAN_CUSTODY_POSITION,
+        "guard_government": GUARD_GOVERNMENT_CUSTODY_POSITION,
+        "police_civilian": POLICE_CUSTODY_POSITION,
+    }
+    return dict(positions.get(facility, POLICE_CUSTODY_POSITION))
+
 def pin_socket_to_custody(room: str, account_id: int, session: dict) -> dict:
     cell = dict(session.get("custody_position", POLICE_CUSTODY_POSITION))
     session["state"] = cell
