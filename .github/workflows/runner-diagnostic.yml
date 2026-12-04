@@ -1,0 +1,25 @@
+name: GitHub Hosted Runner Diagnostic
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/runner-diagnostic.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hosted-runner-smoke:
+    name: Verify GitHub-hosted runner allocation
+    runs-on: ubuntu-slim
+    timeout-minutes: 3
+    steps:
+      - name: Confirm runner allocation
+        run: |
+          echo "RUNNER_ALLOCATION_OK"
+          echo "OS=$RUNNER_OS"
+          echo "ARCH=$RUNNER_ARCH"
+          uname -a
+          df -h
