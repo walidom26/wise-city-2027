@@ -464,12 +464,6 @@
       "reward_max": 700
     },
     {
-      "id": "fisher",
-      "name_ar": "الصيد",
-      "reward_min": 200,
-      "reward_max": 650
-    },
-    {
       "id": "security",
       "name_ar": "حراسة مدنية",
       "reward_min": 400,
