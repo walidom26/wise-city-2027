@@ -1,101 +1,168 @@
 #!/usr/bin/env python3
-"""Honest inventory gate for WISE CITY RP production assets and release blockers."""
+"""Reproducible, conservative inventory of player-facing WISE CITY RP assets."""
 from pathlib import Path
 import json
-ROOT = Path(__file__).resolve().parents[1]
-CATEGORIES = {
-    "characters": "assets/models/characters",
-    "clothing": "assets/models/clothing",
-    "vehicles": "assets/models/vehicles",
-    "buildings": "assets/models/buildings",
-    "props": "assets/models/props",
-    "interiors": "assets/models/interiors",
-    "animations": "assets/animations",
-    "audio": "assets/audio",
-}
+import re
 
-def count_models(path: Path):
-    if not path.exists():
-        return 0, []
-    files = sorted(p for p in path.rglob('*') if p.is_file() and p.suffix.lower() in {'.glb', '.gltf', '.fbx'})
-    return len(files), [str(p.relative_to(ROOT)) for p in files]
+ROOT = Path(__file__).resolve().parents[1]
+MODEL_EXTENSIONS = {".glb", ".gltf", ".fbx"}
+AUDIO_EXTENSIONS = {".wav", ".ogg", ".mp3"}
+CATEGORY_PATHS = {
+    # Exclude source_archive: those files are unreviewed source material, not runtime assets.
+    "characters": [
+        "assets/models/characters",
+        "assets/models/user_pack/characters",
+        "assets/models/user_pack/costa_vista_cc0/models/people",
+        "assets/models/user_pack/vinish_casual_people",
+    ],
+    "clothing": ["assets/models/clothing"],
+    "vehicles": ["assets/models/vehicles", "assets/models/catalog/vehicles"],
+    "buildings": [
+        "assets/models/buildings",
+        "assets/models/user_pack/new_city_bundle/buildings",
+        "assets/models/catalog/civic",
+        "assets/models/catalog/emergency",
+    ],
+    "props": [
+        "assets/models/props",
+        "assets/models/user_pack/costa_vista_cc0/models/props",
+    ],
+    "interiors": [
+        "assets/models/interiors",
+        "assets/models/user_pack/hospital_interior",
+        "assets/models/user_pack/hotel_interior",
+        "assets/models/user_pack/new_city_bundle/hospital",
+        "assets/models/user_pack/vinish_interior_furniture/chairs",
+        "assets/models/user_pack/vinish_interior_furniture/sofas",
+    ],
+    "animations": ["assets/animations"],
+}
+AUDIO_PATHS = ["assets/audio"]
+
+
+def release_version() -> str:
+    project = (ROOT / "project.godot").read_text(encoding="utf-8")
+    match = re.search(r"WISE CITY RP (V[0-9]+)", project)
+    if not match:
+        raise RuntimeError("Could not determine release version from project.godot")
+    return match.group(1)
+
+
+def collect_files(relative_paths, extensions):
+    found = set()
+    for relative in relative_paths:
+        folder = ROOT / relative
+        if folder.exists():
+            found.update(
+                path for path in folder.rglob("*")
+                if path.is_file() and path.suffix.lower() in extensions
+            )
+    return sorted(found)
+
+
+def inventory_entry(paths):
+    return {
+        "file_count": len(paths),
+        "status": "present" if paths else "missing",
+        "files": [str(path.relative_to(ROOT)) for path in paths],
+    }
+
 
 def main():
-    manifest_path = ROOT / 'assets/asset_manifest.json'
-    manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.exists() else {}
+    version = release_version()
+    manifest_path = ROOT / "assets/asset_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
+
     inventory = {}
-    for category, rel in CATEGORIES.items():
-        n, paths = count_models(ROOT / rel)
-        inventory[category] = {"model_count": n, "directory_exists": (ROOT / rel).exists(), "files": paths}
-    vehicles = inventory['vehicles']['model_count']
-    buildings = inventory['buildings']['model_count']
-    characters = inventory['characters']['model_count']
-    clothing = inventory['clothing']['model_count']
+    for category, paths in CATEGORY_PATHS.items():
+        inventory[category] = inventory_entry(collect_files(paths, MODEL_EXTENSIONS))
+    audio_files = collect_files(AUDIO_PATHS, AUDIO_EXTENSIONS)
+    inventory["audio"] = inventory_entry(audio_files)
+
     blockers = []
-    for key, label in [
-        ('characters', 'لا توجد نماذج بشرية خارجية قابلة للاستخدام؛ الشخصية الحالية إجرائية مؤقتة.'),
-        ('clothing', 'لا توجد نماذج ملابس/معدات مستقلة مرتبطة بهيكل الشخصية.'),
-        ('buildings', 'مجموعة المباني الخارجية محدودة جداً؛ الموجود طقم واجهات واحد وليس مدينة متكاملة.'),
-        ('interiors', 'لا توجد مكتبة GLB مستقلة للديكورات الداخلية.'),
-        ('audio', 'لا توجد مكتبة أصوات إنتاجية مرخصة ضمن مجلد الأصول.'),
-    ]:
-        if inventory[key]['model_count'] == 0:
-            blockers.append(label)
-    if vehicles:
-        blockers.append('المركبات الـ25 موجودة كملفات GLB أصلية، لكنها نماذج مولدة منخفضة التفاصيل وليست سيارات واقعية بمستوى OneState.')
+    if not inventory["characters"]["file_count"]:
+        blockers.append("لا توجد نماذج شخصيات ضمن المسارات المعتمدة للاستخدام داخل اللعبة.")
+    if not inventory["clothing"]["file_count"]:
+        blockers.append("لا توجد مكتبة ملابس/معدات مستقلة مؤكدة الارتباط بهيكل الشخصية.")
+    if inventory["buildings"]["file_count"] < 15:
+        blockers.append("تغطية نماذج المباني الخارجية ما زالت محدودة؛ يلزم استكمال مبانٍ متنوعة وفحصها داخل Godot.")
+    if not inventory["interiors"]["file_count"]:
+        blockers.append("لا توجد أصول GLB للديكورات الداخلية ضمن المسارات المعتمدة.")
+    if not audio_files:
+        blockers.append("لا توجد ملفات صوتية في مجلد الأصول.")
+    else:
+        blockers.append("يلزم تدقيق ترخيص ومصدر كل ملف صوتي قبل اعتماده للإصدار الإنتاجي.")
+    if inventory["vehicles"]["file_count"]:
+        blockers.append("عدد ملفات المركبات لا يثبت واقعيتها أو اكتمال التصادم والمقاعد والأبواب؛ يلزم فحص بصري وتشغيلي داخل Godot.")
     blockers += [
-        'لا يوجد تكامل WebRTC SFU/TURN؛ حالة الصوت موضحة في المشروع على أنها signaling_only.',
-        'لا يوجد إثبات تصدير APK أو اختبار لمس/أداء على جهاز Android فعلي.',
-        'لا يوجد تحقق بصري حالي داخل Godot لهذه النسخة في بيئة الفحص.',
-        'اختبارات Backend الكاملة لم تنتهِ ضمن مهلة الفحص؛ لا يجوز إعلان اجتياز المجموعة كلها.',
+        "لا يوجد إثبات تكامل WebRTC SFU/TURN إنتاجي؛ حالة الصوت تحتاج تحققاً تشغيلياً.",
+        "لا يوجد إثبات تصدير APK واختبار لمس وأداء وحرارة وذاكرة على جهاز Android فعلي لهذه النسخة.",
+        "لم تُنفذ اختبارات Godot import/runtime على هذا التدقيق.",
+        "اختبارات Backend الكاملة غير مؤكدة حتى تنفذها بيئة CI بنجاح.",
     ]
+
+    summary = {
+        "vehicle_model_count": inventory["vehicles"]["file_count"],
+        "building_model_count": inventory["buildings"]["file_count"],
+        "character_model_count": inventory["characters"]["file_count"],
+        "clothing_model_count": inventory["clothing"]["file_count"],
+        "interior_model_count": inventory["interiors"]["file_count"],
+        "animation_model_count": inventory["animations"]["file_count"],
+        "audio_asset_count": len(audio_files),
+    }
     report = {
         "project": "WISE CITY RP",
-        "base_version": "V27.4",
-        "audit_type": "static_asset_inventory_and_release_blockers",
-        "manifest_status_claim": manifest.get('current_status'),
+        "base_version": version,
+        "audit_type": "static_player_facing_asset_inventory_and_release_blockers",
+        "manifest_status_claim": manifest.get("current_status"),
         "inventory": inventory,
-        "summary": {
-            "vehicle_glb_count": vehicles,
-            "building_glb_count": buildings,
-            "character_glb_count": characters,
-            "clothing_glb_count": clothing,
-            "interior_glb_count": inventory['interiors']['model_count'],
-            "audio_asset_count": len([p for p in (ROOT/'assets/audio').rglob('*') if p.is_file()]) if (ROOT/'assets/audio').exists() else 0,
-        },
+        "summary": summary,
         "production_blockers": blockers,
         "verified_tests": {
-            "project_integrity": "PASS (static checks; not Godot runtime)",
-            "material_quality_v274": "PASS (static checks only)",
-            "vehicle_assets": "PASS 9/9 (structural asset checks)",
-            "v20_regression": "PASS (static integration checks)",
-            "backend_smoke": "PASS (local API smoke test)",
-            "full_backend_test_suite": "NOT VERIFIED; aggregate run exceeded execution time limit",
-            "godot_import_and_render": "NOT RUN; Godot executable unavailable",
-            "android_apk_and_device": "NOT RUN",
+            "asset_inventory": "PASS (repository file inventory only; no visual quality claim)",
+            "backend_full_suite": "NOT VERIFIED in this audit",
+            "godot_import_and_runtime": "NOT RUN in this audit",
+            "android_apk_and_device": "NOT RUN in this audit",
+            "multiplayer_load_and_authority": "NOT VERIFIED in this audit",
         },
         "release_decision": "NOT_PRODUCTION_READY",
     }
-    out = ROOT / 'docs/PRODUCTION_READINESS_AUDIT_V27.5_AR.json'
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    md = [
-        '# تدقيق الجاهزية الإنتاجية — V27.5', '',
-        '> هذا تدقيق جرد ثابت للملفات والاختبارات المتاحة، وليس اختباراً بصرياً داخل Godot.', '',
-        '## الجرد الفعلي', '',
-        '| الفئة | ملفات النماذج | الحالة |', '|---|---:|---|',
-    ]
-    labels = {'characters':'الشخصيات','clothing':'الملابس','vehicles':'المركبات','buildings':'المباني','props':'العناصر','interiors':'الديكورات الداخلية','animations':'الأنيميشن','audio':'الصوت'}
-    for k,v in inventory.items():
-        md.append(f"| {labels[k]} | {v['model_count']} | {'موجود' if v['model_count'] else 'غير موجود'} |")
-    md += ['', '## موانع الوصول إلى مستوى منافس', '']
-    md += [f'- {b}' for b in blockers]
-    md += ['', '## الاختبارات المنفذة', '', '| الفحص | النتيجة |', '|---|---|']
-    for k,v in report['verified_tests'].items(): md.append(f'| {k} | {v} |')
-    md += ['', '## الحكم', '', '**NOT_PRODUCTION_READY — غير جاهزة للإطلاق أو للمنافسة البصرية مع OneState.**', '',
-           'الأولوية التنفيذية التالية: إدخال أصول بشرية/ملابس/مركبات/مبانٍ عالية التفاصيل بترخيص موثق، ثم ربطها واختبار الاستيراد والإضاءة وLOD والتصادم داخل Godot على Android. لا تُستبدل هذه الخطوة بمزيد من خامات PBR وحدها.', '']
-    (ROOT/'docs/PRODUCTION_READINESS_AUDIT_V27.5_AR.md').write_text('\n'.join(md), encoding='utf-8')
-    print(json.dumps(report['summary'], ensure_ascii=False))
-    print('release_decision:', report['release_decision'])
 
-if __name__ == '__main__': main()
+    out_json = ROOT / f"docs/PRODUCTION_READINESS_AUDIT_{version}_AR.json"
+    out_md = ROOT / f"docs/PRODUCTION_READINESS_AUDIT_{version}_AR.md"
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+    out_json.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    labels = {
+        "characters": "الشخصيات", "clothing": "الملابس والمعدات",
+        "vehicles": "المركبات", "buildings": "المباني",
+        "props": "العناصر", "interiors": "الديكورات الداخلية",
+        "animations": "الأنيميشن", "audio": "الصوت",
+    }
+    lines = [
+        f"# تدقيق الجاهزية الإنتاجية — {version}", "",
+        "> هذا جرد ثابت للمسارات المعتمدة، وليس حكماً على الواقعية البصرية أو نجاح التشغيل داخل Godot.", "",
+        "## جرد الأصول", "", "| الفئة | الملفات | الحالة |", "|---|---:|---|",
+    ]
+    for key, label in labels.items():
+        entry = inventory[key]
+        lines.append(f"| {label} | {entry['file_count']} | {'موجود' if entry['file_count'] else 'غير موجود'} |")
+    lines += ["", "## موانع الإطلاق", ""] + [f"- {item}" for item in blockers]
+    lines += [
+        "", "## الاختبارات", "",
+        "| الفحص | النتيجة |", "|---|---|",
+    ]
+    for key, value in report["verified_tests"].items():
+        lines.append(f"| {key} | {value} |")
+    lines += [
+        "", "## الحكم", "",
+        "**NOT_PRODUCTION_READY — غير جاهزة للإطلاق الإنتاجي.**", "",
+        "الجرد لا يثبت وحده جودة النماذج أو اكتمال ربطها. يجب إكمال مراجعة التراخيص، والاستيراد، والتصادم، والأنيميشن، والإضاءة، وأداء Android قبل اعتماد الأصول.",
+        "",
+    ]
+    out_md.write_text("\n".join(lines), encoding="utf-8")
+    print(json.dumps({"version": version, "summary": summary, "release_decision": report["release_decision"]}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
