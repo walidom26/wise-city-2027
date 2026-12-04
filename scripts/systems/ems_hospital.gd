@@ -239,7 +239,6 @@ func _use_kit() -> void:
 func _load_patient() -> void:
     if mission_stage != "scene" or not _at_scene(): _notice("اقترب من المصاب وأكمل التقييم قبل التحميل."); return
     mission_stage = "transport"
-    if bool(active_call.get("online",false)): ApiClient.update_rp_emergency_incident(int(active_call.get("id",0)),"resolved","تم تقديم الإسعاف الأولي وتثبيت المصاب وإخلاؤه إلى المستشفى")
     _record("تحميل المصاب وتثبيته على النقالة — النقل إلى المستشفى")
     _notice("تم تحميل المريض. قد السيارة/تحرك إلى مدخل المستشفى عند X 14 / Z -14.")
 
@@ -247,6 +246,11 @@ func _complete_mission() -> void:
     if mission_stage != "transport" or game == null: _notice("لا توجد حالة جاهزة للتسليم."); return
     if not _at_hospital():
         _notice("توجه إلى مدخل المستشفى أو منطقة تسليم الحالات داخله."); return
+    if bool(active_call.get("online",false)):
+        var resolve_error: Error = ApiClient.update_rp_emergency_incident(int(active_call.get("id",0)), "resolved", "تم تسليم المصاب فعلياً إلى المستشفى بعد النقل")
+        if resolve_error != OK:
+            _notice("تعذر إغلاق البلاغ على الخادم: %s. لم تُسجل مكافأة المهمة." % error_string(resolve_error))
+            return
     active_call["status"] = "closed"
     active_call["closed"] = Time.get_datetime_string_from_system()
     var reward := 650 + patient_hp * 3
