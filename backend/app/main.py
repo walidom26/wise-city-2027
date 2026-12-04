@@ -3599,6 +3599,15 @@ class RpMedicalCareLog(Base):
     health_after: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[int] = mapped_column(Integer, default=0)
 
+class RpMedicalSupplyIssue(Base):
+    __tablename__ = "rp_medical_supply_issues"
+    __table_args__ = (UniqueConstraint("account_id", "issue_day", name="uq_ems_medical_supply_daily"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
+    issue_day: Mapped[str] = mapped_column(String(10), index=True)
+    item_id: Mapped[str] = mapped_column(String(40), default="medical_kit")
+    created_at: Mapped[int] = mapped_column(Integer, default=0)
+
 Base.metadata.create_all(engine)
 
 # Additive migration for existing SQLite development databases. PostgreSQL
@@ -3620,7 +3629,7 @@ class RpEmergencyStatusIn(BaseModel):
     outcome: str = Field(default="", max_length=300)
 
 class RpMedicalCareIn(BaseModel):
-    treatment: str = Field(pattern="^(first_aid|stabilize|revive)$")
+    treatment: str = Field(pattern="^(first_aid|stabilize|revive|medical_kit)$")
 
 _RP_EMERGENCY_FACTIONS = {
     "police": ("police", 2),
@@ -3745,6 +3754,32 @@ def rp_update_emergency_status(incident_id: int, data: RpEmergencyStatusIn, acco
     db.commit()
     return {"success": True, "incident": _rp_incident_payload(row)}
 
+@app.post("/medical/supplies/issue")
+def issue_ems_medical_supply(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
+    member = db.get(FactionMembership, account.id)
+    if not member or member.faction_id != "ems" or member.rank < 1 or not member.on_duty:
+        raise HTTPException(403, "Medical supplies require an on-duty EMS member")
+    today = datetime.now(timezone.utc).date().isoformat()
+    previous = db.scalar(select(RpMedicalSupplyIssue).where(
+        RpMedicalSupplyIssue.account_id == account.id,
+        RpMedicalSupplyIssue.issue_day == today
+    ).with_for_update())
+    if previous:
+        raise HTTPException(409, "Daily medical supply allowance already issued")
+    item = db.scalar(select(PlayerItem).where(
+        PlayerItem.account_id == account.id,
+        PlayerItem.item_id == "medical_kit"
+    ).with_for_update())
+    if item is None:
+        item = PlayerItem(account_id=account.id, item_id="medical_kit", quantity=0)
+        db.add(item)
+    item.quantity += 1
+    db.add(RpMedicalSupplyIssue(account_id=account.id, issue_day=today, item_id="medical_kit", created_at=int(time.time())))
+    db.add(FactionActionLog(account_id=account.id, faction_id="ems", action_key="ems.medical_supply_issue", details="medical_kit;daily_allowance=1"))
+    db.commit()
+    return {"success": True, "item_id": "medical_kit", "quantity": item.quantity, "issue_day": today}
+
+
 @app.post("/rp/emergency/incidents/{incident_id}/treat")
 def rp_treat_emergency_patient(incident_id: int, data: RpMedicalCareIn, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
     row = db.get(RpEmergencyIncident, incident_id)
@@ -3770,7 +3805,20 @@ def rp_treat_emergency_patient(incident_id: int, data: RpMedicalCareIn, account:
     ))
     if previous_treatment:
         raise HTTPException(409, "This treatment has already been recorded for this incident")
-    if data.treatment == "first_aid":
+    if data.treatment == "medical_kit":
+        item = db.scalar(select(PlayerItem).where(
+            PlayerItem.account_id == account.id,
+            PlayerItem.item_id == "medical_kit"
+        ).with_for_update())
+        if not item or item.quantity <= 0:
+            raise HTTPException(409, "An issued medical kit is required")
+        if patient.is_down:
+            raise HTTPException(409, "Unconscious patient requires stabilization or resuscitation")
+        patient.health = min(100, patient.health + 22)
+        item.quantity -= 1
+        if item.quantity <= 0:
+            db.delete(item)
+    elif data.treatment == "first_aid":
         if patient.is_down:
             raise HTTPException(409, "Unconscious patient requires stabilization or resuscitation")
         patient.health = min(100, patient.health + 20)
