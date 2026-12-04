@@ -1708,6 +1708,7 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             ApiClient.fetch_v23_police_warrants()
         "v23_police_warrants": _show_police_warrants(payload)
         "police_wanted": _show_guard_wanted(payload)
+        "v23_police_fine": _online_feedback("تم إصدار المخالفة وتسجيلها في سجل اللاعب المالي.")
         "police_wanted_update": _online_feedback("تم تحديث مستوى المطلوبية في سجل الخادم.")
         "police_restraints": _online_feedback("تم تحديث حالة الأصفاد من الخادم.")
         "police_custody":
@@ -4657,11 +4658,25 @@ func _show_guard_custody_window(prison_type: String) -> void:
     reason.placeholder_text = "سبب التوقيف الموثق (5 أحرف على الأقل)"
     column.add_child(reason)
     var duration := SpinBox.new()
-    duration.min_value = 1
+    duration.min_value = 120
     duration.max_value = 43200
-    duration.value = 60
+    duration.value = 120
     duration.suffix = " دقيقة"
     column.add_child(duration)
+    _guard_label(column, "الحد الأدنى لعقوبة الحرس الجمهوري ساعتان. يرفض الخادم أي مدة أقل من ذلك.")
+    var fine_amount := SpinBox.new()
+    fine_amount.min_value = 100
+    fine_amount.max_value = 100000
+    fine_amount.step = 100
+    fine_amount.value = 1000
+    fine_amount.suffix = " WC$"
+    column.add_child(fine_amount)
+    var fine := Button.new()
+    fine.text = "إصدار مخالفة مالية"
+    fine.pressed.connect(func():
+        var error_code: Error = ApiClient.issue_v23_police_fine(int(target.text), reason.text, int(fine_amount.value))
+        _guard_request_status("إصدار مخالفة مالية", error_code))
+    column.add_child(fine)
     var cuff := Button.new()
     cuff.text = "تقييد اللاعب بالأصفاد"
     cuff.pressed.connect(func():
