@@ -1397,6 +1397,19 @@ def refresh_socket_custody(account_id: int, session: dict) -> int:
     with SessionLocal() as db:
         profile = db.scalar(select(Profile).where(Profile.account_id == account_id))
         until = int(profile.jail_until) if profile else 0
+        custody = db.scalar(select(Punishment).where(
+            Punishment.target_account_id == account_id,
+            Punishment.action == "jail",
+            Punishment.active == True,
+            Punishment.expires_at > now,
+        ).order_by(Punishment.id.desc()).limit(1)) if until > now else None
+        facility = custody.reason.split(";", 1)[0].split("=", 1)[1] if custody and custody.reason.startswith("facility=") else "police_civilian"
+    positions = {
+        "guard_civilian": GUARD_CIVILIAN_CUSTODY_POSITION,
+        "guard_government": GUARD_GOVERNMENT_CUSTODY_POSITION,
+        "police_civilian": POLICE_CUSTODY_POSITION,
+    }
+    session["custody_position"] = dict(positions.get(facility, POLICE_CUSTODY_POSITION))
     session["custody_checked_at"] = time.monotonic()
     session["jailed_until"] = until
     return until
@@ -1430,22 +1443,8 @@ def refresh_socket_restraint(account_id: int, session: dict) -> bool:
     session["restrained"] = restrained
     return restrained
 
-def custody_position_for_account(account_id: int) -> dict:
-    with SessionLocal() as db:
-        row = db.scalar(select(Punishment).where(
-            Punishment.target_account_id == account_id,
-            Punishment.action == "jail",
-            Punishment.active == True,
-            Punishment.expires_at > int(time.time()),
-        ).order_by(Punishment.id.desc()).limit(1))
-        if row and row.reason.startswith("facility=guard_civilian;"):
-            return dict(GUARD_CIVILIAN_CUSTODY_POSITION)
-        if row and row.reason.startswith("facility=guard_government;"):
-            return dict(GUARD_GOVERNMENT_CUSTODY_POSITION)
-    return dict(POLICE_CUSTODY_POSITION)
-
 def pin_socket_to_custody(room: str, account_id: int, session: dict) -> dict:
-    cell = custody_position_for_account(account_id)
+    cell = dict(session.get("custody_position", POLICE_CUSTODY_POSITION))
     session["state"] = cell
     live_world._index_pose(room, account_id, session, cell)
     now = time.monotonic()
@@ -1518,7 +1517,8 @@ async def world_socket(websocket: WebSocket, room: str):
         current["custody_checked_at"]=time.monotonic()
         current["jailed_until"]=jailed_until
         if jailed_until>int(time.time()):
-            pose=dict(POLICE_CUSTODY_POSITION)
+            current["custody_position"] = custody_position_for_account(account_id)
+            pose=dict(current["custody_position"])
         current["state"]=pose
         current["avatar"]=avatar
         live_world._index_pose(safe_room,account_id,current,pose)
