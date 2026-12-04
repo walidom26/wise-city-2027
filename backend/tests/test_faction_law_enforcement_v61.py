@@ -63,6 +63,10 @@ class FactionLawEnforcementV61Tests(unittest.TestCase):
         self.assertIn('"civilian_prison": _show_guard_custody_window("civilian")', main)
         self.assertIn('"government_prison": _show_guard_custody_window("government")', main)
         self.assertIn("ApiClient.transfer_player_to_custody", main)
+        api = (ROOT / "scripts" / "systems" / "api_client.gd").read_text(encoding="utf-8")
+        self.assertIn('kind in ["restraint_update", "input_rejected"]', api)
+        self.assertIn("world_protocol_notice.connect(_on_world_protocol_notice)", main)
+        self.assertIn("تم تقييد شخصيتك بالأصفاد", main)
 
     def test_custody_status_and_client_methods_exist(self):
         self.assertIn('@app.get("/police/custody/status")', BACKEND)
