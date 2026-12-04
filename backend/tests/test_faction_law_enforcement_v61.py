@@ -1,0 +1,57 @@
+"""V61 static contract checks for police and Republican Guard custody workflows."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+BACKEND = (ROOT / "backend" / "app" / "main.py").read_text(encoding="utf-8")
+API = (ROOT / "scripts" / "systems" / "api_client.gd").read_text(encoding="utf-8")
+GUARD = (ROOT / "scripts" / "republican_guard_facilities.gd").read_text(encoding="utf-8")
+
+
+class FactionLawEnforcementV61Tests(unittest.TestCase):
+    def test_police_and_guard_have_separate_server_detention_capabilities(self):
+        self.assertIn('"police.detain":3', BACKEND)
+        self.assertIn('"guard.detain":5', BACKEND)
+        self.assertIn('member.faction_id == "police"', BACKEND)
+        self.assertIn('member.faction_id == "republican_guard"', BACKEND)
+
+    def test_handcuff_and_release_require_authorized_on_duty_actor(self):
+        self.assertIn('@app.post("/police/restraints")', BACKEND)
+        self.assertIn('_require_law_enforcement(actor, db)', BACKEND)
+        self.assertIn('data.action == "cuff"', BACKEND)
+        self.assertIn('active.active = False', BACKEND)
+        self.assertIn('action_key="custody." + data.action', BACKEND)
+
+    def test_wanted_list_and_updates_are_server_authoritative(self):
+        self.assertIn('@app.get("/police/wanted")', BACKEND)
+        self.assertIn('@app.post("/police/wanted")', BACKEND)
+        self.assertIn('profile.wanted = data.level', BACKEND)
+        self.assertIn('GUARD_SERIOUS_WANTED_LEVEL = 3', BACKEND)
+
+    def test_guard_has_two_separate_prisons_with_double_police_capacity(self):
+        self.assertIn('POLICE_JAIL_CAPACITY = 20', BACKEND)
+        self.assertIn('GUARD_CIVILIAN_JAIL_CAPACITY = 40', BACKEND)
+        self.assertIn('GUARD_GOVERNMENT_JAIL_CAPACITY = 40', BACKEND)
+        self.assertIn('facility = "guard_civilian"', BACKEND)
+        self.assertIn('facility = "guard_government"', BACKEND)
+        self.assertIn('Faction personnel must be transferred to the government prison', BACKEND)
+        self.assertIn('Civilians must be transferred to the civilian prison', BACKEND)
+
+    def test_custody_requires_handcuffs_and_records_duration(self):
+        self.assertIn('@app.post("/police/custody")', BACKEND)
+        self.assertIn('Target must be handcuffed before custody transfer', BACKEND)
+        self.assertIn('profile.jail_until = now + seconds', BACKEND)
+        self.assertIn('action="jail"', BACKEND)
+        self.assertIn('facility={facility};', BACKEND)
+
+    def test_custody_status_and_client_methods_exist(self):
+        self.assertIn('@app.get("/police/custody/status")', BACKEND)
+        self.assertIn('func police_set_restraint(', API)
+        self.assertIn('func fetch_police_wanted()', API)
+        self.assertIn('func update_police_wanted(', API)
+        self.assertIn('func transfer_player_to_custody(', API)
+        self.assertIn('func fetch_custody_status()', API)
+
+
+if __name__ == "__main__":
+    unittest.main()
