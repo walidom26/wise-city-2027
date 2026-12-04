@@ -495,6 +495,9 @@ func return_faction_vehicle(lease_token: String) -> Error:
 func use_inventory_item(item_id: String) -> Error:
     return _send("inventory_use", "/inventory/use", HTTPClient.METHOD_POST, {"item_id":item_id}, true)
 
+func issue_medical_supply() -> Error:
+    return _send("medical_supply_issue", "/medical/supplies/issue", HTTPClient.METHOD_POST, {}, true)
+
 func request_driving_license(license_type: String) -> Error:
     return _send("license_request", "/licenses/request", HTTPClient.METHOD_POST, {"license_type":license_type}, true)
 
