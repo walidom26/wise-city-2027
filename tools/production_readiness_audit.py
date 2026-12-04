@@ -83,7 +83,7 @@ def main():
     for category, paths in CATEGORY_PATHS.items():
         inventory[category] = inventory_entry(collect_files(paths, MODEL_EXTENSIONS))
     audio_files = collect_files(AUDIO_PATHS, AUDIO_EXTENSIONS)
-    curated_model_paths = sorted({path for entry in inventory.values() for path in entry["files"]})
+    curated_model_paths = sorted({path for entry in inventory.values() for path in entry["files"] if Path(path).suffix.lower() in MODEL_EXTENSIONS})
     missing_import_sidecars = [relative for relative in curated_model_paths if not (ROOT / (relative + ".import")).exists()]
     inventory["audio"] = inventory_entry(audio_files)
 
