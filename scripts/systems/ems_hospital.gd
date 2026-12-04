@@ -181,7 +181,17 @@ func _toggle_duty() -> void:
 
 func _accept_call() -> void:
     if not on_duty: _notice("ابدأ المناوبة قبل استلام البلاغات."); return
-    if active_call.is_empty() or active_call.get("status") != "open": _notice("لا توجد بلاغات مفتوحة."); return
+    if active_call.is_empty(): _notice("لا توجد بلاغات مفتوحة."); return
+    if bool(active_call.get("online",false)) and str(active_call.get("status","")) == "accepted":
+        if not pending_incident_status.is_empty(): _notice("انتظر تأكيد الخادم للخطوة السابقة."); return
+        var retry_error: Error = ApiClient.update_rp_emergency_incident(int(active_call.get("id",0)), "enroute", "إعادة محاولة اعتماد توجه وحدة الإسعاف إلى البلاغ")
+        if retry_error != OK:
+            _notice("تعذرت إعادة محاولة تحديث حالة الوحدة: %s" % error_string(retry_error))
+        else:
+            pending_incident_status = "enroute"
+            _notice("جارٍ إعادة اعتماد توجه وحدة الإسعاف إلى الموقع...")
+        return
+    if active_call.get("status") != "open": _notice("لا توجد بلاغات مفتوحة."); return
     if bool(active_call.get("online",false)):
         var claim_error: Error = ApiClient.claim_rp_emergency_incident(int(active_call.get("id",0)))
         if claim_error != OK: _notice("تعذر استلام البلاغ من الخادم: %s" % error_string(claim_error)); return
