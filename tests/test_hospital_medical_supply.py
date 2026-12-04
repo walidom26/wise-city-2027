@@ -32,7 +32,7 @@ class HospitalMedicalSupplyTests(unittest.TestCase):
         consume_local = use_kit.index('GameCore.use_inventory_item("medical_kit", 1)')
         health_bonus = use_kit.index("patient_hp = mini(100,patient_hp+22)")
         self.assertLess(consume_local, health_bonus)
-        self.assertIn('ApiClient.use_inventory_item("medical_kit")', use_kit)
+        self.assertIn('ApiClient.treat_rp_emergency_patient(int(active_call.get("id",0)), "medical_kit")', use_kit)
 
 
 if __name__ == "__main__":
