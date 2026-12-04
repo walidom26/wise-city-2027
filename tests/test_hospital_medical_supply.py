@@ -52,6 +52,9 @@ class HospitalMedicalSupplyTests(unittest.TestCase):
         self.assertLess(consume_local, health_bonus)
         self.assertIn('ApiClient.treat_rp_emergency_patient(int(active_call.get("id",0)), "medical_kit")', use_kit)
         self.assertIn('["first_aid", "stabilize", "revive", "medical_kit"].has(treatment)', API)
+        self.assertIn('["enroute", "on_scene", "transporting", "resolved", "cancelled"].has(status)', API)
+        self.assertIn('"on_scene": "transporting", "transporting": "resolved"', BACKEND)
+        self.assertIn('EMS responder must complete patient handoff at the hospital', BACKEND)
 
     def test_online_incident_closes_only_after_hospital_handoff(self):
         load_start = EMS.index("func _load_patient() -> void:")
