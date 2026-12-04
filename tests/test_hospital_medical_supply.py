@@ -23,7 +23,7 @@ class HospitalMedicalSupplyTests(unittest.TestCase):
 
     def test_online_store_does_not_fake_a_server_inventory_grant(self):
         self.assertIn('if not ApiClient.access_token.is_empty():', MAIN)
-        self.assertIn("لم تتم إضافة أي عنصر محلياً", MAIN)
+        self.assertIn("ApiClient.issue_medical_supply()", MAIN)
 
     def test_medical_kit_must_be_consumed_before_treatment_bonus(self):
         use_start = EMS.index("func _use_kit() -> void:")
