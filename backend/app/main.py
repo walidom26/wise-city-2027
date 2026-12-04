@@ -3806,6 +3806,8 @@ def rp_treat_emergency_patient(incident_id: int, data: RpMedicalCareIn, account:
     if previous_treatment:
         raise HTTPException(409, "This treatment has already been recorded for this incident")
     if data.treatment == "medical_kit":
+        if member.rank < 2:
+            raise HTTPException(403, "Medical kit treatment requires EMS rank 2 or higher")
         item = db.scalar(select(PlayerItem).where(
             PlayerItem.account_id == account.id,
             PlayerItem.item_id == "medical_kit"
