@@ -5,7 +5,7 @@ os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "emergency.db"
 os.environ["JWT_SECRET"] = "test-only-v284-emergency-secret-000000000"
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from app.main import app, SessionLocal, Account, FactionMembership, PlayerState, MedicalState, RpEmergencyIncident, RpEmergencyEvent, RpMedicalCareLog
+from app.main import app, SessionLocal, Account, FactionMembership, PlayerState, MedicalState, PlayerItem, RpEmergencyIncident, RpEmergencyEvent, RpMedicalCareLog, RpMedicalSupplyIssue
 
 client = TestClient(app)
 
@@ -66,6 +66,16 @@ with SessionLocal() as db:
 r = client.patch(f"/rp/emergency/incidents/{incident_id}/status",headers=medic_headers,json={"status":"on_scene"})
 assert r.status_code==200, r.text
 
+# Daily medical supply issue is restricted to on-duty EMS members and persisted server-side.
+r = client.post("/medical/supplies/issue",headers=medic_headers)
+assert r.status_code==200 and r.json()["item_id"]=="medical_kit", r.text
+r = client.post("/medical/supplies/issue",headers=medic_headers)
+assert r.status_code==409, r.text
+with SessionLocal() as db:
+    issued = db.scalar(select(PlayerItem).where(PlayerItem.account_id==medic_id,PlayerItem.item_id=="medical_kit"))
+    assert issued and issued.quantity == 1
+    assert db.scalar(select(RpMedicalSupplyIssue).where(RpMedicalSupplyIssue.account_id==medic_id)) is not None
+
 # Treatment is linked to the accepted incident, patient and EMS authority.
 r = client.post(f"/rp/emergency/incidents/{incident_id}/treat",headers=medic_headers,json={"treatment":"first_aid"})
 assert r.status_code==409, r.text
@@ -75,14 +85,20 @@ r = client.post(f"/rp/emergency/incidents/{incident_id}/treat",headers=medic_hea
 assert r.status_code==200 and r.json()["is_down"] is False and r.json()["health_after"]>=35, r.text
 r = client.post(f"/rp/emergency/incidents/{incident_id}/treat",headers=medic_headers,json={"treatment":"revive"})
 assert r.status_code==409, r.text
+# A medical kit is consumed atomically and improves health only after an eligible on-scene treatment.
+r = client.post(f"/rp/emergency/incidents/{incident_id}/treat",headers=medic_headers,json={"treatment":"medical_kit"})
+assert r.status_code==200 and r.json()["health_after"] >= 57, r.text
+with SessionLocal() as db:
+    issued = db.scalar(select(PlayerItem).where(PlayerItem.account_id==medic_id,PlayerItem.item_id=="medical_kit"))
+    assert issued is None or issued.quantity == 0
 
 r = client.patch(f"/rp/emergency/incidents/{incident_id}/status",headers=medic_headers,json={"status":"resolved","outcome":"نقل المريض بعد استقرار حالته"})
 assert r.status_code==200 and r.json()["incident"]["status"]=="resolved", r.text
 r = client.get(f"/rp/emergency/incidents/{incident_id}/history",headers=caller_headers)
 assert r.status_code==200, r.text
-assert len(r.json()["events"])>=5 and len(r.json()["medical_care"])==2, r.text
+assert len(r.json()["events"])>=6 and len(r.json()["medical_care"])==3, r.text
 with SessionLocal() as db:
     assert db.scalar(select(RpEmergencyIncident).where(RpEmergencyIncident.id==incident_id)).status=="resolved"
     assert len(db.scalars(select(RpEmergencyEvent).where(RpEmergencyEvent.incident_id==incident_id)).all())>=5
-    assert len(db.scalars(select(RpMedicalCareLog).where(RpMedicalCareLog.incident_id==incident_id)).all())==2
+    assert len(db.scalars(select(RpMedicalCareLog).where(RpMedicalCareLog.incident_id==incident_id)).all())==3
 print("PASS: server GPS snapshot, duplicate prevention, on-duty EMS claim, atomic assignment, ordered status workflow, proximity gate, stabilization, rank-gated resuscitation, persistent incident and treatment history")
