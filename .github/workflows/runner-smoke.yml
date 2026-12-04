@@ -1,0 +1,21 @@
+name: Runner allocation diagnostic
+
+on:
+  push:
+    branches:
+      - diagnose-actions-runner-dec04
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runner-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Confirm hosted runner allocation
+        run: |
+          echo "WISE CITY RP runner diagnostic started"
+          echo "UTC: $(date -u +%FT%TZ)"
+          uname -a
