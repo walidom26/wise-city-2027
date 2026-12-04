@@ -459,8 +459,11 @@ func handle_api_result(operation: String, success: bool, payload: Dictionary) ->
                 active_call["position"] = [float(position.get("x",0)),float(position.get("y",0)),float(position.get("z",0))]
                 mission_patient = Vector3(float(position.get("x",0)),float(position.get("y",0)),float(position.get("z",0)))
             var status_error: Error = ApiClient.update_rp_emergency_incident(int(active_call.get("id",0)),"enroute","تم تخصيص وحدة إسعاف وتوجهها إلى البلاغ")
-            if status_error != OK: _notice("تم استلام الحالة لكن تعذر تحديث حالة الوحدة: %s" % error_string(status_error))
-            else: _notice("تم حجز البلاغ لك خادمياً. وحدة الإسعاف في الطريق إلى الموقع.")
+            if status_error != OK:
+                _notice("تم استلام الحالة لكن تعذر تحديث حالة الوحدة: %s" % error_string(status_error))
+            else:
+                pending_incident_status = "enroute"
+                _notice("تم حجز البلاغ لك خادمياً. جارٍ اعتماد توجه الوحدة إلى الموقع.")
         else:
             active_call["status"] = "open"
             mission_stage = ""
