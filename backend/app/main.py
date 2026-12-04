@@ -3046,6 +3046,10 @@ async def police_custody(data: CustodyIn, actor: Account = Depends(current_accou
     )) or 0
     if count >= capacity:
         raise HTTPException(409, "Selected detention facility is at capacity")
+    # Republican Guard custody has a strict two-hour minimum sentence.
+    # Ordinary police custody keeps its own configured duration.
+    if member.faction_id == "republican_guard" and data.duration_minutes < 120:
+        raise HTTPException(400, "Republican Guard minimum custody is 120 minutes")
     seconds = data.duration_minutes * 60
     profile.jail_until = now + seconds
     profile.wanted = 0
@@ -3085,12 +3089,24 @@ def custody_status(account: Account = Depends(current_account), db: Session = De
 
 @app.post("/police/fines")
 def issue_traffic_fine(data: FineCreateIn, actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
-    require_v23_capability(actor, db, "traffic.issue_fine", "police", allow_admin=True, unit_id="traffic")
+    member = db.get(FactionMembership, actor.id)
+    if member and member.faction_id == "republican_guard":
+        if not member.on_duty or "guard.detain" not in faction_capabilities(member):
+            raise HTTPException(403, "Republican Guard rank 5 and active duty are required to issue a fine")
+        fine_reason = "الحرس الجمهوري | " + data.reason.strip()
+        action_faction = "republican_guard"
+    else:
+        require_v23_capability(actor, db, "traffic.issue_fine", "police", allow_admin=True, unit_id="traffic")
+        fine_reason = data.reason.strip()
+        action_faction = "police"
     target = db.get(Account, data.target_account_id)
     if not target: raise HTTPException(404, "Player not found")
-    fine = TrafficFine(account_id=target.id, issued_by=actor.id, reason=data.reason, amount=data.amount)
-    db.add(fine); db.commit()
-    return {"success": True, "fine_id": fine.id, "amount": fine.amount}
+    if target.id == actor.id: raise HTTPException(400, "You cannot fine yourself")
+    fine = TrafficFine(account_id=target.id, issued_by=actor.id, reason=fine_reason, amount=data.amount)
+    db.add(fine)
+    db.add(FactionActionLog(account_id=actor.id, faction_id=action_faction, action_key="discipline.issue_fine", target_account_id=target.id, details=f"amount={data.amount};reason={data.reason.strip()}"))
+    db.commit(); db.refresh(fine)
+    return {"success": True, "fine_id": fine.id, "amount": fine.amount, "issued_by_faction": action_faction}
 
 @app.get("/police/fines")
 def my_fines(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
