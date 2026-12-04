@@ -27,6 +27,9 @@ def test_mechanic_and_taxi_persist_and_settle():
         driver_profile=db.get(Profile,driver_id);driver_profile.cash=100
         vehicle=OwnedVehicle(owner_account_id=customer_id,model_id='compact_sedan',display_name='Test Sedan',plate='V39TEST',health=500,fuel=50,odometer=0,stored=False,locked=False,world_x=5,world_y=0,world_z=5)
         db.add(vehicle);db.commit();vehicle_id=vehicle.id
+    # A tow must reference a vehicle owned by the caller; never charge for a no-op tow.
+    tow_without_vehicle=client.post('/v39/mechanic/orders',headers=customer,json={"x":5,"z":5,"kind":"tow"})
+    assert tow_without_vehicle.status_code==400,tow_without_vehicle.text
     order=client.post('/v39/mechanic/orders',headers=customer,json={"x":5,"z":5,"vehicle_id":vehicle_id,"kind":"repair"})
     assert order.status_code==200,order.text
     oid=order.json()['id']
