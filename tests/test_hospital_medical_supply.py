@@ -4,13 +4,15 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = (ROOT / "scripts" / "main.gd").read_text(encoding="utf-8")
 EMS = (ROOT / "scripts" / "systems" / "ems_hospital.gd").read_text(encoding="utf-8")
+API = (ROOT / "scripts" / "systems" / "api_client.gd").read_text(encoding="utf-8")
+BACKEND = (ROOT / "backend" / "app" / "main.py").read_text(encoding="utf-8")
 
 
 class HospitalMedicalSupplyTests(unittest.TestCase):
     def test_stockroom_interaction_calls_real_issue_handler(self):
         self.assertIn('"medical_store": _issue_hospital_medical_supply()', MAIN)
 
-    def test_issue_requires_ems_membership_and_active_duty(self):
+    def test_offline_issue_requires_ems_membership_and_active_duty(self):
         self.assertIn('not in ["EMS", "Medical"]', MAIN)
         self.assertIn('not bool(ems_hospital.get("on_duty"))', MAIN)
         self.assertIn('str(ems_hospital.get("current_rank")) == "مواطن"', MAIN)
@@ -21,9 +23,22 @@ class HospitalMedicalSupplyTests(unittest.TestCase):
         self.assertIn('GameCore.profile["medical_supply_issued_today"] = true', MAIN)
         self.assertIn('GameCore.save_local()', MAIN)
 
-    def test_online_store_does_not_fake_a_server_inventory_grant(self):
-        self.assertIn('if not ApiClient.access_token.is_empty():', MAIN)
-        self.assertIn("ApiClient.issue_medical_supply()", MAIN)
+    def test_online_store_uses_authoritative_server_issuance(self):
+        handler_start = MAIN.index("func _issue_hospital_medical_supply() -> void:")
+        handler_end = MAIN.index("\nfunc _use_hospital_elevator()", handler_start)
+        handler = MAIN[handler_start:handler_end]
+        online_branch = handler[:handler.index('if str(GameCore.profile.get("faction"')]
+        self.assertIn("ApiClient.issue_medical_supply()", online_branch)
+        self.assertNotIn('GameCore.add_inventory_item("medical_kit", 1)', online_branch)
+        self.assertIn('func issue_medical_supply() -> Error:', API)
+        self.assertIn('"/medical/supplies/issue"', API)
+
+    def test_server_enforces_ems_duty_and_daily_allowance(self):
+        self.assertIn('UniqueConstraint("account_id", "issue_day", name="uq_ems_medical_supply_daily")', BACKEND)
+        self.assertIn('@app.post("/medical/supplies/issue")', BACKEND)
+        self.assertIn('member.faction_id != "ems" or member.rank < 1 or not member.on_duty', BACKEND)
+        self.assertIn('Daily medical supply allowance already issued', BACKEND)
+        self.assertIn('action_key="ems.medical_supply_issue"', BACKEND)
 
     def test_medical_kit_must_be_consumed_before_treatment_bonus(self):
         use_start = EMS.index("func _use_kit() -> void:")
