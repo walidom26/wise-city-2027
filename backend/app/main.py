@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from fastapi import FastAPI, Depends, HTTPException, Header, WebSocket, WebSocketDisconnect, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import create_engine, String, Integer, Float, DateTime, ForeignKey, Text, select, UniqueConstraint, or_, update, text
+from sqlalchemy import create_engine, String, Integer, Float, DateTime, ForeignKey, Text, select, UniqueConstraint, or_, update, text, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
 from sqlalchemy.exc import IntegrityError
 from .server_directory import public_directory
@@ -2971,11 +2971,12 @@ def police_custody(data: CustodyIn, actor: Account = Depends(current_account), d
             capacity = GUARD_CIVILIAN_JAIL_CAPACITY
             if profile.wanted < GUARD_SERIOUS_WANTED_LEVEL:
                 raise HTTPException(403, "Guard civilian custody requires a serious recorded offense")
-    active_count = db.scalar(select(Punishment).where(Punishment.action == "jail", Punishment.active == True, Punishment.expires_at > now, Punishment.reason.like(f"facility={facility};%"))) 
-    if active_count is not None:
-        count = db.scalar(select(func.count(Punishment.id)).where(Punishment.action == "jail", Punishment.active == True, Punishment.expires_at > now, Punishment.reason.like(f"facility={facility};%"))) or 0
-    else:
-        count = 0
+    count = db.scalar(select(func.count(Punishment.id)).where(
+        Punishment.action == "jail",
+        Punishment.active == True,
+        Punishment.expires_at > now,
+        Punishment.reason.like(f"facility={facility};%"),
+    )) or 0
     if count >= capacity:
         raise HTTPException(409, "Selected detention facility is at capacity")
     seconds = data.duration_minutes * 60
