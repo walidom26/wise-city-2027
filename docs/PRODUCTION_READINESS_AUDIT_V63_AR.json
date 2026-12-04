@@ -184,9 +184,22 @@
       ]
     },
     "animations": {
-      "file_count": 0,
-      "status": "missing",
-      "files": []
+      "file_count": 12,
+      "status": "present",
+      "files": [
+        "assets/models/user_pack/vinish_casual_people/man-in-flannel-shirt.glb",
+        "assets/models/user_pack/vinish_casual_people/man-in-hoodie.glb",
+        "assets/models/user_pack/vinish_casual_people/man-in-polo-shirt.glb",
+        "assets/models/user_pack/vinish_casual_people/man-in-shorts-and-cap.glb",
+        "assets/models/user_pack/vinish_casual_people/man-with-backpack.glb",
+        "assets/models/user_pack/vinish_casual_people/older-man-in-cardigan.glb",
+        "assets/models/user_pack/vinish_casual_people/woman-in-denim-jacket.glb",
+        "assets/models/user_pack/vinish_casual_people/woman-in-dungarees.glb",
+        "assets/models/user_pack/vinish_casual_people/woman-in-oversized-sweater.glb",
+        "assets/models/user_pack/vinish_casual_people/woman-in-puffer-jacket.glb",
+        "assets/models/user_pack/vinish_casual_people/woman-in-summer-dress.glb",
+        "assets/models/user_pack/vinish_casual_people/woman-in-tracksuit.glb"
+      ]
     },
     "audio": {
       "file_count": 4,
@@ -205,7 +218,7 @@
     "character_model_count": 17,
     "clothing_model_count": 0,
     "interior_model_count": 51,
-    "animation_model_count": 0,
+    "animation_model_count": 12,
     "audio_asset_count": 4
   },
   "production_blockers": [
