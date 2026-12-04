@@ -3782,7 +3782,7 @@ def v22_my_job(account:Account=Depends(current_account),db:Session=Depends(db_de
     profile=_v22_profile(db,account.id)
     # Clean up the retired fishing occupation from existing player profiles.
     if profile.job == "fisher":
-        profile.job = None
+        profile.job = "Unemployed"
         db.commit()
     run=db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active"))
     return {"job_id":profile.job,"active_run":run.id if run else None,"completed":db.query(JobRun).filter(JobRun.account_id==account.id,JobRun.status=="completed").count()}
