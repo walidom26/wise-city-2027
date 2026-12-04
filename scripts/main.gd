@@ -4092,6 +4092,20 @@ func _show_police_custody_panel(payload: Dictionary, show_roster: bool) -> void:
         var reason_input := LineEdit.new()
         reason_input.placeholder_text = "سبب موثق (5 أحرف على الأقل)"
         column.add_child(reason_input)
+        var cuff_button := Button.new()
+        cuff_button.text = "تقييد اللاعب بالأصفاد"
+        cuff_button.pressed.connect(func():
+            var restraint_error: Error = ApiClient.police_set_restraint(int(account_input.text), "cuff", reason_input.text)
+            if restraint_error != OK: _set_status("تعذر تقييد اللاعب: " + str(restraint_error))
+        )
+        column.add_child(cuff_button)
+        var uncuff_button := Button.new()
+        uncuff_button.text = "فك الأصفاد"
+        uncuff_button.pressed.connect(func():
+            var restraint_error: Error = ApiClient.police_set_restraint(int(account_input.text), "uncuff", reason_input.text)
+            if restraint_error != OK: _set_status("تعذر فك الأصفاد: " + str(restraint_error))
+        )
+        column.add_child(uncuff_button)
         var duration_input := SpinBox.new()
         duration_input.min_value = 60
         duration_input.max_value = 86400
