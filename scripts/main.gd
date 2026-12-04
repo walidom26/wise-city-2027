@@ -1566,6 +1566,8 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         "register", "login":
             _online_feedback("تم التحقق من الحساب. جارٍ تحميل بيانات اللاعب...")
             ApiClient.fetch_profile()
+        "medical_supply_issue":
+            _set_status("اعتمد الخادم صرف حقيبة إسعاف واحدة. تمت إضافتها إلى مخزونك اليومي.")
         "profile":
             var profile_data: Dictionary = payload.get("profile", {})
             for key in ["faction", "rank", "police_rank", "unit_id", "police_unit", "leadership_role", "irc_badge"]:
@@ -3210,7 +3212,11 @@ func _interact_hospital() -> void:
 func _issue_hospital_medical_supply() -> void:
     # Online inventory is server-authoritative. Do not grant local-only items to an online character.
     if not ApiClient.access_token.is_empty():
-        _set_status("صرف المستلزمات عبر مخزون الفصيل على الخادم غير مفعّل بعد؛ لم تتم إضافة أي عنصر محلياً.")
+        var issue_error: Error = ApiClient.issue_medical_supply()
+        if issue_error != OK:
+            _set_status("تعذر إرسال طلب صرف المستلزمات إلى الخادم: " + error_string(issue_error))
+        else:
+            _set_status("أُرسل طلب صرف حقيبة الإسعاف إلى الخادم. انتظر اعتماد الصرف قبل استخدامها.")
         return
     if str(GameCore.profile.get("faction", "")) not in ["EMS", "Medical"]:
         _set_status("مخزن المستلزمات مخصص لأعضاء هيئة الإسعاف فقط.")
