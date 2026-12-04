@@ -3780,9 +3780,16 @@ def v22_jobs():
 @app.get("/v22/jobs/me")
 def v22_my_job(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
     profile=_v22_profile(db,account.id)
-    # Clean up the retired fishing occupation from existing player profiles.
+    # Retire legacy fishing jobs without leaving players locked in an active run.
+    legacy_runs=db.scalars(select(JobRun).where(JobRun.account_id==account.id,JobRun.job_id=="fisher",JobRun.status=="active")).all()
+    changed=bool(legacy_runs)
+    for legacy_run in legacy_runs:
+        legacy_run.status="cancelled"
+        legacy_run.completed_at=int(time.time())
     if profile.job == "fisher":
         profile.job = "Unemployed"
+        changed=True
+    if changed:
         db.commit()
     run=db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active"))
     return {"job_id":profile.job,"active_run":run.id if run else None,"completed":db.query(JobRun).filter(JobRun.account_id==account.id,JobRun.status=="completed").count()}
