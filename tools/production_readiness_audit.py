@@ -35,7 +35,7 @@ CATEGORY_PATHS = {
         "assets/models/user_pack/vinish_interior_furniture/chairs",
         "assets/models/user_pack/vinish_interior_furniture/sofas",
     ],
-    "animations": ["assets/animations"],
+    "animations": ["assets/animations", "assets/models/user_pack/vinish_casual_people"],
 }
 AUDIO_PATHS = ["assets/audio"]
 
