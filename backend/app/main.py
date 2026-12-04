@@ -4377,3 +4377,12 @@ register_v40(app, {"Base": Base, "engine": engine, "FactionMembership": FactionM
                    "V23FactionRecord": V23FactionRecord, "V23_FACTIONS": V23_FACTIONS,
                    "FACTION_FLEET": FACTION_FLEET, "current_account": current_account,
                    "db_dep": db_dep, "official_uniform_payload": official_uniform_payload})
+
+
+# V50: city challenge registration and server-side run lifecycle.
+# These modules were present and covered by backend tests but were not wired into the FastAPI app.
+from app.v50_challenge_league import register_v50
+register_v50(app, engine, SessionLocal, current_account, admin_account)
+
+from app.v50_challenge_runs import register_v50_runs
+register_v50_runs(app, engine, SessionLocal, current_account, Profile)
