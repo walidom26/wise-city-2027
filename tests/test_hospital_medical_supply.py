@@ -55,9 +55,9 @@ class HospitalMedicalSupplyTests(unittest.TestCase):
 
     def test_online_incident_closes_only_after_hospital_handoff(self):
         load_start = EMS.index("func _load_patient() -> void:")
-        load_end = EMS.index("\\nfunc _complete_mission()", load_start)
+        load_end = EMS.index("\nfunc _complete_mission()", load_start)
         complete_start = EMS.index("func _complete_mission() -> void:")
-        complete_end = EMS.index("\\nfunc _examine()", complete_start)
+        complete_end = EMS.index("\nfunc _examine()", complete_start)
         load_patient = EMS[load_start:load_end]
         complete_mission = EMS[complete_start:complete_end]
         self.assertNotIn('"resolved"', load_patient)
