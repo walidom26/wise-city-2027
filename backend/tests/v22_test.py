@@ -3,7 +3,7 @@ fd, dbpath = tempfile.mkstemp(suffix='.db'); os.close(fd)
 os.environ['DATABASE_URL'] = 'sqlite:///' + dbpath
 os.environ['JWT_SECRET'] = 'test-secret-v22-only'
 from fastapi.testclient import TestClient
-from app.main import app, SessionLocal, Account, Profile, V22EconomyAudit
+from app.main import app, SessionLocal, Account, Profile, JobRun, V22EconomyAudit
 c=TestClient(app)
 def register(email,name):
  r=c.post('/auth/register',json={'email':email,'password':'StrongPass123!','display_name':name}); assert r.status_code==200,r.text
@@ -26,10 +26,16 @@ assert c.post('/v22/economy/transfer',headers=h(a),json=bad).status_code==400
 # Job catalog and server-specified stages, minimum elapsed time and one-time settlement.
 jobs=c.get('/v22/jobs').json(); assert len(jobs)>=14
 with SessionLocal() as db:
-    db.query(Profile).filter(Profile.account_id==aid).update({Profile.job:'fisher'}); db.commit()
-assert c.get('/v22/jobs/me',headers=h(a)).json()['job_id'] == 'Unemployed'
+    db.query(Profile).filter(Profile.account_id==aid).update({Profile.job:'fisher'})
+    db.add(JobRun(account_id=aid,job_id='fisher',started_at=int(time.time())-10,status='active'))
+    db.commit()
+legacy_job_state=c.get('/v22/jobs/me',headers=h(a)).json()
+assert legacy_job_state['job_id'] == 'Unemployed'
+assert legacy_job_state['active_run'] is None
 with SessionLocal() as db:
     assert db.query(Profile).filter(Profile.account_id==aid).one().job == 'Unemployed'
+    assert db.query(JobRun).filter(JobRun.account_id==aid,JobRun.job_id=='fisher',JobRun.status=='active').count() == 0
+    assert db.query(JobRun).filter(JobRun.account_id==aid,JobRun.job_id=='fisher',JobRun.status=='cancelled').count() == 1
 assert c.post('/v22/jobs/accept',headers=h(a),json={'job_id':'taxi_driver'}).status_code==200
 run=c.post('/v22/jobs/start',headers=h(a)); assert run.status_code==200,run.text
 rid=run.json()['run_id']
