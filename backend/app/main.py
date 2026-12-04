@@ -8,6 +8,7 @@ from fastapi import FastAPI, Depends, HTTPException, Header, WebSocket, WebSocke
 from pydantic import BaseModel, Field
 from sqlalchemy import create_engine, String, Integer, Float, DateTime, ForeignKey, Text, select, UniqueConstraint, or_, update, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
+from sqlalchemy.exc import IntegrityError
 from .server_directory import public_directory
 from .cluster_registry import ClusterRegistry
 
@@ -3776,7 +3777,13 @@ def issue_ems_medical_supply(account: Account = Depends(current_account), db: Se
     item.quantity += 1
     db.add(RpMedicalSupplyIssue(account_id=account.id, issue_day=today, item_id="medical_kit", created_at=int(time.time())))
     db.add(FactionActionLog(account_id=account.id, faction_id="ems", action_key="ems.medical_supply_issue", details="medical_kit;daily_allowance=1"))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # A concurrent request may win the unique daily-allowance constraint.
+        # Roll back the item increment too, then return the same clear conflict.
+        db.rollback()
+        raise HTTPException(409, "Daily medical supply allowance already issued")
     return {"success": True, "item_id": "medical_kit", "quantity": item.quantity, "issue_day": today}
 
 
