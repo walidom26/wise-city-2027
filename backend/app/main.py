@@ -2432,6 +2432,34 @@ def faction_leave_review(leave_id: int, data: FactionLeaveReviewIn,
         "starts_at": row.starts_at, "ends_at": row.ends_at}
 
 
+@app.post("/factions/resign")
+def faction_resign(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
+    member = db.get(FactionMembership, account.id)
+    if not member or member.faction_id not in {"army", "police"}:
+        raise HTTPException(403, "Only Army or Police members can resign through this workflow")
+    if member.on_duty:
+        raise HTTPException(409, "End faction duty before resigning")
+    if member.rank >= 5:
+        career = db.scalar(select(FactionCareerRecord).where(
+            FactionCareerRecord.account_id == account.id,
+            FactionCareerRecord.faction_id == member.faction_id))
+        if career is None:
+            db.add(FactionCareerRecord(account_id=account.id, faction_id=member.faction_id,
+                highest_rank=member.rank, updated_at=int(time.time())))
+        elif member.rank > career.highest_rank:
+            career.highest_rank = member.rank
+            career.updated_at = int(time.time())
+    old_faction = member.faction_id
+    db.delete(member)
+    unit = db.get(FactionMemberUnit, account.id)
+    if unit: db.delete(unit)
+    profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
+    if profile: profile.faction = "Civilian"
+    db.add(FactionActionLog(account_id=account.id, faction_id=old_faction,
+        action_key="faction.resigned", details="Voluntary resignation; career rank preserved"))
+    db.commit()
+    return {"success": True, "resigned_from": old_faction, "career_rank_preserved": True}
+
 @app.post("/factions/duty")
 def faction_duty(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
     row=db.get(FactionMembership,account.id)
