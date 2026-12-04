@@ -28,6 +28,9 @@ class ProductionAuditTests(unittest.TestCase):
         self.assertGreaterEqual(report["summary"]["animation_model_count"], 12)
         self.assertGreaterEqual(report["summary"]["audio_asset_count"], 4)
         self.assertEqual(report["summary"]["clothing_model_count"], 0)
+        self.assertEqual(report["economy"]["canonical_currency"], "USD")
+        self.assertEqual(report["economy"]["gold_wallet"], "NOT_IMPLEMENTED")
+        self.assertEqual(report["verified_tests"]["economy_currency_consistency"], "PASS")
         self.assertTrue(any("ترخيص" in item for item in report["production_blockers"]))
         self.assertEqual(
             report["verified_tests"]["godot_import_and_runtime"],
