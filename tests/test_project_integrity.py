@@ -42,6 +42,14 @@ vehicles = json.loads((ROOT / "data/vehicles_catalog.json").read_text(encoding="
 require(len(vehicles.get("classes", [])) >= 15, "vehicle catalogue has 15+ classes")
 print("V09 static checks passed. This still does not prove Godot parser/runtime correctness.")
 
+# Release metadata must stay synchronized across the Godot project, Android export and Arabic README.
+export_preset = (ROOT / "export_presets.cfg").read_text(encoding="utf-8")
+readme = (ROOT / "README_AR.md").read_text(encoding="utf-8")
+require('config/description="WISE CITY RP V63' in project, "project metadata is V63")
+require('application/config/version_name="0.63.0"' in export_preset, "Android version name is V63")
+require('application/config/version_code=63' in export_preset, "Android version code is V63")
+require("# WISE CITY RP — V63" in readme, "Arabic README header is V63")
+
 require((ROOT / "scripts/systems/network_session.gd").is_file(), "ENet session scaffold exists")
 require('NetworkSession="*res://scripts/systems/network_session.gd"' in project, "NetworkSession autoload configured")
 
