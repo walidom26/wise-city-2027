@@ -4619,7 +4619,7 @@ func _show_guard_command_window() -> void:
 func _show_guard_wanted(payload: Dictionary) -> void:
     var ui := _guard_window("قائمة المطلوبين | الحرس الجمهوري", Vector2i(620, 560))
     var column: VBoxContainer = ui.column
-    var items: Array = payload.get("items", payload if payload is Array else [])
+    var items: Array = payload.get("items", [])
     if items.is_empty():
         _guard_label(column, "لا توجد أسماء مطلوبة حالياً في السجل.")
     for item in items:
