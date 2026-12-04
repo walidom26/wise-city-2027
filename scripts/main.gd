@@ -4603,7 +4603,7 @@ func _show_guard_custody_window(prison_type: String) -> void:
     _guard_label(column, "التوقيف يتطلب عضوية حرس نشطة ورتبة مخولة، وتقييد الهدف أولاً. السعة مستقلة ويحددها الخادم.")
     var target := LineEdit.new()
     target.placeholder_text = "رقم حساب اللاعب المستهدف"
-    target.keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    target.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
     column.add_child(target)
     var reason := LineEdit.new()
     reason.placeholder_text = "سبب التوقيف الموثق (5 أحرف على الأقل)"
