@@ -72,4 +72,18 @@ with SessionLocal() as db:
     care = db.scalar(select(RpMedicalCareLog).where(RpMedicalCareLog.incident_id == incident_id, RpMedicalCareLog.treatment == "medical_kit"))
     assert care is not None and care.health_before == 50 and care.health_after == 72
 
-print("PASS: daily EMS stockroom issue, on-duty authorization, duplicate prevention, assigned on-scene treatment, inventory consumption and persistent medical care log")
+# The incident cannot be closed at the scene or midway through transport.
+r = client.patch(f"/rp/emergency/incidents/{incident_id}/status", headers=medic_headers, json={"status": "resolved", "outcome": "Premature close"})
+assert r.status_code == 409, r.text
+r = client.patch(f"/rp/emergency/incidents/{incident_id}/status", headers=medic_headers, json={"status": "transporting", "outcome": "Patient loaded"})
+assert r.status_code == 200 and r.json()["incident"]["status"] == "transporting", r.text
+r = client.patch(f"/rp/emergency/incidents/{incident_id}/status", headers=medic_headers, json={"status": "resolved", "outcome": "Premature hospital handoff"})
+assert r.status_code == 409, r.text
+with SessionLocal() as db:
+    medic_state = db.get(PlayerState, medic_id)
+    medic_state.x, medic_state.y, medic_state.z = 14, 0, -14
+    db.commit()
+r = client.patch(f"/rp/emergency/incidents/{incident_id}/status", headers=medic_headers, json={"status": "resolved", "outcome": "Patient handed over at hospital"})
+assert r.status_code == 200 and r.json()["incident"]["status"] == "resolved", r.text
+
+print("PASS: daily EMS stockroom issue, on-duty authorization, duplicate prevention, assigned on-scene treatment, inventory consumption and persistent medical care log and verified hospital handoff")
