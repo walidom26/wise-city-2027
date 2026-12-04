@@ -1,6 +1,13 @@
 name: V63 Republican Guard backend checks
 
 on:
+  push:
+    paths:
+      - "backend/app/main.py"
+      - "backend/tests/test_guard_discipline_v63.py"
+      - "backend/tests/test_faction_law_enforcement_v61.py"
+      - "backend/requirements.txt"
+      - ".github/workflows/v63-guard-tests.yml"
   pull_request:
     paths:
       - "backend/app/main.py"
