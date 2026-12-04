@@ -21,6 +21,9 @@ class FactionLawEnforcementV61Tests(unittest.TestCase):
         self.assertIn('data.action == "cuff"', BACKEND)
         self.assertIn('active.active = False', BACKEND)
         self.assertIn('action_key="custody." + data.action', BACKEND)
+        self.assertIn("def refresh_socket_restraint(", BACKEND)
+        self.assertIn('"reason":"restrained"', BACKEND)
+        self.assertIn("Punishment.expires_at > now", BACKEND)
 
     def test_wanted_list_and_updates_are_server_authoritative(self):
         self.assertIn('@app.get("/police/wanted")', BACKEND)
