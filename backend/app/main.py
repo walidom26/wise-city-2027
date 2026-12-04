@@ -352,6 +352,8 @@ class FactionVehiclePermit(Base):
     expires_at: Mapped[int] = mapped_column(Integer, default=0)
     active: Mapped[bool] = mapped_column(default=True)
 
+# V61: restraint and custody history reuse the audited punishment ledger.
+
 class PlayerNeeds(Base):
     __tablename__ = "player_needs"
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
@@ -656,6 +658,23 @@ class FactionLeaveReviewIn(BaseModel):
 class GuardPermitIn(BaseModel): account_id: int = Field(gt=0); vehicle_class: str = Field(pattern="^(light|official|armored|heavy|tank)$"); duration_hours: int = Field(default=24, ge=1, le=720)
 class FactionActionIn(BaseModel): action_key: str = Field(min_length=3, max_length=64); target_account_id: Optional[int] = None; details: str = Field(default="", max_length=500)
 
+class RestraintIn(BaseModel):
+    target_account_id: int = Field(gt=0)
+    action: str = Field(pattern="^(cuff|uncuff)$")
+    reason: str = Field(min_length=5, max_length=240)
+
+class WantedUpdateIn(BaseModel):
+    target_account_id: int = Field(gt=0)
+    level: int = Field(ge=0, le=5)
+    reason: str = Field(min_length=5, max_length=240)
+
+class CustodyIn(BaseModel):
+    target_account_id: int = Field(gt=0)
+    prison_type: str = Field(pattern="^(civilian|government)$")
+    reason: str = Field(min_length=5, max_length=300)
+    duration_minutes: int = Field(ge=1, le=43200)
+
+
 class AdminTeleportIn(BaseModel):
     target_account_id: int = Field(gt=0)
     x: float = Field(ge=-10000, le=10000)
@@ -753,7 +772,7 @@ FACTION_CAPABILITY_THRESHOLDS = {
     "police": {"dispatch.respond":2,"traffic.issue_fine":2,"police.detain":3,"police.investigate":5,"police.manage":12,"swat.deploy":7},
     "army": {"army.base_access":1,"army.vehicle_access":2,"army.training":3,"army.command":11},
     "ems": {"ems.dispatch":2,"ems.treat":1,"ems.revive":4,"ems.manage":8},
-    "republican_guard": {"guard.checkpoint":2,"guard.protect_person":3,"guard.convoy":4,"guard.armory":5,"guard.vehicle_light":2,"guard.vehicle_heavy":10,"guard.floor_1":2,"guard.floor_2":10,"guard.command":16},
+    "republican_guard": {"guard.checkpoint":2,"guard.protect_person":3,"guard.convoy":4,"guard.armory":5,"guard.detain":5,"guard.vehicle_light":2,"guard.vehicle_heavy":10,"guard.floor_1":2,"guard.floor_2":10,"guard.command":16},
     "gang": {"gang.storage":1,"gang.invite":3,"gang.territory":2,"gang.manage":6},
     "mechanic": {"mechanic.repair":1,"mechanic.tow":2,"mechanic.manage":7},
     "taxi": {"taxi.drive":1,"taxi.dispatch":3,"taxi.manage":5},
@@ -2841,6 +2860,152 @@ def revive_player(data: HealIn, actor: Account = Depends(current_account), db: S
     db.add(AdminAudit(actor_account_id=actor.id, target_account_id=target.id, action="medical_revive", reason="EMS revive"))
     db.commit()
     return {"success": True, "target_account_id": target.id, "health": 50}
+
+# V61: roleplay law-enforcement actions. All actions are server-authoritative.
+POLICE_JAIL_CAPACITY = 20
+GUARD_CIVILIAN_JAIL_CAPACITY = 40
+GUARD_GOVERNMENT_JAIL_CAPACITY = 40
+GUARD_SERIOUS_WANTED_LEVEL = 3
+GUARD_PROTECTED_FACTIONS = {"police", "army", "ems", "government", "mechanic", "taxi", "media"}
+
+def _require_law_enforcement(account: Account, db: Session, guard_allowed: bool = True) -> FactionMembership:
+    member = db.get(FactionMembership, account.id)
+    if not member or not member.on_duty:
+        raise HTTPException(403, "Active on-duty law-enforcement membership required")
+    if member.faction_id == "police" and "police.detain" in faction_capabilities(member):
+        return member
+    if guard_allowed and member.faction_id == "republican_guard" and "guard.detain" in faction_capabilities(member):
+        return member
+    raise HTTPException(403, "Your faction rank does not grant custody authority")
+
+def _target_profile(db: Session, target_id: int) -> tuple[Account, Profile]:
+    target = db.get(Account, target_id)
+    profile = db.scalar(select(Profile).where(Profile.account_id == target_id))
+    if not target or not profile:
+        raise HTTPException(404, "Target player not found")
+    return target, profile
+
+@app.post("/police/restraints")
+def police_restraints(data: RestraintIn, actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
+    member = _require_law_enforcement(actor, db)
+    target, profile = _target_profile(db, data.target_account_id)
+    if target.id == actor.id:
+        raise HTTPException(400, "You cannot restrain yourself")
+    if profile.jail_until > int(time.time()):
+        raise HTTPException(409, "Target is already in custody")
+    active = db.scalar(select(Punishment).where(Punishment.target_account_id == target.id, Punishment.action == "cuff", Punishment.active == True).order_by(Punishment.id.desc()).limit(1))
+    if data.action == "cuff":
+        if active:
+            raise HTTPException(409, "Target is already handcuffed")
+        row = Punishment(target_account_id=target.id, actor_account_id=actor.id, action="cuff", reason=f"{member.faction_id}: {data.reason}", expires_at=int(time.time()) + 1800, active=True)
+        db.add(row)
+    else:
+        if not active:
+            raise HTTPException(409, "Target is not handcuffed")
+        active.active = False
+        active.reason = active.reason[:220] + " | released: " + data.reason
+    db.add(FactionActionLog(account_id=actor.id, faction_id=member.faction_id, action_key="custody." + data.action, target_account_id=target.id, details=data.reason))
+    db.commit()
+    awaitable = {"type":"restraint_update","restrained":data.action == "cuff","actor_id":actor.id}
+    import asyncio
+    try:
+        asyncio.get_running_loop().create_task(live_world.notify_account(target.id, awaitable))
+    except RuntimeError:
+        pass
+    return {"success":True,"target_account_id":target.id,"restrained":data.action == "cuff"}
+
+@app.get("/police/wanted")
+def police_wanted_list(actor: Account = Depends(current_account), db: Session = Depends(db_dep), limit: int = 100):
+    _require_law_enforcement(actor, db)
+    rows = db.scalars(select(Profile).where(Profile.wanted > 0).order_by(Profile.wanted.desc(), Profile.account_id.asc()).limit(max(1,min(limit,200)))).all()
+    return [{"account_id":p.account_id,"display_name":p.display_name,"wanted_level":p.wanted,"faction":p.faction,"jail_until":p.jail_until} for p in rows]
+
+@app.post("/police/wanted")
+def police_update_wanted(data: WantedUpdateIn, actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
+    member = _require_law_enforcement(actor, db)
+    target, profile = _target_profile(db, data.target_account_id)
+    if target.id == actor.id:
+        raise HTTPException(400, "You cannot issue a wanted status to yourself")
+    if member.faction_id == "republican_guard":
+        if data.level > 0 and profile.faction.lower() in GUARD_PROTECTED_FACTIONS and data.level < GUARD_SERIOUS_WANTED_LEVEL:
+            raise HTTPException(403, "Guard jurisdiction requires a serious offense for faction personnel")
+    elif member.faction_id != "police":
+        raise HTTPException(403, "Police wanted-list authority required")
+    profile.wanted = data.level
+    db.add(FactionActionLog(account_id=actor.id, faction_id=member.faction_id, action_key="wanted.update", target_account_id=target.id, details=f"level={data.level}; {data.reason}"))
+    db.commit()
+    return {"success":True,"target_account_id":target.id,"wanted_level":profile.wanted}
+
+@app.post("/police/custody")
+def police_custody(data: CustodyIn, actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
+    member = _require_law_enforcement(actor, db)
+    target, profile = _target_profile(db, data.target_account_id)
+    now = int(time.time())
+    if target.id == actor.id:
+        raise HTTPException(400, "You cannot arrest yourself")
+    cuff = db.scalar(select(Punishment).where(Punishment.target_account_id == target.id, Punishment.action == "cuff", Punishment.active == True).order_by(Punishment.id.desc()).limit(1))
+    if not cuff:
+        raise HTTPException(409, "Target must be handcuffed before custody transfer")
+    if profile.jail_until > now:
+        raise HTTPException(409, "Target is already in custody")
+    target_faction = profile.faction.strip().lower()
+    if member.faction_id == "police":
+        if data.prison_type != "civilian":
+            raise HTTPException(403, "Police custody is limited to the city detention facility")
+        if target_faction in GUARD_PROTECTED_FACTIONS and profile.wanted < 1:
+            raise HTTPException(403, "Faction personnel require a recorded wanted status")
+        facility = "police_civilian"
+        capacity = POLICE_JAIL_CAPACITY
+    else:
+        if target_faction in GUARD_PROTECTED_FACTIONS:
+            if data.prison_type != "government":
+                raise HTTPException(403, "Faction personnel must be transferred to the government prison")
+            facility = "guard_government"
+            capacity = GUARD_GOVERNMENT_JAIL_CAPACITY
+            if profile.wanted < GUARD_SERIOUS_WANTED_LEVEL:
+                raise HTTPException(403, "Guard government custody requires a serious recorded offense")
+        else:
+            if data.prison_type != "civilian":
+                raise HTTPException(403, "Civilians must be transferred to the civilian prison")
+            facility = "guard_civilian"
+            capacity = GUARD_CIVILIAN_JAIL_CAPACITY
+            if profile.wanted < GUARD_SERIOUS_WANTED_LEVEL:
+                raise HTTPException(403, "Guard civilian custody requires a serious recorded offense")
+    active_count = db.scalar(select(Punishment).where(Punishment.action == "jail", Punishment.active == True, Punishment.expires_at > now, Punishment.reason.like(f"facility={facility};%"))) 
+    if active_count is not None:
+        count = db.scalar(select(func.count(Punishment.id)).where(Punishment.action == "jail", Punishment.active == True, Punishment.expires_at > now, Punishment.reason.like(f"facility={facility};%"))) or 0
+    else:
+        count = 0
+    if count >= capacity:
+        raise HTTPException(409, "Selected detention facility is at capacity")
+    seconds = data.duration_minutes * 60
+    profile.jail_until = now + seconds
+    profile.wanted = 0
+    cuff.active = False
+    custody = Punishment(target_account_id=target.id, actor_account_id=actor.id, action="jail", reason=f"facility={facility}; {data.reason}", expires_at=profile.jail_until, active=True)
+    db.add(custody)
+    db.add(FactionActionLog(account_id=actor.id, faction_id=member.faction_id, action_key="custody.jail", target_account_id=target.id, details=f"{facility};duration={seconds};{data.reason}"))
+    db.commit()
+    return {"success":True,"target_account_id":target.id,"facility":facility,"capacity":capacity,"jail_until":profile.jail_until}
+
+@app.get("/police/custody/status")
+def custody_status(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
+    profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
+    if not profile:
+        raise HTTPException(404, "Profile not found")
+    now = int(time.time())
+    row = db.scalar(select(Punishment).where(Punishment.target_account_id == account.id, Punishment.action == "jail", Punishment.active == True).order_by(Punishment.id.desc()).limit(1))
+    if profile.jail_until <= now:
+        if row:
+            row.active = False
+        profile.jail_until = 0
+        db.commit()
+        return {"in_custody":False,"remaining_seconds":0}
+    facility = "unknown"
+    if row and row.reason.startswith("facility="):
+        facility = row.reason.split(";",1)[0].split("=",1)[1]
+    return {"in_custody":True,"facility":facility,"jail_until":profile.jail_until,"remaining_seconds":profile.jail_until-now}
+
 
 @app.post("/police/fines")
 def issue_traffic_fine(data: FineCreateIn, actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
