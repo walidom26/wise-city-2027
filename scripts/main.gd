@@ -1707,6 +1707,9 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             _online_feedback("تم تحديث أمر البحث وسجل المطلوبين خادمياً.")
             ApiClient.fetch_v23_police_warrants()
         "v23_police_warrants": _show_police_warrants(payload)
+        "guard_discipline_profile": _show_guard_discipline_profile(payload)
+        "guard_member_dismiss":
+            _online_feedback("تم فصل العضو نهائياً ومنعه من العودة إلى الحرس الجمهوري.")
         "police_wanted": _show_guard_wanted(payload)
         "v23_police_fine": _online_feedback("تم إصدار المخالفة وتسجيلها في سجل اللاعب المالي.")
         "police_wanted_update": _online_feedback("تم تحديث مستوى المطلوبية في سجل الخادم.")
@@ -4617,6 +4620,23 @@ func _show_guard_command_window() -> void:
     var ui := _guard_window("الحرس الجمهوري | القيادة والصلاحيات")
     var column: VBoxContainer = ui.column
     _guard_label(column, "كل البيانات والصلاحيات والتعيينات والتحققات مصدرها الخادم authoritative server.")
+    var discipline_account := LineEdit.new()
+    discipline_account.placeholder_text = "رقم حساب اللاعب لعرض سجله التأديبي"
+    discipline_account.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    column.add_child(discipline_account)
+    var view_record := Button.new()
+    view_record.text = "عرض سجل مخالفات وسجن اللاعب"
+    view_record.pressed.connect(func():
+        _guard_request_status("السجل التأديبي", ApiClient.fetch_guard_discipline_profile(int(discipline_account.text))))
+    column.add_child(view_record)
+    var dismissal_reason := LineEdit.new()
+    dismissal_reason.placeholder_text = "سبب الفصل النهائي (5 أحرف على الأقل)"
+    column.add_child(dismissal_reason)
+    var dismiss := Button.new()
+    dismiss.text = "فصل عضو من الحرس نهائياً"
+    dismiss.pressed.connect(func():
+        _guard_request_status("الفصل النهائي", ApiClient.dismiss_guard_member(int(discipline_account.text), dismissal_reason.text)))
+    column.add_child(dismiss)
     for operation in ["fetch_faction_capabilities", "fetch_v23_guard_headquarters", "fetch_v27_faction_roster", "fetch_faction_action_log"]:
         var button := Button.new()
         button.text = {"fetch_faction_capabilities":"عرض الصلاحيات والرتب", "fetch_v23_guard_headquarters":"عرض مرافق الحرس والغرف", "fetch_v27_faction_roster":"عرض سجل الأعضاء والتعيينات", "fetch_faction_action_log":"عرض سجل إجراءات الفصيل"}[operation]
@@ -4627,6 +4647,24 @@ func _show_guard_command_window() -> void:
     leave.pressed.connect(func(): _guard_request_status("طلب الإجازة", ApiClient.request_faction_leave("إجازة حرس موثقة", 24)))
     column.add_child(leave)
     ui.window.popup_centered()
+
+func _show_guard_discipline_profile(payload: Dictionary) -> void:
+    var ui := _guard_window("الملف التأديبي | سجل الحرس الجمهوري", Vector2i(620, 520))
+    var column: VBoxContainer = ui.column
+    _guard_label(column, "الحساب: #%s" % str(payload.get("account_id", "")))
+    _guard_label(column, "الشهر الحالي: %s" % str(payload.get("month", "")))
+    _guard_label(column, "مرات دخول سجن الحرس هذا الشهر: %s" % str(payload.get("monthly_guard_jail_count", 0)))
+    _guard_label(column, "مخالفات الحرس هذا الشهر: %s" % str(payload.get("monthly_guard_fine_count", 0)))
+    _guard_label(column, "دخول السجن خلال آخر 7 أيام: %s / 5" % str(payload.get("weekly_guard_jail_count", 0)))
+    _guard_label(column, "مخالفات اليوم: %s / 5" % str(payload.get("daily_guard_fine_count", 0)))
+    var events: Array = payload.get("monthly_events", [])
+    _guard_label(column, "تفاصيل الأحداث المسجلة لهذا الشهر:")
+    for event in events:
+        if event is Dictionary:
+            var event_name := "دخول سجن" if str(event.get("type", "")) == "guard_jail" else "مخالفة"
+            _guard_label(column, "%s | %s" % [event_name, str(event.get("created_at", ""))])
+    ui.window.popup_centered()
+
 
 func _show_guard_wanted(payload: Dictionary) -> void:
     var ui := _guard_window("قائمة المطلوبين | الحرس الجمهوري", Vector2i(620, 560))
