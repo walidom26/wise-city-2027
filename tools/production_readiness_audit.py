@@ -83,6 +83,8 @@ def main():
     for category, paths in CATEGORY_PATHS.items():
         inventory[category] = inventory_entry(collect_files(paths, MODEL_EXTENSIONS))
     audio_files = collect_files(AUDIO_PATHS, AUDIO_EXTENSIONS)
+    curated_model_paths = sorted({path for entry in inventory.values() for path in entry["files"]})
+    missing_import_sidecars = [relative for relative in curated_model_paths if not (ROOT / (relative + ".import")).exists()]
     inventory["audio"] = inventory_entry(audio_files)
 
     blockers = []
@@ -90,6 +92,8 @@ def main():
         blockers.append("توجد تسميات عملة غير موحدة بين الخادم وكتالوجات اللعبة؛ يجب أن تكون العملة الأساسية USD.")
     if not gold_wallet_implemented:
         blockers.append("محفظة الذهب المستقلة غير منفذة بعد؛ لا يوجد رصيد ذهب موثوق أو سجل معاملات ذهب مستقل.")
+    if missing_import_sidecars:
+        blockers.append(f"{len(missing_import_sidecars)} نموذجاً ضمن مسارات الأصول المختارة لا يملك ملف .import محفوظاً؛ يجب فتح المشروع في Godot والتحقق من استيرادها قبل الاعتماد.")
     if not inventory["characters"]["file_count"]:
         blockers.append("لا توجد نماذج شخصيات ضمن المسارات المعتمدة للاستخدام داخل اللعبة.")
     if not inventory["clothing"]["file_count"]:
@@ -119,6 +123,7 @@ def main():
         "interior_model_count": inventory["interiors"]["file_count"],
         "animation_model_count": inventory["animations"]["file_count"],
         "audio_asset_count": len(audio_files),
+        "curated_models_missing_import_sidecars": len(missing_import_sidecars),
     }
     report = {
         "project": "WISE CITY RP",
@@ -128,6 +133,7 @@ def main():
         "inventory": inventory,
         "economy": {"canonical_currency": "USD" if canonical_currency_ok else "INCONSISTENT", "catalog_currencies": catalog_currencies, "gold_wallet": "IMPLEMENTED" if gold_wallet_implemented else "NOT_IMPLEMENTED"},
         "summary": summary,
+        "import_readiness": {"missing_import_sidecar_count": len(missing_import_sidecars), "missing_paths": missing_import_sidecars},
         "production_blockers": blockers,
         "verified_tests": {
             "asset_inventory": "PASS (repository file inventory only; no visual quality claim)",
