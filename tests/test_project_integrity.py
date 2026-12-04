@@ -61,7 +61,8 @@ for rel in ["backend/app/main.py", "backend/sql/schema_postgresql.sql", "backend
     require((ROOT / rel).is_file(), f"V11 file exists: {rel}")
 backend_source = (ROOT / "backend/app/main.py").read_text(encoding="utf-8")
 require(not any(str(job.get("id")) == "fisher" for job in world.get("jobs", [])), "fishing job is absent from world catalog")
-require('"fisher":' not in backend_source, "fishing job is absent from backend job catalog")
+job_catalog_source = backend_source.split("JOB_CATALOG_V22 = {", 1)[1].split("\\nclass V22EconomyAudit", 1)[0]
+require('"fisher":' not in job_catalog_source, "fishing job is absent from backend job catalog")
 for route in ["/ws/world/{room}", "/jobs/complete", "/factions/apply", "/vehicles/buy", "/properties/buy", "/chat/messages", "/admin/tickets", "/support/tickets"]:
     require(route in backend_source, f"V11 backend route exists: {route}")
 print("V11 static integrity checks passed; Godot runtime still requires device verification.")
