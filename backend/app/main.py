@@ -1399,6 +1399,35 @@ def refresh_socket_custody(account_id: int, session: dict) -> int:
     session["jailed_until"] = until
     return until
 
+
+def refresh_socket_restraint(account_id: int, session: dict) -> bool:
+    """Refresh handcuff state at most once per second for the live session."""
+    now = int(time.time())
+    if time.monotonic() - float(session.get("restraint_checked_at", 0.0)) < 1.0:
+        return bool(session.get("restrained", False))
+    with SessionLocal() as db:
+        row = db.scalar(select(Punishment).where(
+            Punishment.target_account_id == account_id,
+            Punishment.action == "cuff",
+            Punishment.active == True,
+            Punishment.expires_at > now,
+        ).order_by(Punishment.id.desc()).limit(1))
+        restrained = row is not None
+        if not restrained:
+            expired = db.scalars(select(Punishment).where(
+                Punishment.target_account_id == account_id,
+                Punishment.action == "cuff",
+                Punishment.active == True,
+                Punishment.expires_at <= now,
+            )).all()
+            for item in expired:
+                item.active = False
+            if expired:
+                db.commit()
+    session["restraint_checked_at"] = time.monotonic()
+    session["restrained"] = restrained
+    return restrained
+
 def pin_socket_to_custody(room: str, account_id: int, session: dict) -> dict:
     cell = dict(POLICE_CUSTODY_POSITION)
     session["state"] = cell
@@ -1515,6 +1544,11 @@ async def world_socket(websocket: WebSocket, room: str):
                     await live_world.send(websocket,{"type":"input_rejected","seq":rejected_seq,"reason":"in_custody","position":cell,"jail_until":jailed_until})
                     await live_world.broadcast_pose(safe_room,account_id,{"type":"player_position","account_id":account_id,**cell,"avatar":current.get("avatar",{}),"server_time_ms":int(time.time()*1000)})
                     continue
+                if refresh_socket_restraint(account_id,current):
+                    try: rejected_seq=int(packet.get("seq",-1))
+                    except (TypeError,ValueError): rejected_seq=-1
+                    await live_world.send(websocket,{"type":"input_rejected","seq":rejected_seq,"reason":"restrained","position":current.get("state",{})})
+                    continue
                 try:
                     seq=int(packet.get("seq", current["last_seq"] + 1))
                     result=live_world.apply_input(account_id, packet.get("x",0), packet.get("z",0), packet.get("run",False), seq, packet.get("animation_state", ""))
@@ -1543,6 +1577,10 @@ async def world_socket(websocket: WebSocket, room: str):
                 if jailed_until>int(time.time()):
                     pinned=pin_socket_to_custody(safe_room,account_id,current)
                     xyz=[pinned["x"],pinned["y"],pinned["z"]]; heading=pinned["heading"]
+                elif refresh_socket_restraint(account_id,current):
+                    previous=current.get("state",{})
+                    xyz=[float(previous.get("x",xyz[0])),float(previous.get("y",xyz[1])),float(previous.get("z",xyz[2]))]
+                    heading=float(previous.get("heading",heading))
                 prior=live_world.last_pose.get(account_id)
                 # V21 protocol is bounded against abrupt teleport; V20 compatibility packets get bounds/rate only.
                 if kind=="pose" and prior:
@@ -2866,7 +2904,7 @@ POLICE_JAIL_CAPACITY = 20
 GUARD_CIVILIAN_JAIL_CAPACITY = 40
 GUARD_GOVERNMENT_JAIL_CAPACITY = 40
 GUARD_SERIOUS_WANTED_LEVEL = 3
-GUARD_PROTECTED_FACTIONS = {"police", "army", "ems", "government", "mechanic", "taxi", "media"}
+GUARD_PROTECTED_FACTIONS = {"police", "army", "ems", "medical", "emergency medical services", "government", "mechanic", "taxi", "media"}
 
 def _require_law_enforcement(account: Account, db: Session, guard_allowed: bool = True) -> FactionMembership:
     member = db.get(FactionMembership, account.id)
@@ -2886,7 +2924,7 @@ def _target_profile(db: Session, target_id: int) -> tuple[Account, Profile]:
     return target, profile
 
 @app.post("/police/restraints")
-def police_restraints(data: RestraintIn, actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
+async def police_restraints(data: RestraintIn, actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
     member = _require_law_enforcement(actor, db)
     target, profile = _target_profile(db, data.target_account_id)
     if target.id == actor.id:
@@ -2906,12 +2944,7 @@ def police_restraints(data: RestraintIn, actor: Account = Depends(current_accoun
         active.reason = active.reason[:220] + " | released: " + data.reason
     db.add(FactionActionLog(account_id=actor.id, faction_id=member.faction_id, action_key="custody." + data.action, target_account_id=target.id, details=data.reason))
     db.commit()
-    awaitable = {"type":"restraint_update","restrained":data.action == "cuff","actor_id":actor.id}
-    import asyncio
-    try:
-        asyncio.get_running_loop().create_task(live_world.notify_account(target.id, awaitable))
-    except RuntimeError:
-        pass
+    await live_world.notify_account(target.id, {"type":"restraint_update","restrained":data.action == "cuff","actor_id":actor.id})
     return {"success":True,"target_account_id":target.id,"restrained":data.action == "cuff"}
 
 @app.get("/police/wanted")
