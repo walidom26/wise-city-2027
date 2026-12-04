@@ -25,6 +25,11 @@ bad=dict(payload,amount=50001,idempotency_key='v22-transfer-test-0002')
 assert c.post('/v22/economy/transfer',headers=h(a),json=bad).status_code==400
 # Job catalog and server-specified stages, minimum elapsed time and one-time settlement.
 jobs=c.get('/v22/jobs').json(); assert len(jobs)>=14
+with SessionLocal() as db:
+    db.query(Profile).filter(Profile.account_id==aid).update({Profile.job:'fisher'}); db.commit()
+assert c.get('/v22/jobs/me',headers=h(a)).json()['job_id'] is None
+with SessionLocal() as db:
+    assert db.query(Profile).filter(Profile.account_id==aid).one().job is None
 assert c.post('/v22/jobs/accept',headers=h(a),json={'job_id':'taxi_driver'}).status_code==200
 run=c.post('/v22/jobs/start',headers=h(a)); assert run.status_code==200,run.text
 rid=run.json()['run_id']
