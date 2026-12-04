@@ -2937,7 +2937,7 @@ POLICE_JAIL_CAPACITY = 20
 GUARD_CIVILIAN_JAIL_CAPACITY = 40
 GUARD_GOVERNMENT_JAIL_CAPACITY = 40
 GUARD_SERIOUS_WANTED_LEVEL = 3
-GUARD_PROTECTED_FACTIONS = {"police", "army", "ems", "medical", "emergency medical services", "government", "mechanic", "taxi", "media"}
+GUARD_PROTECTED_FACTIONS = {"police", "army", "ems", "medical", "emergency medical services", "government", "republican_guard", "mechanic", "taxi", "media"}
 
 def _require_law_enforcement(account: Account, db: Session, guard_allowed: bool = True) -> FactionMembership:
     member = db.get(FactionMembership, account.id)
