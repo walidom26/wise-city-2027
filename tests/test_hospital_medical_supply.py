@@ -51,6 +51,18 @@ class HospitalMedicalSupplyTests(unittest.TestCase):
         health_bonus = use_kit.index("patient_hp = mini(100,patient_hp+22)")
         self.assertLess(consume_local, health_bonus)
         self.assertIn('ApiClient.treat_rp_emergency_patient(int(active_call.get("id",0)), "medical_kit")', use_kit)
+        self.assertIn('["first_aid", "stabilize", "revive", "medical_kit"].has(treatment)', API)
+
+    def test_online_incident_closes_only_after_hospital_handoff(self):
+        load_start = EMS.index("func _load_patient() -> void:")
+        load_end = EMS.index("\\nfunc _complete_mission()", load_start)
+        complete_start = EMS.index("func _complete_mission() -> void:")
+        complete_end = EMS.index("\\nfunc _examine()", complete_start)
+        load_patient = EMS[load_start:load_end]
+        complete_mission = EMS[complete_start:complete_end]
+        self.assertNotIn('"resolved"', load_patient)
+        self.assertIn('ApiClient.update_rp_emergency_incident(int(active_call.get("id",0)), "resolved"', complete_mission)
+        self.assertLess(complete_mission.index("if not _at_hospital():"), complete_mission.index('"resolved"'))
 
 
 if __name__ == "__main__":
