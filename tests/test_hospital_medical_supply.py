@@ -55,6 +55,7 @@ class HospitalMedicalSupplyTests(unittest.TestCase):
         self.assertIn('["enroute", "on_scene", "transporting", "resolved", "cancelled"].has(status)', API)
         self.assertIn('"on_scene": "transporting", "transporting": "resolved"', BACKEND)
         self.assertIn('EMS responder must complete patient handoff at the hospital', BACKEND)
+        self.assertIn("inside_hospital_interior = abs(x) <= 18.0 and -160.0 <= y <= -140.0 and -15.0 <= z <= 15.0", BACKEND)
 
     def test_online_incident_closes_only_after_hospital_handoff(self):
         load_start = EMS.index("func _load_patient() -> void:")
