@@ -1386,6 +1386,8 @@ def multiplayer_servers(account: Account = Depends(current_account)):
     return public_directory(local_online=len(live_world.by_account), local_server_id=local_id)
 
 POLICE_CUSTODY_POSITION = {"x": 10.5, "y": -145.15, "z": -10.4, "heading": 0.0}
+GUARD_CIVILIAN_CUSTODY_POSITION = {"x": -11.0, "y": -149.75, "z": -9.8, "heading": 0.0}
+GUARD_GOVERNMENT_CUSTODY_POSITION = {"x": 11.0, "y": -149.75, "z": -9.8, "heading": 0.0}
 
 def refresh_socket_custody(account_id: int, session: dict) -> int:
     """Refresh persisted jail_until at most once per second per live session."""
@@ -1428,8 +1430,22 @@ def refresh_socket_restraint(account_id: int, session: dict) -> bool:
     session["restrained"] = restrained
     return restrained
 
+def custody_position_for_account(account_id: int) -> dict:
+    with SessionLocal() as db:
+        row = db.scalar(select(Punishment).where(
+            Punishment.target_account_id == account_id,
+            Punishment.action == "jail",
+            Punishment.active == True,
+            Punishment.expires_at > int(time.time()),
+        ).order_by(Punishment.id.desc()).limit(1))
+        if row and row.reason.startswith("facility=guard_civilian;"):
+            return dict(GUARD_CIVILIAN_CUSTODY_POSITION)
+        if row and row.reason.startswith("facility=guard_government;"):
+            return dict(GUARD_GOVERNMENT_CUSTODY_POSITION)
+    return dict(POLICE_CUSTODY_POSITION)
+
 def pin_socket_to_custody(room: str, account_id: int, session: dict) -> dict:
-    cell = dict(POLICE_CUSTODY_POSITION)
+    cell = custody_position_for_account(account_id)
     session["state"] = cell
     live_world._index_pose(room, account_id, session, cell)
     now = time.monotonic()
@@ -2970,7 +2986,7 @@ def police_update_wanted(data: WantedUpdateIn, actor: Account = Depends(current_
     return {"success":True,"target_account_id":target.id,"wanted_level":profile.wanted}
 
 @app.post("/police/custody")
-def police_custody(data: CustodyIn, actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
+async def police_custody(data: CustodyIn, actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
     member = _require_law_enforcement(actor, db)
     target, profile = _target_profile(db, data.target_account_id)
     now = int(time.time())
@@ -3019,8 +3035,16 @@ def police_custody(data: CustodyIn, actor: Account = Depends(current_account), d
     custody = Punishment(target_account_id=target.id, actor_account_id=actor.id, action="jail", reason=f"facility={facility}; {data.reason}", expires_at=profile.jail_until, active=True)
     db.add(custody)
     db.add(FactionActionLog(account_id=actor.id, faction_id=member.faction_id, action_key="custody.jail", target_account_id=target.id, details=f"{facility};duration={seconds};{data.reason}"))
+    cell = GUARD_CIVILIAN_CUSTODY_POSITION if facility == "guard_civilian" else GUARD_GOVERNMENT_CUSTODY_POSITION if facility == "guard_government" else POLICE_CUSTODY_POSITION
+    profile.last_x, profile.last_y, profile.last_z = cell["x"], cell["y"], cell["z"]
+    state = db.get(PlayerState, target.id)
+    if state is None:
+        db.add(PlayerState(account_id=target.id, x=cell["x"], y=cell["y"], z=cell["z"], heading=cell["heading"]))
+    else:
+        state.x, state.y, state.z, state.heading = cell["x"], cell["y"], cell["z"], cell["heading"]
     db.commit()
-    return {"success":True,"target_account_id":target.id,"facility":facility,"capacity":capacity,"jail_until":profile.jail_until}
+    await live_world.notify_account(target.id, {"type":"admin_teleport","x":cell["x"],"y":cell["y"],"z":cell["z"]})
+    return {"success":True,"target_account_id":target.id,"facility":facility,"capacity":capacity,"jail_until":profile.jail_until,"position":[cell["x"],cell["y"],cell["z"]]}
 
 @app.get("/police/custody/status")
 def custody_status(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
