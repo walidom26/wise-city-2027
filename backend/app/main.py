@@ -2931,7 +2931,7 @@ async def police_restraints(data: RestraintIn, actor: Account = Depends(current_
         raise HTTPException(400, "You cannot restrain yourself")
     if profile.jail_until > int(time.time()):
         raise HTTPException(409, "Target is already in custody")
-    active = db.scalar(select(Punishment).where(Punishment.target_account_id == target.id, Punishment.action == "cuff", Punishment.active == True).order_by(Punishment.id.desc()).limit(1))
+    active = db.scalar(select(Punishment).where(Punishment.target_account_id == target.id, Punishment.action == "cuff", Punishment.active == True, Punishment.expires_at > int(time.time())).order_by(Punishment.id.desc()).limit(1))
     if data.action == "cuff":
         if active:
             raise HTTPException(409, "Target is already handcuffed")
@@ -2976,7 +2976,7 @@ def police_custody(data: CustodyIn, actor: Account = Depends(current_account), d
     now = int(time.time())
     if target.id == actor.id:
         raise HTTPException(400, "You cannot arrest yourself")
-    cuff = db.scalar(select(Punishment).where(Punishment.target_account_id == target.id, Punishment.action == "cuff", Punishment.active == True).order_by(Punishment.id.desc()).limit(1))
+    cuff = db.scalar(select(Punishment).where(Punishment.target_account_id == target.id, Punishment.action == "cuff", Punishment.active == True, Punishment.expires_at > int(time.time())).order_by(Punishment.id.desc()).limit(1))
     if not cuff:
         raise HTTPException(409, "Target must be handcuffed before custody transfer")
     if profile.jail_until > now:
