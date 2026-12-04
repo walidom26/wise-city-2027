@@ -649,6 +649,8 @@ func _process(_delta: float) -> void:
             world_player_left.emit(int(parsed.get("account_id", 0)))
         elif kind == "chat_message":
             world_chat_received.emit(str(parsed.get("channel","general")), int(parsed.get("account_id",0)), str(parsed.get("message","")))
+        elif kind in ["restraint_update", "input_rejected"]:
+            world_protocol_notice.emit(kind, parsed)
         elif kind == "pong":
             if str(parsed.get("nonce", "")) == _world_last_ping_nonce and _world_last_ping_msec > 0:
                 _world_rtt_ms = float(Time.get_ticks_msec() - _world_last_ping_msec)
