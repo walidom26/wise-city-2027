@@ -738,6 +738,24 @@ func revive_player(target_account_id: int) -> Error:
     if target_account_id <= 0: return ERR_INVALID_PARAMETER
     return _send("medical_revive", "/medical/revive", HTTPClient.METHOD_POST, {"target_account_id":target_account_id}, true)
 
+func police_set_restraint(target_account_id: int, action: String, reason: String) -> Error:
+    if target_account_id <= 0 or not action in ["cuff", "uncuff"] or reason.strip_edges().length() < 5: return ERR_INVALID_PARAMETER
+    return _send("police_restraints", "/police/restraints", HTTPClient.METHOD_POST, {"target_account_id":target_account_id,"action":action,"reason":reason.strip_edges()}, true)
+
+func fetch_police_wanted() -> Error:
+    return _send("police_wanted", "/police/wanted", HTTPClient.METHOD_GET, {}, true)
+
+func update_police_wanted(target_account_id: int, level: int, reason: String) -> Error:
+    if target_account_id <= 0 or level < 0 or level > 5 or reason.strip_edges().length() < 5: return ERR_INVALID_PARAMETER
+    return _send("police_wanted_update", "/police/wanted", HTTPClient.METHOD_POST, {"target_account_id":target_account_id,"level":level,"reason":reason.strip_edges()}, true)
+
+func transfer_player_to_custody(target_account_id: int, prison_type: String, reason: String, duration_minutes: int) -> Error:
+    if target_account_id <= 0 or not prison_type in ["civilian", "government"] or reason.strip_edges().length() < 5 or duration_minutes < 1 or duration_minutes > 43200: return ERR_INVALID_PARAMETER
+    return _send("police_custody", "/police/custody", HTTPClient.METHOD_POST, {"target_account_id":target_account_id,"prison_type":prison_type,"reason":reason.strip_edges(),"duration_minutes":duration_minutes}, true)
+
+func fetch_custody_status() -> Error:
+    return _send("custody_status", "/police/custody/status", HTTPClient.METHOD_GET, {}, true)
+
 func fetch_my_fines() -> Error:
     return _send("my_fines", "/police/fines", HTTPClient.METHOD_GET, {}, true)
 
