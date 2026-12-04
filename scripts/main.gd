@@ -1706,6 +1706,12 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             _online_feedback("تم تحديث أمر البحث وسجل المطلوبين خادمياً.")
             ApiClient.fetch_v23_police_warrants()
         "v23_police_warrants": _show_police_warrants(payload)
+        "police_wanted": _show_guard_wanted(payload)
+        "police_wanted_update": _online_feedback("تم تحديث مستوى المطلوبية في سجل الخادم.")
+        "police_restraints": _online_feedback("تم تحديث حالة الأصفاد من الخادم.")
+        "police_custody":
+            _online_feedback("تم نقل اللاعب إلى منشأة التوقيف المحددة.")
+            ApiClient.fetch_police_wanted()
         "shop_buy": _online_feedback("تم الشراء وإضافة الغرض إلى المخزون.")
         "vehicle_buy": _online_feedback("تم شراء المركبة وتسجيل ملكيتها.")
         "auction_list": _render_auction_list(payload)
@@ -4595,6 +4601,23 @@ func _show_guard_command_window() -> void:
     leave.pressed.connect(func(): _guard_request_status("طلب الإجازة", ApiClient.request_faction_leave("إجازة حرس موثقة", 24)))
     column.add_child(leave)
     ui.window.popup_centered()
+
+func _show_guard_wanted(payload: Dictionary) -> void:
+    var ui := _guard_window("قائمة المطلوبين | الحرس الجمهوري", Vector2i(620, 560))
+    var column: VBoxContainer = ui.column
+    var items: Array = payload.get("items", payload if payload is Array else [])
+    if items.is_empty():
+        _guard_label(column, "لا توجد أسماء مطلوبة حالياً في السجل.")
+    for item in items:
+        if not item is Dictionary: continue
+        _guard_label(column, "الحساب #%d | %s | درجة المطلوبية: %d | الفصيل: %s" % [
+            int(item.get("account_id", item.get("target_account_id", 0))),
+            str(item.get("display_name", "لا يوجد اسم")),
+            int(item.get("wanted_level", item.get("severity", 0))),
+            str(item.get("faction", "مدني")),
+        ])
+    ui.window.popup_centered()
+
 
 func _show_guard_custody_window(prison_type: String) -> void:
     var title := "سجن المواطنين | الحرس الجمهوري" if prison_type == "civilian" else "السجن الحكومي | الحرس الجمهوري"
