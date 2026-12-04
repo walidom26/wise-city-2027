@@ -39,6 +39,7 @@ class FactionLawEnforcementV61Tests(unittest.TestCase):
         self.assertIn('facility = "guard_government"', BACKEND)
         self.assertIn('Faction personnel must be transferred to the government prison', BACKEND)
         self.assertIn('Civilians must be transferred to the civilian prison', BACKEND)
+        self.assertIn("target_membership = db.get(FactionMembership, target.id)", BACKEND)
 
     def test_custody_requires_handcuffs_and_records_duration(self):
         self.assertIn('@app.post("/police/custody")', BACKEND)
