@@ -39,6 +39,9 @@ class HospitalMedicalSupplyTests(unittest.TestCase):
         self.assertIn('member.faction_id != "ems" or member.rank < 1 or not member.on_duty', BACKEND)
         self.assertIn('Daily medical supply allowance already issued', BACKEND)
         self.assertIn('action_key="ems.medical_supply_issue"', BACKEND)
+        self.assertIn("from sqlalchemy.exc import IntegrityError", BACKEND)
+        self.assertIn("except IntegrityError:", BACKEND)
+        self.assertIn("db.rollback()", BACKEND)
 
     def test_medical_kit_must_be_consumed_before_treatment_bonus(self):
         use_start = EMS.index("func _use_kit() -> void:")
