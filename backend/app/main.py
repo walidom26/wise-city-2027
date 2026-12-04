@@ -3647,7 +3647,6 @@ JOB_CATALOG_V22 = {
  "medic":("مسعف","المستشفى المركزي","المستشفى ← نقطة البلاغ",160,300,2,["استلم نداء الإسعاف","أكمل الاستجابة"]),
  "cleaner":("عامل نظافة","مستودع البلدية","ساحة البلدية ← الحديقة العامة",75,145,1,["نظّف الموقع الأول","نظّف الموقع الثاني"]),
  "farmer":("مزارع","مزارع الوادي","الحقل ← سوق المزارعين",100,205,1,["احصد المحصول","ورّد المحصول"]),
- "fisher":("صياد","ميناء الصيادين","الرصيف ← سوق السمك",85,190,1,["اجمع الصيد","سلّم الصيد"]),
  "miner":("عامل مناجم","منجم التلال","المنجم ← مصنع الصهر",155,310,2,["استخرج الخام","ورّد الخام"]),
  "builder":("عامل بناء","مكتب المقاولات","موقع البناء ← مستودع المواد",145,290,2,["استلم المواد","أنجز مرحلة البناء"]),
  "government":("موظف حكومي","مبنى البلدية","البلدية ← مكتب الخدمات",170,320,3,["استقبل معاملة","أنجز المعاملة"]),
@@ -3740,7 +3739,7 @@ def _v22_audit_profile_balance_changes(session, flush_context, instances):
                     if before!=after:
                         if after < 0 or after > 2_000_000_000:
                             raise HTTPException(409,"Balance mutation rejected by V22 wallet bounds")
-                        session.add(V22EconomyAudit(reference="V22-"+uuid.uuid4().hex,account_id=obj.account_id,actor_account_id=session.info.get("actor_account_id"),currency="WCR",pocket=pocket,delta=after-before,before_balance=before,after_balance=after,kind="balance_mutation",memo="تسجيل تلقائي لتغيير رصيد"))
+                        session.add(V22EconomyAudit(reference="V22-"+uuid.uuid4().hex,account_id=obj.account_id,actor_account_id=session.info.get("actor_account_id"),currency="USD",pocket=pocket,delta=after-before,before_balance=before,after_balance=after,kind="balance_mutation",memo="تسجيل تلقائي لتغيير رصيد"))
     finally: session.info.pop("v22_auditing",None)
 
 def _v22_money(session, profile, pocket, delta, kind, memo, actor_id=None):
@@ -3748,7 +3747,7 @@ def _v22_money(session, profile, pocket, delta, kind, memo, actor_id=None):
     before=int(getattr(profile,pocket)); after=before+delta
     if after<0 or after>2_000_000_000: raise HTTPException(400,"Insufficient funds or wallet cap exceeded")
     setattr(profile,pocket,after)
-    session.add(V22EconomyAudit(reference="V22-"+uuid.uuid4().hex,account_id=profile.account_id,actor_account_id=actor_id,currency="WCR",pocket=pocket,delta=delta,before_balance=before,after_balance=after,kind=kind,memo=memo[:180]))
+    session.add(V22EconomyAudit(reference="V22-"+uuid.uuid4().hex,account_id=profile.account_id,actor_account_id=actor_id,currency="USD",pocket=pocket,delta=delta,before_balance=before,after_balance=after,kind=kind,memo=memo[:180]))
     return after
 
 def _v22_profile(db, account_id):
@@ -3757,11 +3756,11 @@ def _v22_profile(db, account_id):
 @app.get("/v22/economy/account")
 def v22_account(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
     p=_v22_profile(db,account.id)
-    return {"cash":p.cash,"bank":p.bank,"currency":"WCR","tax_rate":0.05,"transaction_policy":"all_profile_balance_changes_audited"}
+    return {"cash":p.cash,"bank":p.bank,"currency":"USD","tax_rate":0.05,"transaction_policy":"all_profile_balance_changes_audited"}
 @app.get("/v22/economy/ledger")
 def v22_ledger(limit:int=100,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
     rows=db.scalars(select(V22EconomyAudit).where(V22EconomyAudit.account_id==account.id).order_by(V22EconomyAudit.id.desc()).limit(max(1,min(limit,200)))).all()
-    return [dict(reference=r.reference,currency=r.currency,pocket=r.pocket,delta=r.delta,before=r.before_balance,after=r.after_balance,kind=r.kind,memo=r.memo,created_at=r.created_at.isoformat()) for r in rows]
+    return [dict(reference=r.reference,currency=("USD" if r.currency in ("WCR","USD") else r.currency),pocket=r.pocket,delta=r.delta,before=r.before_balance,after=r.after_balance,kind=r.kind,memo=r.memo,created_at=r.created_at.isoformat()) for r in rows]
 @app.post("/v22/economy/transfer")
 def v22_transfer(data:V22TransferIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
     # Idempotency is enforced by the audit reference, and both sides commit together.
@@ -3773,14 +3772,26 @@ def v22_transfer(data:V22TransferIn,account:Account=Depends(current_account),db:
     if data.amount>50000: raise HTTPException(400,"Per-transfer anti-inflation limit is 50000")
     _v22_money(db,payer,data.from_pocket,-data.amount,"player_transfer",data.memo,account.id)
     _v22_money(db,payee,data.to_pocket,data.amount,"player_transfer",data.memo,account.id)
-    db.add(V22EconomyAudit(reference=ref,account_id=account.id,actor_account_id=account.id,currency="WCR",pocket="bank",delta=0,before_balance=payer.bank,after_balance=payer.bank,kind="transfer_reference",memo=f"to:{data.recipient_account_id}"))
+    db.add(V22EconomyAudit(reference=ref,account_id=account.id,actor_account_id=account.id,currency="USD",pocket="bank",delta=0,before_balance=payer.bank,after_balance=payer.bank,kind="transfer_reference",memo=f"to:{data.recipient_account_id}"))
     db.commit(); return {"success":True,"reference":ref,"amount":data.amount,"tax":0}
 @app.get("/v22/jobs")
 def v22_jobs():
     return [{"id":k,"name":v[0],"location":v[1],"route":v[2],"pay_min":v[3],"pay_max":v[4],"min_level":v[5],"stages":v[6],"progression":"rank increases every 10 completed tasks; +3% pay per rank capped at 30%"} for k,v in JOB_CATALOG_V22.items()]
 @app.get("/v22/jobs/me")
 def v22_my_job(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
-    profile=_v22_profile(db,account.id); run=db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active"))
+    profile=_v22_profile(db,account.id)
+    # Retire legacy fishing jobs without leaving players locked in an active run.
+    legacy_runs=db.scalars(select(JobRun).where(JobRun.account_id==account.id,JobRun.job_id=="fisher",JobRun.status=="active")).all()
+    changed=bool(legacy_runs)
+    for legacy_run in legacy_runs:
+        legacy_run.status="cancelled"
+        legacy_run.completed_at=int(time.time())
+    if profile.job == "fisher":
+        profile.job = "Unemployed"
+        changed=True
+    if changed:
+        db.commit()
+    run=db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active"))
     return {"job_id":profile.job,"active_run":run.id if run else None,"completed":db.query(JobRun).filter(JobRun.account_id==account.id,JobRun.status=="completed").count()}
 @app.post("/v22/jobs/accept")
 def v22_accept_job(data:V22JobStartIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
@@ -3873,7 +3884,7 @@ def v22_payroll(business_id:int,account:Account=Depends(current_account),db:Sess
     b.balance-=total
     for e in staff:
         p=_v22_profile(db,e.account_id); _v22_money(db,p,"bank",e.salary,"business_payroll",f"business:{business_id}",account.id)
-    db.add(V22EconomyAudit(reference="V22-BPAY-"+uuid.uuid4().hex,account_id=account.id,actor_account_id=account.id,currency="WCR",pocket="business",delta=-total,before_balance=b.balance+total,after_balance=b.balance,kind="business_payroll",memo=f"business:{business_id}"))
+    db.add(V22EconomyAudit(reference="V22-BPAY-"+uuid.uuid4().hex,account_id=account.id,actor_account_id=account.id,currency="USD",pocket="business",delta=-total,before_balance=b.balance+total,after_balance=b.balance,kind="business_payroll",memo=f"business:{business_id}"))
     db.add(V22PayrollLog(business_id=business_id,day_key=day,amount=total))
     db.commit(); return {"success":True,"paid":total,"employees":len(staff),"business_balance":b.balance,"day":day}
 @app.post("/v22/businesses/{business_id}/stock")
@@ -3902,7 +3913,7 @@ def v22_pay_invoice(invoice_id:int,account:Account=Depends(current_account),db:S
     _v22_money(db,payer,"bank",-row.amount,"invoice_payment",f"invoice:{row.id}",account.id)
     _v22_money(db,issuer,"bank",row.amount-tax,"invoice_income",f"invoice:{row.id}",account.id)
     # Tax is sunk into a system account entry; it cannot be claimed by a player.
-    db.add(V22EconomyAudit(reference="V22-TAX-"+uuid.uuid4().hex,account_id=account.id,actor_account_id=account.id,currency="WCR",pocket="treasury",delta=tax,before_balance=0,after_balance=tax,kind="tax",memo=f"invoice:{row.id}"))
+    db.add(V22EconomyAudit(reference="V22-TAX-"+uuid.uuid4().hex,account_id=account.id,actor_account_id=account.id,currency="USD",pocket="treasury",delta=tax,before_balance=0,after_balance=tax,kind="tax",memo=f"invoice:{row.id}"))
     row.status="paid"; db.commit(); return {"success":True,"paid":row.amount,"tax":tax,"credited":row.amount-tax}
 @app.get("/v22/economy/taxes")
 def v22_tax_summary(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
@@ -3935,7 +3946,7 @@ def v22_found_business(data:V22FoundBusinessIn,account:Account=Depends(current_a
     _v22_money(db,p,"bank",-10000,"business_foundation",data.business_key,account.id)
     b=BusinessOwnership(owner_id=account.id,business_key=data.business_key,name=data.name.strip(),balance=0,level=1)
     db.add(b); db.flush()
-    db.add(V22EconomyAudit(reference="V22-BFOUND-"+uuid.uuid4().hex,account_id=account.id,actor_account_id=account.id,currency="WCR",pocket="business",delta=0,before_balance=0,after_balance=0,kind="business_foundation",memo=f"business:{b.id}"))
+    db.add(V22EconomyAudit(reference="V22-BFOUND-"+uuid.uuid4().hex,account_id=account.id,actor_account_id=account.id,currency="USD",pocket="business",delta=0,before_balance=0,after_balance=0,kind="business_foundation",memo=f"business:{b.id}"))
     db.commit(); db.refresh(b); return {"success":True,"business_id":b.id,"business_key":b.business_key,"startup_fee":10000,"balance":b.balance}
 @app.post("/v22/properties/{property_id}/rent/{rental_id}/accept")
 def v22_accept_rent(property_id:int,rental_id:int,data:V22AcceptRentIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
@@ -3976,7 +3987,7 @@ def v22_business_deposit(business_id:int,data:V22Input,amount:int=Query(gt=0,le=
     if db.scalar(select(V22EconomyAudit).where(V22EconomyAudit.reference==ref)): return {"success":True,"duplicate":True,"business_balance":b.balance}
     _v22_money(db,p,"bank",-amount,"business_deposit",f"business:{business_id}",account.id)
     before=b.balance; b.balance+=amount
-    db.add(V22EconomyAudit(reference=ref,account_id=account.id,actor_account_id=account.id,currency="WCR",pocket="business",delta=amount,before_balance=before,after_balance=b.balance,kind="business_deposit",memo=f"business:{business_id}"))
+    db.add(V22EconomyAudit(reference=ref,account_id=account.id,actor_account_id=account.id,currency="USD",pocket="business",delta=amount,before_balance=before,after_balance=b.balance,kind="business_deposit",memo=f"business:{business_id}"))
     db.commit(); return {"success":True,"deposited":amount,"business_balance":b.balance}
 class V22CommercialSite(Base):
     __tablename__="v22_commercial_sites"

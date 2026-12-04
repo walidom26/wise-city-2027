@@ -3611,7 +3611,7 @@ func _show_police_fines(payload: Dictionary) -> void:
         var fine_id := int(fine.get("id", 0))
         var paid := bool(fine.get("paid", false))
         var button := Button.new()
-        button.text = "#%d | %s | %s WCR | %s" % [fine_id, str(fine.get("reason", "مخالفة")), str(fine.get("amount", 0)), "مسددة" if paid else "اضغط للتسوية"]
+        button.text = "#%d | %s | %s $ | %s" % [fine_id, str(fine.get("reason", "مخالفة")), str(fine.get("amount", 0)), "مسددة" if paid else "اضغط للتسوية"]
         button.disabled = paid
         button.custom_minimum_size.y = 48
         var captured_fine_id := fine_id

@@ -3,7 +3,7 @@ fd, dbpath = tempfile.mkstemp(suffix='.db'); os.close(fd)
 os.environ['DATABASE_URL'] = 'sqlite:///' + dbpath
 os.environ['JWT_SECRET'] = 'test-secret-v22-only'
 from fastapi.testclient import TestClient
-from app.main import app, SessionLocal, Account, Profile, V22EconomyAudit
+from app.main import app, SessionLocal, Account, Profile, JobRun, V22EconomyAudit
 c=TestClient(app)
 def register(email,name):
  r=c.post('/auth/register',json={'email':email,'password':'StrongPass123!','display_name':name}); assert r.status_code==200,r.text
@@ -19,12 +19,32 @@ r=c.post('/v22/economy/transfer',headers=h(a),json=payload); assert r.status_cod
 assert c.post('/v22/economy/transfer',headers=h(a),json=payload).json()['duplicate'] is True
 assert c.get('/v22/economy/account',headers=h(a)).json()['bank']==before_a['bank']-1000
 assert c.get('/v22/economy/account',headers=h(b)).json()['bank']==before_b['bank']+1000
-assert len(c.get('/v22/economy/ledger',headers=h(a)).json())>=2
+ledger=c.get('/v22/economy/ledger',headers=h(a)).json()
+assert len(ledger)>=2
+assert before_a['currency']=='USD' and before_b['currency']=='USD'
+assert all(row['currency']=='USD' for row in ledger)
+# Existing WCR audit entries remain readable as the same dollar-denominated amount.
+with SessionLocal() as db:
+    db.add(V22EconomyAudit(reference='V22-LEGACY-WCR-TEST',account_id=aid,actor_account_id=aid,currency='WCR',pocket='bank',delta=0,before_balance=before_a['bank'],after_balance=before_a['bank'],kind='legacy_currency_test',memo='legacy currency compatibility'))
+    db.commit()
+legacy_ledger=c.get('/v22/economy/ledger',headers=h(a)).json()
+assert any(row['reference']=='V22-LEGACY-WCR-TEST' and row['currency']=='USD' for row in legacy_ledger)
 # Failed overdraft leaves both balances unchanged.
 bad=dict(payload,amount=50001,idempotency_key='v22-transfer-test-0002')
 assert c.post('/v22/economy/transfer',headers=h(a),json=bad).status_code==400
 # Job catalog and server-specified stages, minimum elapsed time and one-time settlement.
 jobs=c.get('/v22/jobs').json(); assert len(jobs)>=14
+with SessionLocal() as db:
+    db.query(Profile).filter(Profile.account_id==aid).update({Profile.job:'fisher'})
+    db.add(JobRun(account_id=aid,job_id='fisher',started_at=int(time.time())-10,status='active'))
+    db.commit()
+legacy_job_state=c.get('/v22/jobs/me',headers=h(a)).json()
+assert legacy_job_state['job_id'] == 'Unemployed'
+assert legacy_job_state['active_run'] is None
+with SessionLocal() as db:
+    assert db.query(Profile).filter(Profile.account_id==aid).one().job == 'Unemployed'
+    assert db.query(JobRun).filter(JobRun.account_id==aid,JobRun.job_id=='fisher',JobRun.status=='active').count() == 0
+    assert db.query(JobRun).filter(JobRun.account_id==aid,JobRun.job_id=='fisher',JobRun.status=='cancelled').count() == 1
 assert c.post('/v22/jobs/accept',headers=h(a),json={'job_id':'taxi_driver'}).status_code==200
 run=c.post('/v22/jobs/start',headers=h(a)); assert run.status_code==200,run.text
 rid=run.json()['run_id']

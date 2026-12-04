@@ -1,7 +1,7 @@
 {
   "catalog_version": "3",
-  "currency": "WC$",
-  "release": "V54",
+  "currency": "USD",
+  "release": "V63",
   "note": "Original fictional/procedural vehicle catalogue. Models are gameplay prototypes, not photorealistic production vehicles.",
   "note_ar": "كتالوج المركبات يتضمن الآن 35 طرازاً: سيارات مدنية وفاخرة ورياضية وأساطير ودراجات نارية مرخصة، إضافة إلى أسطول الفصائل.",
   "classes": [
