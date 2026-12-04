@@ -437,8 +437,9 @@ func handle_api_result(operation: String, success: bool, payload: Dictionary) ->
             _notice("تعذر حجز البلاغ: %s" % payload.get("detail","قد يكون مسعف آخر استلمه"))
     elif operation == "rp_emergency_status" and success:
         var incident_result: Dictionary = payload.get("incident",{})
-        if str(incident_result.get("status","")) == "on_scene": active_call["status"] = "on_scene"
-        elif str(incident_result.get("status","")) == "resolved": active_call["status"] = "resolved"
+        var server_status := str(incident_result.get("status",""))
+        if server_status in ["enroute", "on_scene", "transporting", "resolved"]:
+            active_call["status"] = server_status
         _save_data(); _refresh()
     elif operation == "rp_emergency_treat" and success:
         patient_hp = int(payload.get("health_after",patient_hp))
