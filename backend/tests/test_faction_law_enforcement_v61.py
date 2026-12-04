@@ -104,6 +104,13 @@ class FactionLawEnforcementV61Tests(unittest.TestCase):
         self.assertIn('Republican Guard permanent dismissal: re-entry is prohibited', BACKEND)
         self.assertIn('db.delete(target)', BACKEND)
 
+    def test_army_police_resignation_preserves_rank_five_career(self):
+        self.assertIn('@app.post("/factions/resign")', BACKEND)
+        self.assertIn('old_faction = member.faction_id', BACKEND)
+        self.assertIn('highest_rank=member.rank', BACKEND)
+        api = (ROOT / "scripts" / "systems" / "api_client.gd").read_text(encoding="utf-8")
+        self.assertIn('func resign_from_army_or_police()', api)
+
     def test_guard_profile_and_dismissal_are_wired_to_godot(self):
         api = (ROOT / "scripts" / "systems" / "api_client.gd").read_text(encoding="utf-8")
         main = (ROOT / "scripts" / "main.gd").read_text(encoding="utf-8")
