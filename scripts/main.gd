@@ -4547,6 +4547,8 @@ func _interact_guard_site() -> void:
         "permits": _show_guard_permits_window()
         "records": _show_guard_records_window()
         "command": _show_guard_command_window()
+        "civilian_prison": _show_guard_custody_window("civilian")
+        "government_prison": _show_guard_custody_window("government")
         "palace_permit": _show_guard_palace_permit_window()
         "ceremony": _show_guard_ceremony_window()
         "protect_person": _show_guard_protection_window()
@@ -4593,6 +4595,58 @@ func _show_guard_command_window() -> void:
     leave.pressed.connect(func(): _guard_request_status("طلب الإجازة", ApiClient.request_faction_leave("إجازة حرس موثقة", 24)))
     column.add_child(leave)
     ui.window.popup_centered()
+
+func _show_guard_custody_window(prison_type: String) -> void:
+    var title := "سجن المواطنين | الحرس الجمهوري" if prison_type == "civilian" else "السجن الحكومي | الحرس الجمهوري"
+    var ui := _guard_window(title, Vector2i(620, 570))
+    var column: VBoxContainer = ui.column
+    _guard_label(column, "التوقيف يتطلب عضوية حرس نشطة ورتبة مخولة، وتقييد الهدف أولاً. السعة مستقلة ويحددها الخادم.")
+    var target := LineEdit.new()
+    target.placeholder_text = "رقم حساب اللاعب المستهدف"
+    target.keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    column.add_child(target)
+    var reason := LineEdit.new()
+    reason.placeholder_text = "سبب التوقيف الموثق (5 أحرف على الأقل)"
+    column.add_child(reason)
+    var duration := SpinBox.new()
+    duration.min_value = 1
+    duration.max_value = 43200
+    duration.value = 60
+    duration.suffix = " دقيقة"
+    column.add_child(duration)
+    var cuff := Button.new()
+    cuff.text = "تقييد اللاعب بالأصفاد"
+    cuff.pressed.connect(func():
+        var account_id := int(target.text)
+        var error_code: Error = ApiClient.police_set_restraint(account_id, "cuff", reason.text)
+        _guard_request_status("تقييد اللاعب", error_code))
+    column.add_child(cuff)
+    var uncuff := Button.new()
+    uncuff.text = "فك الأصفاد"
+    uncuff.pressed.connect(func():
+        var error_code: Error = ApiClient.police_set_restraint(int(target.text), "uncuff", reason.text)
+        _guard_request_status("فك الأصفاد", error_code))
+    column.add_child(uncuff)
+    var wanted := Button.new()
+    wanted.text = "تحديث المطلوبية إلى المستوى 3"
+    wanted.pressed.connect(func():
+        var error_code: Error = ApiClient.update_police_wanted(int(target.text), 3, reason.text)
+        _guard_request_status("تحديث المطلوبية", error_code))
+    column.add_child(wanted)
+    var arrest := Button.new()
+    arrest.text = "نقل إلى هذا السجن"
+    arrest.pressed.connect(func():
+        var error_code: Error = ApiClient.transfer_player_to_custody(int(target.text), prison_type, reason.text, int(duration.value))
+        _guard_request_status("نقل إلى السجن", error_code))
+    column.add_child(arrest)
+    var roster := Button.new()
+    roster.text = "عرض قائمة المطلوبين"
+    roster.pressed.connect(func():
+        var error_code: Error = ApiClient.fetch_police_wanted()
+        _guard_request_status("قائمة المطلوبين", error_code))
+    column.add_child(roster)
+    ui.window.popup_centered()
+
 
 func _show_guard_access_window() -> void:
     var ui := _guard_window("بوابة الحرس | التحقق من دخول المقر", Vector2i(560, 380))
