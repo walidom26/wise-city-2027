@@ -98,6 +98,8 @@ class HospitalMedicalSupplyTests(unittest.TestCase):
         self.assertLess(load.index('pending_incident_status = "transporting"'),
                         load.index('mission_stage = "transport"'))
         self.assertIn('pending_incident_status = "enroute"', EMS)
+        self.assertIn('str(active_call.get("status","")) == "accepted"', EMS)
+        self.assertIn('إعادة محاولة اعتماد توجه وحدة الإسعاف', EMS)
 
     def test_hospital_treatment_accepts_the_real_interior(self):
         start = EMS.index("func _treat_hospital() -> void:")
