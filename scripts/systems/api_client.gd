@@ -758,6 +758,9 @@ func transfer_player_to_custody(target_account_id: int, prison_type: String, rea
 func fetch_custody_status() -> Error:
     return _send("custody_status", "/police/custody/status", HTTPClient.METHOD_GET, {}, true)
 
+func resign_from_army_or_police() -> Error:
+    return _send("faction_resign", "/factions/resign", HTTPClient.METHOD_POST, {}, true)
+
 func fetch_guard_discipline_profile(account_id: int) -> Error:
     if account_id <= 0: return ERR_INVALID_PARAMETER
     return _send("guard_discipline_profile", "/republican-guard/discipline/%d" % account_id, HTTPClient.METHOD_GET, {}, true)
