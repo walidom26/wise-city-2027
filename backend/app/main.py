@@ -840,13 +840,15 @@ def _guard_record_discipline_event(db: Session, account_id: int, event_type: str
     week_count = db.scalar(select(func.count(GuardDisciplineEvent.id)).where(
         GuardDisciplineEvent.account_id == account_id,
         GuardDisciplineEvent.event_type == "guard_jail",
-        GuardDisciplineEvent.created_at >= now - 7 * 86400
+        GuardDisciplineEvent.created_at >= now - 7 * 86400,
+        GuardDisciplineEvent.created_at <= now
     )) or 0
     day_start = now - (now % 86400)
     day_count = db.scalar(select(func.count(GuardDisciplineEvent.id)).where(
         GuardDisciplineEvent.account_id == account_id,
         GuardDisciplineEvent.event_type == "guard_fine",
-        GuardDisciplineEvent.created_at >= day_start
+        GuardDisciplineEvent.created_at >= day_start,
+        GuardDisciplineEvent.created_at <= now
     )) or 0
 
     # Only a newly recorded event can trigger the automatic sanction.
@@ -948,12 +950,14 @@ def guard_discipline_profile(target_account_id: int, account: Account = Depends(
     week_jails = db.scalar(select(func.count(GuardDisciplineEvent.id)).where(
         GuardDisciplineEvent.account_id == target_account_id,
         GuardDisciplineEvent.event_type == "guard_jail",
-        GuardDisciplineEvent.created_at >= now - 7 * 86400)) or 0
+        GuardDisciplineEvent.created_at >= now - 7 * 86400,
+        GuardDisciplineEvent.created_at <= now)) or 0
     day_start = now - (now % 86400)
     day_fines = db.scalar(select(func.count(GuardDisciplineEvent.id)).where(
         GuardDisciplineEvent.account_id == target_account_id,
         GuardDisciplineEvent.event_type == "guard_fine",
-        GuardDisciplineEvent.created_at >= day_start)) or 0
+        GuardDisciplineEvent.created_at >= day_start,
+        GuardDisciplineEvent.created_at <= now)) or 0
     return {"account_id": target_account_id, "month": month_key,
         "monthly_guard_jail_count": sum(1 for e in month_rows if e.event_type == "guard_jail"),
         "monthly_guard_fine_count": sum(1 for e in month_rows if e.event_type == "guard_fine"),
