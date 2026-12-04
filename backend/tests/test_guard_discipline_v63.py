@@ -79,6 +79,20 @@ fine_target = make("guard-fine-target@test.invalid", "FineTarget")
 now = int(time.time())
 
 with SessionLocal() as db:
+    # Future-dated records must not inflate a current rolling week or UTC day.
+    db.add(GuardDisciplineEvent(
+        account_id=jail_target["account_id"], event_type="guard_jail",
+        source_id="future-jail-event", month_key=time.strftime("%Y-%m", time.gmtime(now)),
+        created_at=now + 86400,
+    ))
+    db.add(GuardDisciplineEvent(
+        account_id=fine_target["account_id"], event_type="guard_fine",
+        source_id="future-fine-event", month_key=time.strftime("%Y-%m", time.gmtime(now)),
+        created_at=now + 86400,
+    ))
+    db.commit()
+
+with SessionLocal() as db:
     for index in range(1, 6):
         result = _guard_record_discipline_event(
             db, jail_target["account_id"], "guard_jail", f"jail-{index}", actor["account_id"], now
@@ -143,10 +157,12 @@ with SessionLocal() as db:
     jail_events = db.scalar(select(func.count(GuardDisciplineEvent.id)).where(
         GuardDisciplineEvent.account_id == jail_target["account_id"],
         GuardDisciplineEvent.event_type == "guard_jail",
+        GuardDisciplineEvent.created_at <= now,
     ))
     fine_events = db.scalar(select(func.count(GuardDisciplineEvent.id)).where(
         GuardDisciplineEvent.account_id == fine_target["account_id"],
         GuardDisciplineEvent.event_type == "guard_fine",
+        GuardDisciplineEvent.created_at <= now,
     ))
     assert jail_events == 6
     assert fine_events == 6
