@@ -222,12 +222,14 @@ func _first_aid() -> void:
 
 func _use_kit() -> void:
     if mission_stage != "scene" or not _at_scene(): _notice("عدة الإسعاف تُستخدم بجانب المصاب فقط."); return
-    if not ApiClient.access_token.is_empty():
-        var inventory_error: Error = ApiClient.use_inventory_item("medical_kit")
-        if inventory_error != OK:
-            _notice("لا توجد حقيبة إسعاف في مخزونك أو تعذر خصمها من الخادم: %s" % error_string(inventory_error))
-            return
-    elif not GameCore.use_inventory_item("medical_kit", 1):
+    if bool(active_call.get("online",false)):
+        var treatment_error: Error = ApiClient.treat_rp_emergency_patient(int(active_call.get("id",0)), "medical_kit")
+        if treatment_error != OK:
+            _notice("تعذر إرسال استخدام حقيبة الإسعاف إلى الخادم: %s" % error_string(treatment_error))
+        else:
+            _notice("أُرسل طلب استخدام حقيبة الإسعاف. سيعتمد الخادم الاستهلاك والعلاج.")
+        return
+    if not GameCore.use_inventory_item("medical_kit", 1):
         _notice("لا توجد حقيبة إسعاف في مخزونك. استلم حصتك من مخزن المستشفى أولاً.")
         return
     patient_hp = mini(100,patient_hp+22)
