@@ -3210,7 +3210,7 @@ func _interact_hospital() -> void:
 func _use_hospital_elevator() -> void:
     hospital_floor = (hospital_floor + 1) % 3
     var floor_y := -4.7 if hospital_floor == 0 else (0.3 if hospital_floor == 1 else 4.9)
-    player.global_position = interior_origin + Vector3(0,floor_y,8.0)
+    player.global_position = interior_root.global_position + Vector3(0,-150.0+floor_y,8.0)
     var floor_label := "المرآب ومخزن المستلزمات" if hospital_floor == 0 else ("الطوارئ والاستقبال والعيادات" if hospital_floor == 1 else "أجنحة المرضى والإدارة والاجتماعات")
     _set_status("المصعد: وصلت إلى " + floor_label + ".")
 
