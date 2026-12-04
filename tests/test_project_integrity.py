@@ -39,6 +39,7 @@ for rel in [
 for autoload in ["AccountService", "PhoneService", "VehicleRegistry", "CourtService", "AdminService", "ChatService"]:
     require(f'{autoload}="*res://scripts/systems/' in project, f"{autoload} autoload configured")
 vehicles = json.loads((ROOT / "data/vehicles_catalog.json").read_text(encoding="utf-8"))
+require(vehicles.get("release") == "V63", "vehicle catalogue release is V63")
 require(len(vehicles.get("classes", [])) >= 15, "vehicle catalogue has 15+ classes")
 print("V09 static checks passed. This still does not prove Godot parser/runtime correctness.")
 
