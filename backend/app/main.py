@@ -318,6 +318,32 @@ class FactionActionLog(Base):
     details: Mapped[str] = mapped_column(String(500), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
+class GuardDisciplineEvent(Base):
+    __tablename__ = "guard_discipline_events"
+    __table_args__ = (UniqueConstraint("account_id", "event_type", "source_id", name="uq_guard_discipline_source"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
+    event_type: Mapped[str] = mapped_column(String(24), index=True)  # guard_jail / guard_fine
+    source_id: Mapped[str] = mapped_column(String(48))
+    month_key: Mapped[str] = mapped_column(String(7), index=True)
+    created_at: Mapped[int] = mapped_column(Integer, index=True)
+
+class GuardPermanentExclusion(Base):
+    __tablename__ = "guard_permanent_exclusions"
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
+    reason: Mapped[str] = mapped_column(String(300))
+    dismissed_by: Mapped[int] = mapped_column(ForeignKey("accounts.id"))
+    created_at: Mapped[int] = mapped_column(Integer, default=0)
+
+class FactionCareerRecord(Base):
+    __tablename__ = "faction_career_records"
+    __table_args__ = (UniqueConstraint("account_id", "faction_id", name="uq_faction_career_account_faction"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
+    faction_id: Mapped[str] = mapped_column(String(32), index=True)
+    highest_rank: Mapped[int] = mapped_column(Integer, default=1)
+    updated_at: Mapped[int] = mapped_column(Integer, default=0)
+
 class FactionMemberUnit(Base):
     __tablename__ = "faction_member_units"
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
@@ -783,6 +809,52 @@ def faction_capabilities(membership: FactionMembership) -> list[str]:
     thresholds = FACTION_CAPABILITY_THRESHOLDS.get(membership.faction_id, {})
     return [key for key, minimum_rank in thresholds.items() if membership.rank >= minimum_rank]
 
+def _guard_month_key(now: int) -> str:
+    return datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m")
+
+def _guard_record_discipline_event(db: Session, account_id: int, event_type: str,
+                                   source_id: str, actor_id: int, now: int) -> dict:
+    """Persist a guard-issued penalty event and enforce rolling auto-ban thresholds."""
+    if event_type not in {"guard_jail", "guard_fine"}:
+        raise ValueError("Unsupported Republican Guard discipline event")
+    event = GuardDisciplineEvent(account_id=account_id, event_type=event_type,
+        source_id=str(source_id), month_key=_guard_month_key(now), created_at=now)
+    db.add(event)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        return {"duplicate": True, "banned": False}
+    week_count = db.scalar(select(func.count(GuardDisciplineEvent.id)).where(
+        GuardDisciplineEvent.account_id == account_id,
+        GuardDisciplineEvent.event_type == "guard_jail",
+        GuardDisciplineEvent.created_at >= now - 7 * 86400
+    )) or 0
+    day_start = now - (now % 86400)
+    day_count = db.scalar(select(func.count(GuardDisciplineEvent.id)).where(
+        GuardDisciplineEvent.account_id == account_id,
+        GuardDisciplineEvent.event_type == "guard_fine",
+        GuardDisciplineEvent.created_at >= day_start
+    )) or 0
+    should_ban = week_count > 5 or day_count > 5
+    banned = False
+    if should_ban:
+        active = db.scalar(select(Punishment).where(
+            Punishment.target_account_id == account_id,
+            Punishment.action == "ban",
+            Punishment.active == True,
+            or_(Punishment.expires_at == 0, Punishment.expires_at > now)
+        ).limit(1))
+        if not active:
+            reason = ("تجاوز 5 مرات دخول سجن الحرس خلال 7 أيام" if week_count > 5
+                      else "تجاوز 5 مخالفات صادرة عن الحرس في اليوم")
+            db.add(Punishment(target_account_id=account_id, actor_account_id=actor_id,
+                action="ban", reason="حظر آلي لمدة 10 ساعات: " + reason,
+                expires_at=now + 10 * 3600, active=True))
+            banned = True
+    return {"duplicate": False, "banned": banned, "weekly_guard_jail_count": week_count,
+            "daily_guard_fine_count": day_count, "ban_seconds": 10 * 3600 if banned else 0}
+
 def require_faction_capability(account: Account, db: Session, capability: str, require_duty: bool = True) -> FactionMembership:
     membership = db.get(FactionMembership, account.id)
     if not membership or capability not in faction_capabilities(membership):
@@ -814,6 +886,66 @@ def faction_action_log(account: Account = Depends(current_account), db: Session 
         raise HTTPException(403, "Faction command access required")
     rows = db.scalars(select(FactionActionLog).where(FactionActionLog.faction_id==membership.faction_id).order_by(FactionActionLog.id.desc()).limit(max(1,min(limit,100)))).all()
     return [{"id":r.id,"actor_id":r.account_id,"action_key":r.action_key,"target_account_id":r.target_account_id,"details":r.details,"created_at":r.created_at.isoformat()} for r in rows]
+
+
+@app.post("/republican-guard/members/{target_account_id}/dismiss")
+def dismiss_guard_member(target_account_id: int, reason: str = Query(min_length=5, max_length=300),
+                         actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
+    command = require_faction_capability(actor, db, "guard.command")
+    if command.faction_id != "republican_guard":
+        raise HTTPException(403, "Republican Guard command only")
+    if target_account_id == actor.id:
+        raise HTTPException(400, "You cannot dismiss yourself through this action")
+    target = db.get(FactionMembership, target_account_id)
+    if not target or target.faction_id != "republican_guard":
+        raise HTTPException(404, "Republican Guard member not found")
+    exclusion = db.get(GuardPermanentExclusion, target_account_id)
+    if exclusion is None:
+        db.add(GuardPermanentExclusion(account_id=target_account_id, reason=reason.strip(),
+            dismissed_by=actor.id, created_at=int(time.time())))
+    target.on_duty = False
+    db.delete(target)
+    unit = db.get(FactionMemberUnit, target_account_id)
+    if unit: db.delete(unit)
+    profile = db.scalar(select(Profile).where(Profile.account_id == target_account_id))
+    if profile: profile.faction = "Civilian"
+    db.add(FactionActionLog(account_id=actor.id, faction_id="republican_guard",
+        action_key="guard.member_permanently_dismissed", target_account_id=target_account_id,
+        details=reason.strip()))
+    db.add(AdminAudit(actor_account_id=actor.id, target_account_id=target_account_id,
+        action="guard_permanent_dismissal", reason=reason.strip()))
+    db.commit()
+    return {"success": True, "account_id": target_account_id, "permanent_exclusion": True}
+
+@app.get("/republican-guard/discipline/{target_account_id}")
+def guard_discipline_profile(target_account_id: int, account: Account = Depends(current_account),
+                             db: Session = Depends(db_dep)):
+    if target_account_id != account.id:
+        member = db.get(FactionMembership, account.id)
+        if account.role not in ("owner", "administrator", "senior_admin") and not (
+            member and member.faction_id == "republican_guard" and member.rank >= 5 and member.on_duty
+        ):
+            raise HTTPException(403, "Own profile or on-duty Guard rank 5 access required")
+    now = int(time.time())
+    month_key = _guard_month_key(now)
+    month_rows = db.scalars(select(GuardDisciplineEvent).where(
+        GuardDisciplineEvent.account_id == target_account_id,
+        GuardDisciplineEvent.month_key == month_key).order_by(GuardDisciplineEvent.created_at.desc())).all()
+    week_jails = db.scalar(select(func.count(GuardDisciplineEvent.id)).where(
+        GuardDisciplineEvent.account_id == target_account_id,
+        GuardDisciplineEvent.event_type == "guard_jail",
+        GuardDisciplineEvent.created_at >= now - 7 * 86400)) or 0
+    day_start = now - (now % 86400)
+    day_fines = db.scalar(select(func.count(GuardDisciplineEvent.id)).where(
+        GuardDisciplineEvent.account_id == target_account_id,
+        GuardDisciplineEvent.event_type == "guard_fine",
+        GuardDisciplineEvent.created_at >= day_start)) or 0
+    return {"account_id": target_account_id, "month": month_key,
+        "monthly_guard_jail_count": sum(1 for e in month_rows if e.event_type == "guard_jail"),
+        "monthly_guard_fine_count": sum(1 for e in month_rows if e.event_type == "guard_fine"),
+        "weekly_guard_jail_count": week_jails, "daily_guard_fine_count": day_fines,
+        "monthly_events": [{"type": e.event_type, "created_at": e.created_at, "source_id": e.source_id} for e in month_rows],
+        "monthly_reset": "Counters use a UTC month key; new month starts at zero while prior history remains archived."}
 
 @app.get("/republican-guard/headquarters/access")
 def guard_headquarters_access(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
@@ -1829,6 +1961,20 @@ def shop_buy(data: PurchaseIn, account: Account = Depends(current_account), db: 
 @app.post("/factions/apply")
 def faction_apply(data: FactionApplyIn, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
     if data.faction_id not in FACTION_CATALOG: raise HTTPException(400, "Faction is not open for applications")
+    if data.faction_id == "republican_guard":
+        if db.get(GuardPermanentExclusion, account.id):
+            raise HTTPException(403, "Republican Guard permanent dismissal: re-entry is prohibited")
+        applicant_profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
+        if not applicant_profile or applicant_profile.level <= 10:
+            raise HTTPException(403, "Republican Guard interview requires player level above 10")
+        current_service = db.get(FactionMembership, account.id)
+        current_qualified = bool(current_service and current_service.faction_id in {"army", "police"} and current_service.rank >= 5)
+        career = db.scalar(select(FactionCareerRecord).where(
+            FactionCareerRecord.account_id == account.id,
+            FactionCareerRecord.faction_id.in_(["army", "police"]),
+            FactionCareerRecord.highest_rank >= 5).limit(1))
+        if not current_qualified and not career:
+            raise HTTPException(403, "Republican Guard interview requires previous Army or Police rank 5")
     if db.get(FactionMembership, account.id): raise HTTPException(409, "You are already a member of a faction")
     existing = db.scalar(select(FactionApplication).where(FactionApplication.account_id == account.id, FactionApplication.status == "pending"))
     if existing: raise HTTPException(409, "You already have a pending application")
@@ -1847,6 +1993,20 @@ def review_faction_application(application_id: int, data: FactionReviewIn, actor
     if not row or row.status != "pending": raise HTTPException(404, "Pending application not found")
     row.status, row.reviewed_by = data.status, actor.id
     if data.status == "approved":
+        if row.faction_id == "republican_guard":
+            if db.get(GuardPermanentExclusion, row.account_id):
+                raise HTTPException(403, "Republican Guard permanent dismissal: re-entry is prohibited")
+            applicant_profile = db.scalar(select(Profile).where(Profile.account_id == row.account_id))
+            if not applicant_profile or applicant_profile.level <= 10:
+                raise HTTPException(403, "Republican Guard interview requires player level above 10")
+            current_service = db.get(FactionMembership, row.account_id)
+            current_qualified = bool(current_service and current_service.faction_id in {"army", "police"} and current_service.rank >= 5)
+            career = db.scalar(select(FactionCareerRecord).where(
+                FactionCareerRecord.account_id == row.account_id,
+                FactionCareerRecord.faction_id.in_(["army", "police"]),
+                FactionCareerRecord.highest_rank >= 5).limit(1))
+            if not current_qualified and not career:
+                raise HTTPException(403, "Republican Guard interview requires previous Army or Police rank 5")
         if db.get(FactionMembership, row.account_id): raise HTTPException(409, "Applicant already belongs to a faction")
         profile = db.scalar(select(Profile).where(Profile.account_id == row.account_id))
         if profile:
@@ -2348,6 +2508,16 @@ def set_faction_rank(data:FactionRankIn,actor:Account=Depends(admin_account),db:
     max_rank=len(faction_def["ranks"]) if faction_def else 10
     if data.rank > max_rank: raise HTTPException(400,f"Rank exceeds faction maximum ({max_rank})")
     row.rank=data.rank
+    if row.faction_id in {"army", "police"} and data.rank >= 5:
+        career = db.scalar(select(FactionCareerRecord).where(
+            FactionCareerRecord.account_id == data.account_id,
+            FactionCareerRecord.faction_id == row.faction_id))
+        if career is None:
+            db.add(FactionCareerRecord(account_id=data.account_id, faction_id=row.faction_id,
+                highest_rank=data.rank, updated_at=int(time.time())))
+        elif data.rank > career.highest_rank:
+            career.highest_rank = data.rank
+            career.updated_at = int(time.time())
     db.add(AdminAudit(actor_account_id=actor.id,target_account_id=data.account_id,action="faction_rank",reason=f"Set {row.faction_id} rank to {data.rank}")); db.commit()
     return {"success":True,"rank":row.rank}
 
@@ -3056,6 +3226,10 @@ async def police_custody(data: CustodyIn, actor: Account = Depends(current_accou
     cuff.active = False
     custody = Punishment(target_account_id=target.id, actor_account_id=actor.id, action="jail", reason=f"facility={facility}; {data.reason}", expires_at=profile.jail_until, active=True)
     db.add(custody)
+    db.flush()
+    guard_event = None
+    if member.faction_id == "republican_guard":
+        guard_event = _guard_record_discipline_event(db, target.id, "guard_jail", str(custody.id), actor.id, now)
     db.add(FactionActionLog(account_id=actor.id, faction_id=member.faction_id, action_key="custody.jail", target_account_id=target.id, details=f"{facility};duration={seconds};{data.reason}"))
     cell = GUARD_CIVILIAN_CUSTODY_POSITION if facility == "guard_civilian" else GUARD_GOVERNMENT_CUSTODY_POSITION if facility == "guard_government" else POLICE_CUSTODY_POSITION
     profile.last_x, profile.last_y, profile.last_z = cell["x"], cell["y"], cell["z"]
@@ -3066,7 +3240,9 @@ async def police_custody(data: CustodyIn, actor: Account = Depends(current_accou
         state.x, state.y, state.z, state.heading = cell["x"], cell["y"], cell["z"], cell["heading"]
     db.commit()
     await live_world.notify_account(target.id, {"type":"admin_teleport","x":cell["x"],"y":cell["y"],"z":cell["z"]})
-    return {"success":True,"target_account_id":target.id,"facility":facility,"capacity":capacity,"jail_until":profile.jail_until,"position":[cell["x"],cell["y"],cell["z"]]}
+    if guard_event and guard_event.get("banned"):
+        await live_world.notify_account(target.id, {"type":"admin_notice","action":"ban","reason":"تجاوز حد مخالفات/توقيف الحرس الجمهوري","duration_seconds":10 * 3600})
+    return {"success":True,"target_account_id":target.id,"facility":facility,"capacity":capacity,"jail_until":profile.jail_until,"position":[cell["x"],cell["y"],cell["z"]],"guard_discipline":guard_event}
 
 @app.get("/police/custody/status")
 def custody_status(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
@@ -3088,7 +3264,7 @@ def custody_status(account: Account = Depends(current_account), db: Session = De
 
 
 @app.post("/police/fines")
-def issue_traffic_fine(data: FineCreateIn, actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
+async def issue_traffic_fine(data: FineCreateIn, actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
     member = db.get(FactionMembership, actor.id)
     if member and member.faction_id == "republican_guard":
         if not member.on_duty or "guard.detain" not in faction_capabilities(member):
@@ -3104,9 +3280,13 @@ def issue_traffic_fine(data: FineCreateIn, actor: Account = Depends(current_acco
     if target.id == actor.id: raise HTTPException(400, "You cannot fine yourself")
     fine = TrafficFine(account_id=target.id, issued_by=actor.id, reason=fine_reason, amount=data.amount)
     db.add(fine)
+    db.flush()
+    guard_event = _guard_record_discipline_event(db, target.id, "guard_fine", str(fine.id), actor.id, int(time.time())) if action_faction == "republican_guard" else None
     db.add(FactionActionLog(account_id=actor.id, faction_id=action_faction, action_key="discipline.issue_fine", target_account_id=target.id, details=f"amount={data.amount};reason={data.reason.strip()}"))
     db.commit(); db.refresh(fine)
-    return {"success": True, "fine_id": fine.id, "amount": fine.amount, "issued_by_faction": action_faction}
+    if guard_event and guard_event.get("banned"):
+        await live_world.notify_account(target.id, {"type":"admin_notice","action":"ban","reason":"تجاوز 5 مخالفات من الحرس الجمهوري خلال يوم واحد","duration_seconds":10 * 3600})
+    return {"success": True, "fine_id": fine.id, "amount": fine.amount, "issued_by_faction": action_faction, "guard_discipline": guard_event}
 
 @app.get("/police/fines")
 def my_fines(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
