@@ -84,25 +84,35 @@ class FactionLawEnforcementV61Tests(unittest.TestCase):
         self.assertIn('ApiClient.issue_v23_police_fine', main)
         self.assertIn('"v23_police_fine": _online_feedback', main)
 
-    def test_guard_discipline_auto_ban_thresholds_and_monthly_archive(self):
-        self.assertIn('week_count > 5 or day_count > 5', BACKEND)
+    def test_guard_discipline_auto_ban_thresholds_idempotency_and_monthly_archive(self):
+        self.assertIn('week_count > 5', BACKEND)
+        self.assertIn('day_count > 5', BACKEND)
         self.assertIn('now + 10 * 3600', BACKEND)
         self.assertIn('event_type == "guard_jail"', BACKEND)
         self.assertIn('event_type == "guard_fine"', BACKEND)
+        self.assertIn('with db.begin_nested():', BACKEND)
+        self.assertIn('"duplicate": duplicate', BACKEND)
         self.assertIn('month_key=_guard_month_key(now)', BACKEND)
         self.assertIn('@app.get("/republican-guard/discipline/{target_account_id}")', BACKEND)
 
-    def test_guard_application_requires_level_and_prior_police_or_army_rank_five(self):
-        self.assertIn('applicant_profile.level <= 10', BACKEND)
-        self.assertIn('FactionCareerRecord.highest_rank >= 5', BACKEND)
-        self.assertIn('faction_id.in_(["army", "police"])', BACKEND)
-        self.assertIn('Republican Guard interview requires previous Army or Police rank 5', BACKEND)
+    def test_guard_interview_application_is_open_to_civilians(self):
+        apply_start = BACKEND.index('@app.post("/factions/apply")')
+        review_start = BACKEND.index('@app.get("/admin/faction-applications")')
+        apply_route = BACKEND[apply_start:review_start]
+        self.assertIn('if db.get(GuardPermanentExclusion, account.id)', apply_route)
+        self.assertNotIn('applicant_profile.level <= 10', apply_route)
+        self.assertNotIn('FactionCareerRecord.highest_rank >= 5', apply_route)
+        self.assertIn('existing = db.scalar(select(FactionApplication)', apply_route)
+        self.assertIn('status == "pending"', apply_route)
 
     def test_guard_dismissal_is_permanent_and_blocks_reapplication(self):
         self.assertIn('@app.post("/republican-guard/members/{target_account_id}/dismiss")', BACKEND)
         self.assertIn('GuardPermanentExclusion(account_id=target_account_id', BACKEND)
         self.assertIn('Republican Guard permanent dismissal: re-entry is prohibited', BACKEND)
         self.assertIn('db.delete(target)', BACKEND)
+        self.assertIn('if db.get(GuardPermanentExclusion, row.account_id)', BACKEND)
+        self.assertIn('if active_ban:', BACKEND)
+        self.assertIn('or_(Punishment.expires_at == 0, Punishment.expires_at > now)', BACKEND)
 
     def test_army_police_resignation_preserves_rank_five_career(self):
         self.assertIn('@app.post("/factions/resign")', BACKEND)

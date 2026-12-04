@@ -1,0 +1,154 @@
+"""V63 functional checks for Republican Guard discipline and interview access."""
+import os
+import tempfile
+import time
+from pathlib import Path
+
+_tmp = tempfile.TemporaryDirectory()
+os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "guard-v63.db")
+os.environ["JWT_SECRET"] = "test-only-guard-v63-secret-000000000000000000"
+os.environ["APP_ENV"] = "test"
+
+from fastapi.testclient import TestClient
+from sqlalchemy import select, func
+from app.main import (
+    app, SessionLocal, Account, Punishment, GuardDisciplineEvent,
+    GuardPermanentExclusion, FactionApplication,
+    _guard_record_discipline_event,
+)
+
+client = TestClient(app)
+
+
+def make(email, display_name):
+    response = client.post("/auth/register", json={
+        "email": email,
+        "password": "GuardPass!123",
+        "display_name": display_name,
+    })
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+applicant = make("guard-applicant@test.invalid", "Applicant")
+response = client.post(
+    "/factions/apply",
+    headers={"Authorization": "Bearer " + applicant["access_token"]},
+    json={"faction_id": "republican_guard", "note": "أرغب في مقابلة الانضمام"},
+)
+assert response.status_code == 200, response.text
+assert response.json()["status"] == "pending"
+
+admin = make("guard-admin@test.invalid", "Admin")
+excluded = make("guard-excluded@test.invalid", "Excluded")
+with SessionLocal() as db:
+    admin_account = db.get(Account, admin["account_id"])
+    admin_account.role = "administrator"
+    db.add(GuardPermanentExclusion(
+        account_id=excluded["account_id"],
+        reason="Permanent dismissal",
+        dismissed_by=admin["account_id"],
+        created_at=int(time.time()),
+    ))
+    blocked_application = FactionApplication(
+        account_id=excluded["account_id"],
+        faction_id="republican_guard",
+        note="Should never be accepted",
+        status="pending",
+    )
+    db.add(blocked_application)
+    db.commit()
+    blocked_application_id = blocked_application.id
+
+excluded_apply = client.post(
+    "/factions/apply",
+    headers={"Authorization": "Bearer " + excluded["access_token"]},
+    json={"faction_id": "republican_guard", "note": "Reapply"},
+)
+assert excluded_apply.status_code == 403, excluded_apply.text
+excluded_approval = client.patch(
+    f"/admin/faction-applications/{blocked_application_id}",
+    headers={"Authorization": "Bearer " + admin["access_token"]},
+    json={"status": "approved"},
+)
+assert excluded_approval.status_code == 403, excluded_approval.text
+
+actor = make("guard-officer@test.invalid", "Officer")
+jail_target = make("guard-jail-target@test.invalid", "JailTarget")
+fine_target = make("guard-fine-target@test.invalid", "FineTarget")
+now = int(time.time())
+
+with SessionLocal() as db:
+    for index in range(1, 6):
+        result = _guard_record_discipline_event(
+            db, jail_target["account_id"], "guard_jail", f"jail-{index}", actor["account_id"], now
+        )
+        assert result["weekly_guard_jail_count"] == index
+        assert result["banned"] is False
+        db.commit()
+
+    sixth = _guard_record_discipline_event(
+        db, jail_target["account_id"], "guard_jail", "jail-6", actor["account_id"], now
+    )
+    assert sixth["weekly_guard_jail_count"] == 6
+    assert sixth["banned"] is True
+    db.commit()
+
+    repeated = _guard_record_discipline_event(
+        db, jail_target["account_id"], "guard_jail", "jail-6", actor["account_id"], now
+    )
+    assert repeated["duplicate"] is True
+    assert repeated["weekly_guard_jail_count"] == 6
+    assert repeated["banned"] is False
+    db.commit()
+
+    ban = db.scalar(select(Punishment).where(
+        Punishment.target_account_id == jail_target["account_id"],
+        Punishment.action == "ban",
+        Punishment.active == True,
+    ))
+    assert ban is not None
+    assert ban.expires_at - now == 10 * 3600
+
+    for index in range(1, 6):
+        result = _guard_record_discipline_event(
+            db, fine_target["account_id"], "guard_fine", f"fine-{index}", actor["account_id"], now
+        )
+        assert result["daily_guard_fine_count"] == index
+        assert result["banned"] is False
+        db.commit()
+
+    sixth_fine = _guard_record_discipline_event(
+        db, fine_target["account_id"], "guard_fine", "fine-6", actor["account_id"], now
+    )
+    assert sixth_fine["daily_guard_fine_count"] == 6
+    assert sixth_fine["banned"] is True
+    db.commit()
+
+    repeated_fine = _guard_record_discipline_event(
+        db, fine_target["account_id"], "guard_fine", "fine-6", actor["account_id"], now
+    )
+    assert repeated_fine["duplicate"] is True
+    assert repeated_fine["daily_guard_fine_count"] == 6
+    assert repeated_fine["banned"] is False
+    db.commit()
+
+login = client.post("/auth/login", json={
+    "email": "guard-jail-target@test.invalid",
+    "password": "GuardPass!123",
+})
+assert login.status_code == 403, login.text
+
+with SessionLocal() as db:
+    jail_events = db.scalar(select(func.count(GuardDisciplineEvent.id)).where(
+        GuardDisciplineEvent.account_id == jail_target["account_id"],
+        GuardDisciplineEvent.event_type == "guard_jail",
+    ))
+    fine_events = db.scalar(select(func.count(GuardDisciplineEvent.id)).where(
+        GuardDisciplineEvent.account_id == fine_target["account_id"],
+        GuardDisciplineEvent.event_type == "guard_fine",
+    ))
+    assert jail_events == 6
+    assert fine_events == 6
+
+print("PASS: open interview applications, permanent-exclusion enforcement, 6th jail/fine auto-ban, duplicate-event idempotency, 10-hour ban, and login rejection")

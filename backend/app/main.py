@@ -814,13 +814,29 @@ def _guard_month_key(now: int) -> str:
 
 def _guard_record_discipline_event(db: Session, account_id: int, event_type: str,
                                    source_id: str, actor_id: int, now: int) -> dict:
-    """Persist a guard-issued penalty event and enforce rolling auto-ban thresholds."""
+    """Persist one authoritative guard event; duplicate source IDs never inflate counters."""
     if event_type not in {"guard_jail", "guard_fine"}:
         raise ValueError("Unsupported Republican Guard discipline event")
-    event = GuardDisciplineEvent(account_id=account_id, event_type=event_type,
-        source_id=str(source_id), month_key=_guard_month_key(now), created_at=now)
-    db.add(event)
-    db.flush()
+
+    source_key = str(source_id)
+    existing = db.scalar(select(GuardDisciplineEvent.id).where(
+        GuardDisciplineEvent.account_id == account_id,
+        GuardDisciplineEvent.event_type == event_type,
+        GuardDisciplineEvent.source_id == source_key
+    ).limit(1))
+    duplicate = existing is not None
+    if not duplicate:
+        event = GuardDisciplineEvent(account_id=account_id, event_type=event_type,
+            source_id=source_key, month_key=_guard_month_key(now), created_at=now)
+        # A savepoint lets a concurrent retry lose the unique-key race without
+        # rolling back the already-created custody/fine record in the caller.
+        try:
+            with db.begin_nested():
+                db.add(event)
+                db.flush()
+        except IntegrityError:
+            duplicate = True
+
     week_count = db.scalar(select(func.count(GuardDisciplineEvent.id)).where(
         GuardDisciplineEvent.account_id == account_id,
         GuardDisciplineEvent.event_type == "guard_jail",
@@ -832,8 +848,12 @@ def _guard_record_discipline_event(db: Session, account_id: int, event_type: str
         GuardDisciplineEvent.event_type == "guard_fine",
         GuardDisciplineEvent.created_at >= day_start
     )) or 0
-    # Re-check only the counter affected by this new event. This allows a later repeat offense to trigger a fresh ban after expiry without cross-triggering from unrelated event types.
-    should_ban = (event_type == "guard_jail" and week_count > 5) or (event_type == "guard_fine" and day_count > 5)
+
+    # Only a newly recorded event can trigger the automatic sanction.
+    should_ban = not duplicate and (
+        (event_type == "guard_jail" and week_count > 5) or
+        (event_type == "guard_fine" and day_count > 5)
+    )
     banned = False
     if should_ban:
         active = db.scalar(select(Punishment).where(
@@ -849,7 +869,7 @@ def _guard_record_discipline_event(db: Session, account_id: int, event_type: str
                 action="ban", reason="حظر آلي لمدة 10 ساعات: " + reason,
                 expires_at=now + 10 * 3600, active=True))
             banned = True
-    return {"duplicate": False, "banned": banned, "weekly_guard_jail_count": week_count,
+    return {"duplicate": duplicate, "banned": banned, "weekly_guard_jail_count": week_count,
             "daily_guard_fine_count": day_count, "ban_seconds": 10 * 3600 if banned else 0}
 
 def require_faction_capability(account: Account, db: Session, capability: str, require_duty: bool = True) -> FactionMembership:
@@ -1054,7 +1074,17 @@ def register(data: RegisterIn, db: Session = Depends(db_dep)):
 @app.post("/auth/login")
 def login(data: LoginIn, db: Session = Depends(db_dep)):
     account = db.scalar(select(Account).where(Account.email == data.email.strip().lower()))
-    if not account or not verify_password(data.password, account.password_hash): raise HTTPException(401, "Email or password incorrect")
+    if not account or not verify_password(data.password, account.password_hash):
+        raise HTTPException(401, "Email or password incorrect")
+    now = int(time.time())
+    active_ban = db.scalar(select(Punishment).where(
+        Punishment.target_account_id == account.id,
+        Punishment.action == "ban",
+        Punishment.active == True,
+        or_(Punishment.expires_at == 0, Punishment.expires_at > now),
+    ).limit(1))
+    if active_ban:
+        raise HTTPException(403, "Account is banned")
     return {"access_token":make_token(account.id), "token_type":"bearer", "account_id":account.id}
 @app.get("/me")
 def me(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
@@ -1958,17 +1988,6 @@ def faction_apply(data: FactionApplyIn, account: Account = Depends(current_accou
     if data.faction_id == "republican_guard":
         if db.get(GuardPermanentExclusion, account.id):
             raise HTTPException(403, "Republican Guard permanent dismissal: re-entry is prohibited")
-        applicant_profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
-        if not applicant_profile or applicant_profile.level <= 10:
-            raise HTTPException(403, "Republican Guard interview requires player level above 10")
-        current_service = db.get(FactionMembership, account.id)
-        current_qualified = bool(current_service and current_service.faction_id in {"army", "police"} and current_service.rank >= 5)
-        career = db.scalar(select(FactionCareerRecord).where(
-            FactionCareerRecord.account_id == account.id,
-            FactionCareerRecord.faction_id.in_(["army", "police"]),
-            FactionCareerRecord.highest_rank >= 5).limit(1))
-        if not current_qualified and not career:
-            raise HTTPException(403, "Republican Guard interview requires previous Army or Police rank 5")
     if db.get(FactionMembership, account.id): raise HTTPException(409, "You are already a member of a faction")
     existing = db.scalar(select(FactionApplication).where(FactionApplication.account_id == account.id, FactionApplication.status == "pending"))
     if existing: raise HTTPException(409, "You already have a pending application")
@@ -1990,17 +2009,6 @@ def review_faction_application(application_id: int, data: FactionReviewIn, actor
         if row.faction_id == "republican_guard":
             if db.get(GuardPermanentExclusion, row.account_id):
                 raise HTTPException(403, "Republican Guard permanent dismissal: re-entry is prohibited")
-            applicant_profile = db.scalar(select(Profile).where(Profile.account_id == row.account_id))
-            if not applicant_profile or applicant_profile.level <= 10:
-                raise HTTPException(403, "Republican Guard interview requires player level above 10")
-            current_service = db.get(FactionMembership, row.account_id)
-            current_qualified = bool(current_service and current_service.faction_id in {"army", "police"} and current_service.rank >= 5)
-            career = db.scalar(select(FactionCareerRecord).where(
-                FactionCareerRecord.account_id == row.account_id,
-                FactionCareerRecord.faction_id.in_(["army", "police"]),
-                FactionCareerRecord.highest_rank >= 5).limit(1))
-            if not current_qualified and not career:
-                raise HTTPException(403, "Republican Guard interview requires previous Army or Police rank 5")
         if db.get(FactionMembership, row.account_id): raise HTTPException(409, "Applicant already belongs to a faction")
         profile = db.scalar(select(Profile).where(Profile.account_id == row.account_id))
         if profile:
