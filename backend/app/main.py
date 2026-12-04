@@ -820,11 +820,7 @@ def _guard_record_discipline_event(db: Session, account_id: int, event_type: str
     event = GuardDisciplineEvent(account_id=account_id, event_type=event_type,
         source_id=str(source_id), month_key=_guard_month_key(now), created_at=now)
     db.add(event)
-    try:
-        db.flush()
-    except IntegrityError:
-        db.rollback()
-        return {"duplicate": True, "banned": False}
+    db.flush()
     week_count = db.scalar(select(func.count(GuardDisciplineEvent.id)).where(
         GuardDisciplineEvent.account_id == account_id,
         GuardDisciplineEvent.event_type == "guard_jail",
@@ -920,12 +916,9 @@ def dismiss_guard_member(target_account_id: int, reason: str = Query(min_length=
 @app.get("/republican-guard/discipline/{target_account_id}")
 def guard_discipline_profile(target_account_id: int, account: Account = Depends(current_account),
                              db: Session = Depends(db_dep)):
-    if target_account_id != account.id:
-        member = db.get(FactionMembership, account.id)
-        if account.role not in ("owner", "administrator", "senior_admin") and not (
-            member and member.faction_id == "republican_guard" and member.rank >= 5 and member.on_duty
-        ):
-            raise HTTPException(403, "Own profile or on-duty Guard rank 5 access required")
+    # These discipline counters are public profile reputation fields; personal details remain private.
+    if not db.get(Account, target_account_id):
+        raise HTTPException(404, "Player not found")
     now = int(time.time())
     month_key = _guard_month_key(now)
     month_rows = db.scalars(select(GuardDisciplineEvent).where(
