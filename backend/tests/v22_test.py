@@ -19,7 +19,16 @@ r=c.post('/v22/economy/transfer',headers=h(a),json=payload); assert r.status_cod
 assert c.post('/v22/economy/transfer',headers=h(a),json=payload).json()['duplicate'] is True
 assert c.get('/v22/economy/account',headers=h(a)).json()['bank']==before_a['bank']-1000
 assert c.get('/v22/economy/account',headers=h(b)).json()['bank']==before_b['bank']+1000
-assert len(c.get('/v22/economy/ledger',headers=h(a)).json())>=2
+ledger=c.get('/v22/economy/ledger',headers=h(a)).json()
+assert len(ledger)>=2
+assert before_a['currency']=='USD' and before_b['currency']=='USD'
+assert all(row['currency']=='USD' for row in ledger)
+# Existing WCR audit entries remain readable as the same dollar-denominated amount.
+with SessionLocal() as db:
+    db.add(V22EconomyAudit(reference='V22-LEGACY-WCR-TEST',account_id=aid,actor_account_id=aid,currency='WCR',pocket='bank',delta=0,before_balance=before_a['bank'],after_balance=before_a['bank'],kind='legacy_currency_test',memo='legacy currency compatibility'))
+    db.commit()
+legacy_ledger=c.get('/v22/economy/ledger',headers=h(a)).json()
+assert any(row['reference']=='V22-LEGACY-WCR-TEST' and row['currency']=='USD' for row in legacy_ledger)
 # Failed overdraft leaves both balances unchanged.
 bad=dict(payload,amount=50001,idempotency_key='v22-transfer-test-0002')
 assert c.post('/v22/economy/transfer',headers=h(a),json=bad).status_code==400
