@@ -894,7 +894,7 @@ func claim_rp_emergency_incident(incident_id: int) -> Error:
     return _send("rp_emergency_claim", "/rp/emergency/incidents/%d/claim" % incident_id, HTTPClient.METHOD_POST, {}, true)
 
 func update_rp_emergency_incident(incident_id: int, status: String, outcome: String = "") -> Error:
-    if incident_id <= 0 or not ["enroute", "on_scene", "resolved", "cancelled"].has(status): return ERR_INVALID_PARAMETER
+    if incident_id <= 0 or not ["enroute", "on_scene", "transporting", "resolved", "cancelled"].has(status): return ERR_INVALID_PARAMETER
     return _send("rp_emergency_status", "/rp/emergency/incidents/%d/status" % incident_id, HTTPClient.METHOD_PATCH, {"status":status,"outcome":outcome}, true)
 
 func treat_rp_emergency_patient(incident_id: int, treatment: String) -> Error:
