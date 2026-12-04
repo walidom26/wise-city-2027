@@ -27,9 +27,9 @@ assert c.post('/v22/economy/transfer',headers=h(a),json=bad).status_code==400
 jobs=c.get('/v22/jobs').json(); assert len(jobs)>=14
 with SessionLocal() as db:
     db.query(Profile).filter(Profile.account_id==aid).update({Profile.job:'fisher'}); db.commit()
-assert c.get('/v22/jobs/me',headers=h(a)).json()['job_id'] is None
+assert c.get('/v22/jobs/me',headers=h(a)).json()['job_id'] == 'Unemployed'
 with SessionLocal() as db:
-    assert db.query(Profile).filter(Profile.account_id==aid).one().job is None
+    assert db.query(Profile).filter(Profile.account_id==aid).one().job == 'Unemployed'
 assert c.post('/v22/jobs/accept',headers=h(a),json={'job_id':'taxi_driver'}).status_code==200
 run=c.post('/v22/jobs/start',headers=h(a)); assert run.status_code==200,run.text
 rid=run.json()['run_id']
