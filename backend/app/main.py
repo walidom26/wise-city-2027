@@ -4386,3 +4386,8 @@ register_v50(app, engine, SessionLocal, current_account, admin_account)
 
 from app.v50_challenge_runs import register_v50_runs
 register_v50_runs(app, engine, SessionLocal, current_account, Profile)
+
+
+# V53: player-owned businesses, employee invitations and business payroll.
+from app.v53_player_businesses import register_v53_businesses
+register_v53_businesses(app, Base, engine, current_account, db_dep, Profile, Account, WalletTransaction)
