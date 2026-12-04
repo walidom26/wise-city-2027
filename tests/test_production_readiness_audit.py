@@ -27,6 +27,8 @@ class ProductionAuditTests(unittest.TestCase):
         self.assertGreater(report["summary"]["interior_model_count"], 0)
         self.assertGreaterEqual(report["summary"]["animation_model_count"], 12)
         self.assertGreaterEqual(report["summary"]["audio_asset_count"], 4)
+        self.assertGreaterEqual(report["summary"]["curated_models_missing_import_sidecars"], 0)
+        self.assertEqual(report["import_readiness"]["missing_import_sidecar_count"], report["summary"]["curated_models_missing_import_sidecars"])
         self.assertEqual(report["summary"]["clothing_model_count"], 0)
         self.assertEqual(report["economy"]["canonical_currency"], "USD")
         self.assertEqual(report["economy"]["gold_wallet"], "NOT_IMPLEMENTED")
