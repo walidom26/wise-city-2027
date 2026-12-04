@@ -3779,7 +3779,12 @@ def v22_jobs():
     return [{"id":k,"name":v[0],"location":v[1],"route":v[2],"pay_min":v[3],"pay_max":v[4],"min_level":v[5],"stages":v[6],"progression":"rank increases every 10 completed tasks; +3% pay per rank capped at 30%"} for k,v in JOB_CATALOG_V22.items()]
 @app.get("/v22/jobs/me")
 def v22_my_job(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
-    profile=_v22_profile(db,account.id); run=db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active"))
+    profile=_v22_profile(db,account.id)
+    # Clean up the retired fishing occupation from existing player profiles.
+    if profile.job == "fisher":
+        profile.job = None
+        db.commit()
+    run=db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active"))
     return {"job_id":profile.job,"active_run":run.id if run else None,"completed":db.query(JobRun).filter(JobRun.account_id==account.id,JobRun.status=="completed").count()}
 @app.post("/v22/jobs/accept")
 def v22_accept_job(data:V22JobStartIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
