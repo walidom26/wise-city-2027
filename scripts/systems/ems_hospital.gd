@@ -238,6 +238,11 @@ func _use_kit() -> void:
 
 func _load_patient() -> void:
     if mission_stage != "scene" or not _at_scene(): _notice("اقترب من المصاب وأكمل التقييم قبل التحميل."); return
+    if bool(active_call.get("online",false)):
+        var transport_error: Error = ApiClient.update_rp_emergency_incident(int(active_call.get("id",0)), "transporting", "تم تحميل المصاب وبدء نقله إلى المستشفى")
+        if transport_error != OK:
+            _notice("تعذر تسجيل بدء النقل على الخادم: %s" % error_string(transport_error))
+            return
     mission_stage = "transport"
     _record("تحميل المصاب وتثبيته على النقالة — النقل إلى المستشفى")
     _notice("تم تحميل المريض. قد السيارة/تحرك إلى مدخل المستشفى عند X 14 / Z -14.")
