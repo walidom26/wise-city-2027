@@ -57,6 +57,52 @@ class HospitalMedicalSupplyTests(unittest.TestCase):
         self.assertIn('EMS responder must complete patient handoff at the hospital', BACKEND)
         self.assertIn("inside_hospital_interior = abs(x) <= 18.0 and -160.0 <= y <= -140.0 and -15.0 <= z <= 15.0", BACKEND)
 
+    def test_online_mission_reward_waits_for_server_confirmation(self):
+        complete_start = EMS.index("func _complete_mission() -> void:")
+        finalize_start = EMS.index("func _finalize_mission_completion() -> void:")
+        examine_start = EMS.index("\nfunc _examine()", finalize_start)
+        complete = EMS[complete_start:finalize_start]
+        finalize = EMS[finalize_start:examine_start]
+        self.assertIn('pending_incident_status = "resolved"', complete)
+        self.assertIn("_finalize_mission_completion()", complete)
+        self.assertNotIn("wages += reward", complete)
+        self.assertIn("wages += reward", finalize)
+        result_start = EMS.index('elif operation == "rp_emergency_status":')
+        result_end = EMS.index('elif operation == "rp_emergency_treat":', result_start)
+        result_handler = EMS[result_start:result_end]
+        self.assertIn('if success:', result_handler)
+        self.assertIn('"resolved":', result_handler)
+        self.assertIn('_finalize_mission_completion()', result_handler)
+        self.assertIn('لم تُعتمد الخطوة أو مكافأتها', result_handler)
+
+    def test_online_treatment_does_not_change_health_before_server_response(self):
+        start = EMS.index("func _first_aid() -> void:")
+        end = EMS.index("\nfunc _use_kit()", start)
+        first_aid = EMS[start:end]
+        self.assertLess(first_aid.index('if bool(active_call.get("online",false)):'),
+                        first_aid.index("patient_hp = mini(100,patient_hp+28)"))
+        self.assertIn('elif operation == "rp_emergency_treat":', EMS)
+        self.assertIn('patient_hp = int(payload.get("health_after",patient_hp))', EMS)
+
+    def test_online_transport_and_arrival_wait_for_server_ack(self):
+        assess_start = EMS.index("func _assess() -> void:")
+        load_start = EMS.index("func _load_patient() -> void:")
+        complete_start = EMS.index("func _complete_mission() -> void:")
+        assess = EMS[assess_start:load_start]
+        load = EMS[load_start:complete_start]
+        self.assertIn('pending_incident_status = "on_scene"', assess)
+        self.assertIn('pending_incident_status = "transporting"', load)
+        self.assertLess(load.index('pending_incident_status = "transporting"'),
+                        load.index('mission_stage = "transport"'))
+        self.assertIn('pending_incident_status = "enroute"', EMS)
+
+    def test_hospital_treatment_accepts_the_real_interior(self):
+        start = EMS.index("func _treat_hospital() -> void:")
+        end = EMS.index("\nfunc _set_call_marker", start)
+        treatment = EMS[start:end]
+        self.assertIn("if not _at_hospital():", treatment)
+        self.assertNotIn("distance_to(HOSPITAL)", treatment)
+
     def test_online_incident_closes_only_after_hospital_handoff(self):
         load_start = EMS.index("func _load_patient() -> void:")
         load_end = EMS.index("\nfunc _complete_mission()", load_start)
