@@ -3070,6 +3070,19 @@ func _build_hospital_interior(o: Vector3) -> void:
     var wall := Color(0.78,0.83,0.83)
     var teal := Color(0.08,0.38,0.40)
     var blue := Color(0.12,0.27,0.36)
+    # Basement level: ambulance parking, medical supply store and staff access.
+    _interior_box("Hospital_GarageFloor",o+Vector3(0,-5.12,0),Vector3(32,0.24,26),Color(0.25,0.29,0.30))
+    _interior_box("Hospital_GarageCeiling",o+Vector3(0,-0.72,0),Vector3(32,0.22,26),Color(0.78,0.81,0.80))
+    _interior_box("Hospital_GarageBackWall",o+Vector3(0,-2.9,-13),Vector3(32,4.2,0.25),wall)
+    _interior_box("Hospital_GarageLeftWall",o+Vector3(-16,-2.9,0),Vector3(0.25,4.2,26),wall)
+    _interior_box("Hospital_GarageRightWall",o+Vector3(16,-2.9,0),Vector3(0.25,4.2,26),wall)
+    _add_fitted_user_material("hospital/parking_garage",o+Vector3(0,-5.0,0),Vector3(30,4.0,24))
+    # Dedicated ambulance bays remain clear of the lift and pedestrian route.
+    for bay_x in [-10.0,-3.5,3.5,10.0]:
+        _interior_box("Hospital_AmbulanceBayMarking",o+Vector3(bay_x,-4.985,-7.0),Vector3(0.12,0.025,8.0),Color(0.92,0.91,0.76))
+    _interior_collision_box("Hospital_MedicalStoreCounterCollider",o+Vector3(-11.5,-4.35,6.5),Vector3(5.0,1.3,1.2),teal)
+    _add_fitted_user_material("hospital/reception_desk",o+Vector3(-11.5,-5.0,6.5),Vector3(5.0,2.6,1.8))
+    _interior_box("Hospital_MedicalStoreSign",o+Vector3(-11.5,-1.35,5.2),Vector3(4.5,0.12,0.12),teal)
     _interior_box("Hospital_LobbyFloor",o+Vector3(0,-0.12,0),Vector3(32,0.24,26),Color(0.63,0.67,0.66))
     _interior_box("Hospital_LobbyCeiling",o+Vector3(0,4.4,0),Vector3(32,0.22,26),white)
     _interior_box("Hospital_BackWall",o+Vector3(0,2.1,-13),Vector3(32,4.2,0.25),wall)
@@ -3134,24 +3147,28 @@ func _build_hospital_interior(o: Vector3) -> void:
     title.font_size = 26
     title.modulate = Color(0.82,0.95,0.94)
     interior_root.add_child(title)
-    hospital_floor = 0
+    hospital_floor = 1
     hospital_points = [
-        {"name":"مدخل المستشفى / الخروج","pos":o+Vector3(0,0.3,11),"action":"exit","floor":0},
-        {"name":"استقبال المستشفى","pos":o+Vector3(0,0.4,-6.5),"action":"reception","floor":0},
-        {"name":"فرز الحالات والطوارئ","pos":o+Vector3(-12,0.3,-3),"action":"triage","floor":0},
-        {"name":"غرفة الفحص","pos":o+Vector3(-6.8,0.3,-0.4),"action":"exam","floor":0},
-        {"name":"غرفة العمليات","pos":o+Vector3(10.2,0.3,7.2),"action":"surgery","floor":0},
-        {"name":"جناح التنويم","pos":o+Vector3(-10.5,0.3,7.2),"action":"ward","floor":0},
-        {"name":"الصيدلية","pos":o+Vector3(-13,0.3,10.2),"action":"pharmacy","floor":0},
-        {"name":"المصاعد والطابق العلوي","pos":o+Vector3(0,0.3,8),"action":"elevator","floor":0},
-        {"name":"مصعد الطابق الأرضي","pos":o+Vector3(0,4.9,8),"action":"elevator","floor":1},
-        {"name":"جناح التنويم العلوي","pos":o+Vector3(-10,4.9,-1),"action":"ward","floor":1},
-        {"name":"ممر الطابق الأول","pos":o+Vector3(0,4.9,18),"action":"ward","floor":1},
-        {"name":"جناح المرضى","pos":o+Vector3(-14,4.9,32),"action":"ward","floor":1},
-        {"name":"غرفة العمليات","pos":o+Vector3(14,4.9,32),"action":"surgery","floor":1},
-        {"name":"قاعة اجتماعات الطاقم","pos":o+Vector3(14,4.9,48),"action":"admin","floor":1},
-        {"name":"محطة التمريض العلوية","pos":o+Vector3(10.3,4.9,-5),"action":"exam","floor":1},
-        {"name":"إدارة المستشفى","pos":o+Vector3(10.5,4.9,5),"action":"admin","floor":1}
+        {"name":"مرآب سيارات الإسعاف","pos":o+Vector3(-3.5,-4.7,-7),"action":"ambulance_bay","floor":0},
+        {"name":"مخرج المرآب إلى المدينة","pos":o+Vector3(0,-4.7,11),"action":"garage_exit","floor":0},
+        {"name":"مخزن المستلزمات الطبية","pos":o+Vector3(-11.5,-4.7,6.5),"action":"medical_store","floor":0},
+        {"name":"مصعد المستشفى","pos":o+Vector3(0,-4.7,8),"action":"elevator","floor":0},
+        {"name":"مدخل المستشفى / الخروج","pos":o+Vector3(0,0.3,11),"action":"exit","floor":1},
+        {"name":"استقبال المستشفى","pos":o+Vector3(0,0.4,-6.5),"action":"reception","floor":1},
+        {"name":"فرز الحالات والطوارئ","pos":o+Vector3(-12,0.3,-3),"action":"triage","floor":1},
+        {"name":"غرفة الفحص","pos":o+Vector3(-6.8,0.3,-0.4),"action":"exam","floor":1},
+        {"name":"غرفة العمليات","pos":o+Vector3(10.2,0.3,7.2),"action":"surgery","floor":1},
+        {"name":"جناح التنويم","pos":o+Vector3(-10.5,0.3,7.2),"action":"ward","floor":1},
+        {"name":"الصيدلية","pos":o+Vector3(-13,0.3,10.2),"action":"pharmacy","floor":1},
+        {"name":"المصاعد والطابق العلوي","pos":o+Vector3(0,0.3,8),"action":"elevator","floor":1},
+        {"name":"مصعد الطابق الأرضي","pos":o+Vector3(0,4.9,8),"action":"elevator","floor":2},
+        {"name":"جناح التنويم العلوي","pos":o+Vector3(-10,4.9,-1),"action":"ward","floor":2},
+        {"name":"ممر الطابق الأول","pos":o+Vector3(0,4.9,18),"action":"ward","floor":2},
+        {"name":"جناح المرضى","pos":o+Vector3(-14,4.9,32),"action":"ward","floor":2},
+        {"name":"غرفة العمليات","pos":o+Vector3(14,4.9,32),"action":"surgery","floor":2},
+        {"name":"قاعة اجتماعات الطاقم","pos":o+Vector3(14,4.9,48),"action":"admin","floor":2},
+        {"name":"محطة التمريض العلوية","pos":o+Vector3(10.3,4.9,-5),"action":"exam","floor":2},
+        {"name":"إدارة المستشفى","pos":o+Vector3(10.5,4.9,5),"action":"admin","floor":2}
     ]
     for point in hospital_points:
         var marker := Label3D.new()
@@ -3180,7 +3197,9 @@ func _interact_hospital() -> void:
         _exit_interior()
         return
     match str(hospital_points[nearest_hospital_point].action):
-        "exit": _exit_interior()
+        "exit", "garage_exit": _exit_interior()
+        "ambulance_bay": _set_status("مرآب الإسعاف: منطقة تحميل ونزول سيارات الطوارئ. استخدم مدخل المركبات المخصص.")
+        "medical_store": _set_status("مخزن المستلزمات الطبية: صرف المعدات للمناوبين عبر سجل الفصيل الطبي.")
         "reception": ems_hospital.call("_toggle")
         "triage", "exam", "ward": ems_hospital.call("_examine")
         "surgery": ems_hospital.call("_treat_hospital")
@@ -3189,10 +3208,11 @@ func _interact_hospital() -> void:
         "admin": _set_status("إدارة المستشفى: سجلات المناوبات والموظفين متاحة من لوحة هيئة الإسعاف.")
 
 func _use_hospital_elevator() -> void:
-    hospital_floor = 1 - hospital_floor
-    var floor_y := 4.9 if hospital_floor == 1 else 0.3
+    hospital_floor = (hospital_floor + 1) % 3
+    var floor_y := -4.7 if hospital_floor == 0 else (0.3 if hospital_floor == 1 else 4.9)
     player.global_position = interior_origin + Vector3(0,floor_y,8.0)
-    _set_status("المصعد: وصلت إلى " + ("الطابق العلوي — أجنحة المرضى والإدارة." if hospital_floor == 1 else "الطابق الأرضي — الطوارئ والعيادات."))
+    var floor_label := "المرآب ومخزن المستلزمات" if hospital_floor == 0 else ("الطوارئ والاستقبال والعيادات" if hospital_floor == 1 else "أجنحة المرضى والإدارة والاجتماعات")
+    _set_status("المصعد: وصلت إلى " + floor_label + ".")
 
 func _interior_subtitle(role: String) -> String:
     match role:
