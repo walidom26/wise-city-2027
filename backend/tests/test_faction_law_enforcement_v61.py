@@ -68,6 +68,22 @@ class FactionLawEnforcementV61Tests(unittest.TestCase):
         self.assertIn("world_protocol_notice.connect(_on_world_protocol_notice)", main)
         self.assertIn("تم تقييد شخصيتك بالأصفاد", main)
 
+    def test_guard_custody_enforces_two_hour_minimum(self):
+        self.assertIn('member.faction_id == "republican_guard" and data.duration_minutes < 120', BACKEND)
+        self.assertIn('Republican Guard minimum custody is 120 minutes', BACKEND)
+        main = (ROOT / "scripts" / "main.gd").read_text(encoding="utf-8")
+        self.assertIn('duration.min_value = 120', main)
+        self.assertIn('duration.value = 120', main)
+
+    def test_guard_rank_five_can_issue_audited_fines(self):
+        self.assertIn('member.faction_id == "republican_guard"', BACKEND)
+        self.assertIn('"guard.detain" not in faction_capabilities(member)', BACKEND)
+        self.assertIn('action_key="discipline.issue_fine"', BACKEND)
+        self.assertIn('issued_by_faction', BACKEND)
+        main = (ROOT / "scripts" / "main.gd").read_text(encoding="utf-8")
+        self.assertIn('ApiClient.issue_v23_police_fine', main)
+        self.assertIn('"v23_police_fine": _online_feedback', main)
+
     def test_custody_status_and_client_methods_exist(self):
         self.assertIn('@app.get("/police/custody/status")', BACKEND)
         self.assertIn('func police_set_restraint(', API)
