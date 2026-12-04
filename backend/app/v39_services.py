@@ -82,7 +82,7 @@ def register_v39(app, engine, current_account, db_dep, Profile, WalletTransactio
             vehicle=db.get(OwnedVehicle,data.vehicle_id)
             if not vehicle or vehicle.owner_account_id!=account.id: raise HTTPException(404,"لا تملك هذه المركبة")
             if vehicle.stored: raise HTTPException(409,"أخرج المركبة من المرآب قبل طلب الخدمة")
-        if data.kind=="repair" and not vehicle: raise HTTPException(400,"اختر مركبتك المسجلة لطلب الإصلاح")
+        if not vehicle: raise HTTPException(400,"اختر مركبتك المسجلة لطلب الإصلاح أو السحب")
         row=ServiceOrder(customer_id=account.id,vehicle_id=data.vehicle_id,kind=data.kind,repair_type=data.repair_type,x=data.x,z=data.z,health_before=vehicle.health if vehicle else 1000,created_at=int(time.time()))
         db.add(row); db.commit(); db.refresh(row); return payload_order(row)
     @app.get("/v39/mechanic/orders")
@@ -108,7 +108,7 @@ def register_v39(app, engine, current_account, db_dep, Profile, WalletTransactio
         if not r or r.status!="accepted" or r.mechanic_id!=account.id: raise HTTPException(409,"الطلب ليس مسنداً إليك")
         if math.hypot(data.x-r.x,data.z-r.z)>30: raise HTTPException(400,"يجب الوصول إلى موقع المركبة قبل بدء العمل")
         vehicle=db.get(OwnedVehicle,r.vehicle_id) if r.vehicle_id else None
-        if r.kind=="repair" and not vehicle: raise HTTPException(409,"مركبة الإصلاح غير متاحة")
+        if not vehicle: raise HTTPException(409,"مركبة الخدمة غير متاحة")
         # Fixed transparent parts/labor formula; no client-submitted prices.
         r.parts_cost={"body":180,"engine":420,"tires":260}.get(r.repair_type,180) if r.kind=="repair" else 0
         r.labor_cost={"body":320,"engine":480,"tires":340}.get(r.repair_type,320) if r.kind=="repair" else 220
@@ -122,7 +122,7 @@ def register_v39(app, engine, current_account, db_dep, Profile, WalletTransactio
             vehicle.extras_json=json.dumps(components,separators=(",",":"))
             if r.repair_type=="body": vehicle.health=1000
             if r.repair_type=="engine": vehicle.engine_level=max(vehicle.engine_level,1)
-        elif r.kind=="tow" and vehicle:
+        elif r.kind=="tow":
             vehicle.stored=True
             vehicle.locked=True
         db.add(WalletTransaction(account_id=r.customer_id,amount=-total,kind="service",reason=f"Mechanic order #{r.id}"))
