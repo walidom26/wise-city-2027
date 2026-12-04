@@ -117,7 +117,7 @@ jobs:
           fi
           chmod +x "$GODOT_BIN"
           "$GODOT_BIN" --headless --path . --script tests/test_crowd_npc_visual_runtime.gd 2>&1 | tee /tmp/godot-crowd-npc.log
-          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\\[CrowdNpcVisualTest\\] FAIL)' /tmp/godot-crowd-npc.log; then
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\[CrowdNpcVisualTest\] FAIL)' /tmp/godot-crowd-npc.log; then
             echo "Civilian NPC runtime test failed."
             exit 1
           fi
@@ -132,7 +132,7 @@ jobs:
           fi
           chmod +x "$GODOT_BIN"
           "$GODOT_BIN" --headless --path . --script tests/test_interior_furniture_runtime.gd 2>&1 | tee /tmp/godot-interior-furniture.log
-          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\\[InteriorFurnitureTest\\] FAIL)' /tmp/godot-interior-furniture.log; then
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\[InteriorFurnitureTest\] FAIL)' /tmp/godot-interior-furniture.log; then
             echo "Interior furniture runtime test failed."
             exit 1
           fi
@@ -147,7 +147,7 @@ jobs:
           fi
           chmod +x "$GODOT_BIN"
           "$GODOT_BIN" --headless --path . --script tests/test_faction_interior_furniture_runtime.gd 2>&1 | tee /tmp/godot-faction-interior-furniture.log
-          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\\[FactionInteriorFurnitureTest\\] FAIL)' /tmp/godot-faction-interior-furniture.log; then
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\[FactionInteriorFurnitureTest\] FAIL)' /tmp/godot-faction-interior-furniture.log; then
             echo "Faction headquarters furniture integration test failed."
             exit 1
           fi
