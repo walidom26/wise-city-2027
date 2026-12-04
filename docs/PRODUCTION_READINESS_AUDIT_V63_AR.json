@@ -220,7 +220,7 @@
     "interior_model_count": 51,
     "animation_model_count": 12,
     "audio_asset_count": 4,
-    "curated_models_missing_import_sidecars": 57
+    "curated_models_missing_import_sidecars": 45
   },
   "production_blockers": [
     "محفظة الذهب المستقلة غير منفذة بعد؛ لا يوجد رصيد ذهب موثوق أو سجل معاملات ذهب مستقل.",
@@ -252,7 +252,7 @@
     "gold_wallet": "NOT_IMPLEMENTED"
   },
   "import_readiness": {
-    "missing_import_sidecar_count": 57,
+    "missing_import_sidecar_count": 45,
     "missing_paths": [
       "assets/models/user_pack/costa_vista_cc0/models/people/man_casual.glb",
       "assets/models/user_pack/vinish_casual_people/man-in-flannel-shirt.glb",
@@ -298,19 +298,7 @@
       "assets/models/user_pack/vinish_interior_furniture/sofas/recliner-sofa.glb",
       "assets/models/user_pack/vinish_interior_furniture/sofas/sofa-bed.glb",
       "assets/models/user_pack/vinish_interior_furniture/sofas/tufted-leather-sofa.glb",
-      "assets/models/user_pack/vinish_interior_furniture/sofas/two-seat-sofa.glb",
-      "assets/models/user_pack/vinish_casual_people/man-in-flannel-shirt.glb",
-      "assets/models/user_pack/vinish_casual_people/man-in-hoodie.glb",
-      "assets/models/user_pack/vinish_casual_people/man-in-polo-shirt.glb",
-      "assets/models/user_pack/vinish_casual_people/man-in-shorts-and-cap.glb",
-      "assets/models/user_pack/vinish_casual_people/man-with-backpack.glb",
-      "assets/models/user_pack/vinish_casual_people/older-man-in-cardigan.glb",
-      "assets/models/user_pack/vinish_casual_people/woman-in-denim-jacket.glb",
-      "assets/models/user_pack/vinish_casual_people/woman-in-dungarees.glb",
-      "assets/models/user_pack/vinish_casual_people/woman-in-oversized-sweater.glb",
-      "assets/models/user_pack/vinish_casual_people/woman-in-puffer-jacket.glb",
-      "assets/models/user_pack/vinish_casual_people/woman-in-summer-dress.glb",
-      "assets/models/user_pack/vinish_casual_people/woman-in-tracksuit.glb"
+      "assets/models/user_pack/vinish_interior_furniture/sofas/two-seat-sofa.glb"
     ]
   }
 }
