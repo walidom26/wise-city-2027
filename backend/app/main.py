@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from fastapi import FastAPI, Depends, HTTPException, Header, WebSocket, WebSocketDisconnect, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import create_engine, String, Integer, Float, DateTime, ForeignKey, Text, select, UniqueConstraint, or_, update, text, func
+from sqlalchemy import create_engine, String, Integer, Float, DateTime, ForeignKey, Text, select, UniqueConstraint, or_, update, text, func, inspect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
 from sqlalchemy.exc import IntegrityError
 from .server_directory import public_directory
@@ -4192,14 +4192,20 @@ class RpMedicalSupplyIssue(Base):
 
 Base.metadata.create_all(engine)
 
-# Additive migration for existing SQLite development databases. PostgreSQL
-# deployments use schema_postgresql.sql; both paths preserve existing records.
+# Additive migration for legacy databases. Inspect first so an already-present
+# column never triggers a failed PostgreSQL transaction during application startup.
 with engine.begin() as _migration_conn:
-    for _column, _definition in [("assignment", "VARCHAR(64) DEFAULT 'general'"), ("mission_profile", "VARCHAR(64) DEFAULT 'standard'")]:
-        try:
-            _migration_conn.execute(text(f"ALTER TABLE faction_member_units ADD COLUMN {_column} {_definition}"))
-        except Exception:
-            pass
+    _faction_member_unit_columns = {
+        column["name"] for column in inspect(_migration_conn).get_columns("faction_member_units")
+    }
+    for _column, _definition in [
+        ("assignment", "VARCHAR(64) DEFAULT 'general'"),
+        ("mission_profile", "VARCHAR(64) DEFAULT 'standard'"),
+    ]:
+        if _column not in _faction_member_unit_columns:
+            _migration_conn.execute(
+                text(f"ALTER TABLE faction_member_units ADD COLUMN {_column} {_definition}")
+            )
 
 class RpEmergencyCreateIn(BaseModel):
     service: str = Field(pattern="^(police|ems|mechanic|security)$")
