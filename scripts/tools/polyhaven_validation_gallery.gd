@@ -1,7 +1,6 @@
 extends Node3D
-## Isolated visual/import gallery for the 21 low-polycount Poly Haven assets.
-## This scene is intentionally NOT the live city. It allows import review without
-## adding unverified models to gameplay or changing existing district generation.
+## Low-memory Poly Haven review scene.
+## Only ONE model is instantiated at a time; this scene is not the live city.
 
 const ASSETS: Array[Dictionary] = [
 	{"id":"outdoor_table_chair_set_01","path":"res://assets/models/external/polyhaven/outdoor_table_chair_set_01/outdoor_table_chair_set_01_2k.gltf"},
@@ -27,16 +26,17 @@ const ASSETS: Array[Dictionary] = [
 	{"id":"water_manhole_cover","path":"res://assets/models/external/polyhaven/water_manhole_cover/water_manhole_cover_2k.gltf"}
 ]
 
-const COLUMNS := 5
-const SPACING := 6.0
-const MODEL_SCALE := 0.7
+var _index := 0
+var _holder: Node3D
+var _status: Label
 
 
 func _ready() -> void:
 	_build_environment()
 	_build_floor()
 	_build_camera()
-	_build_gallery()
+	_build_controls()
+	_show_asset(0)
 
 
 func _build_environment() -> void:
@@ -54,23 +54,16 @@ func _build_environment() -> void:
 	var key := DirectionalLight3D.new()
 	key.name = "GalleryKeyLight"
 	key.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
-	key.light_energy = 1.25
-	key.shadow_enabled = true
+	key.light_energy = 1.0
+	key.shadow_enabled = false
 	add_child(key)
-
-	var fill := DirectionalLight3D.new()
-	fill.name = "GalleryFillLight"
-	fill.rotation_degrees = Vector3(-25.0, 145.0, 0.0)
-	fill.light_energy = 0.45
-	fill.shadow_enabled = false
-	add_child(fill)
 
 
 func _build_floor() -> void:
 	var floor := MeshInstance3D.new()
 	floor.name = "GalleryFloor"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(36.0, 30.0)
+	plane.size = Vector2(16.0, 16.0)
 	floor.mesh = plane
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.16, 0.19, 0.22)
@@ -83,53 +76,79 @@ func _build_floor() -> void:
 func _build_camera() -> void:
 	var camera := Camera3D.new()
 	camera.name = "GalleryCamera"
-	camera.position = Vector3(20.0, 24.0, 32.0)
-	camera.fov = 58.0
+	camera.position = Vector3(5.5, 5.0, 7.0)
+	camera.fov = 55.0
 	camera.look_at(Vector3.ZERO, Vector3.UP)
 	camera.current = true
 	add_child(camera)
 
 
-func _build_gallery() -> void:
-	var loaded := 0
-	var missing := 0
-	for i in range(ASSETS.size()):
-		var item: Dictionary = ASSETS[i]
-		var path: String = item["path"]
-		if not ResourceLoader.exists(path):
-			push_warning("[PolyHavenGallery] missing: " + path)
-			missing += 1
-			continue
-		var packed := load(path) as PackedScene
-		if packed == null:
-			push_warning("[PolyHavenGallery] failed to load PackedScene: " + path)
-			missing += 1
-			continue
+func _build_controls() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	panel.offset_top = -86.0
+	panel.offset_bottom = -12.0
+	panel.offset_left = 12.0
+	panel.offset_right = -12.0
+	layer.add_child(panel)
 
-		var col := i % COLUMNS
-		var row := int(i / COLUMNS)
-		var x := (float(col) - 2.0) * SPACING
-		var z := (float(row) - 2.0) * SPACING + 3.0
-		var holder := Node3D.new()
-		holder.name = "Asset_" + String(item["id"])
-		holder.position = Vector3(x, 0.0, z)
-		holder.scale = Vector3.ONE * MODEL_SCALE
-		add_child(holder)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	panel.add_child(row)
 
-		var instance := packed.instantiate()
-		instance.name = "Model"
-		holder.add_child(instance)
+	var previous := Button.new()
+	previous.text = "السابق"
+	previous.custom_minimum_size = Vector2(105, 52)
+	previous.pressed.connect(_previous_asset)
+	row.add_child(previous)
 
-		var label := Label3D.new()
-		label.name = "AssetName"
-		label.text = String(item["id"])
-		label.font_size = 32
-		label.pixel_size = 0.004
-		label.position = Vector3(0.0, 2.2, 0.0)
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.no_depth_test = true
-		holder.add_child(label)
-		loaded += 1
+	_status = Label.new()
+	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(_status)
 
-	print("[PolyHavenGallery] loaded=", loaded, " missing_or_failed=", missing,
-		" catalog_candidates=", ASSETS.size())
+	var next := Button.new()
+	next.text = "التالي"
+	next.custom_minimum_size = Vector2(105, 52)
+	next.pressed.connect(_next_asset)
+	row.add_child(next)
+
+
+func _previous_asset() -> void:
+	_show_asset(_index - 1)
+
+
+func _next_asset() -> void:
+	_show_asset(_index + 1)
+
+
+func _show_asset(requested_index: int) -> void:
+	_index = posmod(requested_index, ASSETS.size())
+	if is_instance_valid(_holder):
+		_holder.queue_free()
+		_holder = null
+
+	var item: Dictionary = ASSETS[_index]
+	var path: String = item["path"]
+	_status.text = "%d / %d\n%s\nجارٍ التحميل..." % [_index + 1, ASSETS.size(), item["id"]]
+	if not ResourceLoader.exists(path):
+		_status.text = "%d / %d\n%s\nالملف غير مستورد بعد" % [_index + 1, ASSETS.size(), item["id"]]
+		push_warning("[PolyHavenGallery] resource not imported: " + path)
+		return
+
+	var packed := load(path) as PackedScene
+	if packed == null:
+		_status.text = "%d / %d\n%s\nفشل تحميل المشهد" % [_index + 1, ASSETS.size(), item["id"]]
+		push_warning("[PolyHavenGallery] failed to load PackedScene: " + path)
+		return
+
+	_holder = Node3D.new()
+	_holder.name = "CurrentAsset_" + String(item["id"])
+	add_child(_holder)
+	_holder.add_child(packed.instantiate())
+	_status.text = "%d / %d\n%s" % [_index + 1, ASSETS.size(), item["id"]]
+	print("[PolyHavenGallery] showing ", item["id"], " (", _index + 1, "/", ASSETS.size(), ")")
