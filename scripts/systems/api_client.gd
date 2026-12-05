@@ -564,7 +564,21 @@ func select_multiplayer_server(server_id: String, ws_url: String = "") -> bool:
     var clean_id := server_id.strip_edges().substr(0, 40)
     var clean_ws := ws_url.strip_edges().trim_suffix("/")
     if clean_id.is_empty(): return false
-    if not clean_ws.is_empty() and not (clean_ws.begins_with("wss://") or clean_ws.begins_with("ws://")):
+    if not clean_ws.is_empty():
+        var is_wss := clean_ws.begins_with("wss://")
+        var is_ws := clean_ws.begins_with("ws://")
+        if not is_wss and not is_ws:
+            return false
+        var authority := clean_ws.trim_prefix("wss://").trim_prefix("ws://").split("/", false, 1)[0]
+        if authority.is_empty() or authority.contains("@") or clean_ws.contains(" "):
+            return false
+        if is_ws:
+            # Insecure WebSocket is permitted only for loopback development.
+            var local_ws_pattern := RegEx.new()
+            local_ws_pattern.compile("^(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]{1,5})?$")
+            if local_ws_pattern.search(authority) == null:
+                return false
+    if _world_wanted or (_world_socket != null and _world_socket.get_ready_state() != WebSocketPeer.STATE_CLOSED):
         return false
     selected_server_id = clean_id
     selected_server_ws_url = clean_ws
