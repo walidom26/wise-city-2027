@@ -45,7 +45,17 @@ func _ready() -> void:
 
 func configure_server(url: String) -> bool:
     var clean := url.strip_edges().trim_suffix("/")
-    if not clean.begins_with("https://") and not clean.begins_with("http://"):
+    if clean.is_empty() or clean.contains(" ") or clean.contains("\\n") or clean.contains("\\r"):
+        return false
+    # Public endpoints must use TLS. Plain HTTP is reserved for local development only.
+    var local_http := clean.begins_with("http://localhost") or clean.begins_with("http://127.0.0.1") or clean.begins_with("http://[::1]")
+    if not clean.begins_with("https://") and not local_http:
+        return false
+    var authority := clean.trim_prefix("https://").trim_prefix("http://").split("/", false, 1)[0]
+    if authority.is_empty() or authority.contains("@"):
+        return false
+    # Never switch hosts while an HTTP response from the previous host is pending.
+    if _http != null and _http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
         return false
     api_base_url = clean
     _save_config()
@@ -763,9 +773,9 @@ func fetch_car_challenge_leaderboard(event_id: String) -> Error:
 
 func _load_config() -> void:
     var cfg := ConfigFile.new()
+    access_token = ""
     if cfg.load(CONFIG_PATH) == OK:
         api_base_url = str(cfg.get_value("server", "url", api_base_url))
-        access_token = str(cfg.get_value("session", "token", ""))
         selected_server_id = str(cfg.get_value("server", "server_id", selected_server_id))
         selected_server_ws_url = str(cfg.get_value("server", "ws_url", selected_server_ws_url))
 func _save_config() -> void:
@@ -773,7 +783,7 @@ func _save_config() -> void:
     cfg.set_value("server", "url", api_base_url)
     cfg.set_value("server", "server_id", selected_server_id)
     cfg.set_value("server", "ws_url", selected_server_ws_url)
-    cfg.set_value("session", "token", access_token)
+    # Bearer credentials are intentionally memory-only; never write them to user:// config.
     cfg.save(CONFIG_PATH)
 
 # V14: medical, police fines and impound services.
