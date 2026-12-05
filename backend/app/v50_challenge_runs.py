@@ -1,9 +1,9 @@
-"""V50 server-side challenge run lifecycle and anti-abuse timing.
+"""Challenge run lifecycle, checkpoint proximity and anti-abuse timing.
 
-This validates registration, run ownership, ordered checkpoints, minimum segment
-spacing and minimum total duration. It deliberately does NOT claim authoritative
-world-position validation: that requires trusted server movement/physics telemetry.
-No cash or item rewards are issued by this module.
+Checkpoint advancement requires a fresh pose tied to the account current world
+session. The pose protocol still accepts bounded client-reported positions, so
+this is not full server-side vehicle physics or production anti-cheat. No cash or
+item rewards are issued by this module.
 """
 from __future__ import annotations
 
