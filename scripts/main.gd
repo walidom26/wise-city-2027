@@ -3955,9 +3955,32 @@ func _update_job_waypoint_hud() -> void:
     var moving_actor: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
     var target_x := float(waypoint.get("x", moving_actor.global_position.x))
     var target_z := float(waypoint.get("z", moving_actor.global_position.z))
-    var distance := Vector2(target_x - moving_actor.global_position.x, target_z - moving_actor.global_position.z).length()
-    job_waypoint_label.text = "GPS الوظيفة: %s  •  %.0f م" % [str(waypoint.get("name", "نقطة العمل")), distance]
+    var target_position := Vector3(target_x, moving_actor.global_position.y, target_z)
+    var offset := Vector2(target_x - moving_actor.global_position.x, target_z - moving_actor.global_position.z)
+    var distance := offset.length()
+    var direction := _job_waypoint_direction(moving_actor, target_position, distance)
+    var stage_text := " • المرحلة %d" % maxi(1, ApiClient.active_v22_job_stage)
+    job_waypoint_label.text = "%s  GPS الوظيفة: %s%s  •  %.0f م" % [direction, str(waypoint.get("name", "نقطة العمل")), stage_text, distance]
     job_waypoint_label.visible = true
+
+
+func _job_waypoint_direction(actor: Node3D, target_position: Vector3, distance: float) -> String:
+    if distance <= 3.0:
+        return "✓"
+    var offset := Vector2(target_position.x - actor.global_position.x, target_position.z - actor.global_position.z)
+    if offset.length_squared() <= 0.0001:
+        return "✓"
+    # Godot's forward axis is -Z; convert the target bearing to actor-relative yaw.
+    var world_bearing := atan2(offset.x, -offset.y)
+    var relative_bearing := wrapf(world_bearing - actor.global_rotation.y, -PI, PI)
+    var magnitude := absf(relative_bearing)
+    if magnitude <= PI / 8.0:
+        return "↑"
+    if magnitude >= PI * 7.0 / 8.0:
+        return "↓"
+    if relative_bearing > 0.0:
+        return "↗" if magnitude < PI * 5.0 / 8.0 else "→"
+    return "↖" if magnitude < PI * 5.0 / 8.0 else "←"
 
 
 func _process(delta: float) -> void:
