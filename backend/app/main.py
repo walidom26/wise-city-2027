@@ -3223,7 +3223,9 @@ def police_update_wanted(data: WantedUpdateIn, actor: Account = Depends(current_
     if target.id == actor.id:
         raise HTTPException(400, "You cannot issue a wanted status to yourself")
     if member.faction_id == "republican_guard":
-        if data.level > 0 and profile.faction.lower() in GUARD_PROTECTED_FACTIONS and data.level < GUARD_SERIOUS_WANTED_LEVEL:
+        target_membership = db.get(FactionMembership, target.id)
+        target_faction = target_membership.faction_id if target_membership else profile.faction.strip().lower()
+        if data.level > 0 and target_faction in GUARD_PROTECTED_FACTIONS and data.level < GUARD_SERIOUS_WANTED_LEVEL:
             raise HTTPException(403, "Guard jurisdiction requires a serious offense for faction personnel")
     elif member.faction_id != "police":
         raise HTTPException(403, "Police wanted-list authority required")
