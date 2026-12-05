@@ -113,3 +113,41 @@ if __name__ == "__main__":
     test_vehicle_state_requires_lease_and_rejects_teleport()
     test_vehicle_state_rejects_expired_lease_and_impossible_reported_speed()
     print("V69_VEHICLE_STATE_TESTS_PASSED")
+
+
+def test_vehicle_spawn_lease_is_exclusive_and_rotates_after_expiry():
+    owner, account_id = _register("vehicle-lease-owner@test.invalid", "LeaseOwner")
+    other, _ = _register("vehicle-lease-other@test.invalid", "LeaseOther")
+    owner_headers = {"Authorization": "Bearer " + owner["access_token"]}
+    other_headers = {"Authorization": "Bearer " + other["access_token"]}
+    vehicle_id = _vehicle(account_id, token="e" * 48)
+
+    # A vehicle with a live lease cannot be spawned a second time.
+    active = client.post(f"/vehicles/{vehicle_id}/spawn", headers=owner_headers)
+    assert active.status_code == 409, active.text
+
+    # Another account cannot take over or update the owner's leased vehicle.
+    takeover = client.post(f"/vehicles/{vehicle_id}/spawn", headers=other_headers)
+    assert takeover.status_code == 404, takeover.text
+    update = client.post(
+        f"/vehicles/{vehicle_id}/state",
+        headers=other_headers,
+        json={"lease_token": "e" * 48, "x": 1, "y": 0.55, "z": 0, "speed": 1},
+    )
+    assert update.status_code == 404, update.text
+
+    # Once the old lease expires, a fresh spawn rotates the token.
+    with SessionLocal() as db:
+        saved = db.get(OwnedVehicle, vehicle_id)
+        saved.lease_until = int(time.time()) - 1
+        db.commit()
+    respawn = client.post(f"/vehicles/{vehicle_id}/spawn", headers=owner_headers)
+    assert respawn.status_code == 200, respawn.text
+    new_token = respawn.json()["lease_token"]
+    assert new_token and new_token != "e" * 48
+    stale = client.post(
+        f"/vehicles/{vehicle_id}/state",
+        headers=owner_headers,
+        json={"lease_token": "e" * 48, "x": 1, "y": 0.55, "z": 0, "speed": 1},
+    )
+    assert stale.status_code == 409, stale.text
