@@ -3840,14 +3840,27 @@ def v22_start_job(account:Account=Depends(current_account),db:Session=Depends(db
     if db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active")): raise HTTPException(409,"A job run is already active")
     run=JobRun(account_id=account.id,job_id=jid,started_at=int(time.time())); db.add(run); db.commit(); db.refresh(run)
     return {"run_id":run.id,"job_id":jid,"location":JOB_CATALOG_V22[jid][1],"stages":JOB_CATALOG_V22[jid][6],"started_at":run.started_at}
+JOB_STAGE_MIN_GAP_SECONDS = 8
+
 @app.post("/v22/jobs/progress")
 def v22_job_progress(data:V22JobProgressIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
-    run=db.get(JobRun,data.run_id)
+    # Lock the run while checking and appending its next stage. This prevents
+    # concurrent requests from both advancing the same run at once on PostgreSQL.
+    run=db.scalar(select(JobRun).where(JobRun.id==data.run_id).with_for_update())
     if not run or run.account_id!=account.id or run.status!="active": raise HTTPException(404,"Active job run not found")
     stages=JOB_CATALOG_V22.get(run.job_id,(None,None,None,0,0,0,[]))[6]
     done=db.scalars(select(V22JobProgress).where(V22JobProgress.run_id==run.id).order_by(V22JobProgress.id)).all()
     idx=len(done)
     if idx>=len(stages) or data.stage!=f"{idx+1}": raise HTTPException(409,"Submit the next server-defined stage number")
+    if done:
+        last_stage=done[-1]
+        last_created=last_stage.created_at
+        if last_created.tzinfo is None:
+            last_created=last_created.replace(tzinfo=timezone.utc)
+        elapsed_since_stage=(datetime.now(timezone.utc)-last_created).total_seconds()
+        if elapsed_since_stage<JOB_STAGE_MIN_GAP_SECONDS:
+            retry_after=max(1,int(JOB_STAGE_MIN_GAP_SECONDS-elapsed_since_stage))
+            raise HTTPException(429,detail={"message":"تم تسجيل المرحلة السابقة؛ انتظر قبل تسجيل المرحلة التالية","retry_after":retry_after})
     ref="V22-STAGE-"+data.idempotency_key
     if db.scalar(select(V22JobProgress).where(V22JobProgress.reference==ref)): raise HTTPException(409,"Stage already recorded")
     db.add(V22JobProgress(run_id=run.id,stage=str(idx+1),reference=ref)); db.commit()

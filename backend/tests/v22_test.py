@@ -50,6 +50,10 @@ run=c.post('/v22/jobs/start',headers=h(a)); assert run.status_code==200,run.text
 rid=run.json()['run_id']
 bad_stage=c.post('/v22/jobs/progress',headers=h(a),json={'run_id':rid,'stage':'2','idempotency_key':'v22-stage-out-of-order'}); assert bad_stage.status_code==409,bad_stage.text
 assert c.post('/v22/jobs/progress',headers=h(a),json={'run_id':rid,'stage':'1','idempotency_key':'v22-stage-0000001'}).status_code==200
+# The server enforces a real-time gap between work stages.
+too_fast=c.post('/v22/jobs/progress',headers=h(a),json={'run_id':rid,'stage':'2','idempotency_key':'v22-stage-too-fast'})
+assert too_fast.status_code==429,too_fast.text
+time.sleep(8)
 assert c.post('/v22/jobs/progress',headers=h(a),json={'run_id':rid,'stage':'2','idempotency_key':'v22-stage-0000002'}).status_code==200
 with SessionLocal() as db: db.get(app.state.test_job_model if hasattr(app.state,'test_job_model') else __import__('app.main',fromlist=['JobRun']).JobRun,rid).started_at=int(time.time())-60; db.commit()
 r=c.post(f'/v22/jobs/complete/{rid}',headers=h(a)); assert r.status_code==200,r.text
