@@ -2080,10 +2080,11 @@ func _show_v22_jobs(payload: Dictionary) -> void:
         var route := str(item.get("route", ""))
         var location := str(item.get("location", ""))
         var stages: Array = item.get("stages", []) if item.get("stages", []) is Array else []
-        var stage_names: Array[String] = []
+        var stage_text := ""
         for stage_name in stages:
-            stage_names.append(str(stage_name))
-        var stage_text := " • ".join(stage_names)
+            if not stage_text.is_empty():
+                stage_text += " • "
+            stage_text += str(stage_name)
         var card := VBoxContainer.new()
         card.add_theme_constant_override("separation", 2)
         var details := Label.new()
@@ -2093,12 +2094,14 @@ func _show_v22_jobs(payload: Dictionary) -> void:
         var choose_button := Button.new()
         choose_button.text = "اختيار " + job_name
         choose_button.disabled = player_level < min_level
-        choose_button.pressed.connect(func():
-            var err: Error = ApiClient.accept_v22_job(job_id)
-            if err != OK: _online_feedback("تعذر اختيار الوظيفة؛ تحقق من المستوى والاتصال.")
-        )
+        choose_button.pressed.connect(_on_v22_job_selected.bind(job_id))
         card.add_child(choose_button)
         online_jobs_container.add_child(card)
+
+func _on_v22_job_selected(job_id: String) -> void:
+    var err: Error = ApiClient.accept_v22_job(job_id)
+    if err != OK:
+        _online_feedback("تعذر اختيار الوظيفة؛ تحقق من المستوى والاتصال.")
 
 func _online_feedback(message: String) -> void:
     if is_instance_valid(online_status_label):
