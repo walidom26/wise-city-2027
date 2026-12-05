@@ -12,11 +12,17 @@ os.environ["JWT_SECRET"] = "test-only-v50-challenge-secret-not-for-production"
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from app.main import app, Account, SessionLocal
+from app.main import app, Account, SessionLocal, live_world
 from app.v50_challenge_league import ChallengeEvent, ChallengeRegistration
 from app.v50_challenge_runs import ChallengeRun
 
 client = TestClient(app)
+
+def set_server_pose(email: str, x: float, z: float, y: float = 0.15):
+    with SessionLocal() as db:
+        account = db.scalar(select(Account).where(Account.email == email))
+        assert account is not None
+        live_world.last_pose[account.id] = (x, y, z, __import__('time').monotonic(), 1)
 
 
 def register(email: str, name: str):
@@ -111,16 +117,22 @@ def test_challenge_run_requires_registration_and_validates_checkpoints(monkeypat
     run_id = started.json()["run_id"]
     assert client.post("/v50/challenges/city_sprint/start", headers=headers).status_code == 409
 
-    # Out-of-order checkpoints and implausibly fast successive gates are rejected.
+    # Order, minimum spacing, and actual server-observed course position are required.
     assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
                        json={"checkpoint_index": 2}, headers=headers).status_code == 409
+    clock["now"] += 2
     assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
-                       json={"checkpoint_index": 1}, headers=headers).status_code == 429
+                       json={"checkpoint_index": 1}, headers=headers).status_code == 409
+    set_server_pose("league-runner@test.invalid", 0, -48)
+    assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
+                       json={"checkpoint_index": 1}, headers=headers).status_code == 200
 
-    for checkpoint in range(1, 6):
+    course = [(0, -48), (48, -48), (72, 0), (48, 48), (0, 72)]
+    for checkpoint, (x, z) in enumerate(course[1:], start=2):
         clock["now"] += 12
+        set_server_pose("league-runner@test.invalid", x, z)
         response = client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
-                               json={"checkpoint_index": checkpoint}, headers=headers)
+                               json={"checkpoint_index":checkpoint}, headers=headers)
         assert response.status_code == 200, response.text
 
     assert response.json()["status"] == "completed"
@@ -142,8 +154,10 @@ def test_challenge_run_is_private_and_too_fast_attempt_is_invalid(monkeypatch):
     run_id = started.json()["run_id"]
     assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
                        json={"checkpoint_index": 1}, headers=other).status_code == 403
-    for checkpoint in range(1, 6):
+    course = [(335, 270), (424, 218), (470, 300), (393, 354), (350, 325)]
+    for checkpoint, (x, z) in enumerate(course, start=1):
         clock["now"] += 3
+        set_server_pose("league-runner2@test.invalid", x, z)
         response = client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
                                json={"checkpoint_index": checkpoint}, headers=player)
     assert response.status_code == 422
