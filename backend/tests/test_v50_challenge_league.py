@@ -12,7 +12,7 @@ os.environ["JWT_SECRET"] = "test-only-v50-challenge-secret-not-for-production"
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from app.main import app, Account, SessionLocal, live_world
+from app.main import app, Account, Profile, V22EconomyAudit, SessionLocal, live_world
 from app.v50_challenge_league import ChallengeEvent, ChallengeRegistration
 from app.v50_challenge_runs import ChallengeRun
 
@@ -151,9 +151,23 @@ def test_challenge_run_requires_registration_and_validates_checkpoints(monkeypat
 
     assert response.json()["status"] == "completed"
     assert response.json()["elapsed_ms"] == 60_000
+    assert response.json()["reward"] == 200
+    assert response.json()["xp_awarded"] == 8
+    assert response.json()["prize_status"] == "paid"
+    with SessionLocal() as db:
+        account = db.scalar(select(Account).where(Account.email == "league-runner@test.invalid"))
+        profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
+        assert profile.cash == 2700
+        assert profile.xp == 8
+        prize_rows = db.scalars(select(V22EconomyAudit).where(
+            V22EconomyAudit.account_id == account.id,
+            V22EconomyAudit.kind == "challenge_prize",
+        )).all()
+        assert len(prize_rows) == 1 and prize_rows[0].delta == 200
     board = client.get("/v50/challenges/city_sprint/leaderboard")
     assert board.status_code == 200
     assert board.json()["results"][0]["player"] == "Runner"
+    assert "ثلاث محاولات" in board.json()["notice"]
 
 
 def test_challenge_run_is_private_and_too_fast_attempt_is_invalid(monkeypatch):
@@ -224,3 +238,38 @@ def test_cancelling_registration_invalidates_active_run(monkeypatch):
     assert rejected.status_code == 403
     with SessionLocal() as db:
         assert db.get(ChallengeRun, run_id).status == "invalid"
+
+
+def test_challenge_prizes_stop_after_three_paid_runs_per_utc_day(monkeypatch):
+    import app.v50_challenge_runs as runs_module
+
+    headers = register("league-prize-cap@test.invalid", "PrizeCap")
+    assert client.post("/v50/challenges/city_sprint/join", headers=headers).status_code == 200
+    clock = {"now": 50_000}
+    monkeypatch.setattr(runs_module.time, "time", lambda: clock["now"])
+    course = [(0, -48), (48, -48), (72, 0), (48, 48), (0, 72)]
+    rewards = []
+    for attempt in range(4):
+        started = client.post("/v50/challenges/city_sprint/start", headers=headers)
+        assert started.status_code == 200, started.text
+        run_id = started.json()["run_id"]
+        for checkpoint, (x, z) in enumerate(course, start=1):
+            clock["now"] += 12
+            set_server_pose("league-prize-cap@test.invalid", x, z)
+            response = client.post(
+                f"/v50/challenges/runs/{run_id}/checkpoint",
+                json={"checkpoint_index": checkpoint}, headers=headers,
+            )
+            assert response.status_code == 200, response.text
+        rewards.append(response.json()["reward"])
+        assert response.json()["prize_status"] == ("paid" if attempt < 3 else "daily_limit")
+    assert rewards == [200, 200, 200, 0]
+    with SessionLocal() as db:
+        account = db.scalar(select(Account).where(Account.email == "league-prize-cap@test.invalid"))
+        profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
+        assert profile.cash == 3100
+        prize_rows = db.scalars(select(V22EconomyAudit).where(
+            V22EconomyAudit.account_id == account.id,
+            V22EconomyAudit.kind == "challenge_prize",
+        )).all()
+        assert len(prize_rows) == 3
