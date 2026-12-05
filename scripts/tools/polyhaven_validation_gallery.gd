@@ -1,5 +1,5 @@
 extends Node3D
-## Isolated visual/import gallery for the 20 low-polycount Poly Haven assets.
+## Isolated visual/import gallery for the 21 low-polycount Poly Haven assets.
 ## This scene is intentionally NOT the live city. It allows import review without
 ## adding unverified models to gameplay or changing existing district generation.
 
