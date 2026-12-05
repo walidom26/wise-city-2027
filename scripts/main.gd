@@ -1738,6 +1738,7 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             if not ApiClient.access_token.is_empty():
                 ApiClient.fetch_faction_membership()
                 ApiClient.fetch_v40_faction_profile()
+                ApiClient.fetch_v22_job_state()
             _refresh_player_uniform()
         "faction_membership":
             if bool(payload.get("member", false)):
@@ -1805,6 +1806,11 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         "start_job": _online_feedback("بدأت مهمة العمل رقم " + str(payload.get("run_id", "")) + "؛ أكملها بعد 30 ثانية على الأقل.")
         "complete_job": _online_feedback("اكتملت المهمة! مكافأتك: " + str(payload.get("reward", 0)) + " نقداً.")
         "v22_jobs": _online_feedback("الوظائف المدنية المتاحة: " + str(payload.get("items", [])))
+        "v22_job_state":
+            if ApiClient.active_v22_job_run_id > 0:
+                _online_feedback("استُعيدت ورديتك النشطة رقم %d؛ المرحلة التالية %d." % [ApiClient.active_v22_job_run_id, ApiClient.active_v22_job_stage + 1])
+            else:
+                _online_feedback("لا توجد وردية عمل نشطة محفوظة.")
         "v22_accept_job": _online_feedback("تم تسجيل وظيفتك المدنية على الخادم.")
         "v22_start_job": _online_feedback("بدأت وردية العمل رقم " + str(payload.get("run_id", "")) + ". نفّذ مراحلها بالتتابع.")
         "v22_job_progress": _online_feedback("تم اعتماد المرحلة: " + str(payload.get("stage_name", "")) + " (" + str(payload.get("completed_stages", 0)) + "/" + str(payload.get("required_stages", 0)) + ").")
