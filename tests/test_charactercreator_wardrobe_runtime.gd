@@ -52,9 +52,33 @@ func _run() -> void:
             return
 
     var roots: Array = result.get("garment_roots", [])
-    if roots.size() < 4:
-        _fail("expected layered top, bottom, shoes and hair asset roots")
+    if roots.size() < 5:
+        _fail("expected underlayer, layered top, bottom, shoes and hair asset roots")
         return
+    var male_underwear: Array = result.get("underwear", [])
+    if male_underwear.size() != 1 or male_underwear[0] == null:
+        _fail("male avatar must receive the matching briefs underlayer")
+        return
+
+    var female_cosmetics := Node3D.new()
+    female_cosmetics.name = "CC0_Female_Wardrobe_Test"
+    character_root.add_child(female_cosmetics)
+    var female_result: Dictionary = FACTORY.apply_outfit(
+        character_root,
+        skeleton,
+        female_cosmetics,
+        {"top": "dress", "shoes": "sneakers", "hair_style": "bob"},
+        "female"
+    )
+    await process_frame
+    var female_underwear: Array = female_result.get("underwear", [])
+    if female_underwear.size() != 2:
+        _fail("female avatar must receive panties and bra underlayers")
+        return
+    for underlayer in female_underwear:
+        if not underlayer or underlayer.skin == null:
+            _fail("female underlayer is missing its skinned mesh")
+            return
 
     var animation_player := _find_animation_player(body)
     if animation_player == null:
