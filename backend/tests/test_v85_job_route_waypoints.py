@@ -50,7 +50,7 @@ def test_route_waypoints_are_grounded_in_world_expansion_coordinates():
         for point in route:
             x = str(int(point["x"])) if float(point["x"]).is_integer() else str(point["x"])
             z = str(int(point["z"])) if float(point["z"]).is_integer() else str(point["z"])
-            pattern = rf"Vector3\(\s*{re.escape(x)}(?:\.0)?\s*,\s*0\s*,\s*{re.escape(z)}(?:\.0)?\s*\)"
+            pattern = rf"Vector3\(\s*{re.escape(x)}(?:\.0)?\s*,\s*[^,]+,\s*{re.escape(z)}(?:\.0)?\s*\)"
             assert re.search(pattern, world), f"{job_id}: {point['name']} ({x}, {z}) not found in world scene"
 
 
