@@ -48,12 +48,19 @@ func configure_server(url: String) -> bool:
     if clean.is_empty() or clean.contains(" ") or clean.contains("\\n") or clean.contains("\\r"):
         return false
     # Public endpoints must use TLS. Plain HTTP is reserved for local development only.
-    var local_http := clean.begins_with("http://localhost") or clean.begins_with("http://127.0.0.1") or clean.begins_with("http://[::1]")
-    if not clean.begins_with("https://") and not local_http:
+    var is_https := clean.begins_with("https://")
+    var is_http := clean.begins_with("http://")
+    if not is_https and not is_http:
         return false
     var authority := clean.trim_prefix("https://").trim_prefix("http://").split("/", false, 1)[0]
     if authority.is_empty() or authority.contains("@"):
         return false
+    if is_http:
+        # Do not allow lookalike hosts such as localhost.attacker.example.
+        var local_host_pattern := RegEx.new()
+        local_host_pattern.compile("^(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]{1,5})?$")
+        if local_host_pattern.search(authority) == null:
+            return false
     # Never switch hosts while an HTTP response from the previous host is pending.
     if _http != null and _http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
         return false
@@ -778,6 +785,9 @@ func _load_config() -> void:
         api_base_url = str(cfg.get_value("server", "url", api_base_url))
         selected_server_id = str(cfg.get_value("server", "server_id", selected_server_id))
         selected_server_ws_url = str(cfg.get_value("server", "ws_url", selected_server_ws_url))
+        # Migrate older installs by rewriting config without any legacy plaintext token.
+        if cfg.has_section_key("session", "token"):
+            _save_config()
 func _save_config() -> void:
     var cfg := ConfigFile.new()
     cfg.set_value("server", "url", api_base_url)
