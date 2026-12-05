@@ -327,3 +327,15 @@ print("V53 interior furniture asset, attribution, hydration and integration chec
 # V63 beta release UI metadata must match the Android package version.
 require('title.text = "WISE CITY RP  •  V63"' in main_source, "V63 HUD version label matches project and Android package")
 print("V63 beta release metadata checks passed; APK export and physical-device testing remain required.")
+
+
+# V64: local-only RP state must survive app restarts; rejected fishing gameplay stays absent.
+game_core_source = (ROOT / "scripts/systems/game_core.gd").read_text(encoding="utf-8")
+jobs_source = (ROOT / "scripts/systems/jobs_system.gd").read_text(encoding="utf-8")
+require('"auction":auction' in game_core_source and '"chat_history":chat_history' in game_core_source, "V64 local save persists auction and chat history")
+require('if parsed.has("auction") and parsed.auction is Dictionary' in game_core_source, "V64 local load restores validated auction state")
+require('if parsed.has("chat_history") and parsed.chat_history is Array' in game_core_source, "V64 local load restores bounded chat history")
+require('    save_local()' in game_core_source.split("func add_chat(",1)[1].split("func start_auction(",1)[0], "V64 chat messages are saved after updates")
+require('    save_local()' in game_core_source.split("func place_auction_bid(",1)[1].split("func finish_auction(",1)[0], "V64 auction bids are saved after updates")
+require('"fisher"' not in jobs_source and '"fisher":' not in jobs_source, "V64 local job catalog excludes the rejected fishing job")
+print("V64 local persistence and job-catalog regression checks passed; Godot runtime validation remains required.")
