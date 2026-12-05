@@ -985,9 +985,15 @@ def grant_guard_vehicle_permit(data: GuardPermitIn, actor: Account = Depends(cur
     actor_membership = require_faction_capability(actor, db, "guard.command")
     if actor_membership.faction_id != "republican_guard":
         raise HTTPException(403, "Republican Guard command only")
+    if not actor_membership.on_duty:
+        raise HTTPException(403, "Republican Guard command must be on duty to grant vehicle permits")
     target = db.get(FactionMembership, data.account_id)
     if not target or target.faction_id != "republican_guard":
         raise HTTPException(400, "Target must be a Republican Guard member")
+    if target.account_id == actor.id:
+        raise HTTPException(403, "You cannot grant a vehicle permit to yourself")
+    if actor_membership.rank <= target.rank:
+        raise HTTPException(403, "Only a higher-ranked commander can grant this vehicle permit")
     required = {"light":2,"official":4,"armored":8,"heavy":10,"tank":16}[data.vehicle_class]
     if target.rank < required:
         raise HTTPException(403, "Target rank is not high enough for this vehicle class")
