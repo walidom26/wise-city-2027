@@ -14,7 +14,7 @@
 3. احمِ الملف: `chmod 600 .env`.
 4. تحقق من الإعداد قبل التشغيل: `docker compose --env-file .env config --quiet`.
 5. ابنِ وشغّل الخدمات: `docker compose --env-file .env up -d --build`.
-6. تحقق من الجاهزية محلياً: `docker compose --env-file .env ps` ثم `curl -fsS http://127.0.0.1:8000/ready` من داخل حاوية API أو عبر شبكة Docker. لا تفتح منفذ API مباشرة للعامة؛ Caddy هو المدخل العام.
+6. تحقق من الجاهزية محلياً: `docker compose --env-file .env ps` ثم ``docker compose --env-file .env exec api python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/ready').read().decode())"`. لا تفتح منفذ API مباشرة للعامة؛ Caddy هو المدخل العام.
 7. تحقق من HTTPS على `https://DOMAIN/health` ومن دليل الخادم بعد تسجيل الدخول.
 
 ## حدود يجب عدم إخفائها
