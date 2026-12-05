@@ -339,3 +339,20 @@ require('    save_local()' in game_core_source.split("func add_chat(",1)[1].spli
 require('    save_local()' in game_core_source.split("func place_auction_bid(",1)[1].split("func finish_auction(",1)[0], "V64 auction bids are saved after updates")
 require('"fisher"' not in jobs_source and '"fisher":' not in jobs_source, "V64 local job catalog excludes the rejected fishing job")
 print("V64 local persistence and job-catalog regression checks passed; Godot runtime validation remains required.")
+
+
+# V65: car challenge league is connected to the in-game phone; no fishing references remain.
+api_client_source = (ROOT / "scripts/systems/api_client.gd").read_text(encoding="utf-8")
+challenge_course_source = (ROOT / "scripts/systems/challenge_course_manager.gd").read_text(encoding="utf-8")
+require('func fetch_challenge_catalog()' in api_client_source, "V65 API client can fetch challenge events")
+require('func join_car_challenge(event_id: String)' in api_client_source, "V65 API client can register for a car challenge")
+require('func start_car_challenge(event_id: String)' in api_client_source, "V65 API client can start a registered challenge")
+require('func submit_car_challenge_checkpoint(checkpoint_index: int)' in api_client_source, "V65 API client submits ordered checkpoints")
+require('func fetch_car_challenge_leaderboard(event_id: String)' in api_client_source, "V65 API client can fetch challenge leaderboard")
+require('CHALLENGE_COURSE_SCRIPT.new()' in main_source and '_on_car_challenge_checkpoint_reached' in main_source, "V65 main scene instantiates and listens to the local race course")
+require('_build_challenge_panel(root)' in main_source and '"car_racing"' in main_source, "V65 phone menu exposes the car racing panel")
+require('ApiClient.start_car_challenge(active_challenge_event_id)' in main_source, "V65 race start is connected to authenticated server registration")
+require('ApiClient.submit_car_challenge_checkpoint(checkpoint_index)' in main_source, "V65 local gates submit checkpoints to the backend")
+require('func confirm_checkpoint(checkpoint_index: int, accepted: bool)' in challenge_course_source, "V65 race gates advance only after server acknowledgement")
+require("صياد" not in main_source and "fisher" not in jobs_source, "V65 rejected fishing gameplay is absent from local player-facing systems")
+print("V65 car challenge client integration checks passed; server position proof, rewards and live device testing remain release gates.")
