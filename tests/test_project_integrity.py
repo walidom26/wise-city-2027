@@ -322,3 +322,8 @@ for category in ["chairs", "sofas"]:
             require(len(model_bytes) > 100_000 and model_bytes[:4] == b"glTF", f"V53 furniture GLB is hydrated: {category}/{model_id}")
             require(b"vinish.dev" in model_bytes.lower(), f"V53 furniture attribution metadata is embedded: {category}/{model_id}")
 print("V53 interior furniture asset, attribution, hydration and integration checks passed.")
+
+
+# V63 beta release UI metadata must match the Android package version.
+require('title.text = "WISE CITY RP  •  V63"' in main_source, "V63 HUD version label matches project and Android package")
+print("V63 beta release metadata checks passed; APK export and physical-device testing remain required.")

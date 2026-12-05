@@ -919,7 +919,7 @@ func _build_hud() -> void:
     layer.add_child(root)
 
     var title := Label.new()
-    title.text = "WISE CITY RP  •  V48"
+    title.text = "WISE CITY RP  •  V63"
     title.position = Vector2(20, 14)
     title.add_theme_font_size_override("font_size", 23)
     title.add_theme_color_override("font_color", Color.WHITE)
