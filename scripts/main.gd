@@ -73,6 +73,7 @@ var online_panel: PanelContainer
 var online_status_label: Label
 var online_jobs_container: VBoxContainer
 var online_job_status_label: Label
+var job_waypoint_label: Label
 var online_url_input: LineEdit
 var online_email_input: LineEdit
 var online_password_input: LineEdit
@@ -959,6 +960,13 @@ func _build_hud() -> void:
     hint_label.add_theme_color_override("font_color", Color.WHITE)
     root.add_child(hint_label)
 
+    job_waypoint_label = Label.new()
+    job_waypoint_label.position = Vector2(20, 130)
+    job_waypoint_label.add_theme_font_size_override("font_size", 14)
+    job_waypoint_label.add_theme_color_override("font_color", Color("#8fe6ff"))
+    job_waypoint_label.visible = false
+    root.add_child(job_waypoint_label)
+
     _button(root, "↑", Vector2(82, -184), Vector2(62, 56), "forward")
     _button(root, "↓", Vector2(82, -54), Vector2(62, 56), "back")
     _button(root, "←", Vector2(18, -119), Vector2(58, 58), "left")
@@ -1682,6 +1690,15 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             ApiClient.active_challenge_run_id = 0
             _set_challenge_status("تعذر بدء السباق: " + str(payload.get("detail", "تحقق من التسجيل")))
             return
+        if operation == "v22_job_progress":
+            var detail: Variant = payload.get("detail", "تحقق من نقطة العمل")
+            var message := str(detail)
+            if detail is Dictionary:
+                message = str(detail.get("message", message))
+                if detail.has("waypoint"):
+                    message += " — الوجهة: " + str(detail.get("waypoint", ""))
+            _online_feedback("لم تُسجّل المرحلة: " + message)
+            return
         if operation == "v27_faction_room_access":
             if not pending_hq_action.is_empty():
                 pending_hq_action = ""
@@ -1814,7 +1831,9 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             _online_feedback("تم تحميل قائمة الوظائف المدنية من الخادم.")
         "v22_job_state":
             if ApiClient.active_v22_job_run_id > 0:
-                var shift_text := "الوظيفة: %s | الوردية: %d | المرحلة التالية: %d/%d | إنجاز اليوم: %d/%d | دخل اليوم: %d WC$ | رتبة المهنة: %d (باقي %d ورديات للترقية)" % [str(payload.get("job_id", "")), ApiClient.active_v22_job_run_id, ApiClient.active_v22_job_stage + 1, int(payload.get("required_stages", 0)), int(payload.get("daily_completed", 0)), int(payload.get("daily_limit", 8)), int(payload.get("daily_earnings", 0)), int(payload.get("career_rank", 1)), int(payload.get("career_next_rank_at", 10))]
+                var waypoint: Dictionary = payload.get("next_waypoint", {}) if payload.get("next_waypoint", {}) is Dictionary else {}
+                var waypoint_hint := " | نقطة العمل: " + str(waypoint.get("name", "غير محددة")) if not waypoint.is_empty() else " | جميع نقاط المسار مكتملة"
+                var shift_text := "الوظيفة: %s | الوردية: %d | المرحلة التالية: %d/%d%s | إنجاز اليوم: %d/%d | دخل اليوم: %d WC$ | رتبة المهنة: %d (باقي %d ورديات للترقية)" % [str(payload.get("job_id", "")), ApiClient.active_v22_job_run_id, ApiClient.active_v22_job_stage + 1, int(payload.get("required_stages", 0)), waypoint_hint, int(payload.get("daily_completed", 0)), int(payload.get("daily_limit", 8)), int(payload.get("daily_earnings", 0)), int(payload.get("career_rank", 1)), int(payload.get("career_next_rank_at", 10))]
                 if is_instance_valid(online_job_status_label): online_job_status_label.text = shift_text
                 _online_feedback("استُعيدت ورديتك المحفوظة. " + shift_text)
             else:
@@ -1826,10 +1845,13 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             _online_feedback("تم تسجيل الوظيفة الجديدة على الخادم.")
             ApiClient.fetch_v22_job_state()
         "v22_start_job":
-            _online_feedback("بدأت وردية العمل رقم " + str(payload.get("run_id", "")) + ". نفّذ مراحلها بالتتابع.")
+            var first_waypoint: Dictionary = payload.get("first_waypoint", {}) if payload.get("first_waypoint", {}) is Dictionary else {}
+            _online_feedback("بدأت وردية العمل رقم " + str(payload.get("run_id", "")) + ". توجه إلى " + str(first_waypoint.get("name", "نقطة العمل الأولى")) + " لتسجيل المرحلة.")
             ApiClient.fetch_v22_job_state()
         "v22_job_progress":
-            _online_feedback("تم اعتماد المرحلة: " + str(payload.get("stage_name", "")) + " (" + str(payload.get("completed_stages", 0)) + "/" + str(payload.get("required_stages", 0)) + ").")
+            var next_waypoint: Dictionary = payload.get("next_waypoint", {}) if payload.get("next_waypoint", {}) is Dictionary else {}
+            var next_hint := " الوجهة التالية: " + str(next_waypoint.get("name", "")) if not next_waypoint.is_empty() else " اكتمل مسار العمل."
+            _online_feedback("تم اعتماد المرحلة: " + str(payload.get("stage_name", "")) + " (" + str(payload.get("completed_stages", 0)) + "/" + str(payload.get("required_stages", 0)) + ")." + next_hint)
             ApiClient.fetch_v22_job_state()
         "v22_job_complete":
             _online_feedback("اكتملت الوردية! استلمت " + str(payload.get("reward", 0)) + " نقداً و " + str(payload.get("xp", 0)) + " خبرة.")
@@ -3923,7 +3945,23 @@ func _exit_interior() -> void:
     active_interior_name = ""
     active_interior_role = ""
 
+func _update_job_waypoint_hud() -> void:
+    if not is_instance_valid(job_waypoint_label):
+        return
+    var waypoint: Dictionary = ApiClient.active_v22_job_waypoint
+    if waypoint.is_empty() or not is_instance_valid(player):
+        job_waypoint_label.visible = false
+        return
+    var moving_actor: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
+    var target_x := float(waypoint.get("x", moving_actor.global_position.x))
+    var target_z := float(waypoint.get("z", moving_actor.global_position.z))
+    var distance := Vector2(target_x - moving_actor.global_position.x, target_z - moving_actor.global_position.z).length()
+    job_waypoint_label.text = "GPS الوظيفة: %s  •  %.0f م" % [str(waypoint.get("name", "نقطة العمل")), distance]
+    job_waypoint_label.visible = true
+
+
 func _process(delta: float) -> void:
+    _update_job_waypoint_hud()
     if is_instance_valid(world_expansion) and is_instance_valid(player):
         var stream_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
         world_expansion.call("set_stream_focus", stream_target.global_position)
