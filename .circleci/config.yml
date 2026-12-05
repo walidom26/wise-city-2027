@@ -1,0 +1,24 @@
+version: 2.1
+
+jobs:
+  runner-smoke-test:
+    docker:
+      - image: cimg/base:stable
+    resource_class: small
+    steps:
+      - checkout
+      - run:
+          name: Verify external CI runner
+          command: |
+            echo "circleci_runner_started=true"
+            echo "repository=$CIRCLE_PROJECT_USERNAME/$CIRCLE_PROJECT_REPONAME"
+            uname -a
+            git --version
+            python3 --version
+            test -f project.godot
+            echo "project_root_detected=true"
+
+workflows:
+  wise-city-ci-fallback:
+    jobs:
+      - runner-smoke-test
