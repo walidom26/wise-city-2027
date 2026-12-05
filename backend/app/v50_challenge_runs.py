@@ -172,7 +172,7 @@ def register_v50_runs(app, engine, SessionLocal, current_account, Profile, live_
     def v50_challenge_checkpoint(run_id: int, payload: CheckpointInput,
                                  account=Depends(current_account)):
         with SessionLocal() as db:
-            run = db.get(ChallengeRun, run_id)
+            run = db.scalar(select(ChallengeRun).where(ChallengeRun.id == run_id).with_for_update())
             if not run:
                 raise HTTPException(404, "المحاولة غير موجودة")
             if run.account_id != account.id:

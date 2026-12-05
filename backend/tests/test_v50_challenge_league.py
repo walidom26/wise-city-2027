@@ -154,6 +154,12 @@ def test_challenge_run_requires_registration_and_validates_checkpoints(monkeypat
     assert response.json()["reward"] == 200
     assert response.json()["xp_awarded"] == 8
     assert response.json()["prize_status"] == "paid"
+    # A replayed final checkpoint cannot complete or pay the same run twice.
+    duplicate_finish = client.post(
+        f"/v50/challenges/runs/{run_id}/checkpoint",
+        json={"checkpoint_index": 5}, headers=headers,
+    )
+    assert duplicate_finish.status_code == 409
     with SessionLocal() as db:
         account = db.scalar(select(Account).where(Account.email == "league-runner@test.invalid"))
         profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
