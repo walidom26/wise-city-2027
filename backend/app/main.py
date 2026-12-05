@@ -551,6 +551,18 @@ def db_dep():
     db = SessionLocal()
     try: yield db
     finally: db.close()
+
+def serialized_write_db_dep():
+    """Open a write-serialized transaction for quota-sensitive SQLite routes."""
+    db = SessionLocal()
+    try:
+        if db.get_bind().dialect.name == "sqlite":
+            # Acquire SQLite's reserved writer lock before this session reads
+            # any quota state. PostgreSQL uses the row-level FOR UPDATE locks.
+            db.connection().exec_driver_sql("BEGIN IMMEDIATE")
+        yield db
+    finally:
+        db.close()
 def b64(data: bytes) -> str: return base64.urlsafe_b64encode(data).decode().rstrip("=")
 def unb64(value: str) -> bytes: return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
 def hash_password(password: str, salt: Optional[bytes] = None) -> str:
@@ -3898,7 +3910,7 @@ def v22_job_progress(data:V22JobProgressIn,account:Account=Depends(current_accou
     db.add(V22JobProgress(run_id=run.id,stage=str(idx+1),reference=ref)); db.commit()
     return {"success":True,"completed_stages":idx+1,"required_stages":len(stages),"stage_name":stages[idx]}
 @app.post("/v22/jobs/complete/{run_id}")
-def v22_complete_job(run_id:int,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+def v22_complete_job(run_id:int,account:Account=Depends(current_account),db:Session=Depends(serialized_write_db_dep)):
     run=db.scalar(select(JobRun).where(JobRun.id==run_id).with_for_update())
     if not run or run.account_id!=account.id: raise HTTPException(404,"Job run not found")
     if run.status!="active": raise HTTPException(409,"Job already completed")
