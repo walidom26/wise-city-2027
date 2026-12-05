@@ -33,12 +33,27 @@ func load_local() -> void:
             dispatch_calls = parsed.dispatch_calls
         if parsed.has("audit_log") and parsed.audit_log is Array:
             audit_log.assign(parsed.audit_log)
+        if parsed.has("auction") and parsed.auction is Dictionary:
+            auction = parsed.auction.duplicate(true)
+            var auction_defaults := {"active":false,"vehicle_id":"","seller":"","current_bid":0,"highest_bidder":"","ends_at":0,"bids":[]}
+            for key in auction_defaults:
+                if not auction.has(key):
+                    auction[key] = auction_defaults[key]
+            if not auction.get("bids", []) is Array:
+                auction["bids"] = []
+        if parsed.has("chat_history") and parsed.chat_history is Array:
+            chat_history.clear()
+            var first_chat_index := maxi(0, parsed.chat_history.size() - 300)
+            for index in range(first_chat_index, parsed.chat_history.size()):
+                var chat_item: Variant = parsed.chat_history[index]
+                if chat_item is Dictionary:
+                    chat_history.append(chat_item.duplicate(true))
 
 func save_local() -> bool:
     var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
     if file == null:
         return false
-    file.store_string(JSON.stringify({"profile":profile,"settings":settings,"dispatch_calls":dispatch_calls,"audit_log":audit_log}, "\t"))
+    file.store_string(JSON.stringify({"profile":profile,"settings":settings,"dispatch_calls":dispatch_calls,"audit_log":audit_log,"auction":auction,"chat_history":chat_history}, "\t"))
     return true
 
 func add_audit(action: String, target: String = "local_player", reason: String = "") -> void:
@@ -162,12 +177,14 @@ func add_chat(channel: String, sender: String, message: String) -> void:
     chat_history.append({"channel":channel,"sender":sender,"message":message,"time":Time.get_datetime_string_from_system()})
     if chat_history.size() > 300:
         chat_history.pop_front()
+    save_local()
 
 func start_auction(vehicle_id: String, seller: String, starting_bid: int, duration_seconds: int) -> bool:
     if bool(auction.active) or vehicle_id.is_empty() or starting_bid < 1 or duration_seconds < 60:
         return false
     auction = {"active":true,"vehicle_id":vehicle_id,"seller":seller,"current_bid":starting_bid,"highest_bidder":"","ends_at":Time.get_unix_time_from_system()+duration_seconds,"bids":[]}
     add_audit("auction started", vehicle_id, seller)
+    save_local()
     return true
 
 func place_auction_bid(bidder: String, amount: int, minimum_increment: int = 100) -> bool:
@@ -180,6 +197,7 @@ func place_auction_bid(bidder: String, amount: int, minimum_increment: int = 100
     auction.highest_bidder = bidder
     auction.bids.append({"bidder":bidder,"amount":amount,"time":Time.get_datetime_string_from_system()})
     add_audit("auction bid", str(auction.vehicle_id), bidder + ":" + str(amount))
+    save_local()
     return true
 
 func finish_auction() -> Dictionary:
@@ -188,6 +206,7 @@ func finish_auction() -> Dictionary:
     auction.active = false
     var result := {"vehicle_id":auction.vehicle_id,"seller":auction.seller,"winner":auction.highest_bidder,"price":auction.current_bid}
     add_audit("auction finished", str(auction.vehicle_id), JSON.stringify(result))
+    save_local()
     return result
 
 func admin_action(actor: String, target: String, action: String, reason: String) -> bool:
@@ -195,4 +214,5 @@ func admin_action(actor: String, target: String, action: String, reason: String)
     if actor != "walid om" or reason.strip_edges().is_empty():
         return false
     add_audit("ADMIN " + action, target, reason)
+    save_local()
     return true
