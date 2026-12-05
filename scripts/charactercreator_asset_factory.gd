@@ -22,6 +22,11 @@ static func apply_outfit(
     var shoes_choice := str(outfit.get("shoes", "sneakers")).to_lower()
     var hair_choice := str(outfit.get("hair_style", outfit.get("hair", "short"))).to_lower()
 
+    # The CC0 base body is a complete naked body mesh. Add the correct
+    # underlayer before outer garments so avatar presets never spawn without
+    # basic coverage. These meshes use the same rig as the outer layers.
+    var underwear_ids: Array[String] = ["panties", "bra"] if gender.to_lower() == "female" else ["briefs"]
+
     var top_ids: Array[String] = []
     match top_choice:
         "street_jacket", "jacket":
@@ -54,7 +59,13 @@ static func apply_outfit(
                 bottom_id = "jeans"
 
     var shoe_id := "boots" if shoes_choice == "boots" else "shoes"
-    var result := {"top": null, "bottom": null, "shoes": null, "hair": null, "garment_roots": []}
+    var result := {"top": null, "bottom": null, "shoes": null, "hair": null, "underwear": [], "garment_roots": []}
+
+    for underwear_id in underwear_ids:
+        var underwear_root := attach_garment(character_root, target_skeleton, container, underwear_id)
+        if underwear_root:
+            result["garment_roots"].append(underwear_root)
+            result["underwear"].append(_first_mesh(underwear_root))
 
     for top_id in top_ids:
         var top_root := attach_garment(character_root, target_skeleton, container, top_id)
@@ -164,6 +175,10 @@ static func _skeletons_match(source: Skeleton3D, target: Skeleton3D) -> bool:
         return false
     for i in range(target.get_bone_count()):
         if source.get_bone_name(i) != target.get_bone_name(i):
+            return false
+        # Matching names/order alone is not enough for skinning: different
+        # inverse-bind/rest transforms would deform clothing incorrectly.
+        if not source.get_bone_global_rest(i).is_equal_approx(target.get_bone_global_rest(i)):
             return false
     return true
 
