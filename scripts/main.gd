@@ -1431,31 +1431,41 @@ func _build_online_panel(root: Control) -> void:
     )
     column.add_child(world_button)
     var jobs_button := Button.new()
-    jobs_button.text = "تحميل قائمة الوظائف من الخادم"
+    jobs_button.text = "تحميل الوظائف المدنية من الخادم"
     jobs_button.pressed.connect(func():
-        var err: Error = ApiClient.fetch_jobs()
-        if err != OK: _online_feedback("تعذر تحميل الوظائف")
+        var err: Error = ApiClient.fetch_v22_jobs()
+        if err != OK: _online_feedback("تعذر تحميل الوظائف المدنية")
     )
     column.add_child(jobs_button)
     var accept_job_button := Button.new()
     accept_job_button.text = "الالتحاق بوظيفة سائق توصيل"
     accept_job_button.pressed.connect(func():
-        var err: Error = ApiClient.accept_job("delivery_driver")
-        if err != OK: _online_feedback("سجّل الدخول لاختيار الوظيفة")
+        var err: Error = ApiClient.accept_v22_job("delivery_driver")
+        if err != OK: _online_feedback("سجّل الدخول واختر وظيفة مؤهلة")
     )
     column.add_child(accept_job_button)
     var start_job_button := Button.new()
-    start_job_button.text = "بدء مهمة عمل محفوظة بالخادم"
+    start_job_button.text = "بدء وردية العمل المحفوظة بالخادم"
     start_job_button.pressed.connect(func():
-        var err: Error = ApiClient.start_job()
-        if err != OK: _online_feedback("اختر وظيفة أولاً أو تحقق من وجود مهمة نشطة")
+        var err: Error = ApiClient.start_v22_job()
+        if err != OK: _online_feedback("اختر وظيفة أولاً أو أنهِ الوردية النشطة")
     )
     column.add_child(start_job_button)
+    var progress_job_button := Button.new()
+    progress_job_button.text = "تسجيل مرحلة العمل التالية"
+    progress_job_button.pressed.connect(func():
+        var run_id := ApiClient.active_v22_job_run_id
+        var stage_number := ApiClient.active_v22_job_stage + 1
+        var request_key := "wisejob-" + str(Time.get_ticks_usec())
+        var err: Error = ApiClient.progress_v22_job(run_id, stage_number, request_key)
+        if err != OK: _online_feedback("لا توجد وردية نشطة أو يوجد طلب آخر قيد التنفيذ")
+    )
+    column.add_child(progress_job_button)
     var complete_job_button := Button.new()
-    complete_job_button.text = "إنهاء المهمة واستلام الراتب"
+    complete_job_button.text = "إنهاء الوردية واستلام الراتب"
     complete_job_button.pressed.connect(func():
-        var err: Error = ApiClient.complete_job()
-        if err != OK: _online_feedback("لا توجد مهمة قابلة للإكمال؛ يجب أن تستمر 30 ثانية على الأقل")
+        var err: Error = ApiClient.complete_v22_job(ApiClient.active_v22_job_run_id)
+        if err != OK: _online_feedback("أكمل مراحل العمل وانتظر المدة المطلوبة قبل استلام الراتب")
     )
     column.add_child(complete_job_button)
     var faction_button := Button.new()
@@ -1794,6 +1804,11 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         "jobs": _online_feedback("قائمة الوظائف من الخادم: " + str(payload.get("items", [])))
         "start_job": _online_feedback("بدأت مهمة العمل رقم " + str(payload.get("run_id", "")) + "؛ أكملها بعد 30 ثانية على الأقل.")
         "complete_job": _online_feedback("اكتملت المهمة! مكافأتك: " + str(payload.get("reward", 0)) + " نقداً.")
+        "v22_jobs": _online_feedback("الوظائف المدنية المتاحة: " + str(payload.get("items", [])))
+        "v22_accept_job": _online_feedback("تم تسجيل وظيفتك المدنية على الخادم.")
+        "v22_start_job": _online_feedback("بدأت وردية العمل رقم " + str(payload.get("run_id", "")) + ". نفّذ مراحلها بالتتابع.")
+        "v22_job_progress": _online_feedback("تم اعتماد المرحلة: " + str(payload.get("stage_name", "")) + " (" + str(payload.get("completed_stages", 0)) + "/" + str(payload.get("required_stages", 0)) + ").")
+        "v22_job_complete": _online_feedback("اكتملت الوردية! استلمت " + str(payload.get("reward", 0)) + " نقداً و " + str(payload.get("xp", 0)) + " خبرة.")
         "faction_apply": _online_feedback("تم إرسال طلب الانضمام للفصيل للإدارة.")
         "v27_faction_duty_start":
             GameCore.profile.police_on_duty = true
