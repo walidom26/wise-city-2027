@@ -3959,7 +3959,7 @@ func _update_job_waypoint_hud() -> void:
     var offset := Vector2(target_x - moving_actor.global_position.x, target_z - moving_actor.global_position.z)
     var distance := offset.length()
     var direction := _job_waypoint_direction(moving_actor, target_position, distance)
-    var stage_text := " • المرحلة %d" % maxi(1, ApiClient.active_v22_job_stage)
+    var stage_text := " • المرحلة %d" % maxi(1, ApiClient.active_v22_job_stage + 1)
     job_waypoint_label.text = "%s  GPS الوظيفة: %s%s  •  %.0f م" % [direction, str(waypoint.get("name", "نقطة العمل")), stage_text, distance]
     job_waypoint_label.visible = true
 
@@ -3972,7 +3972,7 @@ func _job_waypoint_direction(actor: Node3D, target_position: Vector3, distance: 
         return "✓"
     # Godot's forward axis is -Z; convert the target bearing to actor-relative yaw.
     var world_bearing := atan2(offset.x, -offset.y)
-    var relative_bearing := wrapf(world_bearing - actor.global_rotation.y, -PI, PI)
+    var relative_bearing := wrapf(world_bearing + actor.global_rotation.y, -PI, PI)
     var magnitude := absf(relative_bearing)
     if magnitude <= PI / 8.0:
         return "↑"
