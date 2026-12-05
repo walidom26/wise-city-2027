@@ -39,7 +39,8 @@ func load_local() -> void:
             for key in auction_defaults:
                 if not auction.has(key):
                     auction[key] = auction_defaults[key]
-            if not auction.get("bids", []) is Array:
+            var auction_bids: Variant = auction.get("bids", [])
+            if not (auction_bids is Array):
                 auction["bids"] = []
         if parsed.has("chat_history") and parsed.chat_history is Array:
             chat_history.clear()
