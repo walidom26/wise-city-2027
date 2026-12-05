@@ -5,6 +5,7 @@ on:
     paths:
       - "backend/app/main.py"
       - "backend/tests/test_guard_discipline_v63.py"
+      - "backend/tests/test_v83_guard_discipline_serialization.py"
       - "backend/tests/test_faction_law_enforcement_v61.py"
       - "backend/requirements.txt"
       - ".github/workflows/v63-guard-tests.yml"
@@ -38,5 +39,5 @@ jobs:
           APP_ENV: test
           JWT_SECRET: test-only-guard-v63-secret-000000000000000000
         run: python tests/test_guard_discipline_v63.py
-      - name: Run V61/V63 guard static contracts
-        run: python -m pytest -q backend/tests/test_faction_law_enforcement_v61.py
+      - name: Run V61/V63/V83 guard regression contracts
+        run: python -m pytest -q backend/tests/test_faction_law_enforcement_v61.py backend/tests/test_v83_guard_discipline_serialization.py
