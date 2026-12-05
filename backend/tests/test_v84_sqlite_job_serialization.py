@@ -23,10 +23,18 @@ def test_serialized_write_dependency_acquires_sqlite_immediate_lock():
     assert 'exec_driver_sql("BEGIN IMMEDIATE")' in source
 
 
-def test_paid_job_completion_uses_serialized_write_dependency():
-    endpoint = named_function("v22_complete_job")
-    source = ast.unparse(endpoint)
-    assert "Depends(serialized_write_db_dep)" in source
-    assert source.index("Depends(serialized_write_db_dep)") < source.index(
-        "select(JobRun)"
-    )
+def test_every_job_run_transition_uses_serialized_write_dependency():
+    for endpoint_name in (
+        "v22_start_job",
+        "v22_job_progress",
+        "v22_complete_job",
+        "v22_abandon_job",
+    ):
+        source = ast.unparse(named_function(endpoint_name))
+        assert "Depends(serialized_write_db_dep)" in source, (
+            f"{endpoint_name} must serialize its SQLite transaction"
+        )
+        if endpoint_name != "v22_start_job":
+            assert source.index("Depends(serialized_write_db_dep)") < source.index(
+                "select(JobRun)"
+            ), f"{endpoint_name} must lock before reading the run"
