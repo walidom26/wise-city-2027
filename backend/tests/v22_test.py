@@ -48,8 +48,12 @@ with SessionLocal() as db:
 assert c.post('/v22/jobs/accept',headers=h(a),json={'job_id':'taxi_driver'}).status_code==200
 run=c.post('/v22/jobs/start',headers=h(a)); assert run.status_code==200,run.text
 rid=run.json()['run_id']
+job_state=c.get('/v22/jobs/me',headers=h(a)).json()
+assert job_state['active_run']==rid and job_state['active_stages']==0 and job_state['required_stages']==2
 bad_stage=c.post('/v22/jobs/progress',headers=h(a),json={'run_id':rid,'stage':'2','idempotency_key':'v22-stage-out-of-order'}); assert bad_stage.status_code==409,bad_stage.text
 assert c.post('/v22/jobs/progress',headers=h(a),json={'run_id':rid,'stage':'1','idempotency_key':'v22-stage-0000001'}).status_code==200
+job_state=c.get('/v22/jobs/me',headers=h(a)).json()
+assert job_state['active_run']==rid and job_state['active_stages']==1 and job_state['next_stage']==2
 # The server enforces a real-time gap between work stages.
 too_fast=c.post('/v22/jobs/progress',headers=h(a),json={'run_id':rid,'stage':'2','idempotency_key':'v22-stage-too-fast'})
 assert too_fast.status_code==429,too_fast.text
@@ -59,6 +63,8 @@ with SessionLocal() as db: db.get(app.state.test_job_model if hasattr(app.state,
 r=c.post(f'/v22/jobs/complete/{rid}',headers=h(a)); assert r.status_code==200,r.text
 assert r.json()['reward']>0
 assert c.post(f'/v22/jobs/complete/{rid}',headers=h(a)).status_code==409
+job_state=c.get('/v22/jobs/me',headers=h(a)).json()
+assert job_state['active_run'] is None and job_state['active_stages']==0
 # Invoice settlement: payer debit, payee net credit and 5% treasury tax; cannot double pay.
 inv=c.post('/v22/invoices',headers=h(a),json={'payer_id':bid,'amount':1000,'memo':'فاتورة اختبار'}); assert inv.status_code==200,inv.text
 a0=c.get('/v22/economy/account',headers=h(a)).json()['bank']; b0=c.get('/v22/economy/account',headers=h(b)).json()['bank']
