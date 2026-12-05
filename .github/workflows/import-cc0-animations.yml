@@ -1,6 +1,11 @@
 name: Import pinned CC0 humanoid animation pack
 
 on:
+  push:
+    branches: [assets/charactercreator-wardrobe-integration-v1]
+    paths:
+      - "tools/fetch_cc0_animations.py"
+      - ".github/workflows/import-cc0-animations.yml"
   workflow_dispatch:
 
 permissions:
