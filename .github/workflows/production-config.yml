@@ -59,7 +59,7 @@ jobs:
           env = Path("backend/.env.production.example").read_text()
           workflow = Path(".github/workflows/production-config.yml").read_text()
           required = [
-              "--external-ip=${TURN_EXTERNAL_IP:",
+              "--external-ip=${TURN_EXTERNAL_IP:
               '49152-49252:49152-49252/udp',
               '49152-49252:49152-49252/tcp',
           ]
@@ -79,7 +79,7 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           required = {
-              "DOMAIN", "ACME_EMAIL", "VOICE_DOMAIN", "TURN_DOMAIN", "TURN_EXTERNAL_IP",
+              "DOMAIN", "ACME_EMAIL", "VOICE_DOMAIN", "TURN_DOMAIN", "TURN_EXTERNAL_IP", "TURN_INTERNAL_IP",
               "POSTGRES_PASSWORD", "JWT_SECRET", "LIVEKIT_API_KEY",
               "LIVEKIT_API_SECRET", "TURN_SHARED_SECRET",
           }
