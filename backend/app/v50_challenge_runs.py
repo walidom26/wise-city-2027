@@ -59,6 +59,37 @@ EVENT_RULES = {
 }
 MIN_CHECKPOINT_GAP_SECONDS = 1
 
+# Server-side course geometry mirrors the in-game checkpoint course. The client
+# never submits a claimed position; the API checks the latest world-gateway pose.
+EVENT_CHECKPOINTS = {
+    "city_sprint": [(0, -48), (48, -48), (72, 0), (48, 48), (0, 72)],
+    "desert_drift": [(335, 270), (424, 218), (470, 300), (393, 354), (350, 325)],
+    "precision_park": [(420, -92), (468, -92), (468, -45), (420, -45), (444, 4)],
+    "rooftop_parkour": [(-220, 100), (-190, 100), (-175, 125), (-205, 150), (-235, 130)],
+    "team_relay": [(-48, 0), (-48, 48), (0, 72), (48, 48), (48, 0)],
+    "stunt_arena": [(360, 260), (410, 245), (445, 285), (420, 330), (375, 320)],
+}
+CHECKPOINT_RADIUS_METERS = 18.0
+POSE_MAX_AGE_SECONDS = 3.0
+
+def _player_near_checkpoint(live_world, account_id: int, event_id: str, checkpoint_index: int) -> bool:
+    if live_world is None:
+        return False
+    pose = getattr(live_world, 'last_pose', {}).get(account_id)
+    if not pose or len(pose) < 4:
+        return False
+    try:
+        x, y, z, updated_at = float(pose[0]), float(pose[1]), float(pose[2]), float(pose[3])
+        target_x, target_z = EVENT_CHECKPOINTS[event_id][checkpoint_index - 1]
+    except (KeyError, IndexError, TypeError, ValueError, OverflowError):
+        return False
+    age = time.monotonic() - updated_at
+    if age < 0.0 or age > POSE_MAX_AGE_SECONDS:
+        return False
+    return ((x - target_x) ** 2 + (z - target_z) ** 2 <= CHECKPOINT_RADIUS_METERS ** 2
+            and -4.0 <= y <= 12.0)
+
+
 
 def _run_payload(run: ChallengeRun) -> dict:
     return {
@@ -68,7 +99,7 @@ def _run_payload(run: ChallengeRun) -> dict:
     }
 
 
-def register_v50_runs(app, engine, SessionLocal, current_account, Profile):
+def register_v50_runs(app, engine, SessionLocal, current_account, Profile, live_world=None):
     ChallengeRunBase.metadata.create_all(engine)
     Index("uq_v50_challenge_runs_one_active_per_account", ChallengeRun.account_id, unique=True,
           sqlite_where=(ChallengeRun.status == "running"),
@@ -146,6 +177,8 @@ def register_v50_runs(app, engine, SessionLocal, current_account, Profile):
                 raise HTTPException(410, "انتهت مهلة المحاولة؛ ابدأ محاولة جديدة")
             if now - run.last_checkpoint_at < MIN_CHECKPOINT_GAP_SECONDS:
                 raise HTTPException(429, "الوصول بين نقاط التحقق أسرع من الحد المسموح")
+            if not _player_near_checkpoint(live_world, account.id, run.event_id, payload.checkpoint_index):
+                raise HTTPException(409, "لم تصل مركبتك إلى نقطة التحقق؛ اقترب من البوابة داخل العالم")
             run.checkpoint_index = payload.checkpoint_index
             run.last_checkpoint_at = now
             if run.checkpoint_index >= rules["checkpoints"]:
