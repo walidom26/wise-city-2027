@@ -193,7 +193,7 @@ def main() -> int:
                     record["resolution"] = resolution
                     for item in collect_downloads(node):
                         path = download_file(item, folder)
-                        record["files"].append(str(path.relative_to(ROOT)).replace("\\", "/"))
+                        record["files"].append({"path": str(path.relative_to(ROOT)).replace("\\", "/"), "source_url": item["url"], "md5": item.get("md5"), "bytes": path.stat().st_size})
                     record["status"] = "downloaded_for_review" if record["files"] else "no_files_found"
             except (urllib.error.URLError, TimeoutError, OSError, ValueError, RuntimeError) as exc:
                 record["status"] = "download_error"
