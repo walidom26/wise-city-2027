@@ -700,6 +700,10 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
         _save_config()
     if success and _pending_operation == "start_job":
         active_job_run_id = int(payload.get("run_id", 0))
+    if success and _pending_operation == "challenge_start":
+        active_challenge_run_id = int(payload.get("run_id", 0))
+    if success and _pending_operation == "challenge_checkpoint" and str(payload.get("status", "")) == "completed":
+        active_challenge_run_id = 0
     if success and _pending_operation == "v27_faction_vehicle_checkout":
         active_v27_faction_lease_token = str(payload.get("lease_token", ""))
     if success and _pending_operation == "v27_faction_vehicle_return":
@@ -713,6 +717,32 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
     var completed_operation := _pending_operation
     _pending_operation = ""
     request_finished.emit(completed_operation, success, payload)
+
+
+# V50: authenticated city challenge league and server-timed checkpoint runs.
+const CHALLENGE_EVENT_IDS := ["city_sprint", "desert_drift", "precision_park", "stunt_arena"]
+var active_challenge_run_id := 0
+
+func fetch_challenge_catalog() -> Error:
+    return _send("challenge_catalog", "/v50/challenges", HTTPClient.METHOD_GET, {}, false)
+
+func join_car_challenge(event_id: String) -> Error:
+    if not event_id in CHALLENGE_EVENT_IDS: return ERR_INVALID_PARAMETER
+    return _send("challenge_join", "/v50/challenges/" + event_id + "/join", HTTPClient.METHOD_POST, {}, true)
+
+func start_car_challenge(event_id: String) -> Error:
+    if not event_id in CHALLENGE_EVENT_IDS: return ERR_INVALID_PARAMETER
+    if active_challenge_run_id > 0: return ERR_BUSY
+    return _send("challenge_start", "/v50/challenges/" + event_id + "/start", HTTPClient.METHOD_POST, {}, true)
+
+func submit_car_challenge_checkpoint(checkpoint_index: int) -> Error:
+    if active_challenge_run_id <= 0 or checkpoint_index < 1 or checkpoint_index > 5:
+        return ERR_INVALID_PARAMETER
+    return _send("challenge_checkpoint", "/v50/challenges/runs/%d/checkpoint" % active_challenge_run_id, HTTPClient.METHOD_POST, {"checkpoint_index":checkpoint_index}, true)
+
+func fetch_car_challenge_leaderboard(event_id: String) -> Error:
+    if not event_id in CHALLENGE_EVENT_IDS: return ERR_INVALID_PARAMETER
+    return _send("challenge_leaderboard", "/v50/challenges/" + event_id + "/leaderboard", HTTPClient.METHOD_GET, {}, false)
 
 func _load_config() -> void:
     var cfg := ConfigFile.new()
