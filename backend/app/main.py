@@ -918,6 +918,10 @@ def dismiss_guard_member(target_account_id: int, reason: str = Query(min_length=
     target = db.get(FactionMembership, target_account_id)
     if not target or target.faction_id != "republican_guard":
         raise HTTPException(404, "Republican Guard member not found")
+    # Command authority is hierarchical: a commander may dismiss only a lower rank.
+    # This prevents equal- or higher-ranked officers from being removed by a junior.
+    if command.rank <= target.rank:
+        raise HTTPException(403, "You cannot dismiss an equal- or higher-ranked Guard member")
     exclusion = db.get(GuardPermanentExclusion, target_account_id)
     if exclusion is None:
         db.add(GuardPermanentExclusion(account_id=target_account_id, reason=reason.strip(),
