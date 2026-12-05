@@ -58,6 +58,17 @@ EVENT_RULES = {
     "stunt_arena": {"checkpoints": 5, "minimum_seconds": 42, "maximum_seconds": 600},
 }
 MIN_CHECKPOINT_GAP_SECONDS = 1
+# Modest, server-paid event prizes. A player can receive at most three paid
+# challenge completions per UTC day across the entire league.
+CHALLENGE_PRIZES = {
+    "city_sprint": 200,
+    "desert_drift": 220,
+    "precision_park": 180,
+    "rooftop_parkour": 150,
+    "team_relay": 250,
+    "stunt_arena": 220,
+}
+MAX_PAID_CHALLENGES_PER_UTC_DAY = 3
 
 # Server-side course geometry mirrors the in-game checkpoint course. The client
 # never submits a claimed position; the API checks the latest world-gateway pose.
@@ -111,7 +122,7 @@ def _run_payload(run: ChallengeRun) -> dict:
     }
 
 
-def register_v50_runs(app, engine, SessionLocal, current_account, Profile, live_world=None):
+def register_v50_runs(app, engine, SessionLocal, current_account, Profile, live_world=None, money_posting=None):
     ChallengeRunBase.metadata.create_all(engine)
     Index("uq_v50_challenge_runs_one_active_per_account", ChallengeRun.account_id, unique=True,
           sqlite_where=(ChallengeRun.status == "running"),
@@ -193,6 +204,9 @@ def register_v50_runs(app, engine, SessionLocal, current_account, Profile, live_
                 raise HTTPException(409, "لم تصل مركبتك إلى نقطة التحقق؛ اقترب من البوابة داخل العالم")
             run.checkpoint_index = payload.checkpoint_index
             run.last_checkpoint_at = now
+            reward = 0
+            xp_awarded = 0
+            prize_status = "not_finished"
             if run.checkpoint_index >= rules["checkpoints"]:
                 elapsed = now - run.started_at
                 if elapsed < rules["minimum_seconds"]:
@@ -202,8 +216,37 @@ def register_v50_runs(app, engine, SessionLocal, current_account, Profile, live_
                 run.status = "completed"
                 run.finished_at = now
                 run.elapsed_ms = elapsed * 1000
+                prize_status = "daily_limit"
+                if money_posting is not None:
+                    utc_day_start = now - (now % 86400)
+                    paid_today = db.scalars(select(ChallengeRun).where(
+                        ChallengeRun.account_id == account.id,
+                        ChallengeRun.status == "completed",
+                        ChallengeRun.finished_at >= utc_day_start,
+                        ChallengeRun.id != run.id,
+                    )).all()
+                    if len(paid_today) < MAX_PAID_CHALLENGES_PER_UTC_DAY:
+                        profile = db.scalar(select(Profile).where(
+                            Profile.account_id == account.id
+                        ).with_for_update())
+                        if profile is None:
+                            raise HTTPException(404, "ملف اللاعب غير موجود لاستلام الجائزة")
+                        reward = CHALLENGE_PRIZES[run.event_id]
+                        money_posting(
+                            db, profile, "cash", reward, "challenge_prize",
+                            f"challenge:{run.event_id}:run:{run.id}", account.id,
+                        )
+                        xp_awarded = max(5, reward // 25)
+                        profile.xp += xp_awarded
+                        prize_status = "paid"
             db.commit()
-            return _run_payload(run)
+            result = _run_payload(run)
+            result.update({
+                "reward": reward,
+                "xp_awarded": xp_awarded,
+                "prize_status": prize_status,
+            })
+            return result
 
     @app.get("/v50/challenges/{event_id}/leaderboard")
     def v50_challenge_leaderboard(event_id: str):
@@ -218,4 +261,4 @@ def register_v50_runs(app, engine, SessionLocal, current_account, Profile, live_
                 {"rank": index + 1, "player": row.player_name,
                  "elapsed_ms": row.elapsed_ms, "finished_at": row.finished_at}
                 for index, row in enumerate(rows)
-            ], "notice": "ترتيب زمني مبدئي؛ لا تُمنح مكافآت قبل اعتماد تحقق الحركة ومكافحة الغش."}
+            ], "notice": "النتائج مرتبة بزمن الخادم ونقاط التحقق؛ تُمنح جوائز محدودة لأول ثلاث محاولات مكتملة يومياً لكل لاعب."}

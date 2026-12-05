@@ -1706,19 +1706,21 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
                 _set_challenge_status("تعذر تجهيز مسار السباق؛ لم تبدأ المحاولة.")
             else:
                 pending_challenge_checkpoint = 0
-                _set_challenge_status("بدأ السباق! اعبر البوابات بالترتيب. لا توجد مكافآت مالية حتى اكتمال التحقق الخادمي من الموقع.")
+                _set_challenge_status("بدأ السباق! اعبر البوابات بالترتيب. تمنح مكافأة خادمية لأول 3 محاولات مكتملة يومياً.")
         "challenge_checkpoint":
             if pending_challenge_checkpoint > 0:
                 var accepted_checkpoint := pending_challenge_checkpoint
                 pending_challenge_checkpoint = 0
                 challenge_course.confirm_checkpoint(accepted_checkpoint, true)
                 if str(payload.get("status", "")) == "completed":
-                    _set_challenge_status("اكتمل السباق! الزمن المسجل: %d ثانية. الترتيب زمني تجريبي." % int(int(payload.get("elapsed_ms", 0)) / 1000))
+                    var prize := int(payload.get("reward", 0))
+                    var prize_text := "حصلت على %d نقداً و%d خبرة." % [prize, int(payload.get("xp_awarded", 0))] if prize > 0 else "اكتملت محاولات الجوائز اليومية؛ لا توجد جائزة نقدية إضافية اليوم."
+                    _set_challenge_status("اكتمل السباق! الزمن: %d ثانية. %s" % [int(int(payload.get("elapsed_ms", 0)) / 1000), prize_text])
                 else:
                     _set_challenge_status("تم اعتماد نقطة التحقق %d / 5." % accepted_checkpoint)
         "challenge_leaderboard":
             var results: Array = payload.get("results", []) if payload.get("results", []) is Array else []
-            var lines: Array[String] = ["أفضل الأوقات (ترتيب تجريبي):"]
+            var lines: Array[String] = ["أفضل أوقات السباق — توقيت الخادم:"]
             for row in results.slice(0, 5):
                 lines.append("%d. %s — %.2f ثانية" % [int(row.get("rank", 0)), str(row.get("player", "Player")), float(row.get("elapsed_ms", 0)) / 1000.0])
             _set_challenge_status("\n".join(lines) if results.size() > 0 else "لا توجد نتائج مكتملة لهذه الفعالية بعد.")
