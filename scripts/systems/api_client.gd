@@ -82,6 +82,9 @@ func configure_server(url: String) -> bool:
     var clean := url.strip_edges().trim_suffix("/")
     if not _is_valid_server_url(clean):
         return false
+    if clean != api_base_url and _http != null and _http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+        # Do not let an in-flight response from the old host populate the new host's session.
+        return false
     if clean != api_base_url:
         # Never send an old account token to a newly entered server by accident.
         stop_world_session()
