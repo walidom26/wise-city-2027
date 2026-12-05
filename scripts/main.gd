@@ -71,6 +71,8 @@ var rp_panel: Control
 var player_name_label: Label
 var online_panel: PanelContainer
 var online_status_label: Label
+var online_jobs_container: VBoxContainer
+var online_job_status_label: Label
 var online_url_input: LineEdit
 var online_email_input: LineEdit
 var online_password_input: LineEdit
@@ -1431,19 +1433,19 @@ func _build_online_panel(root: Control) -> void:
     )
     column.add_child(world_button)
     var jobs_button := Button.new()
-    jobs_button.text = "تحميل الوظائف المدنية من الخادم"
+    jobs_button.text = "تحديث قائمة الوظائف المدنية"
     jobs_button.pressed.connect(func():
         var err: Error = ApiClient.fetch_v22_jobs()
         if err != OK: _online_feedback("تعذر تحميل الوظائف المدنية")
     )
     column.add_child(jobs_button)
-    var accept_job_button := Button.new()
-    accept_job_button.text = "الالتحاق بوظيفة سائق توصيل"
-    accept_job_button.pressed.connect(func():
-        var err: Error = ApiClient.accept_v22_job("delivery_driver")
-        if err != OK: _online_feedback("سجّل الدخول واختر وظيفة مؤهلة")
-    )
-    column.add_child(accept_job_button)
+    online_job_status_label = Label.new()
+    online_job_status_label.text = "اختر وظيفة من القائمة بعد تحميلها"
+    online_job_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(online_job_status_label)
+    online_jobs_container = VBoxContainer.new()
+    online_jobs_container.add_theme_constant_override("separation", 5)
+    column.add_child(online_jobs_container)
     var start_job_button := Button.new()
     start_job_button.text = "بدء وردية العمل المحفوظة بالخادم"
     start_job_button.pressed.connect(func():
@@ -1805,16 +1807,30 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         "jobs": _online_feedback("قائمة الوظائف من الخادم: " + str(payload.get("items", [])))
         "start_job": _online_feedback("بدأت مهمة العمل رقم " + str(payload.get("run_id", "")) + "؛ أكملها بعد 30 ثانية على الأقل.")
         "complete_job": _online_feedback("اكتملت المهمة! مكافأتك: " + str(payload.get("reward", 0)) + " نقداً.")
-        "v22_jobs": _online_feedback("الوظائف المدنية المتاحة: " + str(payload.get("items", [])))
+        "v22_jobs":
+            _show_v22_jobs(payload)
+            _online_feedback("تم تحميل قائمة الوظائف المدنية من الخادم.")
         "v22_job_state":
             if ApiClient.active_v22_job_run_id > 0:
-                _online_feedback("استُعيدت ورديتك النشطة رقم %d؛ المرحلة التالية %d." % [ApiClient.active_v22_job_run_id, ApiClient.active_v22_job_stage + 1])
+                var shift_text := "الوظيفة: %s | الوردية: %d | المرحلة التالية: %d/%d" % [str(payload.get("job_id", "")), ApiClient.active_v22_job_run_id, ApiClient.active_v22_job_stage + 1, int(payload.get("required_stages", 0))]
+                if is_instance_valid(online_job_status_label): online_job_status_label.text = shift_text
+                _online_feedback("استُعيدت ورديتك المحفوظة. " + shift_text)
             else:
-                _online_feedback("لا توجد وردية عمل نشطة محفوظة.")
-        "v22_accept_job": _online_feedback("تم تسجيل وظيفتك المدنية على الخادم.")
-        "v22_start_job": _online_feedback("بدأت وردية العمل رقم " + str(payload.get("run_id", "")) + ". نفّذ مراحلها بالتتابع.")
-        "v22_job_progress": _online_feedback("تم اعتماد المرحلة: " + str(payload.get("stage_name", "")) + " (" + str(payload.get("completed_stages", 0)) + "/" + str(payload.get("required_stages", 0)) + ").")
-        "v22_job_complete": _online_feedback("اكتملت الوردية! استلمت " + str(payload.get("reward", 0)) + " نقداً و " + str(payload.get("xp", 0)) + " خبرة.")
+                var selected_job := str(payload.get("job_id", "Unemployed"))
+                if is_instance_valid(online_job_status_label): online_job_status_label.text = "وظيفتك الحالية: " + selected_job + " — لا توجد وردية نشطة."
+                _online_feedback("تم تحديث حالة وظيفتك المدنية.")
+        "v22_accept_job":
+            _online_feedback("تم تسجيل الوظيفة الجديدة على الخادم.")
+            ApiClient.fetch_v22_job_state()
+        "v22_start_job":
+            _online_feedback("بدأت وردية العمل رقم " + str(payload.get("run_id", "")) + ". نفّذ مراحلها بالتتابع.")
+            ApiClient.fetch_v22_job_state()
+        "v22_job_progress":
+            _online_feedback("تم اعتماد المرحلة: " + str(payload.get("stage_name", "")) + " (" + str(payload.get("completed_stages", 0)) + "/" + str(payload.get("required_stages", 0)) + ").")
+            ApiClient.fetch_v22_job_state()
+        "v22_job_complete":
+            _online_feedback("اكتملت الوردية! استلمت " + str(payload.get("reward", 0)) + " نقداً و " + str(payload.get("xp", 0)) + " خبرة.")
+            ApiClient.fetch_v22_job_state()
         "faction_apply": _online_feedback("تم إرسال طلب الانضمام للفصيل للإدارة.")
         "v27_faction_duty_start":
             GameCore.profile.police_on_duty = true
@@ -2038,6 +2054,44 @@ func _on_vehicle_collision_damage(amount: int, _remaining_health: float, impact_
     var err: Error = ApiClient.report_vehicle_damage(active_server_vehicle_id, active_vehicle_lease_token, amount, impact_speed)
     if err != OK:
         _online_feedback("تعذر مزامنة ضرر التصادم حالياً: " + str(err))
+
+func _show_v22_jobs(payload: Dictionary) -> void:
+    if not is_instance_valid(online_jobs_container):
+        return
+    for child in online_jobs_container.get_children():
+        child.queue_free()
+    var items: Array = payload.get("items", []) if payload.get("items", []) is Array else []
+    if items.is_empty():
+        var empty_label := Label.new()
+        empty_label.text = "لا توجد وظائف متاحة من الخادم حالياً."
+        online_jobs_container.add_child(empty_label)
+        return
+    var player_level := int(GameCore.profile.get("level", 1))
+    for item in items:
+        if not item is Dictionary:
+            continue
+        var job_id := str(item.get("id", ""))
+        if job_id.is_empty():
+            continue
+        var job_name := str(item.get("name", job_id))
+        var min_level := int(item.get("min_level", 1))
+        var pay_min := int(item.get("pay_min", 0))
+        var pay_max := int(item.get("pay_max", 0))
+        var route := str(item.get("route", ""))
+        var location := str(item.get("location", ""))
+        var stages: Array = item.get("stages", []) if item.get("stages", []) is Array else []
+        var stage_text := " • ".join(PackedStringArray(stages))
+        var card := Button.new()
+        card.text = "%s\nالأجر: %d–%d | المستوى المطلوب: %d\nالمقر: %s\nالمسار: %s\nالمراحل: %s" % [job_name, pay_min, pay_max, min_level, location, route, stage_text]
+        card.custom_minimum_size = Vector2(270, 112)
+        card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        card.disabled = player_level < min_level
+        card.pressed.connect(func():
+            var err: Error = ApiClient.accept_v22_job(job_id)
+            if err != OK: _online_feedback("تعذر اختيار الوظيفة؛ تحقق من المستوى والاتصال.")
+        )
+        online_jobs_container.add_child(card)
 
 func _online_feedback(message: String) -> void:
     if is_instance_valid(online_status_label):
