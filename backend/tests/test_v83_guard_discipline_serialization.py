@@ -1,0 +1,58 @@
+"""V83 structural regression checks for target-scoped guard event serialization."""
+import ast
+from pathlib import Path
+
+SOURCE = Path(__file__).resolve().parents[1] / "app" / "main.py"
+TREE = ast.parse(SOURCE.read_text(encoding="utf-8"))
+
+
+def test_guard_event_recorder_locks_target_profile_before_counting():
+    recorder = next(
+        node for node in TREE.body
+        if isinstance(node, ast.FunctionDef)
+        and node.name == "_guard_record_discipline_event"
+    )
+    body = recorder.body
+    lock_index = next(
+        (i for i, statement in enumerate(body)
+         if any(
+             isinstance(node, ast.Call)
+             and isinstance(node.func, ast.Attribute)
+             and node.func.attr == "with_for_update"
+             for node in ast.walk(statement)
+         )),
+        -1,
+    )
+    count_indices = [
+        i for i, statement in enumerate(body)
+        if any(
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "count"
+            for node in ast.walk(statement)
+        )
+    ]
+    assert lock_index >= 0, "Guard event recorder must lock the target profile"
+    assert count_indices and all(i > lock_index for i in count_indices), (
+        "Rolling jail/fine counters must be read only after acquiring the "
+        "target profile lock"
+    )
+
+
+def test_guard_event_lock_is_account_scoped():
+    recorder = next(
+        node for node in TREE.body
+        if isinstance(node, ast.FunctionDef)
+        and node.name == "_guard_record_discipline_event"
+    )
+    lock_calls = [
+        node for node in ast.walk(recorder)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "select"
+    ]
+    assert any(
+        any(isinstance(n, ast.Attribute) and n.attr == "account_id"
+            for n in ast.walk(call))
+        for call in lock_calls
+    ), "Lock must be scoped to the affected account profile"
