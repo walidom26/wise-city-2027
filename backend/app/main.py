@@ -3261,7 +3261,7 @@ def police_update_wanted(data: WantedUpdateIn, actor: Account = Depends(current_
     return {"success":True,"target_account_id":target.id,"wanted_level":profile.wanted}
 
 @app.post("/police/custody")
-async def police_custody(data: CustodyIn, actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
+async def police_custody(data: CustodyIn, actor: Account = Depends(current_account), db: Session = Depends(serialized_write_db_dep)):
     member = _require_law_enforcement(actor, db)
     target, profile = _target_profile(db, data.target_account_id)
     now = int(time.time())
@@ -3352,7 +3352,7 @@ def custody_status(account: Account = Depends(current_account), db: Session = De
 
 
 @app.post("/police/fines")
-async def issue_traffic_fine(data: FineCreateIn, actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
+async def issue_traffic_fine(data: FineCreateIn, actor: Account = Depends(current_account), db: Session = Depends(serialized_write_db_dep)):
     member = db.get(FactionMembership, actor.id)
     if member and member.faction_id == "republican_guard":
         if not member.on_duty or "guard.detain" not in faction_capabilities(member):
