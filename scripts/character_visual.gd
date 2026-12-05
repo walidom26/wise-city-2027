@@ -217,6 +217,10 @@ func apply_appearance(data: Dictionary) -> void:
         external_body_type = str(data.get("body_type", data.get("outfit", {}).get("body_type", external_body_type)))
         external_age_group = str(data.get("age_group", data.get("outfit", {}).get("age_group", external_age_group)))
         external_outfit = data.get("outfit", {}).duplicate(true)
+        # Public avatar payloads store hair_style at the top level; fold it
+        # into the modular wardrobe request unless an outfit override exists.
+        if not external_outfit.has("hair_style") and not external_outfit.has("hair"):
+            external_outfit["hair_style"] = str(data.get("hair_style", "short"))
         _apply_external_outfit()
         _apply_body_shape()
         return
