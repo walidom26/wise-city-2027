@@ -73,6 +73,7 @@ var online_panel: PanelContainer
 var online_status_label: Label
 var online_jobs_container: VBoxContainer
 var online_job_status_label: Label
+var job_waypoint_label: Label
 var online_url_input: LineEdit
 var online_email_input: LineEdit
 var online_password_input: LineEdit
@@ -958,6 +959,13 @@ func _build_hud() -> void:
     hint_label.add_theme_font_size_override("font_size", 13)
     hint_label.add_theme_color_override("font_color", Color.WHITE)
     root.add_child(hint_label)
+
+    job_waypoint_label = Label.new()
+    job_waypoint_label.position = Vector2(20, 130)
+    job_waypoint_label.add_theme_font_size_override("font_size", 14)
+    job_waypoint_label.add_theme_color_override("font_color", Color("#8fe6ff"))
+    job_waypoint_label.visible = false
+    root.add_child(job_waypoint_label)
 
     _button(root, "↑", Vector2(82, -184), Vector2(62, 56), "forward")
     _button(root, "↓", Vector2(82, -54), Vector2(62, 56), "back")
@@ -3937,7 +3945,23 @@ func _exit_interior() -> void:
     active_interior_name = ""
     active_interior_role = ""
 
+func _update_job_waypoint_hud() -> void:
+    if not is_instance_valid(job_waypoint_label):
+        return
+    var waypoint: Dictionary = ApiClient.active_v22_job_waypoint
+    if waypoint.is_empty() or not is_instance_valid(player):
+        job_waypoint_label.visible = false
+        return
+    var moving_actor: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
+    var target_x := float(waypoint.get("x", moving_actor.global_position.x))
+    var target_z := float(waypoint.get("z", moving_actor.global_position.z))
+    var distance := Vector2(target_x - moving_actor.global_position.x, target_z - moving_actor.global_position.z).length()
+    job_waypoint_label.text = "GPS الوظيفة: %s  •  %.0f م" % [str(waypoint.get("name", "نقطة العمل")), distance]
+    job_waypoint_label.visible = true
+
+
 func _process(delta: float) -> void:
+    _update_job_waypoint_hud()
     if is_instance_valid(world_expansion) and is_instance_valid(player):
         var stream_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
         world_expansion.call("set_stream_focus", stream_target.global_position)
