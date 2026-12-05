@@ -116,8 +116,16 @@ def safe_name(name: str) -> str:
     return name or "asset_file"
 
 def download_file(item: dict[str, Any], folder: Path) -> Path:
-    filename = safe_name(item.get("name") or item["url"].rsplit("/", 1)[-1])
-    destination = folder / filename
+    raw_name = item.get("name") or item["url"].rsplit("/", 1)[-1]
+    # Poly Haven include entries can encode the texture folder as a prefix:
+    # textures_assetname_map.jpg. Restore the folder expected by the glTF URI.
+    if raw_name.startswith("textures_"):
+        relative_name = Path("textures") / safe_name(raw_name[len("textures_"):])
+    else:
+        relative_name = Path(safe_name(raw_name))
+    destination = folder / relative_name
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    filename = relative_name.as_posix()
     if destination.exists() and destination.stat().st_size > 0:
         return destination
     req = urllib.request.Request(item["url"], headers={"User-Agent": USER_AGENT})
