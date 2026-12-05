@@ -45,7 +45,7 @@ func _ready() -> void:
 
 func configure_server(url: String) -> bool:
     var clean := url.strip_edges().trim_suffix("/")
-    if clean.is_empty() or clean.contains(" ") or clean.contains("\\n") or clean.contains("\\r"):
+    if clean.is_empty() or clean.contains(" ") or clean.contains("\n") or clean.contains("\r"):
         return false
     # Public endpoints must use TLS. Plain HTTP is reserved for local development only.
     var is_https := clean.begins_with("https://")
