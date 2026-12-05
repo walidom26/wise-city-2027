@@ -1141,18 +1141,32 @@ def admin_audit(limit: int = 100, actor: Account = Depends(admin_account), db: S
 
 @app.put("/player/position")
 async def save_position(data: PositionIn, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
+    # Position payloads are not movement authority. Persist only the latest pose
+    # already accepted by the authenticated world gateway; never teleport from HTTP.
+    session = live_world.by_account.get(account.id)
+    if session:
+        room, ws = session
+        entry = live_world.rooms.get(room, {}).get(account.id)
+        state = entry.get("state") if entry and entry.get("ws") is ws else None
+        if state:
+            row = db.get(PlayerState, account.id)
+            if row is None:
+                row = PlayerState(account_id=account.id)
+                db.add(row)
+            row.x = float(state.get("x", 0.0))
+            row.y = float(state.get("y", 0.15))
+            row.z = float(state.get("z", 8.0))
+            row.heading = float(state.get("heading", 0.0))
+            row.updated_at = datetime.now(timezone.utc)
+            profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
+            if profile:
+                profile.last_x, profile.last_y, profile.last_z = row.x, row.y, row.z
+            db.commit()
+            return {"success": True, "position": [row.x, row.y, row.z], "saved_at": row.updated_at.isoformat(), "source": "world_gateway"}
     row = db.get(PlayerState, account.id)
     if row is None:
-        row = PlayerState(account_id=account.id); db.add(row)
-    row.x, row.y, row.z, row.heading = data.x, data.y, data.z, data.heading
-    row.updated_at = datetime.now(timezone.utc)
-    profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
-    if profile:
-        profile.last_x, profile.last_y, profile.last_z = data.x, data.y, data.z
-    db.commit()
-    update_pose=live_world.set_authoritative_pose(account.id,data.x,data.y,data.z,data.heading)
-    if update_pose: await live_world.broadcast(update_pose[0],account.id,update_pose[1])
-    return {"success": True, "position": [row.x, row.y, row.z], "saved_at": row.updated_at.isoformat()}
+        raise HTTPException(409, "ادخل العالم الجماعي أولاً؛ لا يمكن حفظ موقع يرسله العميل مباشرة")
+    return {"success": True, "position": [row.x, row.y, row.z], "saved_at": row.updated_at.isoformat(), "source": "last_server_save"}
 
 @app.get("/jobs")
 def list_jobs():
@@ -1759,7 +1773,11 @@ async def world_socket(websocket: WebSocket, room: str):
                 if now-live_world.last_persist_at.get(account_id,0.0)>=5.0:
                     live_world._queue_persist(account_id, current["state"], current.get("session_epoch")); live_world.last_persist_at[account_id]=now
                 continue
-            if kind in {"pose","position"}:
+            if kind == "position":
+                live_world.metrics["rejected"] += 1
+                await live_world.send(websocket, {"type":"pose_rejected", "reason":"legacy_position_disabled"})
+                continue
+            if kind == "pose":
                 try:
                     xyz=[float(packet[k]) for k in ("x","y","z")]; heading=float(packet.get("heading",0)); seq=int(packet.get("seq",current["last_seq"]+1))
                     if not all(math.isfinite(v) for v in xyz+[heading]) or max(map(abs,xyz))>10000 or abs(heading)>3600 or seq<=current["last_seq"]: raise ValueError()
@@ -1775,10 +1793,10 @@ async def world_socket(websocket: WebSocket, room: str):
                     xyz=[float(previous.get("x",xyz[0])),float(previous.get("y",xyz[1])),float(previous.get("z",xyz[2]))]
                     heading=float(previous.get("heading",heading))
                 prior=live_world.last_pose.get(account_id)
-                # V21 protocol is bounded against abrupt teleport; V20 compatibility packets get bounds/rate only.
-                if kind=="pose" and prior:
+                # V66 pose packets are bounded for the fastest supported vehicle movement; legacy position packets are rejected.
+                if prior:
                     dt=max(0.02,now-prior[3]); distance=math.sqrt(sum((xyz[i]-prior[i])**2 for i in range(3)))
-                    if distance>70.0*dt+5.0: live_world.metrics["rejected"]+=1; await live_world.send(websocket,{"type":"pose_rejected","seq":seq,"reason":"movement_envelope"}); continue
+                    if distance>65.0*dt+2.0: live_world.metrics["rejected"]+=1; await live_world.send(websocket,{"type":"pose_rejected","seq":seq,"reason":"movement_envelope"}); continue
                 current["last_seq"]=seq; current["last_pose_at"]=now
                 state={"x":round(xyz[0],3),"y":round(xyz[1],3),"z":round(xyz[2],3),"heading":round((heading%360),2)}
                 current["state"]=state; live_world._index_pose(safe_room,account_id,current,state); live_world.last_pose[account_id]=(*xyz,now,seq)
