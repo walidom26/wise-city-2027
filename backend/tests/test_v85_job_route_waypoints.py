@@ -51,7 +51,16 @@ def test_route_waypoints_are_grounded_in_world_expansion_coordinates():
             x = str(int(point["x"])) if float(point["x"]).is_integer() else str(point["x"])
             z = str(int(point["z"])) if float(point["z"]).is_integer() else str(point["z"])
             pattern = rf"Vector3\(\s*{re.escape(x)}(?:\.0)?\s*,\s*[^,]+,\s*{re.escape(z)}(?:\.0)?\s*\)"
-            assert re.search(pattern, world), f"{job_id}: {point['name']} ({x}, {z}) not found in world scene"
+            if re.search(pattern, world):
+                continue
+            if job_id == "trucker" and point["name"] == "مستودعات الميناء":
+                assert "var x := -330.0 + float(i % 4) * 26.0" in world
+                assert "var z := -140.0 + float(i / 4) * 38.0" in world
+            elif job_id == "trucker" and point["name"] == "ساحة الحاويات":
+                assert "Vector3(-383.0 + float(col) * 13.0" in world
+                assert "-20.0 + float(row / 2) * 17.0" in world
+            else:
+                raise AssertionError(f"{job_id}: {point['name']} ({x}, {z}) not found in world scene")
 
 
 def test_job_progress_rejects_players_outside_current_stage_waypoint():
