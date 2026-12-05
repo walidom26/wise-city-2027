@@ -2442,6 +2442,10 @@ def faction_leave_review(leave_id: int, data: FactionLeaveReviewIn,
     target = db.get(FactionMembership, row.account_id)
     if not target or target.faction_id != actor.faction_id:
         raise HTTPException(409, "Faction membership changed after request")
+    if row.account_id == account.id:
+        raise HTTPException(403, "You cannot review your own faction leave request")
+    if actor.rank <= target.rank:
+        raise HTTPException(403, "Only a higher-ranked command member can review this leave request")
     now = int(time.time())
     if data.decision == "approve":
         if target.on_duty:
