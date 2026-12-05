@@ -58,20 +58,26 @@ jobs:
           turn = Path("voice/turnserver.conf").read_text()
           env = Path("backend/.env.production.example").read_text()
           workflow = Path(".github/workflows/production-config.yml").read_text()
-          required = [
-              "--external-ip=${TURN_EXTERNAL_IP:
+          required_ports = [
               '49152-49252:49152-49252/udp',
               '49152-49252:49152-49252/tcp',
           ]
-          missing = [item for item in required if item not in compose]
+          missing = [item for item in required_ports if item not in compose]
           if missing:
-              raise SystemExit(f"Missing TURN Compose settings: {missing}")
+              raise SystemExit(f"Missing TURN Compose port mappings: {missing}")
           for setting in ("min-port=49152", "max-port=49252", "use-auth-secret"):
               if setting not in turn:
                   raise SystemExit(f"Missing coturn setting: {setting}")
-          if "TURN_EXTERNAL_IP=" not in env or '"TURN_EXTERNAL_IP"' not in workflow:
-              raise SystemExit("TURN_EXTERNAL_IP is missing from the environment/required-key gate")
-          print("TURN public address and relay port range are consistent.")
+          for setting in ("TURN_EXTERNAL_IP", "TURN_INTERNAL_IP", "ipv4_address:", "subnet: 172.30.250.0/24"):
+              if setting not in compose:
+                  raise SystemExit(f"Missing Docker TURN NAT mapping: {setting}")
+          for key in ("TURN_EXTERNAL_IP=", "TURN_INTERNAL_IP="):
+              if key not in env:
+                  raise SystemExit(f"Missing {key} from production environment template")
+          for key in ('"TURN_EXTERNAL_IP"', '"TURN_INTERNAL_IP"'):
+              if key not in workflow:
+                  raise SystemExit(f"Missing {key} from required-key gate")
+          print("TURN public/private address mapping and relay port range are consistent.")
           PY
 
       - name: Check production secret template
