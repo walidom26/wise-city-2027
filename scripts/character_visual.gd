@@ -98,6 +98,7 @@ func use_police_generated_model(enabled: bool) -> void:
 func use_supplied_role_model(data: Dictionary) -> void:
     var gender_value := str(data.get("gender", data.get("sex", data.get("gender_id", "male")))).strip_edges().to_lower()
     var female := gender_value in ["female", "f", "woman", "أنثى", "انثى", "امرأة"]
+    gender = "female" if female else "male"
     var faction := FACTION_UNIFORM_REGISTRY.normalize_faction(str(data.get("faction_id", data.get("faction", "civilian"))))
     var on_duty := bool(data.get("on_duty", data.get("faction_on_duty", data.get("police_on_duty", false))))
     var on_leave := bool(data.get("on_leave", data.get("faction_on_leave", data.get("police_on_leave", false))))
@@ -112,6 +113,12 @@ func use_supplied_role_model(data: Dictionary) -> void:
     if requested_path.begins_with(SUBMITTED_CHARACTER_ROOT + "/") and requested_path.ends_with(".glb"):
         target_path = requested_path
     _set_external_character_model(target_path, faction == "police" and on_duty and not on_leave)
+    # _set_external_character_model calls set_variant for legacy appearance
+    # variation; restore the server-provided gender before building the rig's
+    # gender-specific underlayer and hair mesh.
+    gender = "female" if female else "male"
+    _apply_body_shape()
+    _apply_external_outfit()
 
 func _set_external_character_model(target_path: String, is_generated_police: bool) -> void:
     if current_external_model_path == target_path and _built:
