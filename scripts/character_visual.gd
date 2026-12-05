@@ -405,7 +405,10 @@ func _set_cosmetic_color(item: MeshInstance3D, color: Color) -> void:
 func _apply_external_variant() -> void:
     external_body_type = ["slim", "average", "athletic", "curvy", "stocky"][variant_index % 5]
     external_age_group = ["young", "adult", "mature", "senior"][variant_index % 4]
-    external_outfit = {"top":["street_jacket", "shirt", "hoodie", "vest"][variant_index % 4], "bottom":["denim", "cargo", "formal"][variant_index % 3], "shoes":["sneakers", "leather", "boots"][variant_index % 3], "hat":"none", "accessory":"none"}
+    # Keep random/default wardrobe choices aligned with actual imported CC0
+    # meshes. Do not advertise cargo/formal trousers or leather shoes when
+    # this asset pack does not contain those models.
+    external_outfit = {"top":["street_jacket", "shirt", "hoodie", "trenchcoat"][variant_index % 4], "bottom":["denim", "shorts", "skirt"][variant_index % 3], "shoes":["sneakers", "boots"][variant_index % 2], "hat":"none", "accessory":"none"}
     _apply_external_outfit()
 
 func _apply_external_outfit() -> void:
