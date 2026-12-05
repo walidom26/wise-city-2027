@@ -9,6 +9,8 @@ on:
       - "backend/tests/test_v84_sqlite_job_serialization.py"
       - "backend/tests/test_v84_sqlite_write_lock.py"
       - "backend/tests/test_v85_job_route_waypoints.py"
+      - "tests/test_v86_job_waypoint_guidance.py"
+      - "scripts/main.gd"
       - "backend/tests/test_faction_law_enforcement_v61.py"
       - "backend/requirements.txt"
       - ".github/workflows/v63-guard-tests.yml"
