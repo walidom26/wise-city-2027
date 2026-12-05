@@ -3826,7 +3826,16 @@ def v22_my_job(account:Account=Depends(current_account),db:Session=Depends(db_de
     if changed:
         db.commit()
     run=db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active"))
-    return {"job_id":profile.job,"active_run":run.id if run else None,"completed":db.query(JobRun).filter(JobRun.account_id==account.id,JobRun.status=="completed").count()}
+    active_stages=db.query(V22JobProgress).filter(V22JobProgress.run_id==run.id).count() if run else 0
+    required_stages=len(JOB_CATALOG_V22.get(run.job_id,(None,None,None,0,0,0,[]))[6]) if run else 0
+    return {
+        "job_id":profile.job,
+        "active_run":run.id if run else None,
+        "active_stages":active_stages,
+        "required_stages":required_stages,
+        "next_stage":active_stages+1 if run else None,
+        "completed":db.query(JobRun).filter(JobRun.account_id==account.id,JobRun.status=="completed").count()
+    }
 @app.post("/v22/jobs/accept")
 def v22_accept_job(data:V22JobStartIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
     if data.job_id not in JOB_CATALOG_V22: raise HTTPException(404,"Unknown job")
