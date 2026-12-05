@@ -120,9 +120,6 @@ services:
       - "49152-49252:49152-49252/tcp"
     networks:
       edge:
-    ipam:
-      config:
-        - subnet: 172.30.250.0/24
         ipv4_address: ${TURN_INTERNAL_IP:?Set TURN_INTERNAL_IP}
 
 volumes:
@@ -135,3 +132,6 @@ networks:
   backend:
     internal: true
   edge:
+    ipam:
+      config:
+        - subnet: 172.30.250.0/24
