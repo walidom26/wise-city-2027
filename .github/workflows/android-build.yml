@@ -182,6 +182,36 @@ jobs:
             exit 1
           fi
 
+      - name: Verify CC0 humanoid body, modular clothing and hair at runtime
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_charactercreator_assets_runtime.gd 2>&1 | tee /tmp/godot-charactercreator-assets.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\[CharacterCreatorAssetsTest\] FAIL)' /tmp/godot-charactercreator-assets.log; then
+            echo "CharacterCreator body/clothing/hair runtime test failed."
+            exit 1
+          fi
+
+      - name: Verify player wardrobe shares one animated skeleton
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_charactercreator_wardrobe_runtime.gd 2>&1 | tee /tmp/godot-charactercreator-wardrobe.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\[CharacterCreatorWardrobeTest\] FAIL)' /tmp/godot-charactercreator-wardrobe.log; then
+            echo "CharacterCreator wardrobe/animation binding test failed."
+            exit 1
+          fi
+
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
