@@ -705,6 +705,9 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
     if success and _pending_operation == "v22_start_job":
         active_v22_job_run_id = int(payload.get("run_id", 0))
         active_v22_job_stage = 0
+    if success and _pending_operation == "v22_job_state":
+        active_v22_job_run_id = int(payload.get("active_run", 0) or 0)
+        active_v22_job_stage = int(payload.get("active_stages", 0))
     if success and _pending_operation == "v22_job_progress":
         active_v22_job_stage = int(payload.get("completed_stages", active_v22_job_stage))
     if success and _pending_operation == "v22_job_complete":
@@ -917,6 +920,8 @@ func transfer_v22_money(recipient_account_id: int, amount: int, idempotency_key:
     return _send("v22_transfer", "/v22/economy/transfer", HTTPClient.METHOD_POST, {"recipient_account_id":recipient_account_id,"amount":amount,"idempotency_key":idempotency_key,"from_pocket":from_pocket,"to_pocket":to_pocket,"memo":memo}, true)
 func fetch_v22_jobs() -> Error:
     return _send("v22_jobs", "/v22/jobs", HTTPClient.METHOD_GET, {}, true)
+func fetch_v22_job_state() -> Error:
+    return _send("v22_job_state", "/v22/jobs/me", HTTPClient.METHOD_GET, {}, true)
 func accept_v22_job(job_id: String) -> Error:
     return _send("v22_accept_job", "/v22/jobs/accept", HTTPClient.METHOD_POST, {"job_id":job_id}, true)
 func start_v22_job() -> Error:
