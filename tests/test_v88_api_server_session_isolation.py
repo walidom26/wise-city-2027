@@ -48,7 +48,7 @@ def test_remote_websocket_endpoint_is_not_persisted_with_bearer_session():
 def test_server_change_is_blocked_while_old_host_request_is_in_flight():
     source = API_CLIENT.read_text(encoding="utf-8")
     configure = source.split("func configure_server(url: String) -> bool:", 1)[1].split(
-        "\\nfunc ", 1
+        "\nfunc ", 1
     )[0]
     assert "_http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED" in configure
     assert "Do not let an in-flight response from the old host" in configure
