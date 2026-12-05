@@ -3878,7 +3878,7 @@ def v22_accept_job(data:V22JobStartIn,account:Account=Depends(current_account),d
     if p.level<cat[5]: raise HTTPException(403,"Character level is too low")
     p.job=data.job_id; db.commit(); return {"success":True,"job_id":data.job_id,"name":cat[0],"location":cat[1]}
 @app.post("/v22/jobs/start")
-def v22_start_job(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+def v22_start_job(account:Account=Depends(current_account),db:Session=Depends(serialized_write_db_dep)):
     p=_v22_profile(db,account.id); jid=p.job if p.job in JOB_CATALOG_V22 else None
     if not jid: raise HTTPException(400,"Choose an eligible V22 job first")
     if db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active")): raise HTTPException(409,"A job run is already active")
@@ -3887,7 +3887,7 @@ def v22_start_job(account:Account=Depends(current_account),db:Session=Depends(db
 JOB_STAGE_MIN_GAP_SECONDS = 8
 
 @app.post("/v22/jobs/progress")
-def v22_job_progress(data:V22JobProgressIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+def v22_job_progress(data:V22JobProgressIn,account:Account=Depends(current_account),db:Session=Depends(serialized_write_db_dep)):
     # Lock the run while checking and appending its next stage. This prevents
     # concurrent requests from both advancing the same run at once on PostgreSQL.
     run=db.scalar(select(JobRun).where(JobRun.id==data.run_id).with_for_update())
@@ -3939,7 +3939,7 @@ def v22_complete_job(run_id:int,account:Account=Depends(current_account),db:Sess
     db.add(WalletTransaction(account_id=account.id,amount=reward,kind="job_reward",reason=f"v22:{run.job_id}:{run.id}"))
     db.commit(); return {"success":True,"reward":reward,"cash":p.cash,"xp":p.xp,"rank":rank+1}
 @app.post("/v22/jobs/abandon/{run_id}")
-def v22_abandon_job(run_id:int,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+def v22_abandon_job(run_id:int,account:Account=Depends(current_account),db:Session=Depends(serialized_write_db_dep)):
     run=db.scalar(select(JobRun).where(JobRun.id==run_id).with_for_update())
     if not run or run.account_id!=account.id:
         raise HTTPException(404,"Job run not found")
