@@ -110,6 +110,9 @@ func _verify_skinned_part(path: String, base_skeleton: Skeleton3D, label: String
         if skeleton.get_bone_name(i) != base_skeleton.get_bone_name(i):
             _fail("skeleton bone order mismatch at %d: %s" % [i, label])
             return false
+        if not skeleton.get_bone_global_rest(i).is_equal_approx(base_skeleton.get_bone_global_rest(i)):
+            _fail("skeleton rest-pose mismatch at bone %d: %s" % [i, label])
+            return false
     if meshes.is_empty():
         _fail("skinned GLB has no mesh: " + label)
         return false
