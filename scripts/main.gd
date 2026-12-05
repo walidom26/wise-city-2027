@@ -1814,13 +1814,14 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             _online_feedback("تم تحميل قائمة الوظائف المدنية من الخادم.")
         "v22_job_state":
             if ApiClient.active_v22_job_run_id > 0:
-                var shift_text := "الوظيفة: %s | الوردية: %d | المرحلة التالية: %d/%d" % [str(payload.get("job_id", "")), ApiClient.active_v22_job_run_id, ApiClient.active_v22_job_stage + 1, int(payload.get("required_stages", 0))]
+                var shift_text := "الوظيفة: %s | الوردية: %d | المرحلة التالية: %d/%d | إنجاز اليوم: %d/%d | دخل اليوم: %d WC$ | رتبة المهنة: %d (باقي %d ورديات للترقية)" % [str(payload.get("job_id", "")), ApiClient.active_v22_job_run_id, ApiClient.active_v22_job_stage + 1, int(payload.get("required_stages", 0)), int(payload.get("daily_completed", 0)), int(payload.get("daily_limit", 8)), int(payload.get("daily_earnings", 0)), int(payload.get("career_rank", 1)), int(payload.get("career_next_rank_at", 10))]
                 if is_instance_valid(online_job_status_label): online_job_status_label.text = shift_text
                 _online_feedback("استُعيدت ورديتك المحفوظة. " + shift_text)
             else:
                 var selected_job := str(payload.get("job_id", "Unemployed"))
-                if is_instance_valid(online_job_status_label): online_job_status_label.text = "وظيفتك الحالية: " + selected_job + " — لا توجد وردية نشطة."
-                _online_feedback("تم تحديث حالة وظيفتك المدنية.")
+                var career_text := "وظيفتك الحالية: %s | ورديات اليوم: %d/%d | المتبقي: %d | دخل اليوم: %d WC$ | رتبة المهنة: %d" % [selected_job, int(payload.get("daily_completed", 0)), int(payload.get("daily_limit", 8)), int(payload.get("daily_remaining", 8)), int(payload.get("daily_earnings", 0)), int(payload.get("career_rank", 1))]
+                if is_instance_valid(online_job_status_label): online_job_status_label.text = career_text
+                _online_feedback("تم تحديث مسارك المهني: " + career_text)
         "v22_accept_job":
             _online_feedback("تم تسجيل الوظيفة الجديدة على الخادم.")
             ApiClient.fetch_v22_job_state()
@@ -1832,6 +1833,9 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             ApiClient.fetch_v22_job_state()
         "v22_job_complete":
             _online_feedback("اكتملت الوردية! استلمت " + str(payload.get("reward", 0)) + " نقداً و " + str(payload.get("xp", 0)) + " خبرة.")
+            ApiClient.fetch_v22_job_state()
+        "v22_job_abandon":
+            _online_feedback("تم إلغاء الوردية دون مكافأة.")
             ApiClient.fetch_v22_job_state()
         "faction_apply": _online_feedback("تم إرسال طلب الانضمام للفصيل للإدارة.")
         "v27_faction_duty_start":
@@ -2068,6 +2072,14 @@ func _show_v22_jobs(payload: Dictionary) -> void:
         empty_label.text = "لا توجد وظائف متاحة من الخادم حالياً."
         online_jobs_container.add_child(empty_label)
         return
+    if ApiClient.active_v22_job_run_id > 0:
+        var abandon_button := Button.new()
+        abandon_button.text = "إلغاء الوردية النشطة دون مكافأة"
+        abandon_button.pressed.connect(func():
+            var abandon_error: Error = ApiClient.abandon_v22_job(ApiClient.active_v22_job_run_id)
+            if abandon_error != OK: _online_feedback("تعذر إلغاء الوردية: " + str(abandon_error))
+        )
+        online_jobs_container.add_child(abandon_button)
     var player_level := int(GameCore.profile.get("level", 1))
     for item in items:
         if not item is Dictionary:
