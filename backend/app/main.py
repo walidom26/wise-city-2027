@@ -3828,13 +3828,28 @@ def v22_my_job(account:Account=Depends(current_account),db:Session=Depends(db_de
     run=db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active"))
     active_stages=db.query(V22JobProgress).filter(V22JobProgress.run_id==run.id).count() if run else 0
     required_stages=len(JOB_CATALOG_V22.get(run.job_id,(None,None,None,0,0,0,[]))[6]) if run else 0
+    now_utc = datetime.now(timezone.utc)
+    day_start = int(now_utc.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    daily_runs = db.scalars(select(JobRun).where(
+        JobRun.account_id == account.id,
+        JobRun.status == "completed",
+        JobRun.completed_at >= day_start,
+    )).all()
+    total_completed = db.query(JobRun).filter(JobRun.account_id==account.id,JobRun.status=="completed").count()
     return {
         "job_id":profile.job,
         "active_run":run.id if run else None,
         "active_stages":active_stages,
         "required_stages":required_stages,
         "next_stage":active_stages+1 if run else None,
-        "completed":db.query(JobRun).filter(JobRun.account_id==account.id,JobRun.status=="completed").count()
+        "completed":total_completed,
+        "daily_completed":len(daily_runs),
+        "daily_limit":8,
+        "daily_remaining":max(0, 8-len(daily_runs)),
+        "daily_earnings":sum(int(item.reward or 0) for item in daily_runs),
+        "career_rank":1 + total_completed // 10,
+        "career_progress":total_completed % 10,
+        "career_next_rank_at":10 - (total_completed % 10),
     }
 @app.post("/v22/jobs/accept")
 def v22_accept_job(data:V22JobStartIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
@@ -3883,12 +3898,32 @@ def v22_complete_job(run_id:int,account:Account=Depends(current_account),db:Sess
     if not cat: raise HTTPException(400,"Unsupported legacy run")
     count=db.query(V22JobProgress).filter(V22JobProgress.run_id==run.id).count()
     if count<len(cat[6]) or int(time.time())-run.started_at<30: raise HTTPException(400,"Complete all work stages and minimum 30 seconds")
+    day_start = int(datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    daily_completed = db.query(JobRun).filter(
+        JobRun.account_id == account.id,
+        JobRun.status == "completed",
+        JobRun.completed_at >= day_start,
+    ).count()
+    if daily_completed >= 8:
+        raise HTTPException(429, detail={"message":"بلغت الحد اليومي لإكمال 8 ورديات مدفوعة","daily_limit":8,"retry_after_utc":"00:00"})
     p=_v22_profile(db,account.id); completed=db.query(JobRun).filter(JobRun.account_id==account.id,JobRun.job_id==run.job_id,JobRun.status=="completed").count()
     rank=completed//10; reward=min(cat[4]*1.3,int((cat[3]+(account.id*17+run.id*13)%(cat[4]-cat[3]+1))*(1+min(.30,rank*.03))))
     _v22_money(db,p,"cash",reward,"job_salary",f"{run.job_id} run:{run.id}",account.id)
     p.xp+=max(5,reward//10); run.status="completed"; run.completed_at=int(time.time()); run.reward=reward
     db.add(WalletTransaction(account_id=account.id,amount=reward,kind="job_reward",reason=f"v22:{run.job_id}:{run.id}"))
     db.commit(); return {"success":True,"reward":reward,"cash":p.cash,"xp":p.xp,"rank":rank+1}
+@app.post("/v22/jobs/abandon/{run_id}")
+def v22_abandon_job(run_id:int,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+    run=db.scalar(select(JobRun).where(JobRun.id==run_id).with_for_update())
+    if not run or run.account_id!=account.id:
+        raise HTTPException(404,"Job run not found")
+    if run.status!="active":
+        raise HTTPException(409,"Only an active shift can be abandoned")
+    run.status="cancelled"
+    run.completed_at=int(time.time())
+    db.commit()
+    return {"success":True,"run_id":run.id,"status":"cancelled","message":"تم إلغاء الوردية دون مكافأة"}
+
 @app.post("/v22/properties/{property_id}/rent")
 def v22_offer_rent(property_id:int,data:V22RentIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
     prop=db.get(OwnedProperty,property_id)
