@@ -110,7 +110,7 @@ services:
       - "/etc/coturn/turnserver.conf"
       - "--static-auth-secret=${TURN_SHARED_SECRET:?Set TURN_SHARED_SECRET}"
       - "--realm=${TURN_DOMAIN:?Set TURN_DOMAIN}"
-      - "--external-ip=${TURN_EXTERNAL_IP:?Set TURN_EXTERNAL_IP to the public IPv4 address}"
+      - "--external-ip=${TURN_EXTERNAL_IP:?Set TURN_EXTERNAL_IP}/${TURN_INTERNAL_IP:?Set TURN_INTERNAL_IP}"
     volumes:
       - ../voice/turnserver.conf:/etc/coturn/turnserver.conf:ro
     ports:
@@ -118,7 +118,12 @@ services:
       - "3478:3478/udp"
       - "49152-49252:49152-49252/udp"
       - "49152-49252:49152-49252/tcp"
-    networks: [edge]
+    networks:
+      edge:
+    ipam:
+      config:
+        - subnet: 172.30.250.0/24
+        ipv4_address: ${TURN_INTERNAL_IP:?Set TURN_INTERNAL_IP}
 
 volumes:
   wise_pgdata:
