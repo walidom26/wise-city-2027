@@ -714,6 +714,9 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
     if success and _pending_operation == "v22_job_complete":
         active_v22_job_run_id = 0
         active_v22_job_stage = 0
+    if success and _pending_operation == "v22_job_abandon":
+        active_v22_job_run_id = 0
+        active_v22_job_stage = 0
     if success and _pending_operation == "challenge_start":
         active_challenge_run_id = int(payload.get("run_id", 0))
     if success and _pending_operation == "challenge_checkpoint" and str(payload.get("status", "")) == "completed":
@@ -935,6 +938,9 @@ func progress_v22_job(run_id: int, stage_number: int, idempotency_key: String) -
 func complete_v22_job(run_id: int) -> Error:
     if run_id <= 0 or run_id != active_v22_job_run_id: return ERR_DOES_NOT_EXIST
     return _send("v22_job_complete", "/v22/jobs/complete/%d" % run_id, HTTPClient.METHOD_POST, {}, true)
+func abandon_v22_job(run_id: int) -> Error:
+    if run_id <= 0 or run_id != active_v22_job_run_id: return ERR_DOES_NOT_EXIST
+    return _send("v22_job_abandon", "/v22/jobs/abandon/%d" % run_id, HTTPClient.METHOD_POST, {}, true)
 func fetch_v22_businesses() -> Error:
     return _send("v22_businesses", "/v22/businesses/me", HTTPClient.METHOD_GET, {}, true)
 func fetch_v22_invoices() -> Error:
