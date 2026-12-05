@@ -706,7 +706,8 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
         active_v22_job_run_id = int(payload.get("run_id", 0))
         active_v22_job_stage = 0
     if success and _pending_operation == "v22_job_state":
-        active_v22_job_run_id = int(payload.get("active_run", 0) or 0)
+        var saved_run_id: Variant = payload.get("active_run", null)
+        active_v22_job_run_id = int(saved_run_id) if saved_run_id != null else 0
         active_v22_job_stage = int(payload.get("active_stages", 0))
     if success and _pending_operation == "v22_job_progress":
         active_v22_job_stage = int(payload.get("completed_stages", active_v22_job_stage))
