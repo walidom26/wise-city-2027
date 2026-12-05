@@ -1,0 +1,42 @@
+name: Import CC0 realistic character and clothing assets
+
+on:
+  push:
+    branches: [asset-clothing-cc0-v1]
+    paths:
+      - "tools/charactercreator_assets.json"
+      - "tools/import_charactercreator_assets.py"
+      - ".github/workflows/import-charactercreator-assets.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wise-city-charactercreator-cc0-import
+  cancel-in-progress: true
+
+jobs:
+  import-and-commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout clothing branch without downloading unrelated LFS files
+        uses: actions/checkout@v4
+        with:
+          ref: asset-clothing-cc0-v1
+          lfs: false
+          fetch-depth: 0
+      - name: Download and verify pinned CC0 character outputs
+        run: python tools/import_charactercreator_assets.py
+      - name: Commit verified GLB assets through Git LFS
+        run: |
+          git lfs install
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/models/characters/charactercreator_cc0 assets/models/clothing/charactercreator_cc0
+          if git diff --cached --quiet; then
+            echo "All pinned CC0 character assets already exist."
+            exit 0
+          fi
+          git commit -m "assets: import realistic CC0 body, clothing and hair"
+          git push origin HEAD:asset-clothing-cc0-v1

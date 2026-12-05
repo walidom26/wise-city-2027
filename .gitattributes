@@ -10,4 +10,5 @@
 *.wav filter=lfs diff=lfs merge=lfs -text
 *.hdr filter=lfs diff=lfs merge=lfs -text
 *.zip filter=lfs diff=lfs merge=lfs -text
-*.bin filter=lfs diff=lfs merge=lfs -text
+# Small curated CC0 GLBs stay as ordinary Git blobs to avoid consuming the project's LFS quota.
+assets/models/external/cc0_mint/** -filter -diff -merge -text
