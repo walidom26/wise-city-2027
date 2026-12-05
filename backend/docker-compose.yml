@@ -110,12 +110,14 @@ services:
       - "/etc/coturn/turnserver.conf"
       - "--static-auth-secret=${TURN_SHARED_SECRET:?Set TURN_SHARED_SECRET}"
       - "--realm=${TURN_DOMAIN:?Set TURN_DOMAIN}"
+      - "--external-ip=${TURN_EXTERNAL_IP:?Set TURN_EXTERNAL_IP to the public IPv4 address}"
     volumes:
       - ../voice/turnserver.conf:/etc/coturn/turnserver.conf:ro
     ports:
       - "3478:3478/tcp"
       - "3478:3478/udp"
       - "49152-49252:49152-49252/udp"
+      - "49152-49252:49152-49252/tcp"
     networks: [edge]
 
 volumes:
