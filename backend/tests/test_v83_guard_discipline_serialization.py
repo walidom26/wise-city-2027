@@ -56,3 +56,18 @@ def test_guard_event_lock_is_account_scoped():
             for n in ast.walk(call))
         for call in lock_calls
     ), "Lock must be scoped to the affected account profile"
+
+
+
+def test_guard_discipline_endpoints_use_sqlite_write_serialization():
+    endpoints = {
+        node.name: node
+        for node in TREE.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    for endpoint_name in ("police_custody", "issue_traffic_fine"):
+        source = ast.unparse(endpoints[endpoint_name])
+        assert "Depends(serialized_write_db_dep)" in source, (
+            f"{endpoint_name} must acquire SQLite's writer lock before reading "
+            "or changing discipline counters"
+        )
