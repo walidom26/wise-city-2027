@@ -70,6 +70,7 @@ services:
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN}
       VOICE_DOMAIN: ${VOICE_DOMAIN:?Set VOICE_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL}
     ports:
       - "80:80"
       - "443:443"
