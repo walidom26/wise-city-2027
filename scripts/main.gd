@@ -23,6 +23,7 @@ const USER_MATERIAL_FITTER = preload("res://scripts/user_material_fitter.gd")
 const MECHANIC_TAXI_SERVICES = preload("res://scripts/systems/mechanic_taxi.gd")
 const WORLD_AUDIO_SCRIPT = preload("res://scripts/systems/world_audio.gd")
 const JOBS_SYSTEM = preload("res://scripts/systems/jobs_system.gd")
+const CHALLENGE_COURSE_SCRIPT = preload("res://scripts/systems/challenge_course_manager.gd")
 
 var player: CharacterBody3D
 var vehicle: CharacterBody3D
@@ -138,6 +139,12 @@ var nearest_hospital_point := -1
 var hospital_floor := 0
 var auction_list_container: VBoxContainer
 var vehicle_sale_offer_container: VBoxContainer
+var challenge_course: Node3D
+var challenge_panel: PanelContainer
+var challenge_event_select: OptionButton
+var challenge_status_label: Label
+var active_challenge_event_id := ""
+var pending_challenge_checkpoint := 0
 
 func _ready() -> void:
     world_audio = WORLD_AUDIO_SCRIPT.new()
@@ -158,6 +165,11 @@ func _ready() -> void:
     _load_touch_settings()
     _build_vehicle()
     vehicle.collision_damage.connect(_on_vehicle_collision_damage)
+    challenge_course = CHALLENGE_COURSE_SCRIPT.new()
+    challenge_course.name = "CarChallengeCourse"
+    add_child(challenge_course)
+    challenge_course.configure(player, vehicle)
+    challenge_course.checkpoint_reached.connect(_on_car_challenge_checkpoint_reached)
     if is_instance_valid(world_expansion):
         world_expansion.call("set_stream_focus", player.global_position)
     _build_hud()
@@ -958,6 +970,102 @@ func _build_hud() -> void:
     _build_rp_menu(root)
     _build_vehicle_panel(root)
     _build_online_panel(root)
+    _build_challenge_panel(root)
+
+func _build_challenge_panel(root: Control) -> void:
+    challenge_panel = PanelContainer.new()
+    challenge_panel.name = "CarChallengePanel"
+    challenge_panel.position = Vector2(24, 150)
+    challenge_panel.size = Vector2(360, 420)
+    challenge_panel.visible = false
+    root.add_child(challenge_panel)
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    challenge_panel.add_child(scroll)
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 8)
+    scroll.add_child(column)
+    var heading := Label.new()
+    heading.text = "دوري سباقات وايز سيتي"
+    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    heading.add_theme_font_size_override("font_size", 19)
+    column.add_child(heading)
+    challenge_status_label = Label.new()
+    challenge_status_label.text = "اختر فعالية. يلزم حساب متصل ومركبة قابلة للقيادة لبدء السباق."
+    challenge_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(challenge_status_label)
+    challenge_event_select = OptionButton.new()
+    var events := [
+        ["سباق شوارع المدينة", "city_sprint"],
+        ["دريفت الصحراء", "desert_drift"],
+        ["القيادة الدقيقة", "precision_park"],
+        ["ساحة الاستعراض", "stunt_arena"]
+    ]
+    for event in events:
+        challenge_event_select.add_item(str(event[0]))
+        challenge_event_select.set_item_metadata(challenge_event_select.item_count - 1, str(event[1]))
+    column.add_child(challenge_event_select)
+    _challenge_button(column, "تحديث الفعاليات", func():
+        var err := ApiClient.fetch_challenge_catalog()
+        if err != OK: _set_challenge_status("تعذر تحميل الفعاليات: " + error_string(err))
+    )
+    _challenge_button(column, "التسجيل في الفعالية", func():
+        if ApiClient.access_token.is_empty():
+            _set_challenge_status("يجب تسجيل الدخول قبل التسجيل في السباق.")
+            return
+        active_challenge_event_id = _selected_car_challenge_id()
+        var err := ApiClient.join_car_challenge(active_challenge_event_id)
+        if err != OK: _set_challenge_status("تعذر إرسال التسجيل: " + error_string(err))
+    )
+    _challenge_button(column, "بدء السباق (يتطلب مركبة)", func():
+        if ApiClient.access_token.is_empty():
+            _set_challenge_status("يجب تسجيل الدخول أولاً.")
+            return
+        if not in_vehicle or not is_instance_valid(vehicle) or not bool(vehicle.get("drive_enabled")):
+            _set_challenge_status("اجلس في مقعد السائق وشغّل مركبة قبل بدء السباق.")
+            return
+        active_challenge_event_id = _selected_car_challenge_id()
+        var err := ApiClient.start_car_challenge(active_challenge_event_id)
+        if err != OK: _set_challenge_status("تعذر بدء السباق: " + error_string(err))
+        else: _set_challenge_status("جارٍ التحقق من تسجيلك وفتح محاولة السباق...")
+    )
+    _challenge_button(column, "لوحة أفضل الأوقات", func():
+        var err := ApiClient.fetch_car_challenge_leaderboard(_selected_car_challenge_id())
+        if err != OK: _set_challenge_status("تعذر تحميل لوحة النتائج: " + error_string(err))
+    )
+    _challenge_button(column, "إغلاق", func(): challenge_panel.visible = false)
+
+
+func _challenge_button(parent: VBoxContainer, caption: String, action: Callable) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size.y = 42
+    parent.add_child(button)
+    button.pressed.connect(action)
+
+
+func _selected_car_challenge_id() -> String:
+    if not is_instance_valid(challenge_event_select) or challenge_event_select.item_count == 0:
+        return "city_sprint"
+    return str(challenge_event_select.get_item_metadata(challenge_event_select.selected))
+
+
+func _set_challenge_status(message: String) -> void:
+    if is_instance_valid(challenge_status_label):
+        challenge_status_label.text = message
+    _set_status(message)
+
+
+func _on_car_challenge_checkpoint_reached(checkpoint_index: int) -> void:
+    if pending_challenge_checkpoint != 0 or ApiClient.active_challenge_run_id <= 0:
+        return
+    pending_challenge_checkpoint = checkpoint_index
+    var err := ApiClient.submit_car_challenge_checkpoint(checkpoint_index)
+    if err != OK:
+        pending_challenge_checkpoint = 0
+        challenge_course.confirm_checkpoint(checkpoint_index, false)
+        _set_challenge_status("تعذر إرسال نقطة التحقق؛ أعد المرور بها: " + error_string(err))
+
 
 func _build_rp_menu(root: Control) -> void:
     var open_button := Button.new()
@@ -983,6 +1091,7 @@ func _build_rp_menu(root: Control) -> void:
     _menu_item(column, "الملف الشخصي / الحفظ", "profile")
     _menu_item(column, "الخريطة والمواقع", "map")
     _menu_item(column, "الوظائف المدنية", "jobs")
+    _menu_item(column, "سباقات السيارات والتحديات", "car_racing")
     _menu_item(column, "وظيفة سائق توصيل", "job_delivery")
     _menu_item(column, "وظيفة تاكسي", "job_taxi")
     _menu_item(column, "وظيفة ميكانيكي متنقل", "job_mechanic")
@@ -1551,6 +1660,16 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         if operation == "faction_membership":
             GameCore.profile.police_on_duty = false
             _refresh_player_uniform()
+        if operation == "challenge_checkpoint":
+            if pending_challenge_checkpoint > 0:
+                challenge_course.confirm_checkpoint(pending_challenge_checkpoint, false)
+                pending_challenge_checkpoint = 0
+            _set_challenge_status("رفض الخادم نقطة التحقق: " + str(payload.get("detail", "أعد المحاولة")))
+            return
+        if operation == "challenge_start":
+            ApiClient.active_challenge_run_id = 0
+            _set_challenge_status("تعذر بدء السباق: " + str(payload.get("detail", "تحقق من التسجيل")))
+            return
         if operation == "v27_faction_room_access":
             if not pending_hq_action.is_empty():
                 pending_hq_action = ""
@@ -1564,6 +1683,33 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         _online_feedback("فشل " + operation + ": " + str(payload.get("detail", payload)))
         return
     match operation:
+        "challenge_catalog":
+            var available_events: Array = payload.get("events", []) if payload.get("events", []) is Array else []
+            _set_challenge_status("تم تحميل %d فعاليات من الخادم. سباقات السيارات الأربعة متاحة للاختيار." % available_events.size())
+        "challenge_join":
+            _set_challenge_status("تم تسجيلك في الفعالية. ادخل مركبة ثم اضغط بدء السباق.")
+        "challenge_start":
+            if ApiClient.active_challenge_run_id <= 0 or not challenge_course.activate_course(active_challenge_event_id):
+                ApiClient.active_challenge_run_id = 0
+                _set_challenge_status("تعذر تجهيز مسار السباق؛ لم تبدأ المحاولة.")
+            else:
+                pending_challenge_checkpoint = 0
+                _set_challenge_status("بدأ السباق! اعبر البوابات بالترتيب. لا توجد مكافآت مالية حتى اكتمال التحقق الخادمي من الموقع.")
+        "challenge_checkpoint":
+            if pending_challenge_checkpoint > 0:
+                var accepted_checkpoint := pending_challenge_checkpoint
+                pending_challenge_checkpoint = 0
+                challenge_course.confirm_checkpoint(accepted_checkpoint, true)
+                if str(payload.get("status", "")) == "completed":
+                    _set_challenge_status("اكتمل السباق! الزمن المسجل: %d ثانية. الترتيب زمني تجريبي." % int(int(payload.get("elapsed_ms", 0)) / 1000))
+                else:
+                    _set_challenge_status("تم اعتماد نقطة التحقق %d / 5." % accepted_checkpoint)
+        "challenge_leaderboard":
+            var results: Array = payload.get("results", []) if payload.get("results", []) is Array else []
+            var lines: Array[String] = ["أفضل الأوقات (ترتيب تجريبي):"]
+            for row in results.slice(0, 5):
+                lines.append("%d. %s — %.2f ثانية" % [int(row.get("rank", 0)), str(row.get("player", "Player")), float(row.get("elapsed_ms", 0)) / 1000.0])
+            _set_challenge_status("\n".join(lines) if results.size() > 0 else "لا توجد نتائج مكتملة لهذه الفعالية بعد.")
         "register", "login":
             _online_feedback("تم التحقق من الحساب. جارٍ تحميل بيانات اللاعب...")
             ApiClient.fetch_profile()
@@ -1898,7 +2044,12 @@ func _handle_menu(action: String) -> void:
             _set_status("الملف: " + str(GameCore.profile.name) + " | نقد: " + str(GameCore.profile.cash) + " | البنك: " + str(GameCore.profile.bank) + (" | تم الحفظ" if saved else " | تعذر الحفظ"))
         "map": _set_status("خريطة المدية: وسط المدينة ومعارض السيارات العادية والفاخرة والرياضية والأسطورية والدراجات، سوق المستعمل والمزاد، المطاعم والمسرح ومركز الاستثمار؛ الحي الراقي والمدينة القديمة والردهة ومقر العصابة، الميناء والمطار والصحراء والحي الشمالي.")
         "jobs":
-            _set_status("الوظائف المحلية: توصيل، تاكسي، ميكانيكي متنقل، نقل وشحن، مزارع وصياد. اختر وظيفة لبدء نقطة عمل.")
+            _set_status("الوظائف المحلية: توصيل، تاكسي، ميكانيكي متنقل، نقل وشحن ومزارع. سباقات السيارات متاحة من قائمة التحديات.")
+        "car_racing":
+            if is_instance_valid(challenge_panel):
+                challenge_panel.visible = not challenge_panel.visible
+                if challenge_panel.visible and ApiClient.access_token.is_empty():
+                    _set_challenge_status("سجّل الدخول أولاً للتسجيل وبدء سباق معتمد من الخادم.")
         "job_delivery": _start_local_job("delivery", "Delivery Driver", Vector3(62, 0, -28), "مركز التداول")
         "job_taxi": _start_local_job("taxi", "Taxi Driver", Vector3(-82, 0, -48), "مركز سيارات الأجرة")
         "job_mechanic": _start_local_job("mechanic", "Mobile Mechanic", Vector3(82, 0, -63), "مركز صيانة الميكانيك")
@@ -3862,7 +4013,7 @@ func _touch_control_at(point: Vector2) -> bool:
         var button: Control = touch_buttons[action]
         if is_instance_valid(button) and button.visible and button.get_global_rect().has_point(point):
             return true
-    for panel in [rp_panel, vehicle_panel, online_panel]:
+    for panel in [rp_panel, vehicle_panel, online_panel, challenge_panel]:
         if is_instance_valid(panel) and panel.visible and panel.get_global_rect().has_point(point):
             return true
     return is_instance_valid(player_experience_ui) and player_experience_ui.visible
