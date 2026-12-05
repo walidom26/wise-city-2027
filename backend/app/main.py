@@ -3894,6 +3894,12 @@ def v22_complete_job(run_id:int,account:Account=Depends(current_account),db:Sess
     run=db.scalar(select(JobRun).where(JobRun.id==run_id).with_for_update())
     if not run or run.account_id!=account.id: raise HTTPException(404,"Job run not found")
     if run.status!="active": raise HTTPException(409,"Job already completed")
+    # Serialize all paid completions for this account, not merely this run.
+    # Locking only JobRun allows two different active runs to pass the daily
+    # cap check concurrently and both issue a payout at the limit.
+    p=_v22_profile(db,account.id)
+    if not p:
+        raise HTTPException(404,"Account profile not found")
     cat=JOB_CATALOG_V22.get(run.job_id)
     if not cat: raise HTTPException(400,"Unsupported legacy run")
     count=db.query(V22JobProgress).filter(V22JobProgress.run_id==run.id).count()
@@ -3906,7 +3912,7 @@ def v22_complete_job(run_id:int,account:Account=Depends(current_account),db:Sess
     ).count()
     if daily_completed >= 8:
         raise HTTPException(429, detail={"message":"بلغت الحد اليومي لإكمال 8 ورديات مدفوعة","daily_limit":8,"retry_after_utc":"00:00"})
-    p=_v22_profile(db,account.id); completed=db.query(JobRun).filter(JobRun.account_id==account.id,JobRun.job_id==run.job_id,JobRun.status=="completed").count()
+    completed=db.query(JobRun).filter(JobRun.account_id==account.id,JobRun.job_id==run.job_id,JobRun.status=="completed").count()
     rank=completed//10; reward=min(cat[4]*1.3,int((cat[3]+(account.id*17+run.id*13)%(cat[4]-cat[3]+1))*(1+min(.30,rank*.03))))
     _v22_money(db,p,"cash",reward,"job_salary",f"{run.job_id} run:{run.id}",account.id)
     p.xp+=max(5,reward//10); run.status="completed"; run.completed_at=int(time.time()); run.reward=reward
