@@ -551,6 +551,18 @@ def db_dep():
     db = SessionLocal()
     try: yield db
     finally: db.close()
+
+def serialized_write_db_dep():
+    """Open a write-serialized transaction for quota-sensitive SQLite routes."""
+    db = SessionLocal()
+    try:
+        if db.get_bind().dialect.name == "sqlite":
+            # Acquire SQLite's reserved writer lock before this session reads
+            # any quota state. PostgreSQL uses the row-level FOR UPDATE locks.
+            db.connection().exec_driver_sql("BEGIN IMMEDIATE")
+        yield db
+    finally:
+        db.close()
 def b64(data: bytes) -> str: return base64.urlsafe_b64encode(data).decode().rstrip("=")
 def unb64(value: str) -> bytes: return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
 def hash_password(password: str, salt: Optional[bytes] = None) -> str:
@@ -817,6 +829,14 @@ def _guard_record_discipline_event(db: Session, account_id: int, event_type: str
     """Persist one authoritative guard event; duplicate source IDs never inflate counters."""
     if event_type not in {"guard_jail", "guard_fine"}:
         raise ValueError("Unsupported Republican Guard discipline event")
+
+    # Serialize discipline events for the same target. Concurrent 6th/7th
+    # events must not evaluate stale counters or create overlapping bans.
+    target_profile = db.scalar(select(Profile).where(
+        Profile.account_id == account_id
+    ).with_for_update())
+    if target_profile is None:
+        raise ValueError("Discipline target profile not found")
 
     source_key = str(source_id)
     existing = db.scalar(select(GuardDisciplineEvent.id).where(
@@ -3858,7 +3878,7 @@ def v22_accept_job(data:V22JobStartIn,account:Account=Depends(current_account),d
     if p.level<cat[5]: raise HTTPException(403,"Character level is too low")
     p.job=data.job_id; db.commit(); return {"success":True,"job_id":data.job_id,"name":cat[0],"location":cat[1]}
 @app.post("/v22/jobs/start")
-def v22_start_job(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+def v22_start_job(account:Account=Depends(current_account),db:Session=Depends(serialized_write_db_dep)):
     p=_v22_profile(db,account.id); jid=p.job if p.job in JOB_CATALOG_V22 else None
     if not jid: raise HTTPException(400,"Choose an eligible V22 job first")
     if db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active")): raise HTTPException(409,"A job run is already active")
@@ -3867,7 +3887,7 @@ def v22_start_job(account:Account=Depends(current_account),db:Session=Depends(db
 JOB_STAGE_MIN_GAP_SECONDS = 8
 
 @app.post("/v22/jobs/progress")
-def v22_job_progress(data:V22JobProgressIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+def v22_job_progress(data:V22JobProgressIn,account:Account=Depends(current_account),db:Session=Depends(serialized_write_db_dep)):
     # Lock the run while checking and appending its next stage. This prevents
     # concurrent requests from both advancing the same run at once on PostgreSQL.
     run=db.scalar(select(JobRun).where(JobRun.id==data.run_id).with_for_update())
@@ -3890,7 +3910,7 @@ def v22_job_progress(data:V22JobProgressIn,account:Account=Depends(current_accou
     db.add(V22JobProgress(run_id=run.id,stage=str(idx+1),reference=ref)); db.commit()
     return {"success":True,"completed_stages":idx+1,"required_stages":len(stages),"stage_name":stages[idx]}
 @app.post("/v22/jobs/complete/{run_id}")
-def v22_complete_job(run_id:int,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+def v22_complete_job(run_id:int,account:Account=Depends(current_account),db:Session=Depends(serialized_write_db_dep)):
     run=db.scalar(select(JobRun).where(JobRun.id==run_id).with_for_update())
     if not run or run.account_id!=account.id: raise HTTPException(404,"Job run not found")
     if run.status!="active": raise HTTPException(409,"Job already completed")
@@ -3919,7 +3939,7 @@ def v22_complete_job(run_id:int,account:Account=Depends(current_account),db:Sess
     db.add(WalletTransaction(account_id=account.id,amount=reward,kind="job_reward",reason=f"v22:{run.job_id}:{run.id}"))
     db.commit(); return {"success":True,"reward":reward,"cash":p.cash,"xp":p.xp,"rank":rank+1}
 @app.post("/v22/jobs/abandon/{run_id}")
-def v22_abandon_job(run_id:int,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+def v22_abandon_job(run_id:int,account:Account=Depends(current_account),db:Session=Depends(serialized_write_db_dep)):
     run=db.scalar(select(JobRun).where(JobRun.id==run_id).with_for_update())
     if not run or run.account_id!=account.id:
         raise HTTPException(404,"Job run not found")
