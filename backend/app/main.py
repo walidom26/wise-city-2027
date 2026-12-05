@@ -3708,6 +3708,50 @@ JOB_CATALOG_V22 = {
  "courier_bike":("مندوب دراجة","سوق المدينة","السوق ← الحي القديم",80,170,1,["استلم الطلب","سلّم الطلب"]),
  "security":("حارس أمن","مركز الأمن الخاص","المركز ← نقطة الحراسة",130,250,2,["استلم الموقع","أكمل الدورية"]),
 }
+
+# Route targets correspond to placed landmarks in scripts/world_expansion.gd.
+JOB_STAGE_WAYPOINTS_V22 = {
+ "taxi_driver": [{"name":"موقف الحافلات بالمطار","x":431.0,"z":-50.0},{"name":"ورشة وايز لخدمة السيارات","x":82.0,"z":-48.0}],
+ "bus_driver": [{"name":"مأوى الحافلات وسط المدينة","x":26.0,"z":-12.0},{"name":"رصيف ميناء وايز","x":-493.0,"z":-70.0}],
+ "delivery_driver": [{"name":"سوق الحي القديم","x":-276.0,"z":82.0},{"name":"مركز وايز التجاري","x":84.0,"z":-50.0}],
+ "trucker": [{"name":"مستودعات الميناء","x":-330.0,"z":-140.0},{"name":"ساحة الحاويات","x":-383.0,"z":-20.0}],
+ "mechanic": [{"name":"ورشة وايز لخدمة السيارات","x":82.0,"z":-48.0},{"name":"سوق السيارات وسط المدينة","x":-14.0,"z":-14.0}],
+ "medic": [{"name":"المستشفى المركزي","x":14.0,"z":-14.0},{"name":"مرآب سيارات المستشفى","x":90.0,"z":-14.0}],
+ "cleaner": [{"name":"مركز البلدية","x":-86.0,"z":52.0},{"name":"حديقة الحي الراقي","x":174.0,"z":115.0}],
+ "miner": [{"name":"مركز القيادة الجبلي","x":375.0,"z":-448.0},{"name":"الساحة الصناعية","x":-284.0,"z":-65.0}],
+ "builder": [{"name":"مركز البلدية","x":-86.0,"z":52.0},{"name":"الساحة الصناعية","x":-284.0,"z":-65.0}],
+ "government": [{"name":"مركز البلدية","x":-86.0,"z":52.0},{"name":"مقر الحكومة","x":-80.0,"z":16.0}],
+ "pilot": [{"name":"مبنى مطار وايز الدولي","x":435.0,"z":-43.0},{"name":"حظيرة الطائرات","x":505.0,"z":-105.0}],
+ "courier_bike": [{"name":"سوق الحي القديم","x":-276.0,"z":82.0},{"name":"ورشة وايز لخدمة السيارات","x":82.0,"z":-48.0}],
+ "security": [{"name":"مركز شرطة المدينة","x":-24.0,"z":22.0},{"name":"مبنى مطار وايز الدولي","x":435.0,"z":-43.0}],
+}
+JOB_STAGE_WAYPOINT_RADIUS_V22 = 16.0
+JOB_STAGE_POSE_MAX_AGE_SECONDS_V22 = 12.0
+
+
+def _v22_current_world_position(account_id: int):
+    session = live_world.by_account.get(account_id)
+    if not session:
+        return None
+    room, ws = session
+    entry = live_world.rooms.get(room, {}).get(account_id)
+    if not entry or entry.get("ws") is not ws:
+        return None
+    state = entry.get("state")
+    last_pose = live_world.last_pose.get(account_id)
+    if not state or not last_pose:
+        return None
+    age = time.monotonic() - float(last_pose[3])
+    if age > JOB_STAGE_POSE_MAX_AGE_SECONDS_V22:
+        return None
+    return {"x":float(state.get("x", 0.0)), "z":float(state.get("z", 0.0)), "age":age}
+
+
+def _v22_job_waypoint(job_id: str, stage_index: int):
+    route = JOB_STAGE_WAYPOINTS_V22.get(job_id, [])
+    if stage_index < 0 or stage_index >= len(route):
+        return None
+    return route[stage_index]
 class V22EconomyAudit(Base):
     __tablename__="v22_economy_audit"
     id: Mapped[int]=mapped_column(Integer,primary_key=True)
