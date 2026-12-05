@@ -823,12 +823,11 @@ func _load_config() -> void:
             # Ignore an unsafe saved endpoint and discard its associated session.
             access_token = ""
         selected_server_id = str(cfg.get_value("server", "server_id", selected_server_id))
-        selected_server_ws_url = str(cfg.get_value("server", "ws_url", selected_server_ws_url))
+        # A WebSocket URL is reloaded from the authenticated server directory each session; never trust a saved endpoint with the bearer token.
 func _save_config() -> void:
     var cfg := ConfigFile.new()
     cfg.set_value("server", "url", api_base_url)
     cfg.set_value("server", "server_id", selected_server_id)
-    cfg.set_value("server", "ws_url", selected_server_ws_url)
     cfg.set_value("session", "token", access_token)
     cfg.save(CONFIG_PATH)
 
