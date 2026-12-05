@@ -32,3 +32,15 @@ def test_saved_server_url_is_validated_before_session_is_loaded():
     assert "_is_valid_server_url(saved_url)" in load
     assert 'access_token = str(cfg.get_value("session", "token", ""))' in load
     assert 'access_token = ""' in load
+
+def test_remote_websocket_endpoint_is_not_persisted_with_bearer_session():
+    source = API_CLIENT.read_text(encoding="utf-8")
+    save = source.split("func _save_config() -> void:", 1)[1].split(
+        "\\nfunc ", 1
+    )[0]
+    load = source.split("func _load_config() -> void:", 1)[1].split(
+        "\\nfunc ", 1
+    )[0]
+    assert 'cfg.set_value("server", "ws_url"' not in save
+    assert 'cfg.get_value("server", "ws_url"' not in load
+    assert "selected_server_ws_url = str(" not in load
