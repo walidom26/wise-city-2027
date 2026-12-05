@@ -2080,17 +2080,24 @@ func _show_v22_jobs(payload: Dictionary) -> void:
         var route := str(item.get("route", ""))
         var location := str(item.get("location", ""))
         var stages: Array = item.get("stages", []) if item.get("stages", []) is Array else []
-        var stage_text := " • ".join(PackedStringArray(stages))
-        var card := Button.new()
-        card.text = "%s\nالأجر: %d–%d | المستوى المطلوب: %d\nالمقر: %s\nالمسار: %s\nالمراحل: %s" % [job_name, pay_min, pay_max, min_level, location, route, stage_text]
-        card.custom_minimum_size = Vector2(270, 112)
-        card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-        card.disabled = player_level < min_level
-        card.pressed.connect(func():
+        var stage_names: Array[String] = []
+        for stage_name in stages:
+            stage_names.append(str(stage_name))
+        var stage_text := " • ".join(stage_names)
+        var card := VBoxContainer.new()
+        card.add_theme_constant_override("separation", 2)
+        var details := Label.new()
+        details.text = "%s\nالأجر: %d–%d | المستوى المطلوب: %d\nالمقر: %s\nالمسار: %s\nالمراحل: %s" % [job_name, pay_min, pay_max, min_level, location, route, stage_text]
+        details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        card.add_child(details)
+        var choose_button := Button.new()
+        choose_button.text = "اختيار " + job_name
+        choose_button.disabled = player_level < min_level
+        choose_button.pressed.connect(func():
             var err: Error = ApiClient.accept_v22_job(job_id)
             if err != OK: _online_feedback("تعذر اختيار الوظيفة؛ تحقق من المستوى والاتصال.")
         )
+        card.add_child(choose_button)
         online_jobs_container.add_child(card)
 
 func _online_feedback(message: String) -> void:
