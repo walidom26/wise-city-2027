@@ -22,6 +22,13 @@ def set_server_pose(email: str, x: float, z: float, y: float = 0.15):
     with SessionLocal() as db:
         account = db.scalar(select(Account).where(Account.email == email))
         assert account is not None
+        fake_socket = live_world.by_account.get(account.id, ('', None))[1] or object()
+        room = 'test-challenge-room'
+        live_world.by_account[account.id] = (room, fake_socket)
+        live_world.rooms.setdefault(room, {})[account.id] = {
+            'ws': fake_socket,
+            'state': {'x': x, 'y': y, 'z': z, 'heading': 0.0},
+        }
         live_world.last_pose[account.id] = (x, y, z, __import__('time').monotonic(), 1)
 
 
@@ -126,6 +133,13 @@ def test_challenge_run_requires_registration_and_validates_checkpoints(monkeypat
     set_server_pose("league-runner@test.invalid", 0, -48)
     assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
                        json={"checkpoint_index": 1}, headers=headers).status_code == 200
+    # A cached pose from a disconnected session must not advance the next gate.
+    with SessionLocal() as db:
+        account = db.scalar(select(Account).where(Account.email == "league-runner@test.invalid"))
+        session = live_world.by_account.pop(account.id)
+        live_world.rooms.get(session[0], {}).pop(account.id, None)
+    assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
+                       json={"checkpoint_index": 2}, headers=headers).status_code == 409
 
     course = [(0, -48), (48, -48), (72, 0), (48, 48), (0, 72)]
     for checkpoint, (x, z) in enumerate(course[1:], start=2):

@@ -1,9 +1,9 @@
-"""V50 server-side challenge run lifecycle and anti-abuse timing.
+"""Challenge run lifecycle, checkpoint proximity and anti-abuse timing.
 
-This validates registration, run ownership, ordered checkpoints, minimum segment
-spacing and minimum total duration. It deliberately does NOT claim authoritative
-world-position validation: that requires trusted server movement/physics telemetry.
-No cash or item rewards are issued by this module.
+Checkpoint advancement requires a fresh pose tied to the account current world
+session. The pose protocol still accepts bounded client-reported positions, so
+this is not full server-side vehicle physics or production anti-cheat. No cash or
+item rewards are issued by this module.
 """
 from __future__ import annotations
 
@@ -73,15 +73,27 @@ CHECKPOINT_RADIUS_METERS = 18.0
 POSE_MAX_AGE_SECONDS = 3.0
 
 def _player_near_checkpoint(live_world, account_id: int, event_id: str, checkpoint_index: int) -> bool:
+    """Require a fresh pose tied to the player's current authenticated world session."""
     if live_world is None:
         return False
-    pose = getattr(live_world, 'last_pose', {}).get(account_id)
-    if not pose or len(pose) < 4:
+    session = getattr(live_world, 'by_account', {}).get(account_id)
+    if not session:
         return False
     try:
-        x, y, z, updated_at = float(pose[0]), float(pose[1]), float(pose[2]), float(pose[3])
+        room, websocket = session
+        entry = live_world.rooms.get(room, {}).get(account_id)
+        if not entry or entry.get('ws') is not websocket:
+            return False
+        state = entry.get('state')
+        pose = live_world.last_pose.get(account_id)
+        if not isinstance(state, dict) or not pose or len(pose) < 4:
+            return False
+        x, y, z = (float(state[key]) for key in ('x', 'y', 'z'))
+        pose_x, pose_y, pose_z, updated_at = (float(pose[index]) for index in range(4))
         target_x, target_z = EVENT_CHECKPOINTS[event_id][checkpoint_index - 1]
     except (KeyError, IndexError, TypeError, ValueError, OverflowError):
+        return False
+    if max(abs(x - pose_x), abs(y - pose_y), abs(z - pose_z)) > 0.02:
         return False
     age = time.monotonic() - updated_at
     if age < 0.0 or age > POSE_MAX_AGE_SECONDS:
