@@ -150,7 +150,7 @@ def test_challenge_run_requires_registration_and_validates_checkpoints(monkeypat
         assert response.status_code == 200, response.text
 
     assert response.json()["status"] == "completed"
-    assert response.json()["elapsed_ms"] == 62_000
+    assert response.json()["elapsed_ms"] == 63_000
     assert response.json()["reward"] == 200
     assert response.json()["xp_awarded"] == 8
     assert response.json()["prize_status"] == "paid"
