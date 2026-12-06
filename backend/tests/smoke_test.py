@@ -94,10 +94,10 @@ with client.websocket_connect('/ws/world/main?token='+player_token) as player_ws
         player_ws.send_json({"type":"position","x":25.0,"y":0.2,"z":-14.0,"heading":45.0})
         update = owner_ws.receive_json()
         for _ in range(10):
-            if update.get('type') == 'player_position' and update.get('account_id') == 2 and update.get('x') == 25.0:
+            if update.get('type') == 'player_position' and update.get('account_id') == player_id and update.get('x') == 25.0:
                 break
             update = owner_ws.receive_json()
-        assert update['type'] == 'player_position' and update['account_id'] == 2 and update['x'] == 25.0
+        assert update['type'] == 'player_position' and update['account_id'] == player_id and update['x'] == 25.0
     # Keep the player's world session alive while requesting persistence; HTTP coordinates must be ignored.
     saved_pose = client.put('/player/position', headers={"Authorization":"Bearer "+player_token}, json={"x":9999,"y":9999,"z":9999,"heading":0})
     assert saved_pose.status_code == 200, saved_pose.text
@@ -115,7 +115,7 @@ assert client.patch('/dispatch/calls/1', headers={"Authorization":"Bearer "+play
 # The court filing endpoint is intentionally restricted to on-duty police investigators.
 from app.main import FactionMembership, FactionMemberUnit
 with SessionLocal() as db:
-    investigator = db.get(FactionMembership, 2)
+    investigator = db.get(FactionMembership, player_id)
     if investigator is None:
         investigator = FactionMembership(account_id=player_id, faction_id="police", rank=5, on_duty=True)
         db.add(investigator)
@@ -140,8 +140,8 @@ from app.main import OwnedVehicle, OwnedProperty, Profile
 with SessionLocal() as db:
     player_profile = db.scalar(select(Profile).where(Profile.account_id == player_id)); player_profile.bank = 5000000
     owner_profile = db.scalar(select(Profile).where(Profile.account_id == owner_id)); owner_profile.bank = 5000000
-    vehicle = db.scalar(select(OwnedVehicle).where(OwnedVehicle.owner_account_id == 2))
-    prop = db.scalar(select(OwnedProperty).where(OwnedProperty.owner_account_id == 2))
+    vehicle = db.scalar(select(OwnedVehicle).where(OwnedVehicle.owner_account_id == player_id))
+    prop = db.scalar(select(OwnedProperty).where(OwnedProperty.owner_account_id == player_id))
     vehicle_id, prop_id = vehicle.id, prop.id
     db.commit()
 assert client.post(f'/properties/{prop_id}/furniture', headers={"Authorization":"Bearer "+player_token}, json={"item_id":"sofa","x":1,"y":0,"z":2,"rotation":90}).status_code == 200
@@ -161,7 +161,7 @@ assert client.get('/factions/membership', headers={"Authorization":"Bearer "+pla
 assert client.post('/factions/duty', headers={"Authorization":"Bearer "+player_token}).status_code == 200
 assert client.post('/factions/duty', headers={"Authorization":"Bearer "+player_token}).status_code == 200
 assert client.post('/factions/salary', headers={"Authorization":"Bearer "+player_token}).status_code == 200
-assert client.patch('/admin/factions/rank', headers={"Authorization":"Bearer "+owner_token}, json={"account_id":2,"rank":2}).status_code == 200
+assert client.patch('/admin/factions/rank', headers={"Authorization":"Bearer "+owner_token}, json={"account_id":player_id,"rank":2}).status_code == 200
 # Civilian wardrobe changes are only permitted during an approved faction leave.
 import time
 from app.main import FactionLeave
@@ -187,7 +187,7 @@ with SessionLocal() as db:
     db.commit()
 assert client.post('/vehicles/buy', headers={"Authorization":"Bearer "+player_token}, json={"item_id":"economy_hatch"}).status_code == 200
 with SessionLocal() as db:
-    fresh_vehicle = db.scalar(select(OwnedVehicle).where(OwnedVehicle.owner_account_id == 2))
+    fresh_vehicle = db.scalar(select(OwnedVehicle).where(OwnedVehicle.owner_account_id == player_id))
     fresh_vehicle.health = 500; fresh_vehicle.fuel = 20.0
     fresh_vehicle_id = fresh_vehicle.id
     db.commit()
