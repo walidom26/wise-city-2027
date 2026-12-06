@@ -3246,12 +3246,22 @@ def police_update_wanted(data: WantedUpdateIn, actor: Account = Depends(current_
     target, profile = _target_profile(db, data.target_account_id)
     if target.id == actor.id:
         raise HTTPException(400, "You cannot issue a wanted status to yourself")
-    if member.faction_id == "republican_guard":
+    actor_faction = str(member.faction_id or "").strip().lower()
+    if actor_faction == "republican_guard":
         target_membership = db.get(FactionMembership, target.id)
-        target_faction = target_membership.faction_id if target_membership else profile.faction.strip().lower()
-        if data.level > 0 and target_faction in GUARD_PROTECTED_FACTIONS and data.level < GUARD_SERIOUS_WANTED_LEVEL:
+        target_faction = str(
+            target_membership.faction_id if target_membership else profile.faction
+        ).strip().lower()
+        # Membership is authoritative: even if the legacy Profile.faction is
+        # stale ("Civilian"), an active member of any non-civilian faction is
+        # protected from ordinary Guard wanted levels.
+        target_is_faction_personnel = (
+            target_faction in GUARD_PROTECTED_FACTIONS
+            or (target_membership is not None and target_faction not in {"", "civilian", "none"})
+        )
+        if data.level > 0 and target_is_faction_personnel and data.level < GUARD_SERIOUS_WANTED_LEVEL:
             raise HTTPException(403, "Guard jurisdiction requires a serious offense for faction personnel")
-    elif member.faction_id != "police":
+    elif actor_faction != "police":
         raise HTTPException(403, "Police wanted-list authority required")
     profile.wanted = data.level
     db.add(FactionActionLog(account_id=actor.id, faction_id=member.faction_id, action_key="wanted.update", target_account_id=target.id, details=f"level={data.level}; {data.reason}"))
