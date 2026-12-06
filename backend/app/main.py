@@ -1963,6 +1963,24 @@ def complete_job(data: JobCompleteIn, account: Account = Depends(current_account
 def vehicle_catalog():
     return [{"id":key,**value,"available_to_players":value["price"] > 0} for key,value in VEHICLE_CATALOG.items()]
 
+@app.get("/vehicles/showrooms")
+def vehicle_showrooms():
+    """Return civilian vehicle inventory grouped by the public showroom locations."""
+    civilian = [
+        {"id": key, **value}
+        for key, value in VEHICLE_CATALOG.items()
+        if value.get("price", 0) > 0 and not value.get("faction")
+    ]
+    groups = {
+        "standard": [v for v in civilian if v["category"] not in {"luxury", "sports", "motorcycle"}],
+        "luxury": [v for v in civilian if v["category"] in {"luxury", "sports"}],
+        "motorcycles": [v for v in civilian if v["category"] == "motorcycle"],
+    }
+    return [
+        {"id": showroom_id, "vehicles": vehicles}
+        for showroom_id, vehicles in groups.items()
+    ]
+
 @app.post("/vehicles/buy")
 def buy_vehicle(data: PurchaseIn, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
     if data.item_id not in VEHICLE_CATALOG: raise HTTPException(404, "Vehicle not found")
