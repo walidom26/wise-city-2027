@@ -5,6 +5,7 @@ Run: PYTHONPATH=backend python -m pytest backend/tests/test_v50_challenge_league
 import os
 import tempfile
 from pathlib import Path
+import pytest
 
 _tmp = tempfile.TemporaryDirectory()
 os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "v50_challenges.db")
