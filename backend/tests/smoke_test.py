@@ -184,7 +184,7 @@ with SessionLocal() as db:
     player_profile = db.scalar(select(Profile).where(Profile.account_id == 2)); player_profile.bank = 5000000
     player_profile.cash = 100000
     db.commit()
-assert client.post('/vehicles/buy', headers={"Authorization":"Bearer "+player_token}, json={"item_id":"compact_sedan"}).status_code == 200
+assert client.post('/vehicles/buy', headers={"Authorization":"Bearer "+player_token}, json={"item_id":"economy_hatch"}).status_code == 200
 with SessionLocal() as db:
     fresh_vehicle = db.scalar(select(OwnedVehicle).where(OwnedVehicle.owner_account_id == 2))
     fresh_vehicle.health = 500; fresh_vehicle.fuel = 20.0
