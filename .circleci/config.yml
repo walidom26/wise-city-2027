@@ -1,0 +1,23 @@
+version: 2.1
+
+jobs:
+  backend-tests:
+    docker:
+      - image: cimg/python:3.11
+    working_directory: ~/project
+    steps:
+      - checkout
+      - run:
+          name: Install backend and test dependencies
+          command: |
+            python -m pip install --upgrade pip
+            python -m pip install -r backend/requirements-dev.txt
+      - run:
+          name: Run isolated backend regression suite
+          command: |
+            PYTHONPATH=backend python backend/tests/run_suite.py
+
+workflows:
+  wise-city-quality:
+    jobs:
+      - backend-tests
