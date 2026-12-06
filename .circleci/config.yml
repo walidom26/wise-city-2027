@@ -1,0 +1,61 @@
+version: 2.1
+
+jobs:
+  runner-smoke-test:
+    docker:
+      - image: cimg/base:stable
+    resource_class: small
+    steps:
+      - checkout
+      - run:
+          name: Verify external CI runner
+          command: |
+            echo "circleci_runner_started=true"
+            echo "repository=$CIRCLE_PROJECT_USERNAME/$CIRCLE_PROJECT_REPONAME"
+            uname -a
+            git --version
+            python3 --version
+            test -f project.godot
+            echo "project_root_detected=true"
+
+  python-quality-tests:
+    docker:
+      - image: cimg/python:3.11
+    resource_class: medium
+    steps:
+      - checkout
+      - run:
+          name: Install backend test dependencies
+          command: |
+            python -m pip install --upgrade pip
+            python -m pip install -r backend/requirements-dev.txt
+      - run:
+          name: Run isolated backend test suite
+          command: |
+            set +e
+            python backend/tests/run_suite.py > /tmp/backend-suite.log 2>&1
+            result=$?
+            cat /tmp/backend-suite.log
+            if [ "$result" -ne 0 ]; then
+              echo "===== BACKEND FAILURE SUMMARY ====="
+              grep -E "RESULT: FAIL|Failed checks:|Traceback|AssertionError|ERROR|FAILED|Timed out" /tmp/backend-suite.log | tail -n 160 || true
+              echo "===== LAST 250 LOG LINES ====="
+              tail -n 250 /tmp/backend-suite.log
+            fi
+            exit "$result"
+      - run:
+          name: Run project integrity and gameplay structure checks
+          command: |
+            python tests/test_project_integrity.py
+            python tests/test_city_venues.py
+            python tests/test_hospital_three_floor_layout.py
+            python tests/test_hospital_medical_supply.py
+            python tests/test_asset_readiness_audit.py
+
+workflows:
+  wise-city-ci-fallback:
+    jobs:
+      - runner-smoke-test
+      - python-quality-tests:
+          requires:
+            - runner-smoke-test

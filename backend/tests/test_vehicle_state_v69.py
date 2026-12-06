@@ -1,5 +1,6 @@
 """V69 regression coverage for owned-vehicle state validation."""
 import time
+import secrets
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -27,7 +28,7 @@ def _vehicle(account_id: int, *, token: str, last_state_at: int | None = None) -
             owner_account_id=account_id,
             model_id="compact_sedan",
             display_name="Wise Sedan",
-            plate=f"V{account_id:07d}",
+            plate="WCS" + secrets.token_hex(3).upper(),
             stored=False,
             locked=False,
             lease_token=token,

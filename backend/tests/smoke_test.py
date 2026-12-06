@@ -1,14 +1,35 @@
 """Run with: python backend/tests/smoke_test.py (requires backend requirements + httpx)."""
-import os, tempfile
+import os, tempfile, queue, threading
 from pathlib import Path
 _tmp = tempfile.TemporaryDirectory()
 os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "test.db")
 os.environ["JWT_SECRET"] = "test-only-secret-not-for-production-000000000000"
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from app.main import app, SessionLocal, Account
+from app.main import app, SessionLocal, Account, PlayerState
 
 client = TestClient(app)
+
+
+def receive_json_with_timeout(websocket, timeout=8):
+    """Bound websocket reads so a missing broadcast fails with context, not a hung CI job."""
+    result = queue.Queue(maxsize=1)
+
+    def receive():
+        try:
+            result.put((True, websocket.receive_json()))
+        except BaseException as exc:
+            result.put((False, exc))
+
+    threading.Thread(target=receive, daemon=True, name="smoke-websocket-receive").start()
+    try:
+        succeeded, value = result.get(timeout=timeout)
+    except queue.Empty as exc:
+        raise AssertionError(f"WebSocket did not deliver a message within {timeout}s") from exc
+    if not succeeded:
+        raise value
+    return value
+
 assert client.get('/health').status_code == 200
 owner = client.post('/auth/register', json={"email":"owner@test.invalid","password":"StrongPass!123","display_name":"OwnerTest"})
 player = client.post('/auth/register', json={"email":"player@test.invalid","password":"StrongPass!456","display_name":"PlayerTest"})
@@ -23,11 +44,21 @@ assert client.post('/wallet/transfer', headers={"Authorization":"Bearer "+owner_
 assert client.post('/admin/actions', headers={"Authorization":"Bearer "+owner_token}, json={"target_account_id":2,"action":"warn","reason":"smoke test"}).status_code == 200
 assert client.get('/admin/audit', headers={"Authorization":"Bearer "+owner_token}).status_code == 200
 assert client.post('/admin/actions', headers={"Authorization":"Bearer "+player_token}, json={"target_account_id":1,"action":"ban","reason":"must fail"}).status_code == 403
-print('PASS: backend health, registration, login token, profile, wallet transfer, admin authorization and audit')
+print('PASS: backend health, registration, login token, profile, wallet transfer, admin authorization and audit', flush=True)
 # V11 expanded persistent roleplay and support systems
 assert client.get('/jobs').status_code == 200
 assert client.post('/jobs/accept', headers={"Authorization":"Bearer "+player_token}, json={"job_id":"delivery_driver"}).status_code == 200
-assert client.put('/player/position', headers={"Authorization":"Bearer "+player_token}, json={"x":12.5,"y":0.15,"z":-8.0,"heading":90}).status_code == 200
+# The HTTP endpoint persists the latest server-authoritative pose; seed the
+# accepted world state instead of treating client-supplied coordinates as movement.
+with SessionLocal() as db:
+    player_account_id = int(player.json()['account_id'])
+    state = db.get(PlayerState, player_account_id)
+    if state is None:
+        state = PlayerState(account_id=player_account_id, x=12.5, y=0.15, z=-8.0, heading=90)
+        db.add(state)
+    db.commit()
+position_response = client.put('/player/position', headers={"Authorization":"Bearer "+player_token}, json={"x":12.5,"y":0.15,"z":-8.0,"heading":90})
+assert position_response.status_code == 200, position_response.text
 ticket = client.post('/support/tickets', headers={"Authorization":"Bearer "+player_token}, json={"subject":"Need assistance","message":"I need help with a vehicle issue."})
 assert ticket.status_code == 200 and ticket.json()['status'] == 'open'
 assert len(client.get('/admin/tickets', headers={"Authorization":"Bearer "+owner_token}).json()) == 1
@@ -36,7 +67,7 @@ assert client.post('/admin/actions', headers={"Authorization":"Bearer "+owner_to
 moderation = client.get('/moderation/status', headers={"Authorization":"Bearer "+player_token})
 assert moderation.status_code == 200 and moderation.json()['muted'] is True
 with client.websocket_connect('/ws/world/main?token='+player_token) as ws:
-    hello = ws.receive_json()
+    hello = receive_json_with_timeout(ws)
     assert hello['type'] == 'welcome'
 print('PASS: V11 jobs, saved position, support tickets, admin ticket workflow, moderation state and authenticated live-world websocket')
 # Extended V11: job payout, faction application, shops, vehicle/property ownership
@@ -66,10 +97,10 @@ assert len(client.get('/properties/mine', headers={"Authorization":"Bearer "+pla
 print('PASS: V11 jobs payout, faction applications, server-reviewed faction acceptance, shop inventory, vehicle purchase and property ownership')
 # Enforcement: bans block authenticated routes and live moderation notices reach connected clients
 with client.websocket_connect('/ws/world/main?token='+player_token) as ws:
-    assert ws.receive_json()['type'] == 'welcome'
+    assert receive_json_with_timeout(ws)['type'] == 'welcome'
     banned = client.post('/admin/actions', headers={"Authorization":"Bearer "+owner_token}, json={"target_account_id":2,"action":"ban","reason":"test ban","duration_seconds":300})
     assert banned.status_code == 200
-    notice = ws.receive_json()
+    notice = receive_json_with_timeout(ws)
     assert notice['type'] == 'admin_notice' and notice['action'] == 'ban'
 assert client.get('/me', headers={"Authorization":"Bearer "+player_token}).status_code == 403
 assert client.post('/admin/actions', headers={"Authorization":"Bearer "+owner_token}, json={"target_account_id":2,"action":"unban","reason":"test unban"}).status_code == 200
@@ -87,15 +118,20 @@ print('PASS: persistent chat and server-side mute/unmute enforcement')
 # Verify two clients exchange live transforms through the authenticated world room
 with client.websocket_connect('/ws/world/main?token='+player_token) as player_ws:
     with client.websocket_connect('/ws/world/main?token='+owner_token) as owner_ws:
-        assert player_ws.receive_json()['type'] == 'welcome'
-        assert owner_ws.receive_json()['type'] == 'welcome'
-        player_ws.send_json({"type":"position","x":25.0,"y":0.2,"z":-14.0,"heading":45.0})
-        update = owner_ws.receive_json()
-        for _ in range(10):
-            if update.get('type') == 'player_position' and update.get('account_id') == 2 and update.get('x') == 25.0:
-                break
-            update = owner_ws.receive_json()
-        assert update['type'] == 'player_position' and update['account_id'] == 2 and update['x'] == 25.0
+        assert receive_json_with_timeout(player_ws)['type'] == 'welcome'
+        assert receive_json_with_timeout(owner_ws)['type'] == 'welcome'
+        # The already-connected owner receives a join event, not a snapshot.
+        # The joining player receives the owner's existing-player snapshot above.
+        join_event = receive_json_with_timeout(owner_ws)
+        assert join_event.get('type') == 'player_joined', join_event
+        assert join_event.get('account_id') == int(player.json()['account_id']), join_event
+        # Legacy client-authored "position" packets are intentionally rejected.
+        # Exercise the supported server-authoritative input protocol instead.
+        player_ws.send_json({"type":"input","x":1.0,"z":0.0,"run":False,"seq":0,"animation_state":"walk"})
+        update = receive_json_with_timeout(owner_ws)
+        assert update.get('type') == 'player_position', update
+        assert update.get('account_id') == int(player.json()['account_id']), update
+        assert isinstance(update.get('x'), (int, float)) and isinstance(update.get('z'), (int, float)), update
 print('PASS: two authenticated clients exchange live player transforms in one world room')
 # V12: friends, emergency dispatch, court/evidence, auction, businesses, survival and furniture.
 assert client.post('/friends/request', headers={"Authorization":"Bearer "+player_token}, json={"account_id":1}).status_code == 200

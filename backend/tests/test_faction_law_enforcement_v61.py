@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BACKEND = (ROOT / "backend" / "app" / "main.py").read_text(encoding="utf-8")
 API = (ROOT / "scripts" / "systems" / "api_client.gd").read_text(encoding="utf-8")
 GUARD = (ROOT / "scripts" / "republican_guard_facilities.gd").read_text(encoding="utf-8")
+V23 = (ROOT / "backend" / "app" / "factions_v23.py").read_text(encoding="utf-8")
 
 
 class FactionLawEnforcementV61Tests(unittest.TestCase):
@@ -14,6 +15,11 @@ class FactionLawEnforcementV61Tests(unittest.TestCase):
         self.assertIn('"guard.detain":5', BACKEND)
         self.assertIn('member.faction_id == "police"', BACKEND)
         self.assertIn('member.faction_id == "republican_guard"', BACKEND)
+
+    def test_guard_detention_capability_survives_v23_threshold_installation(self):
+        guard_definition = V23[V23.index('"republican_guard": {'):V23.index('"ems": {')]
+        self.assertIn('"guard.detain": 5', guard_definition)
+        self.assertIn('thresholds = {fid: definition["caps"] for fid, definition in definitions.items()}', V23)
 
     def test_handcuff_and_release_require_authorized_on_duty_actor(self):
         self.assertIn('@app.post("/police/restraints")', BACKEND)
@@ -52,8 +58,9 @@ class FactionLawEnforcementV61Tests(unittest.TestCase):
         self.assertIn('GUARD_CIVILIAN_CUSTODY_POSITION = {"x": -11.0, "y": -149.75, "z": -9.8', BACKEND)
         self.assertIn('GUARD_GOVERNMENT_CUSTODY_POSITION = {"x": 11.0, "y": -149.75, "z": -9.8', BACKEND)
         self.assertIn("def custody_position_for_account(", BACKEND)
-        self.assertIn('facility=guard_civilian;', BACKEND)
-        self.assertIn('facility=guard_government;', BACKEND)
+        self.assertIn('facility = "guard_civilian"', BACKEND)
+        self.assertIn('facility = "guard_government"', BACKEND)
+        self.assertIn('reason=f"facility={facility};', BACKEND)
         self.assertIn('await live_world.notify_account(target.id, {"type":"admin_teleport"', BACKEND)
 
     def test_guard_headquarters_exposes_two_ground_floor_prison_entries(self):
