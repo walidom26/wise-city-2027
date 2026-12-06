@@ -127,7 +127,7 @@ def test_challenge_run_requires_registration_and_validates_checkpoints(monkeypat
     # Order, minimum spacing, and actual server-observed course position are required.
     assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
                        json={"checkpoint_index": 2}, headers=headers).status_code == 409
-    clock["now"] += 12
+    clock["now"] += 15
     assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
                        json={"checkpoint_index": 1}, headers=headers).status_code == 409
     set_server_pose("league-runner@test.invalid", 0, -48)
@@ -150,7 +150,7 @@ def test_challenge_run_requires_registration_and_validates_checkpoints(monkeypat
         assert response.status_code == 200, response.text
 
     assert response.json()["status"] == "completed"
-    assert response.json()["elapsed_ms"] == 60_000
+    assert response.json()["elapsed_ms"] == 62_000
     assert response.json()["reward"] == 200
     assert response.json()["xp_awarded"] == 8
     assert response.json()["prize_status"] == "paid"
