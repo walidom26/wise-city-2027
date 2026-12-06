@@ -143,14 +143,14 @@ def test_challenge_run_requires_registration_and_validates_checkpoints(monkeypat
 
     course = [(0, -48), (48, -48), (72, 0), (48, 48), (0, 72)]
     for checkpoint, (x, z) in enumerate(course[1:], start=2):
-        clock["now"] += 12
+        clock["now"] += 15
         set_server_pose("league-runner@test.invalid", x, z)
         response = client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
                                json={"checkpoint_index":checkpoint}, headers=headers)
         assert response.status_code == 200, response.text
 
     assert response.json()["status"] == "completed"
-    assert response.json()["elapsed_ms"] == 60_000
+    assert response.json()["elapsed_ms"] == 62_000
     assert response.json()["reward"] == 200
     assert response.json()["xp_awarded"] == 8
     assert response.json()["prize_status"] == "paid"
