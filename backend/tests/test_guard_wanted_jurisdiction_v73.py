@@ -80,6 +80,9 @@ custody = client.post("/police/custody", headers=headers, json={
     "reason": "Guard custody authority integration test", "duration_minutes": 120,
 })
 assert custody.status_code == 200, custody.text
+custody_status = client.get("/police/custody/status", headers=civilian_actor_headers)
+assert custody_status.status_code == 200, custody_status.text
+assert custody_status.json()["facility"] == "guard_civilian", custody_status.text
 
 with SessionLocal() as db:
     police_profile = db.query(Profile).filter(Profile.account_id == police_id).one()
