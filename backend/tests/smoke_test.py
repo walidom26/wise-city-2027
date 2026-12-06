@@ -51,9 +51,10 @@ assert client.post('/jobs/accept', headers={"Authorization":"Bearer "+player_tok
 # The HTTP endpoint persists the latest server-authoritative pose; seed the
 # accepted world state instead of treating client-supplied coordinates as movement.
 with SessionLocal() as db:
-    state = db.get(PlayerState, 2)
+    player_account_id = int(player.json()['account_id'])
+    state = db.get(PlayerState, player_account_id)
     if state is None:
-        state = PlayerState(account_id=2, x=12.5, y=0.15, z=-8.0, heading=90)
+        state = PlayerState(account_id=player_account_id, x=12.5, y=0.15, z=-8.0, heading=90)
         db.add(state)
     db.commit()
 position_response = client.put('/player/position', headers={"Authorization":"Bearer "+player_token}, json={"x":12.5,"y":0.15,"z":-8.0,"heading":90})
