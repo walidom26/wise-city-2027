@@ -3205,6 +3205,9 @@ def _require_law_enforcement(account: Account, db: Session, guard_allowed: bool 
     member = db.get(FactionMembership, account.id)
     if not member or not member.on_duty:
         raise HTTPException(403, "Active on-duty law-enforcement membership required")
+    # Normalize legacy faction identifiers once so both the capability lookup
+    # and downstream custody routing use the same canonical key.
+    member.faction_id = str(member.faction_id or "").strip().lower()
     if member.faction_id == "police" and "police.detain" in faction_capabilities(member):
         return member
     if guard_allowed and member.faction_id == "republican_guard" and "guard.detain" in faction_capabilities(member):
