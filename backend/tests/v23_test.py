@@ -25,10 +25,11 @@ guard,gid=register("guard-v23@example.com","GuardV23")
 ems,eid=register("ems-v23@example.com","MedicV23")
 target,tid=register("target-v23@example.com","TargetV23")
 applicant,ap_id=register("applicant-v23@example.com","ApplicantV23")
+junior_guard,junior_guard_id=register("junior-guard-v23@example.com","JuniorGuardV23")
 admin,admin_id=register("admin-v23@example.com","AdminV23")
 with SessionLocal() as db:
     db.get(Account,admin_id).role="owner"
-    rows=[(pid,"police",7,"swat"),(aid,"army",9,"logistics"),(gid,"republican_guard",18,"convoy"),(eid,"ems",4,"emergency")]
+    rows=[(pid,"police",7,"swat"),(aid,"army",9,"logistics"),(gid,"republican_guard",18,"convoy"),(junior_guard_id,"republican_guard",8,"general"),(eid,"ems",4,"emergency")]
     for account_id,faction,rank,unit in rows:
         profile=db.scalar(select(Profile).where(Profile.account_id==account_id)); profile.faction=faction
         db.add(FactionMembership(account_id=account_id,faction_id=faction,rank=rank,on_duty=True))
@@ -88,7 +89,10 @@ assert mission.status_code==200,mission.text
 permit=c.post("/v23/guard/entry-permits",headers=h(guard),json={"floor":2,"room_id":"commander_office","visitor_account_id":tid,"reason":"اجتماع رسمي مسجل"})
 assert permit.status_code==200,permit.text
 assert c.post("/factions/garage/dispatch",headers=h(guard),json={"model_id":"guard_armored"}).status_code==403
-guard_permit=c.post("/republican-guard/vehicle-permits",headers=h(guard),json={"account_id":gid,"vehicle_class":"armored","duration_hours":24})
+self_permit=c.post("/republican-guard/vehicle-permits",headers=h(guard),json={"account_id":gid,"vehicle_class":"armored","duration_hours":24})
+assert self_permit.status_code==403 and "yourself" in self_permit.text
+# A higher-ranked commander can grant an eligible subordinate the permit.
+guard_permit=c.post("/republican-guard/vehicle-permits",headers=h(guard),json={"account_id":junior_guard_id,"vehicle_class":"armored","duration_hours":24})
 assert guard_permit.status_code==200,guard_permit.text
 guard_vehicle=c.post("/factions/garage/dispatch",headers=h(guard),json={"model_id":"guard_armored"})
 assert guard_vehicle.status_code==200,guard_vehicle.text
