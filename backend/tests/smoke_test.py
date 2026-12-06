@@ -27,7 +27,8 @@ print('PASS: backend health, registration, login token, profile, wallet transfer
 # V11 expanded persistent roleplay and support systems
 assert client.get('/jobs').status_code == 200
 assert client.post('/jobs/accept', headers={"Authorization":"Bearer "+player_token}, json={"job_id":"delivery_driver"}).status_code == 200
-assert client.put('/player/position', headers={"Authorization":"Bearer "+player_token}, json={"x":12.5,"y":0.15,"z":-8.0,"heading":90}).status_code == 200
+spoofed_position = client.put('/player/position', headers={"Authorization":"Bearer "+player_token}, json={"x":12.5,"y":0.15,"z":-8.0,"heading":90})
+assert spoofed_position.status_code == 409, spoofed_position.text
 ticket = client.post('/support/tickets', headers={"Authorization":"Bearer "+player_token}, json={"subject":"Need assistance","message":"I need help with a vehicle issue."})
 assert ticket.status_code == 200 and ticket.json()['status'] == 'open'
 assert len(client.get('/admin/tickets', headers={"Authorization":"Bearer "+owner_token}).json()) == 1
@@ -96,7 +97,11 @@ with client.websocket_connect('/ws/world/main?token='+player_token) as player_ws
                 break
             update = owner_ws.receive_json()
         assert update['type'] == 'player_position' and update['account_id'] == 2 and update['x'] == 25.0
-print('PASS: two authenticated clients exchange live player transforms in one world room')
+    # Keep the player's world session alive while requesting persistence; HTTP coordinates must be ignored.
+    saved_pose = client.put('/player/position', headers={"Authorization":"Bearer "+player_token}, json={"x":9999,"y":9999,"z":9999,"heading":0})
+    assert saved_pose.status_code == 200, saved_pose.text
+    assert saved_pose.json()['position'][0] == 25.0 and saved_pose.json()['source'] == 'world_gateway'
+print('PASS: two authenticated clients exchange live transforms; only gateway-authoritative position is persisted')
 # V12: friends, emergency dispatch, court/evidence, auction, businesses, survival and furniture.
 assert client.post('/friends/request', headers={"Authorization":"Bearer "+player_token}, json={"account_id":1}).status_code == 200
 friend_rows = client.get('/friends', headers={"Authorization":"Bearer "+owner_token}).json()
@@ -179,7 +184,7 @@ with SessionLocal() as db:
     player_profile = db.scalar(select(Profile).where(Profile.account_id == 2)); player_profile.bank = 5000000
     player_profile.cash = 100000
     db.commit()
-assert client.post('/vehicles/buy', headers={"Authorization":"Bearer "+player_token}, json={"item_id":"compact_sedan"}).status_code == 200
+assert client.post('/vehicles/buy', headers={"Authorization":"Bearer "+player_token}, json={"item_id":"economy_hatch"}).status_code == 200
 with SessionLocal() as db:
     fresh_vehicle = db.scalar(select(OwnedVehicle).where(OwnedVehicle.owner_account_id == 2))
     fresh_vehicle.health = 500; fresh_vehicle.fuel = 20.0
