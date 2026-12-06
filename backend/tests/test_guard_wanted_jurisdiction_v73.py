@@ -57,6 +57,30 @@ civilian_result = client.post("/police/wanted", headers=headers, json={
 assert civilian_result.status_code == 200, civilian_result.text
 assert civilian_result.json()["wanted_level"] == 1
 
+# Custody actions must be performed by the on-duty Guard member, never by
+# the civilian target. Rank 5+ is the documented Guard custody threshold.
+civilian_actor_headers = {"Authorization": "Bearer " + civilian["access_token"]}
+unauthorized_cuff = client.post("/police/restraints", headers=civilian_actor_headers, json={
+    "target_account_id": police_id, "action": "cuff", "reason": "Unauthorized civilian custody attempt",
+})
+assert unauthorized_cuff.status_code == 403, unauthorized_cuff.text
+
+# Verify the authorized Guard account can exercise custody authority on a
+# civilian target after recording the serious wanted level and restraints.
+serious_wanted = client.post("/police/wanted", headers=headers, json={
+    "target_account_id": civilian_id, "level": 3, "reason": "Serious civilian offense for custody test",
+})
+assert serious_wanted.status_code == 200, serious_wanted.text
+cuffed = client.post("/police/restraints", headers=headers, json={
+    "target_account_id": civilian_id, "action": "cuff", "reason": "Custody authority integration test",
+})
+assert cuffed.status_code == 200, cuffed.text
+custody = client.post("/police/custody", headers=headers, json={
+    "target_account_id": civilian_id, "prison_type": "civilian",
+    "reason": "Guard custody authority integration test", "duration_minutes": 120,
+})
+assert custody.status_code == 200, custody.text
+
 with SessionLocal() as db:
     police_profile = db.query(Profile).filter(Profile.account_id == police_id).one()
     civilian_profile = db.query(Profile).filter(Profile.account_id == civilian_id).one()
