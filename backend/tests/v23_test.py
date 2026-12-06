@@ -94,9 +94,9 @@ assert self_permit.status_code==403 and "yourself" in self_permit.text
 # A higher-ranked commander can grant an eligible subordinate the permit.
 guard_permit=c.post("/republican-guard/vehicle-permits",headers=h(guard),json={"account_id":junior_guard_id,"vehicle_class":"armored","duration_hours":24})
 assert guard_permit.status_code==200,guard_permit.text
-guard_vehicle=c.post("/factions/garage/dispatch",headers=h(guard),json={"model_id":"guard_armored"})
+guard_vehicle=c.post("/factions/garage/dispatch",headers=h(junior_guard),json={"model_id":"guard_armored"})
 assert guard_vehicle.status_code==200,guard_vehicle.text
-assert c.post("/factions/garage/return",headers=h(guard),json={"lease_token":guard_vehicle.json()["lease_token"]}).status_code==200
+assert c.post("/factions/garage/return",headers=h(junior_guard),json={"lease_token":guard_vehicle.json()["lease_token"]}).status_code==200
 assert c.get("/republican-guard/headquarters/access",headers=h(target)).json()["allowed"] is False
 # EMS intake, training-gated treatment/revival, patient transport, and room catalog.
 assert c.get("/v23/hospital/facilities").json()["rooms"]
