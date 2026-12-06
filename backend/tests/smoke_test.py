@@ -106,7 +106,9 @@ with client.websocket_connect('/ws/world/main?token='+player_token) as player_ws
     # Keep the player's world session alive while requesting persistence; HTTP coordinates must be ignored.
     saved_pose = client.put('/player/position', headers={"Authorization":"Bearer "+player_token}, json={"x":9999,"y":9999,"z":9999,"heading":0})
     assert saved_pose.status_code == 200, saved_pose.text
-    assert saved_pose.json()['position'][0] == 25.0 and saved_pose.json()['source'] == 'world_gateway'
+    # Persistence must match the last server-authoritative broadcast, not a client-picked coordinate.
+    assert saved_pose.json()['position'][0] == update['x'], saved_pose.json()
+    assert saved_pose.json()['source'] == 'world_gateway'
 print('PASS: two authenticated clients exchange live transforms; only gateway-authoritative position is persisted')
 # V12: friends, emergency dispatch, court/evidence, auction, businesses, survival and furniture.
 assert client.post('/friends/request', headers={"Authorization":"Bearer "+player_token}, json={"account_id":owner_id}).status_code == 200
