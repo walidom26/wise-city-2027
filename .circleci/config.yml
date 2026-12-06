@@ -18,7 +18,33 @@ jobs:
             test -f project.godot
             echo "project_root_detected=true"
 
+  python-quality-tests:
+    docker:
+      - image: cimg/python:3.11
+    resource_class: medium
+    steps:
+      - checkout
+      - run:
+          name: Install backend test dependencies
+          command: |
+            python -m pip install --upgrade pip
+            python -m pip install -r backend/requirements-dev.txt
+      - run:
+          name: Run isolated backend test suite
+          command: python backend/tests/run_suite.py
+      - run:
+          name: Run project integrity and gameplay structure checks
+          command: |
+            python tests/test_project_integrity.py
+            python tests/test_city_venues.py
+            python tests/test_hospital_three_floor_layout.py
+            python tests/test_hospital_medical_supply.py
+            python tests/test_asset_readiness_audit.py
+
 workflows:
   wise-city-ci-fallback:
     jobs:
       - runner-smoke-test
+      - python-quality-tests:
+          requires:
+            - runner-smoke-test
