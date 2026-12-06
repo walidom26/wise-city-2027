@@ -87,10 +87,10 @@ assert len(client.get('/properties/mine', headers={"Authorization":"Bearer "+pla
 print('PASS: V11 jobs payout, faction applications, server-reviewed faction acceptance, shop inventory, vehicle purchase and property ownership')
 # Enforcement: bans block authenticated routes and live moderation notices reach connected clients
 with client.websocket_connect('/ws/world/main?token='+player_token) as ws:
-    assert ws.receive_json()['type'] == 'welcome'
+    assert receive_json_with_timeout(ws)['type'] == 'welcome'
     banned = client.post('/admin/actions', headers={"Authorization":"Bearer "+owner_token}, json={"target_account_id":2,"action":"ban","reason":"test ban","duration_seconds":300})
     assert banned.status_code == 200
-    notice = ws.receive_json()
+    notice = receive_json_with_timeout(ws)
     assert notice['type'] == 'admin_notice' and notice['action'] == 'ban'
 assert client.get('/me', headers={"Authorization":"Bearer "+player_token}).status_code == 403
 assert client.post('/admin/actions', headers={"Authorization":"Bearer "+owner_token}, json={"target_account_id":2,"action":"unban","reason":"test unban"}).status_code == 200
@@ -111,11 +111,11 @@ with client.websocket_connect('/ws/world/main?token='+player_token) as player_ws
         assert receive_json_with_timeout(player_ws)['type'] == 'welcome'
         assert receive_json_with_timeout(owner_ws)['type'] == 'welcome'
         player_ws.send_json({"type":"position","x":25.0,"y":0.2,"z":-14.0,"heading":45.0})
-        update = owner_ws.receive_json()
+        update = receive_json_with_timeout(owner_ws)
         for _ in range(10):
             if update.get('type') == 'player_position' and update.get('account_id') == 2 and update.get('x') == 25.0:
                 break
-            update = owner_ws.receive_json()
+            update = receive_json_with_timeout(owner_ws)
         assert update['type'] == 'player_position' and update['account_id'] == 2 and update['x'] == 25.0
 print('PASS: two authenticated clients exchange live player transforms in one world room')
 # V12: friends, emergency dispatch, court/evidence, auction, businesses, survival and furniture.
