@@ -31,7 +31,18 @@ jobs:
             python -m pip install -r backend/requirements-dev.txt
       - run:
           name: Run isolated backend test suite
-          command: python backend/tests/run_suite.py
+          command: |
+            set +e
+            python backend/tests/run_suite.py > /tmp/backend-suite.log 2>&1
+            result=$?
+            cat /tmp/backend-suite.log
+            if [ "$result" -ne 0 ]; then
+              echo "===== BACKEND FAILURE SUMMARY ====="
+              grep -E "RESULT: FAIL|Failed checks:|Traceback|AssertionError|ERROR|FAILED|Timed out" /tmp/backend-suite.log | tail -n 160 || true
+              echo "===== LAST 250 LOG LINES ====="
+              tail -n 250 /tmp/backend-suite.log
+            fi
+            exit "$result"
       - run:
           name: Run project integrity and gameplay structure checks
           command: |
