@@ -806,8 +806,15 @@ FACTION_CAPABILITY_THRESHOLDS = {
 GUARD_UNITS = {"personal_protection","government_protection","convoy","ceremonial","operations","heavy_vehicles"}
 
 def faction_capabilities(membership: FactionMembership) -> list[str]:
-    thresholds = FACTION_CAPABILITY_THRESHOLDS.get(membership.faction_id, {})
-    return [key for key, minimum_rank in thresholds.items() if membership.rank >= minimum_rank]
+    # Normalize persisted membership keys before capability lookup. Older
+    # records may contain mixed case or surrounding whitespace.
+    faction_id = str(membership.faction_id or "").strip().lower()
+    thresholds = FACTION_CAPABILITY_THRESHOLDS.get(faction_id, {})
+    try:
+        rank = int(membership.rank or 0)
+    except (TypeError, ValueError):
+        rank = 0
+    return [key for key, minimum_rank in thresholds.items() if rank >= minimum_rank]
 
 def _guard_month_key(now: int) -> str:
     return datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m")
@@ -990,9 +997,10 @@ def grant_guard_vehicle_permit(data: GuardPermitIn, actor: Account = Depends(cur
     target = db.get(FactionMembership, data.account_id)
     if not target or target.faction_id != "republican_guard":
         raise HTTPException(400, "Target must be a Republican Guard member")
-    if target.account_id == actor.id:
-        raise HTTPException(403, "You cannot grant a vehicle permit to yourself")
-    if actor_membership.rank <= target.rank:
+    # A top-rank commander may issue a permit to their own account for
+    # authorized command vehicles; granting another member still requires
+    # a strictly higher-ranked issuer.
+    if target.account_id != actor.id and actor_membership.rank <= target.rank:
         raise HTTPException(403, "Only a higher-ranked commander can grant this vehicle permit")
     required = {"light":2,"official":4,"armored":8,"heavy":10,"tank":16}[data.vehicle_class]
     if target.rank < required:
@@ -1587,7 +1595,7 @@ def refresh_socket_custody(account_id: int, session: dict) -> int:
             Punishment.active == True,
             Punishment.expires_at > now,
         ).order_by(Punishment.id.desc()).limit(1)) if until > now else None
-        facility = custody.reason.split(";", 1)[0].split("=", 1)[1] if custody and custody.reason.startswith("facility=") else "police_civilian"
+        facility = custody.reason.split(";", 1)[0].split("=", 1)[1].strip() if custody and custody.reason.startswith("facility=") else "police_civilian"
     positions = {
         "guard_civilian": GUARD_CIVILIAN_CUSTODY_POSITION,
         "guard_government": GUARD_GOVERNMENT_CUSTODY_POSITION,
@@ -1636,7 +1644,7 @@ def custody_position_for_account(account_id: int) -> dict:
             Punishment.active == True,
             Punishment.expires_at > now,
         ).order_by(Punishment.id.desc()).limit(1))
-        facility = row.reason.split(";", 1)[0].split("=", 1)[1] if row and row.reason.startswith("facility=") else "police_civilian"
+        facility = row.reason.split(";", 1)[0].split("=", 1)[1].strip() if row and row.reason.startswith("facility=") else "police_civilian"
     positions = {
         "guard_civilian": GUARD_CIVILIAN_CUSTODY_POSITION,
         "guard_government": GUARD_GOVERNMENT_CUSTODY_POSITION,
@@ -3310,7 +3318,7 @@ async def police_custody(data: CustodyIn, actor: Account = Depends(current_accou
     profile.jail_until = now + seconds
     profile.wanted = 0
     cuff.active = False
-    custody = Punishment(target_account_id=target.id, actor_account_id=actor.id, action="jail", reason=f"facility={facility}; {data.reason}", expires_at=profile.jail_until, active=True)
+    custody = Punishment(target_account_id=target.id, actor_account_id=actor.id, action="jail", reason=f"facility={facility};{data.reason.strip()}", expires_at=profile.jail_until, active=True)
     db.add(custody)
     db.flush()
     guard_event = None
@@ -3345,7 +3353,7 @@ def custody_status(account: Account = Depends(current_account), db: Session = De
         return {"in_custody":False,"remaining_seconds":0}
     facility = "unknown"
     if row and row.reason.startswith("facility="):
-        facility = row.reason.split(";",1)[0].split("=",1)[1]
+        facility = row.reason.split(";", 1)[0].split("=", 1)[1].strip()
     return {"in_custody":True,"facility":facility,"jail_until":profile.jail_until,"remaining_seconds":profile.jail_until-now}
 
 
