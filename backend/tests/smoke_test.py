@@ -1,5 +1,5 @@
 """Run with: python backend/tests/smoke_test.py (requires backend requirements + httpx)."""
-import os, tempfile
+import os, tempfile, queue, threading
 from pathlib import Path
 _tmp = tempfile.TemporaryDirectory()
 os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "test.db")
@@ -9,6 +9,27 @@ from sqlalchemy import select
 from app.main import app, SessionLocal, Account
 
 client = TestClient(app)
+
+
+def receive_json_with_timeout(websocket, timeout=8):
+    """Bound websocket reads so a missing broadcast fails with context, not a hung CI job."""
+    result = queue.Queue(maxsize=1)
+
+    def receive():
+        try:
+            result.put((True, websocket.receive_json()))
+        except BaseException as exc:
+            result.put((False, exc))
+
+    threading.Thread(target=receive, daemon=True, name="smoke-websocket-receive").start()
+    try:
+        succeeded, value = result.get(timeout=timeout)
+    except queue.Empty as exc:
+        raise AssertionError(f"WebSocket did not deliver a message within {timeout}s") from exc
+    if not succeeded:
+        raise value
+    return value
+
 assert client.get('/health').status_code == 200
 owner = client.post('/auth/register', json={"email":"owner@test.invalid","password":"StrongPass!123","display_name":"OwnerTest"})
 player = client.post('/auth/register', json={"email":"player@test.invalid","password":"StrongPass!456","display_name":"PlayerTest"})
@@ -23,7 +44,7 @@ assert client.post('/wallet/transfer', headers={"Authorization":"Bearer "+owner_
 assert client.post('/admin/actions', headers={"Authorization":"Bearer "+owner_token}, json={"target_account_id":2,"action":"warn","reason":"smoke test"}).status_code == 200
 assert client.get('/admin/audit', headers={"Authorization":"Bearer "+owner_token}).status_code == 200
 assert client.post('/admin/actions', headers={"Authorization":"Bearer "+player_token}, json={"target_account_id":1,"action":"ban","reason":"must fail"}).status_code == 403
-print('PASS: backend health, registration, login token, profile, wallet transfer, admin authorization and audit')
+print('PASS: backend health, registration, login token, profile, wallet transfer, admin authorization and audit', flush=True)
 # V11 expanded persistent roleplay and support systems
 assert client.get('/jobs').status_code == 200
 assert client.post('/jobs/accept', headers={"Authorization":"Bearer "+player_token}, json={"job_id":"delivery_driver"}).status_code == 200
@@ -36,7 +57,7 @@ assert client.post('/admin/actions', headers={"Authorization":"Bearer "+owner_to
 moderation = client.get('/moderation/status', headers={"Authorization":"Bearer "+player_token})
 assert moderation.status_code == 200 and moderation.json()['muted'] is True
 with client.websocket_connect('/ws/world/main?token='+player_token) as ws:
-    hello = ws.receive_json()
+    hello = receive_json_with_timeout(ws)
     assert hello['type'] == 'welcome'
 print('PASS: V11 jobs, saved position, support tickets, admin ticket workflow, moderation state and authenticated live-world websocket')
 # Extended V11: job payout, faction application, shops, vehicle/property ownership
@@ -87,8 +108,8 @@ print('PASS: persistent chat and server-side mute/unmute enforcement')
 # Verify two clients exchange live transforms through the authenticated world room
 with client.websocket_connect('/ws/world/main?token='+player_token) as player_ws:
     with client.websocket_connect('/ws/world/main?token='+owner_token) as owner_ws:
-        assert player_ws.receive_json()['type'] == 'welcome'
-        assert owner_ws.receive_json()['type'] == 'welcome'
+        assert receive_json_with_timeout(player_ws)['type'] == 'welcome'
+        assert receive_json_with_timeout(owner_ws)['type'] == 'welcome'
         player_ws.send_json({"type":"position","x":25.0,"y":0.2,"z":-14.0,"heading":45.0})
         update = owner_ws.receive_json()
         for _ in range(10):
