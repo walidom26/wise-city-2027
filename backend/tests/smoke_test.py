@@ -6,7 +6,7 @@ os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "test.db")
 os.environ["JWT_SECRET"] = "test-only-secret-not-for-production-000000000000"
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from app.main import app, SessionLocal, Account
+from app.main import app, SessionLocal, Account, PlayerState
 
 client = TestClient(app)
 
@@ -48,7 +48,16 @@ print('PASS: backend health, registration, login token, profile, wallet transfer
 # V11 expanded persistent roleplay and support systems
 assert client.get('/jobs').status_code == 200
 assert client.post('/jobs/accept', headers={"Authorization":"Bearer "+player_token}, json={"job_id":"delivery_driver"}).status_code == 200
-assert client.put('/player/position', headers={"Authorization":"Bearer "+player_token}, json={"x":12.5,"y":0.15,"z":-8.0,"heading":90}).status_code == 200
+# The HTTP endpoint persists the latest server-authoritative pose; seed the
+# accepted world state instead of treating client-supplied coordinates as movement.
+with SessionLocal() as db:
+    state = db.get(PlayerState, 2)
+    if state is None:
+        state = PlayerState(account_id=2, x=12.5, y=0.15, z=-8.0, heading=90)
+        db.add(state)
+    db.commit()
+position_response = client.put('/player/position', headers={"Authorization":"Bearer "+player_token}, json={"x":12.5,"y":0.15,"z":-8.0,"heading":90})
+assert position_response.status_code == 200, position_response.text
 ticket = client.post('/support/tickets', headers={"Authorization":"Bearer "+player_token}, json={"subject":"Need assistance","message":"I need help with a vehicle issue."})
 assert ticket.status_code == 200 and ticket.json()['status'] == 'open'
 assert len(client.get('/admin/tickets', headers={"Authorization":"Bearer "+owner_token}).json()) == 1
