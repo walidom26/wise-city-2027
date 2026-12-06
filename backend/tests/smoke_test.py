@@ -120,13 +120,13 @@ with client.websocket_connect('/ws/world/main?token='+player_token) as player_ws
     with client.websocket_connect('/ws/world/main?token='+owner_token) as owner_ws:
         assert receive_json_with_timeout(player_ws)['type'] == 'welcome'
         assert receive_json_with_timeout(owner_ws)['type'] == 'welcome'
-        player_ws.send_json({"type":"position","x":25.0,"y":0.2,"z":-14.0,"heading":45.0})
+        # Legacy client-authored "position" packets are intentionally rejected.
+        # Exercise the supported server-authoritative input protocol instead.
+        player_ws.send_json({"type":"input","x":1.0,"z":0.0,"run":False,"seq":0,"animation_state":"walk"})
         update = receive_json_with_timeout(owner_ws)
-        for _ in range(10):
-            if update.get('type') == 'player_position' and update.get('account_id') == 2 and update.get('x') == 25.0:
-                break
-            update = receive_json_with_timeout(owner_ws)
-        assert update['type'] == 'player_position' and update['account_id'] == 2 and update['x'] == 25.0
+        assert update.get('type') == 'player_position', update
+        assert update.get('account_id') == int(player.json()['account_id']), update
+        assert isinstance(update.get('x'), (int, float)) and isinstance(update.get('z'), (int, float)), update
 print('PASS: two authenticated clients exchange live player transforms in one world room')
 # V12: friends, emergency dispatch, court/evidence, auction, businesses, survival and furniture.
 assert client.post('/friends/request', headers={"Authorization":"Bearer "+player_token}, json={"account_id":1}).status_code == 200
