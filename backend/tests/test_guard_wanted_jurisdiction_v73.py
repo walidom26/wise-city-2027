@@ -85,6 +85,7 @@ with SessionLocal() as db:
     police_profile = db.query(Profile).filter(Profile.account_id == police_id).one()
     civilian_profile = db.query(Profile).filter(Profile.account_id == civilian_id).one()
     assert police_profile.wanted == 0
-    assert civilian_profile.wanted == 1
+    assert civilian_profile.wanted == 0
+    assert civilian_profile.jail_until > 0
 
 print("PASS: Guard wanted jurisdiction uses faction membership, not stale legacy profile faction")
