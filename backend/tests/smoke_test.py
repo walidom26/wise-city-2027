@@ -91,13 +91,18 @@ with client.websocket_connect('/ws/world/main?token='+player_token) as player_ws
     with client.websocket_connect('/ws/world/main?token='+owner_token) as owner_ws:
         assert player_ws.receive_json()['type'] == 'welcome'
         assert owner_ws.receive_json()['type'] == 'welcome'
-        player_ws.send_json({"type":"position","x":25.0,"y":0.2,"z":-14.0,"heading":45.0})
+        # The joining owner receives a snapshot of the already-connected player.
+        initial_snapshot = owner_ws.receive_json()
+        assert initial_snapshot.get('type') == 'player_position', initial_snapshot
+        assert initial_snapshot.get('account_id') == player_id, initial_snapshot
+        # Movement is client input; the server computes and broadcasts the authoritative pose.
+        player_ws.send_json({"type":"input","x":1.0,"z":0.0,"run":False,"seq":0,"animation_state":"walk"})
         update = owner_ws.receive_json()
         for _ in range(10):
-            if update.get('type') == 'player_position' and update.get('account_id') == player_id and update.get('x') == 25.0:
+            if update.get('type') == 'player_position' and update.get('account_id') == player_id:
                 break
             update = owner_ws.receive_json()
-        assert update['type'] == 'player_position' and update['account_id'] == player_id and update['x'] == 25.0
+        assert update.get('type') == 'player_position' and update.get('account_id') == player_id, update
     # Keep the player's world session alive while requesting persistence; HTTP coordinates must be ignored.
     saved_pose = client.put('/player/position', headers={"Authorization":"Bearer "+player_token}, json={"x":9999,"y":9999,"z":9999,"heading":0})
     assert saved_pose.status_code == 200, saved_pose.text
