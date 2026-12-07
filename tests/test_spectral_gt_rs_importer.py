@@ -3,7 +3,11 @@
 import json
 import struct
 import unittest
+import sys
+from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 from tools.fetch_spectral_gt_rs import git_blob_sha1, parse_glb, REQUIRED_ANIMATIONS
 
 
