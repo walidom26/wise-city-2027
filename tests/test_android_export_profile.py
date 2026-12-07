@@ -20,7 +20,7 @@ class AndroidExportProfileTests(unittest.TestCase):
             self.assertIn(f"*.{extension}", excluded)
 
     def test_runtime_resources_do_not_reference_excluded_source_files(self):
-        pattern = re.compile(r'res://[^"\\s]+\\.(?:fbx|obj|blend1?|dae)(?:[?#][^"\\s]*)?', re.IGNORECASE)
+        pattern = re.compile(r'res://[^"\s]+\.(?:fbx|obj|blend1?|dae)(?:[?#][^"\s]*)?', re.IGNORECASE)
         checked = (".gd", ".tscn", ".tres", ".godot", ".cfg")
         offenders = []
         for path in ROOT.rglob("*"):
