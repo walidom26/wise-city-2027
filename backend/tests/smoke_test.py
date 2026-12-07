@@ -91,7 +91,8 @@ with client.websocket_connect('/ws/world/main?token='+player_token) as player_ws
     with client.websocket_connect('/ws/world/main?token='+owner_token) as owner_ws:
         assert player_ws.receive_json()['type'] == 'welcome'
         assert owner_ws.receive_json()['type'] == 'welcome'
-        player_ws.send_json({"type":"position","x":25.0,"y":0.2,"z":-14.0,"heading":45.0})
+        # Legacy client-authored position packets are rejected; movement uses sequenced server-authorized input.
+        player_ws.send_json({"type":"input","seq":1,"x":25.0,"z":-14.0,"run":False,"animation_state":"idle"})
         update = owner_ws.receive_json()
         for _ in range(10):
             if update.get('type') == 'player_position' and update.get('account_id') == 2 and update.get('x') == 25.0:
