@@ -225,7 +225,12 @@ for relative in sorted(legacy_city_assets):
     require(asset_path.is_file(), f"legacy city landmark exists: {relative}")
     require(asset_path.stat().st_size > 100_000, f"legacy city landmark is hydrated from Git LFS: {relative}")
 for relative in sorted(new_city_assets):
-    asset_path = ROOT / "assets/models/user_pack/new_city_bundle" / relative
+    # Commercial venues may reuse already-vendored landmark/road GLBs from
+    # user_pack; the newer dedicated city bundle lives in new_city_bundle.
+    if relative.startswith(("landmarks/", "roads/")):
+        asset_path = ROOT / "assets/models/user_pack" / relative
+    else:
+        asset_path = ROOT / "assets/models/user_pack/new_city_bundle" / relative
     require(asset_path.is_file(), f"new city landmark exists: {relative}")
     require(asset_path.stat().st_size > 100_000, f"new city landmark is hydrated from Git LFS: {relative}")
 print("V48 streamed city GLB integrity checks passed; scene scale, visual quality and Android GPU performance still require runtime review.")
