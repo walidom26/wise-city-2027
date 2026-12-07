@@ -1,5 +1,5 @@
 """Run with: python backend/tests/smoke_test.py (requires backend requirements + httpx)."""
-import os, tempfile
+import os, tempfile, time
 from pathlib import Path
 _tmp = tempfile.TemporaryDirectory()
 os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "test.db")
@@ -95,6 +95,8 @@ with client.websocket_connect('/ws/world/main?token='+player_token) as player_ws
         initial_snapshot = owner_ws.receive_json()
         assert initial_snapshot.get('type') == 'player_position', initial_snapshot
         assert initial_snapshot.get('account_id') == player_id, initial_snapshot
+        # Allow the server movement tick to clear its minimum pose interval before input.
+        time.sleep(0.08)
         # Movement is client input; the server computes and broadcasts the authoritative pose.
         player_ws.send_json({"type":"input","x":1.0,"z":0.0,"run":False,"seq":0,"animation_state":"walk"})
         update = owner_ws.receive_json()
