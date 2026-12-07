@@ -45,6 +45,9 @@ with SessionLocal() as db:
     member = db.get(FactionMembership, guard_id)
     assert member is not None and member.faction_id == "republican_guard" and member.on_duty
     assert "guard.detain" in __import__("app.main", fromlist=["faction_capabilities"]).faction_capabilities(member)
+capabilities = client.get("/factions/capabilities", headers=headers)
+assert capabilities.status_code == 200 and capabilities.json()["member"] is True, capabilities.text
+assert "guard.detain" in capabilities.json()["capabilities"], capabilities.text
 
 # Membership is authoritative even when the legacy profile faction is stale.
 protected = client.post("/police/wanted", headers=headers, json={
