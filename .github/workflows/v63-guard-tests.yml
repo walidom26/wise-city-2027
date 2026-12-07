@@ -20,6 +20,7 @@ on:
 jobs:
   guard-discipline:
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,7 +31,7 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
       - name: Install backend dependencies
-        run: python -m pip install -r backend/requirements.txt pytest==8.3.5
+        run: python -m pip install -r backend/requirements-dev.txt
       - name: Run V63 functional guard tests
         working-directory: backend
         env:
@@ -40,3 +41,5 @@ jobs:
         run: python tests/test_guard_discipline_v63.py
       - name: Run V61/V63 guard static contracts
         run: python -m pytest -q backend/tests/test_faction_law_enforcement_v61.py
+      - name: Run complete isolated backend suite
+        run: python -u backend/tests/run_suite.py
