@@ -222,6 +222,7 @@ jobs:
           python tests/test_hospital_three_floor_layout.py
           python tests/test_hospital_medical_supply.py
           python tests/test_asset_readiness_audit.py
+          python -m pytest -q tests/test_v86_job_waypoint_guidance.py tests/test_v88_api_server_session_isolation.py
 
       - name: Audit real asset payloads and missing categories
         run: python tools/asset_readiness_audit.py

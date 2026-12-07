@@ -33,6 +33,7 @@ var connected_server_id := ""
 var active_job_run_id := 0
 var active_v22_job_run_id := 0
 var active_v22_job_stage := 0
+var active_v22_job_waypoint: Dictionary = {}
 var active_v27_faction_lease_token := ""
 
 func _ready() -> void:
@@ -43,10 +44,58 @@ func _ready() -> void:
     _http.request_completed.connect(_on_request_completed)
     _load_config()
 
+func _is_valid_server_url(url: String) -> bool:
+    var clean := url.strip_edges().trim_suffix("/")
+    if clean.is_empty() or clean.contains(" ") or clean.contains("?") or clean.contains("#"):
+        return false
+    var scheme := ""
+    if clean.begins_with("https://"):
+        scheme = "https://"
+    elif clean.begins_with("http://"):
+        scheme = "http://"
+    else:
+        return false
+    var remainder := clean.substr(scheme.length())
+    var authority := remainder.split("/", false, 1)[0]
+    if authority.is_empty() or authority.contains("@") or authority.contains("\\"):
+        return false
+    var host := authority
+    if authority.contains(":"):
+        var authority_parts := authority.split(":")
+        if authority_parts.size() != 2 or not authority_parts[1].is_valid_int():
+            return false
+        var port := int(authority_parts[1])
+        if port < 1 or port > 65535:
+            return false
+        host = authority_parts[0]
+    host = host.to_lower()
+    if host.is_empty() or host.begins_with(".") or host.ends_with(".") or host.contains(".."):
+        return false
+    for character in host:
+        if not (character >= "a" and character <= "z") and not (character >= "0" and character <= "9") and character != "." and character != "-":
+            return false
+    if scheme == "http://" and host not in ["localhost", "127.0.0.1"]:
+        return false
+    return true
+
 func configure_server(url: String) -> bool:
     var clean := url.strip_edges().trim_suffix("/")
-    if not clean.begins_with("https://") and not clean.begins_with("http://"):
+    if not _is_valid_server_url(clean):
         return false
+    if clean != api_base_url and _http != null and _http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+        # Do not let an in-flight response from the old host populate the new host's session.
+        return false
+    if clean != api_base_url:
+        # Never send an old account token to a newly entered server by accident.
+        stop_world_session()
+        selected_server_id = "main"
+        selected_server_ws_url = ""
+        connected_server_id = ""
+        access_token = ""
+        active_job_run_id = 0
+        active_v22_job_run_id = 0
+        active_v22_job_stage = 0
+        active_v22_job_waypoint = {}
     api_base_url = clean
     _save_config()
     return true
@@ -705,18 +754,23 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
     if success and _pending_operation == "v22_start_job":
         active_v22_job_run_id = int(payload.get("run_id", 0))
         active_v22_job_stage = 0
+        active_v22_job_waypoint = payload.get("first_waypoint", {}) if payload.get("first_waypoint", {}) is Dictionary else {}
     if success and _pending_operation == "v22_job_state":
         var saved_run_id: Variant = payload.get("active_run", null)
         active_v22_job_run_id = int(saved_run_id) if saved_run_id != null else 0
         active_v22_job_stage = int(payload.get("active_stages", 0))
+        active_v22_job_waypoint = payload.get("next_waypoint", {}) if payload.get("next_waypoint", {}) is Dictionary else {}
     if success and _pending_operation == "v22_job_progress":
         active_v22_job_stage = int(payload.get("completed_stages", active_v22_job_stage))
+        active_v22_job_waypoint = payload.get("next_waypoint", {}) if payload.get("next_waypoint", {}) is Dictionary else {}
     if success and _pending_operation == "v22_job_complete":
         active_v22_job_run_id = 0
         active_v22_job_stage = 0
+        active_v22_job_waypoint = {}
     if success and _pending_operation == "v22_job_abandon":
         active_v22_job_run_id = 0
         active_v22_job_stage = 0
+        active_v22_job_waypoint = {}
     if success and _pending_operation == "challenge_start":
         active_challenge_run_id = int(payload.get("run_id", 0))
     if success and _pending_operation == "challenge_checkpoint" and str(payload.get("status", "")) == "completed":
@@ -764,15 +818,21 @@ func fetch_car_challenge_leaderboard(event_id: String) -> Error:
 func _load_config() -> void:
     var cfg := ConfigFile.new()
     if cfg.load(CONFIG_PATH) == OK:
-        api_base_url = str(cfg.get_value("server", "url", api_base_url))
-        access_token = str(cfg.get_value("session", "token", ""))
-        selected_server_id = str(cfg.get_value("server", "server_id", selected_server_id))
-        selected_server_ws_url = str(cfg.get_value("server", "ws_url", selected_server_ws_url))
+        var saved_url := str(cfg.get_value("server", "url", api_base_url))
+        if _is_valid_server_url(saved_url):
+            api_base_url = saved_url.trim_suffix("/")
+            access_token = str(cfg.get_value("session", "token", ""))
+        else:
+            # Ignore an unsafe saved endpoint and discard its associated session.
+            access_token = ""
+            selected_server_id = "main"
+        if _is_valid_server_url(saved_url):
+            selected_server_id = str(cfg.get_value("server", "server_id", selected_server_id))
+        # A WebSocket URL is reloaded from the authenticated server directory each session; never trust a saved endpoint with the bearer token.
 func _save_config() -> void:
     var cfg := ConfigFile.new()
     cfg.set_value("server", "url", api_base_url)
     cfg.set_value("server", "server_id", selected_server_id)
-    cfg.set_value("server", "ws_url", selected_server_ws_url)
     cfg.set_value("session", "token", access_token)
     cfg.save(CONFIG_PATH)
 
