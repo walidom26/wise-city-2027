@@ -25,3 +25,4 @@
 - `tests/test_charactercreator_wardrobe_runtime.gd`: يفحص أن قطع الزي تشترك في هيكل واحد وأن حركة المشي تغيّر وضعيات العظام.
 - `tests/test_animation_pack_runtime.gd`: يحمّل ملفات الحركة الـ36 كموارد Godot، ويتحقق من وجود 30 حركة صالحة على الأقل وهيكل مصدر 60+ عظمة.
 - تمت إضافة اختبارات الجسم والملابس والأنيميشن إلى Android/Godot CI. لا يُسجل نجاحها إلا بعد تشغيل Runner فعلي وظهور نتيجة PASS في سجلات Godot.
+- عند تشغيل importer في checkout لا يسحب Git LFS، يتم تمييز pointer files وإعادة كتابة payload الموثق قبل إضافته إلى Git LFS؛ لذلك إعادة التشغيل آمنة ولا تعتبر pointer نصياً ملف GLB صالحاً.
