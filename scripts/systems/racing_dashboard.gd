@@ -5,6 +5,7 @@ var _main: Node3D
 var _races: Array = []
 var _active_race_id := 0
 var _checkpoint_pending := false
+var _checkpoint_retry_at := 0.0
 var _panel: PanelContainer
 var _race_list: VBoxContainer
 var _status: Label
@@ -186,6 +187,7 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
             _set_status("رفض السيرفر الانضمام: تحقق من رخصة القيادة والسيارة.")
     elif operation == "v52_race_checkpoint":
         _checkpoint_pending = false
+        _checkpoint_retry_at = float(Time.get_ticks_msec()) / 1000.0 + 2.2
         if success:
             if bool(payload.get("finished", false)):
                 _active_race_id = 0
@@ -277,7 +279,8 @@ func race_status_is_running(race: Dictionary) -> bool:
     return str(race.get("status", "")) == "running"
 
 func update_local_position(position: Vector3) -> void:
-    if _active_race_id <= 0 or _checkpoint_pending:
+    var now_seconds := float(Time.get_ticks_msec()) / 1000.0
+    if _active_race_id <= 0 or _checkpoint_pending or now_seconds < _checkpoint_retry_at:
         return
     for race in _races:
         if not race is Dictionary or int(race.get("id", 0)) != _active_race_id:
@@ -296,6 +299,7 @@ func update_local_position(position: Vector3) -> void:
         var radius := float(point.get("radius", 12.0))
         if position.distance_to(target) <= radius:
             _checkpoint_pending = true
+            _checkpoint_retry_at = now_seconds + 2.2
             var request_error := ApiClient.submit_v52_race_checkpoint(_active_race_id, str(point.get("key", "")))
             if request_error != OK:
                 _checkpoint_pending = false
