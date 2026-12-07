@@ -92,13 +92,13 @@ with client.websocket_connect('/ws/world/main?token='+player_token) as player_ws
         assert player_ws.receive_json()['type'] == 'welcome'
         assert owner_ws.receive_json()['type'] == 'welcome'
         # Legacy client-authored position packets are rejected; movement uses sequenced server-authorized input.
-        player_ws.send_json({"type":"input","seq":1,"x":25.0,"z":-14.0,"run":False,"animation_state":"idle"})
+        player_ws.send_json({"type":"input","seq":1,"x":1.0,"z":0.0,"run":False,"animation_state":"walk"})
         update = owner_ws.receive_json()
         for _ in range(10):
-            if update.get('type') == 'player_position' and update.get('account_id') == 2 and update.get('x') == 25.0:
+            if update.get('type') == 'player_position' and update.get('account_id') == 2 and update.get('x', 0.0) > 0.0:
                 break
             update = owner_ws.receive_json()
-        assert update['type'] == 'player_position' and update['account_id'] == 2 and update['x'] == 25.0
+        assert update['type'] == 'player_position' and update['account_id'] == 2 and update['x'] > 0.0
 print('PASS: two authenticated clients exchange live player transforms in one world room')
 # V12: friends, emergency dispatch, court/evidence, auction, businesses, survival and furniture.
 assert client.post('/friends/request', headers={"Authorization":"Bearer "+player_token}, json={"account_id":1}).status_code == 200
