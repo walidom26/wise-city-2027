@@ -26,7 +26,7 @@ class V52RacingContractTests(unittest.TestCase):
 
     def test_checkpoint_requires_an_unexpired_owned_vehicle_lease(self):
         self.assertIn('vehicle = db.get(OwnedVehicle, entry.vehicle_id)', RACING)
-        self.assertIn('vehicle.lease_until <= now', RACING)
+        self.assertIn('vehicle.health <= 0 or not vehicle.lease_token or vehicle.lease_until <= now', RACING)
         self.assertIn('انتهت عهدة قيادة سيارة السباق', RACING)
 
     def test_checkpoint_is_server_position_verified_and_ordered(self):
