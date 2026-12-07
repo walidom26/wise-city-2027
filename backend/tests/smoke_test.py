@@ -27,7 +27,9 @@ print('PASS: backend health, registration, login token, profile, wallet transfer
 # V11 expanded persistent roleplay and support systems
 assert client.get('/jobs').status_code == 200
 assert client.post('/jobs/accept', headers={"Authorization":"Bearer "+player_token}, json={"job_id":"delivery_driver"}).status_code == 200
-assert client.put('/player/position', headers={"Authorization":"Bearer "+player_token}, json={"x":12.5,"y":0.15,"z":-8.0,"heading":90}).status_code == 200
+# HTTP position payloads are not movement authority; a client cannot create or teleport its own server pose.
+position_spoof = client.put('/player/position', headers={"Authorization":"Bearer "+player_token}, json={"x":12.5,"y":0.15,"z":-8.0,"heading":90})
+assert position_spoof.status_code == 409, position_spoof.text
 ticket = client.post('/support/tickets', headers={"Authorization":"Bearer "+player_token}, json={"subject":"Need assistance","message":"I need help with a vehicle issue."})
 assert ticket.status_code == 200 and ticket.json()['status'] == 'open'
 assert len(client.get('/admin/tickets', headers={"Authorization":"Bearer "+owner_token}).json()) == 1
