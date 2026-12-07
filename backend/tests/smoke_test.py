@@ -102,7 +102,12 @@ with client.websocket_connect('/ws/world/main?token='+player_token) as player_ws
                 break
             update = owner_ws.receive_json()
         assert update['type'] == 'player_position' and update['account_id'] == 2 and update['x'] > 0.0
-print('PASS: two authenticated clients exchange live player transforms in one world room')
+saved_pose = client.put('/player/position', headers={"Authorization":"Bearer "+player_token},
+                        json={"x":999.0,"y":999.0,"z":999.0,"heading":180.0})
+assert saved_pose.status_code == 200, saved_pose.text
+assert saved_pose.json()["source"] == "world_gateway"
+assert saved_pose.json()["position"][0] != 999.0
+print('PASS: two authenticated clients exchange live transforms and only the server pose is persisted')
 # V12: friends, emergency dispatch, court/evidence, auction, businesses, survival and furniture.
 assert client.post('/friends/request', headers={"Authorization":"Bearer "+player_token}, json={"account_id":1}).status_code == 200
 friend_rows = client.get('/friends', headers={"Authorization":"Bearer "+owner_token}).json()
