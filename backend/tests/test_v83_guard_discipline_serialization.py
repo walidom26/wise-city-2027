@@ -45,17 +45,17 @@ def test_guard_event_lock_is_account_scoped():
         if isinstance(node, ast.FunctionDef)
         and node.name == "_guard_record_discipline_event"
     )
-    lock_calls = [
+    lock_queries = [
         node for node in ast.walk(recorder)
         if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "select"
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "with_for_update"
     ]
-    assert any(
-        any(isinstance(n, ast.Attribute) and n.attr == "account_id"
-            for n in ast.walk(call))
-        for call in lock_calls
-    ), "Lock must be scoped to the affected account profile"
+    assert lock_queries, "Target profile lock must use row-level locking"
+    lock_query = ast.unparse(lock_queries[0])
+    assert "Profile.account_id == account_id" in lock_query, (
+        "Lock must be scoped to the affected account profile"
+    )
 
 
 
