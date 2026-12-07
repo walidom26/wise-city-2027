@@ -379,6 +379,19 @@ for role, model_ids in showroom_contract.items():
     all_showroom_models.extend(re.findall(r'"([^"]+)"', returned))
     print(f"PASS: {role} dealership inventory is complete")
 assert len(all_showroom_models) == len(set(all_showroom_models)), "A civilian model must not appear in multiple dealership interiors"
+backend_main_source = (ROOT / "backend/app/main.py").read_text(encoding="utf-8")
+vehicle_catalog_block = backend_main_source.split("VEHICLE_CATALOG = {", 1)[1].split("\n}\nFACTION_FLEET", 1)[0]
+backend_public_models = set()
+for vehicle_match in re.finditer(r'(?m)^\\s*"([^"]+)":\\s*\\{"name":.*?"price":(\\d+).*?"category":"[^"]+"([^}]*)\\}', vehicle_catalog_block):
+    model_id, price_text, trailing_fields = vehicle_match.groups()
+    if int(price_text) > 0 and '"faction"' not in trailing_fields:
+        backend_public_models.add(model_id)
+assert set(all_showroom_models) == backend_public_models, (
+    f"Dealership displays must exactly cover backend public vehicles; "
+    f"missing={sorted(backend_public_models - set(all_showroom_models))}, "
+    f"extra={sorted(set(all_showroom_models) - backend_public_models)}"
+)
+print("PASS: in-world dealership inventories exactly match backend public vehicle catalog")
 assert not ({"police_sedan", "army_transport", "guard_suv", "ems_van", "mechanic_tow"} & set(all_showroom_models)), "Faction fleet vehicles must not appear in civilian showrooms"
 print("PASS: dealership inventories contain no duplicates or faction fleet vehicles")
 
