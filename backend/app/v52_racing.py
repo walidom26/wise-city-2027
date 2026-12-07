@@ -218,7 +218,7 @@ def register_v52(app, context: dict[str, Any]) -> None:
             raise HTTPException(409, "يجب اجتياز نقاط المسار بالترتيب")
         now = int(datetime.now(timezone.utc).timestamp())
         vehicle = db.get(OwnedVehicle, entry.vehicle_id)
-        if not vehicle or vehicle.owner_account_id != account.id or vehicle.stored or not vehicle.lease_token or vehicle.lease_until <= now:
+        if not vehicle or vehicle.owner_account_id != account.id or vehicle.stored or vehicle.health <= 0 or not vehicle.lease_token or vehicle.lease_until <= now:
             raise HTTPException(409, "انتهت عهدة قيادة سيارة السباق؛ أعد إخراج السيارة")
         state = db.get(PlayerState, account.id)
         if not state or (now - int(state.updated_at.timestamp())) > 5:
