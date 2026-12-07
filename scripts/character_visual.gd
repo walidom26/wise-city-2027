@@ -44,7 +44,9 @@ var official_uniform_signature := ""
 var official_uniform_active := false
 const POLICE_UNIFORM_REGISTRY = preload("res://scripts/systems/police_uniform_registry.gd")
 const FACTION_UNIFORM_REGISTRY = preload("res://scripts/systems/faction_uniform_registry.gd")
-const DEFAULT_CHARACTER_MODEL_PATH := "res://assets/models/player_humanoid.glb"
+const CHARACTER_CREATOR_ASSET_FACTORY = preload("res://scripts/charactercreator_asset_factory.gd")
+const CHARACTER_CREATOR_BODY_PATH := "res://assets/models/characters/charactercreator_cc0/base_body_anim.glb"
+const DEFAULT_CHARACTER_MODEL_PATH := CHARACTER_CREATOR_BODY_PATH
 const SUBMITTED_CHARACTER_ROOT := "res://assets/models/submitted_materials/source_archive/222"
 const GENERATED_POLICE_MODEL_PATH := SUBMITTED_CHARACTER_ROOT + "/New Folder 7/police-officer-rigged.glb"
 const SUBMITTED_CIVILIAN_MALE := SUBMITTED_CHARACTER_ROOT + "/New Folder 5/businessman-rigged.glb"
@@ -75,7 +77,9 @@ func _ready() -> void:
         if external_skeleton:
             _index_external_bones()
             _apply_external_relaxed_pose()
-            if not model_path.begins_with(SUBMITTED_CHARACTER_ROOT):
+            if model_path == CHARACTER_CREATOR_BODY_PATH:
+                _build_charactercreator_cosmetics()
+            elif not model_path.begins_with(SUBMITTED_CHARACTER_ROOT):
                 _build_external_cosmetics()
         _built = true
         set_variant(variant_index)
@@ -94,10 +98,12 @@ func use_police_generated_model(enabled: bool) -> void:
 func use_supplied_role_model(data: Dictionary) -> void:
     var gender_value := str(data.get("gender", data.get("sex", data.get("gender_id", "male")))).strip_edges().to_lower()
     var female := gender_value in ["female", "f", "woman", "أنثى", "انثى", "امرأة"]
+    gender = "female" if female else "male"
     var faction := FACTION_UNIFORM_REGISTRY.normalize_faction(str(data.get("faction_id", data.get("faction", "civilian"))))
     var on_duty := bool(data.get("on_duty", data.get("faction_on_duty", data.get("police_on_duty", false))))
     var on_leave := bool(data.get("on_leave", data.get("faction_on_leave", data.get("police_on_leave", false))))
-    var target_path := SUBMITTED_CIVILIAN_FEMALE if female else SUBMITTED_CIVILIAN_MALE
+    # Civilian players use the realistic CC0 53-bone body with modular skinned clothing.
+    var target_path := CHARACTER_CREATOR_BODY_PATH
     if on_duty and not on_leave:
         match faction:
             "police": target_path = GENERATED_POLICE_MODEL_PATH
@@ -107,6 +113,12 @@ func use_supplied_role_model(data: Dictionary) -> void:
     if requested_path.begins_with(SUBMITTED_CHARACTER_ROOT + "/") and requested_path.ends_with(".glb"):
         target_path = requested_path
     _set_external_character_model(target_path, faction == "police" and on_duty and not on_leave)
+    # _set_external_character_model calls set_variant for legacy appearance
+    # variation; restore the server-provided gender before building the rig's
+    # gender-specific underlayer and hair mesh.
+    gender = "female" if female else "male"
+    _apply_body_shape()
+    _apply_external_outfit()
 
 func _set_external_character_model(target_path: String, is_generated_police: bool) -> void:
     if current_external_model_path == target_path and _built:
@@ -145,9 +157,12 @@ func _set_external_character_model(target_path: String, is_generated_police: boo
         generated_police_model_active = is_generated_police
         if external_skeleton:
             _index_external_bones()
-            _apply_external_relaxed_pose()
-            if not target_path.begins_with(SUBMITTED_CHARACTER_ROOT):
-                _build_external_cosmetics()
+            if target_path == CHARACTER_CREATOR_BODY_PATH:
+                _build_charactercreator_cosmetics()
+            else:
+                _apply_external_relaxed_pose()
+                if not target_path.begins_with(SUBMITTED_CHARACTER_ROOT):
+                    _build_external_cosmetics()
         _built = true
         set_variant(variant_index)
         return
@@ -202,6 +217,10 @@ func apply_appearance(data: Dictionary) -> void:
         external_body_type = str(data.get("body_type", data.get("outfit", {}).get("body_type", external_body_type)))
         external_age_group = str(data.get("age_group", data.get("outfit", {}).get("age_group", external_age_group)))
         external_outfit = data.get("outfit", {}).duplicate(true)
+        # Public avatar payloads store hair_style at the top level; fold it
+        # into the modular wardrobe request unless an outfit override exists.
+        if not external_outfit.has("hair_style") and not external_outfit.has("hair"):
+            external_outfit["hair_style"] = str(data.get("hair_style", "short"))
         _apply_external_outfit()
         _apply_body_shape()
         return
@@ -234,9 +253,11 @@ func _apply_body_shape() -> void:
             "young": body_scale.y *= 0.97
             "mature": body_scale.y *= 1.01
             "senior": body_scale.y *= 0.98
-        # The included GLB is authored at roughly 1 m tall while the gameplay
-        # capsule is 1.85 m. Scale the real rig to a human gameplay height.
-        scale = body_scale * EXTERNAL_MODEL_GAME_HEIGHT_SCALE
+        if current_external_model_path == CHARACTER_CREATOR_BODY_PATH:
+            scale = body_scale * _charactercreator_height_scale()
+        else:
+            # Older submitted rigs use a compact authoring scale.
+            scale = body_scale * EXTERNAL_MODEL_GAME_HEIGHT_SCALE
         return
     scale = Vector3(0.94, 1.0, 0.94) if gender == "female" else Vector3(1.0, 1.0, 1.0)
     var torso := get_node_or_null("WISE_Humanoid_Skeleton/ChestAttachment/ChestClothing") as MeshInstance3D
@@ -245,6 +266,24 @@ func _apply_body_shape() -> void:
     var head := get_node_or_null("WISE_Humanoid_Skeleton/HeadAttachment/Head") as MeshInstance3D
     if head:
         head.scale = Vector3(0.94, 1.0, 0.94) if gender == "female" else Vector3(1.0, 1.0, 1.0)
+
+func _charactercreator_height_scale() -> float:
+    var min_y := INF
+    var max_y := -INF
+    var root_inverse := global_transform.affine_inverse()
+    for node in find_children("*", "MeshInstance3D", true, false):
+        var mesh_instance := node as MeshInstance3D
+        if not mesh_instance or not mesh_instance.mesh:
+            continue
+        var local_transform := root_inverse * mesh_instance.global_transform
+        var bounds: AABB = mesh_instance.get_aabb().transformed(local_transform)
+        min_y = minf(min_y, bounds.position.y)
+        max_y = maxf(max_y, bounds.position.y + bounds.size.y)
+    var model_height := max_y - min_y
+    if model_height <= 0.1 or not is_finite(model_height):
+        return 1.0
+    return 1.85 / model_height
+
 
 func _apply_hair_mesh() -> void:
     var attachment := skeleton.get_node_or_null("HeadAttachment") as BoneAttachment3D
@@ -301,6 +340,38 @@ func _cosmetic_capsule(parent: Node, node_name: String, radius: float, height: f
     parent.add_child(item)
     return item
 
+func _build_charactercreator_cosmetics() -> void:
+    if not external_skeleton:
+        push_warning("CharacterCreator body loaded without a Skeleton3D; using external cosmetic fallback.")
+        _build_external_cosmetics()
+        return
+    external_cosmetics = Node3D.new()
+    external_cosmetics.name = "CC0_Skinned_Clothing_And_Hair"
+    add_child(external_cosmetics)
+    if external_outfit.is_empty():
+        external_outfit = {"top": "shirt", "bottom": "denim", "shoes": "sneakers", "hair_style": "short"}
+    _refresh_charactercreator_outfit()
+
+
+func _refresh_charactercreator_outfit() -> void:
+    if not external_cosmetics or not external_skeleton:
+        return
+    var result: Dictionary = CHARACTER_CREATOR_ASSET_FACTORY.apply_outfit(
+        self,
+        external_skeleton,
+        external_cosmetics,
+        external_outfit,
+        gender
+    )
+    external_top = result.get("top") as MeshInstance3D
+    external_bottom = result.get("bottom") as MeshInstance3D
+    external_shoes_left = result.get("shoes") as MeshInstance3D
+    external_shoes_right = external_shoes_left
+    external_hat = null
+    external_glasses = null
+    hair_style_enabled = result.get("hair") != null
+
+
 func _build_external_cosmetics() -> void:
     external_cosmetics = Node3D.new()
     external_cosmetics.name = "ChangeableClothingAndAccessories"
@@ -345,11 +416,17 @@ func _set_cosmetic_color(item: MeshInstance3D, color: Color) -> void:
 func _apply_external_variant() -> void:
     external_body_type = ["slim", "average", "athletic", "curvy", "stocky"][variant_index % 5]
     external_age_group = ["young", "adult", "mature", "senior"][variant_index % 4]
-    external_outfit = {"top":["street_jacket", "shirt", "hoodie", "vest"][variant_index % 4], "bottom":["denim", "cargo", "formal"][variant_index % 3], "shoes":["sneakers", "leather", "boots"][variant_index % 3], "hat":"none", "accessory":"none"}
+    # Keep random/default wardrobe choices aligned with actual imported CC0
+    # meshes. Do not advertise cargo/formal trousers or leather shoes when
+    # this asset pack does not contain those models.
+    external_outfit = {"top":["street_jacket", "shirt", "hoodie", "trenchcoat"][variant_index % 4], "bottom":["denim", "shorts", "skirt"][variant_index % 3], "shoes":["sneakers", "boots"][variant_index % 2], "hat":"none", "accessory":"none"}
     _apply_external_outfit()
 
 func _apply_external_outfit() -> void:
     if not external_model_active:
+        return
+    if current_external_model_path == CHARACTER_CREATOR_BODY_PATH:
+        _refresh_charactercreator_outfit()
         return
     var top_colors := {"street_jacket":Color("#173d51"), "shirt":Color("#e5e1d5"), "hoodie":Color("#4b4a61"), "vest":Color("#2d5d4e")}
     var bottom_colors := {"denim":Color("#26364c"), "cargo":Color("#5c513d"), "formal":Color("#171b25")}
@@ -836,7 +913,11 @@ func _process(delta: float) -> void:
         var animation_player := find_child("AnimationPlayer", true, false) as AnimationPlayer
         var clip_driven_motion := false
         if animation_player:
-            var desired := animation_state if animation_state in ["walk", "run"] else ""
+            var desired := ""
+            if current_external_model_path == CHARACTER_CREATOR_BODY_PATH:
+                desired = _charactercreator_animation_clip(animation_player, animation_state)
+            else:
+                desired = animation_state if animation_state in ["walk", "run"] else ""
             if not desired.is_empty() and animation_player.has_animation(desired):
                 clip_driven_motion = true
                 if animation_player.current_animation != desired:
@@ -861,6 +942,29 @@ func _process(delta: float) -> void:
     if not grounded:
         _set_bone_rotation("LeftUpperLeg", -0.22)
         _set_bone_rotation("RightUpperLeg", -0.22)
+
+func _charactercreator_animation_clip(player: AnimationPlayer, state: String) -> String:
+    var aliases := {
+        "idle": ["idle", "idle_01", "idle1"],
+        "walk": ["walk", "walk_forward"],
+        "run": ["run"],
+        "jump": ["jump"],
+        "fall": ["fall"],
+        "land": ["land"],
+        "backward": ["walk_backward", "walk_backwards"],
+        "strafe_left": ["strafe_left", "left_strafe"],
+        "strafe_right": ["strafe_right", "right_strafe"]
+    }
+    var wanted: Array = aliases.get(state.to_lower(), [])
+    if wanted.is_empty():
+        return ""
+    for clip_name in player.get_animation_list():
+        var full_name := str(clip_name).to_lower()
+        var short_name := full_name.get_file()
+        if full_name in wanted or short_name in wanted:
+            return str(clip_name)
+    return ""
+
 
 func _set_bone_rotation(bone_name: String, angle: float) -> void:
     if bone_ids.has(bone_name):

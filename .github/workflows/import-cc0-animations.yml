@@ -1,0 +1,44 @@
+name: Import pinned CC0 humanoid animation pack
+
+on:
+  push:
+    branches: [assets/charactercreator-wardrobe-integration-v1]
+    paths:
+      - "tools/fetch_cc0_animations.py"
+      - ".github/workflows/import-cc0-animations.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wise-city-cc0-animation-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    if: github.ref == 'refs/heads/assets/charactercreator-wardrobe-integration-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 0
+
+      - name: Download and verify pinned CC0 animation archive
+        run: python tools/fetch_cc0_animations.py
+
+      - name: Commit verified animation files through Git LFS
+        run: |
+          git lfs install
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/animations/kinemiq_cc0
+          if git diff --cached --quiet; then
+            echo "No new animation files were produced."
+            exit 0
+          fi
+          git commit -m "assets: import checksum-verified CC0 humanoid animations"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
