@@ -2,6 +2,7 @@ name: V63 Republican Guard backend checks
 
 on:
   push:
+    branches: [main, master, ai-development]
     paths:
       - "backend/app/main.py"
       - "backend/tests/test_guard_discipline_v63.py"
@@ -16,6 +17,10 @@ on:
       - "backend/requirements.txt"
       - ".github/workflows/v63-guard-tests.yml"
   workflow_dispatch:
+
+concurrency:
+  group: wise-city-v63-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   guard-discipline:
