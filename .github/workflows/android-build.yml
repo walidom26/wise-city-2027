@@ -57,6 +57,19 @@ jobs:
           export_debug: true
           presets_to_export: "Android"
           cache: true
+      - name: Stage and validate Android debug APK
+        run: |
+          set -euo pipefail
+          APK="$(find "$HOME/.local/share/godot/builds/Android" -maxdepth 2 -type f -name '*.apk' -size +0c -print -quit)"
+          if [ -z "$APK" ]; then
+            echo "Godot export completed without producing an APK in its build output directory."
+            exit 1
+          fi
+          cp "$APK" "$GITHUB_WORKSPACE/wise_city_rp.apk"
+          test -s "$GITHUB_WORKSPACE/wise_city_rp.apk"
+          unzip -tq "$GITHUB_WORKSPACE/wise_city_rp.apk"
+          apksigner verify --verbose "$GITHUB_WORKSPACE/wise_city_rp.apk"
+          stat --printf='Validated APK size: %s bytes\\n' "$GITHUB_WORKSPACE/wise_city_rp.apk"
 
       - name: Import project resources
         run: |
