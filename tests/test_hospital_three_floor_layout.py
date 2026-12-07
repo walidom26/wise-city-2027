@@ -26,8 +26,18 @@ class HospitalThreeFloorLayoutTests(unittest.TestCase):
     def test_medical_supply_store_and_ambulance_bay_are_interactable(self):
         for action in ('"medical_store"', '"ambulance_bay"', '"garage_exit"'):
             self.assertIn(action, self.hospital)
-        self.assertIn('"medical_store": _set_status', self.source)
-        self.assertIn('"ambulance_bay": _set_status', self.source)
+        interaction_start = self.source.index("func _interact_hospital")
+        interaction_end = self.source.index("\nfunc _issue_hospital_medical_supply", interaction_start)
+        interaction = self.source[interaction_start:interaction_end]
+        self.assertIn('"medical_store": _issue_hospital_medical_supply()', interaction)
+        self.assertIn('"ambulance_bay": _set_status(', interaction)
+        self.assertIn('"garage_exit": _exit_interior()', interaction)
+        supply_start = self.source.index("func _issue_hospital_medical_supply")
+        supply_end = self.source.index("\nfunc _use_hospital_elevator", supply_start)
+        supply = self.source[supply_start:supply_end]
+        self.assertIn("ApiClient.issue_medical_supply()", supply)
+        self.assertIn('GameCore.add_inventory_item("medical_kit", 1)', supply)
+        self.assertIn("GameCore.save_local()", supply)
 
     def test_elevator_cycles_all_three_levels_inside_generated_interior(self):
         self.assertIn("hospital_floor = (hospital_floor + 1) % 3", self.source)
