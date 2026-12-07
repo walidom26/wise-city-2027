@@ -277,8 +277,9 @@ jobs:
           split -b 350M -d -a 2 wise_city_rp.apk build/apk-parts/wise-city-rp.part-
           sha256sum wise_city_rp.apk > build/apk-parts/SHA256SUMS
           stat --printf='APK bytes: %s\n' wise_city_rp.apk > build/apk-parts/BUILD_INFO.txt
-          printf 'Parts created: '
-          find build/apk-parts -maxdepth 1 -name 'wise-city-rp.part-*' | wc -l
+          PART_COUNT="$(find build/apk-parts -maxdepth 1 -name 'wise-city-rp.part-*' | wc -l)"
+          printf 'Parts: %s\n' "$PART_COUNT" >> build/apk-parts/BUILD_INFO.txt
+          printf 'Parts created: %s\n' "$PART_COUNT"
 
       - name: Upload APK part 01 of 16
         if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-00') != '' }}
