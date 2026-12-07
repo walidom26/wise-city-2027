@@ -38,6 +38,12 @@ class VehicleLifestyleUiTests(unittest.TestCase):
         self.assertIn("else 20.0", MAIN)
         self.assertIn("is_live_racing()", MAIN)
 
+    def test_race_checkpoints_only_submit_after_server_started_race(self):
+        self.assertIn('func race_status_is_running(race: Dictionary)', RACING)
+        self.assertIn('if not race_status_is_running(race):', RACING)
+        self.assertIn('str(entry.get("status", "")) != "racing"', RACING)
+        self.assertNotIn('in ["registered", "racing"]:\n            return', RACING)
+
     def test_dealership_filters_the_actual_vehicle_catalog_categories(self):
         self.assertIn('func _belongs_to_dealership(item: Dictionary)', DEALERSHIP)
         self.assertIn('"regular"', DEALERSHIP)
