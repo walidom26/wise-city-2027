@@ -59,6 +59,10 @@ class AndroidExportProfileTests(unittest.TestCase):
         self.assertIn('PART_COUNT="$(find build/apk-parts', workflow)
         self.assertIn('printf \'Parts: %s\\n\' "$PART_COUNT"', workflow)
         self.assertIn("wise-city-rp-apk-manifest", workflow)
+        self.assertIn("Reassemble and verify split APK before upload", workflow)
+        self.assertIn("cmp --silent wise_city_rp.apk build/reassembled-wise-city-rp.apk", workflow)
+        self.assertIn("sha256sum -c SHA256SUMS", workflow)
+        self.assertIn('apksigner verify --verbose build/reassembled-wise-city-rp.apk', workflow)
 
     def test_runtime_resources_do_not_reference_excluded_source_files(self):
         pattern = re.compile(r'res://[^"\s]+\.(?:fbx|obj|blend1?|dae)(?:[?#][^"\s]*)?', re.IGNORECASE)
