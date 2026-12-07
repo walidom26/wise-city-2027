@@ -8,7 +8,7 @@ os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "guard_wanted_
 os.environ["JWT_SECRET"] = "test-only-guard-wanted-jurisdiction-secret-000000000000"
 
 from fastapi.testclient import TestClient
-from app.main import app, SessionLocal, FactionMembership, Profile, Account, account_from_token, _require_law_enforcement
+from app.main import app, SessionLocal, FactionMembership, Profile, Account, account_from_token, _require_law_enforcement, FACTION_CAPABILITY_THRESHOLDS
 
 client = TestClient(app)
 
@@ -46,7 +46,10 @@ headers = {"Authorization": "Bearer " + guard["access_token"]}
 assert account_from_token(guard["access_token"]) == guard_id
 with SessionLocal() as db:
     guard_account = db.get(Account, guard_id)
-    assert guard_account is not None
+    assert guard_account is not None and guard_account.id == guard_id
+    actual_member = db.get(FactionMembership, guard_account.id)
+    assert actual_member is not None
+    print("GUARD_AUTH_DEBUG", {"account_id": guard_account.id, "membership_account_id": actual_member.account_id, "faction_id": repr(actual_member.faction_id), "rank": repr(actual_member.rank), "on_duty": repr(actual_member.on_duty), "threshold": FACTION_CAPABILITY_THRESHOLDS.get(str(actual_member.faction_id).strip().lower(), {}).get("guard.detain")})
     assert _require_law_enforcement(guard_account, db).faction_id == "republican_guard"
 
 # Membership is authoritative even when the legacy profile faction is stale.
