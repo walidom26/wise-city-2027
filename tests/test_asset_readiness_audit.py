@@ -23,6 +23,10 @@ class AssetReadinessAuditTests(unittest.TestCase):
     def test_rejects_invalid_glb_header(self):
         self.assertIn("invalid GLB", validate_payload(Path("model.glb"), bytes(128)))
 
+    def test_accepts_compact_png_texture_with_valid_signature(self):
+        tiny_png = b"\\x89PNG\\r\\n\\x1a\\n" + bytes(50)
+        self.assertIsNone(validate_payload(Path("tile.png"), tiny_png))
+
     def test_report_exposes_missing_clothing_and_animation_categories(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
