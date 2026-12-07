@@ -30,7 +30,7 @@ civilian, civilian_id = register("wanted-civilian@test.invalid", "WantedCivilian
 
 with SessionLocal() as db:
     db.add(FactionMembership(
-        account_id=guard_id, faction_id="republican_guard", rank=16, on_duty=True
+        account_id=guard_id, faction_id="republican_guard", rank=18, on_duty=True
     ))
     # Deliberately leave the profile's legacy faction value as Civilian.
     db.add(FactionMembership(
@@ -39,6 +39,12 @@ with SessionLocal() as db:
     db.commit()
 
 headers = {"Authorization": "Bearer " + guard["access_token"]}
+
+# Confirm the fixture has the server capability required for this law-enforcement endpoint.
+with SessionLocal() as db:
+    member = db.get(FactionMembership, guard_id)
+    assert member is not None and member.faction_id == "republican_guard" and member.on_duty
+    assert "guard.detain" in __import__("app.main", fromlist=["faction_capabilities"]).faction_capabilities(member)
 
 # Membership is authoritative even when the legacy profile faction is stale.
 protected = client.post("/police/wanted", headers=headers, json={
