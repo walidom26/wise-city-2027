@@ -281,6 +281,18 @@ jobs:
           printf 'Parts: %s\n' "$PART_COUNT" >> build/apk-parts/BUILD_INFO.txt
           printf 'Parts created: %s\n' "$PART_COUNT"
 
+      - name: Reassemble and verify split APK before upload
+        run: |
+          set -euo pipefail
+          cat build/apk-parts/wise-city-rp.part-* > build/reassembled-wise-city-rp.apk
+          cmp --silent wise_city_rp.apk build/reassembled-wise-city-rp.apk
+          (cd build/apk-parts && sha256sum -c SHA256SUMS)
+          unzip -tq build/reassembled-wise-city-rp.apk
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose build/reassembled-wise-city-rp.apk
+          echo "APK parts reassembled byte-for-byte; checksum, ZIP structure, and signature verified."
+
       - name: Upload APK part 01 of 16
         if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-00') != '' }}
         uses: actions/upload-artifact@v4
