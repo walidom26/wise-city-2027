@@ -356,3 +356,30 @@ require('ApiClient.submit_car_challenge_checkpoint(checkpoint_index)' in main_so
 require('func confirm_checkpoint(checkpoint_index: int, accepted: bool)' in challenge_course_source, "V65 race gates advance only after server acknowledgement")
 require("صياد" not in main_source and "fisher" not in jobs_source, "V65 rejected fishing gameplay is absent from local player-facing systems")
 print("V65 car challenge client integration checks passed; server position proof, rewards and live device testing remain release gates.")
+
+
+# V63 showroom presentation must match the server's public vehicle categories.
+main_gd = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
+showroom_block = main_gd.split("func _showroom_models_for_role(role: String) -> Array[String]:", 1)[1].split("\n\nfunc _showroom_model_label", 1)[0]
+showroom_contract = {
+    '"Standard Dealership"': ["compact_sedan", "economy_hatch", "family_sedan", "family_suv", "pickup", "offroad_4x4", "electric_sedan", "taxi_sedan", "delivery_van", "city_bus", "cargo_truck"],
+    '"Luxury Dealership"': ["luxury_sedan", "luxury_limousine"],
+    '"Motorcycle Dealership"': ["sport_motorcycle", "chopper_motorcycle", "scooter_motorcycle", "moped_motorcycle", "enduro_motorcycle"],
+    '"Sports Dealership"': ["sport_coupe", "grand_tourer", "drag_coupe", "track_day_coupe", "rear_engine_sports_coupe"],
+    '"Legendary Dealership"': ["hypercar"],
+}
+for role_key, model_ids in showroom_contract.items():
+    role_line = showroom_block.split(role_key, 1)[1].split("\n", 1)[0]
+    assert "return [" in role_line, f"Missing showroom inventory for {role_key}"
+    returned = role_line.split("return [", 1)[1].split("]", 1)[0]
+    for model_id in model_ids:
+        assert f'"{model_id}"' in returned, f"{model_id} missing from {role_key}"
+    print(f"PASS: {role_key} dealership inventory is complete")
+all_showroom_models = []
+for role_key in showroom_contract:
+    role_line = showroom_block.split(role_key, 1)[1].split("\n", 1)[0]
+    returned = role_line.split("return [", 1)[1].split("]", 1)[0]
+    all_showroom_models.extend(re.findall(r'"([^"]+)"', returned))
+assert len(all_showroom_models) == len(set(all_showroom_models)), "A civilian model must not appear in multiple dealership interiors"
+assert not ({"police_sedan", "army_transport", "guard_suv", "ems_van", "mechanic_tow"} & set(all_showroom_models)), "Faction fleet vehicles must not appear in civilian showrooms"
+print("PASS: dealership inventories contain no duplicates or faction fleet vehicles")
