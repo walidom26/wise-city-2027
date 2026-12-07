@@ -286,7 +286,7 @@ jobs:
           set -euo pipefail
           cat build/apk-parts/wise-city-rp.part-* > build/reassembled-wise-city-rp.apk
           cmp --silent wise_city_rp.apk build/reassembled-wise-city-rp.apk
-          (cd build/apk-parts && sha256sum -c SHA256SUMS)
+          sha256sum -c build/apk-parts/SHA256SUMS
           unzip -tq build/reassembled-wise-city-rp.apk
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
