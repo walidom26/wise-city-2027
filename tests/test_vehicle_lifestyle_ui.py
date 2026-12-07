@@ -1,0 +1,53 @@
+"""Static integration checks for the Arabic vehicle lifestyle panels."""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+MAIN = (ROOT / "scripts" / "main.gd").read_text(encoding="utf-8")
+API = (ROOT / "scripts" / "systems" / "api_client.gd").read_text(encoding="utf-8")
+RACING = (ROOT / "scripts" / "systems" / "racing_dashboard.gd").read_text(encoding="utf-8")
+DEALERSHIP = (ROOT / "scripts" / "systems" / "vehicle_dealership_dashboard.gd").read_text(encoding="utf-8")
+GARAGE = (ROOT / "scripts" / "systems" / "personal_garage_dashboard.gd").read_text(encoding="utf-8")
+
+
+class VehicleLifestyleUiTests(unittest.TestCase):
+    def test_all_three_panels_are_preloaded_and_attached(self):
+        for name in ("RACING_DASHBOARD", "VEHICLE_DEALERSHIP_DASHBOARD", "PERSONAL_GARAGE_DASHBOARD"):
+            self.assertIn(name, MAIN)
+        for node_name in ("RacingDashboard", "VehicleDealershipDashboard", "PersonalGarageDashboard"):
+            self.assertIn(node_name, MAIN)
+
+    def test_race_api_methods_exist(self):
+        for method in (
+            "fetch_v52_gold_balance", "fetch_v52_races", "create_v52_race",
+            "join_v52_race", "start_v52_race", "submit_v52_race_checkpoint",
+            "fetch_v52_race_leaderboard", "settle_v52_race",
+        ):
+            self.assertIn(f"func {method}(", API)
+
+    def test_dashboard_api_calls_are_defined(self):
+        import re
+        calls = set()
+        for source in (RACING, DEALERSHIP, GARAGE):
+            calls.update(re.findall(r"ApiClient\\.([A-Za-z_]\\w*)", source))
+        methods = set(re.findall(r"^func ([A-Za-z_]\\w*)", API, re.M))
+        self.assertTrue(calls - {"request_finished"} <= methods, sorted(calls - methods))
+
+    def test_racing_refreshes_authoritative_position_frequently(self):
+        self.assertIn("racing_dashboard.update_local_position", MAIN)
+        self.assertIn("else 20.0", MAIN)
+        self.assertIn("is_live_racing()", MAIN)
+
+    def test_garage_uses_actual_auction_operation_names(self):
+        for operation in ("auction_list", "auction_create", "auction_bid", "auction_buy_now", "auction_cancel"):
+            self.assertIn(f'"{operation}"', GARAGE)
+        self.assertNotIn("vehicle_auction_", GARAGE)
+
+    def test_unsupported_history_controls_are_not_exposed(self):
+        self.assertNotIn("fetch_vehicle_ownership_history", GARAGE)
+        self.assertNotIn("fetch_my_auctions", GARAGE)
+        self.assertNotIn("fetch_my_auction_bids", GARAGE)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
