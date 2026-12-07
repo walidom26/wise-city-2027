@@ -76,4 +76,5 @@ def test_job_position_must_be_a_fresh_authenticated_world_pose():
     assert "live_world.by_account" in source
     assert "live_world.last_pose" in source
     assert "JOB_STAGE_POSE_MAX_AGE_SECONDS_V22" in source
-    assert 'entry.get("ws") is ws' in source
+    assert ("entry.get('ws') is ws" in source
+            or 'entry.get("ws") is ws' in source)
