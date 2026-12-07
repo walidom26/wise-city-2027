@@ -2073,6 +2073,10 @@ func _show_v22_jobs(payload: Dictionary) -> void:
         online_jobs_container.add_child(empty_label)
         return
     if ApiClient.active_v22_job_run_id > 0:
+        var active_shift_notice := Label.new()
+        active_shift_notice.text = "لديك وردية نشطة. أكملها أو ألغها قبل اختيار مهنة أخرى."
+        active_shift_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        online_jobs_container.add_child(active_shift_notice)
         var abandon_button := Button.new()
         abandon_button.text = "إلغاء الوردية النشطة دون مكافأة"
         abandon_button.pressed.connect(func():
@@ -2106,8 +2110,8 @@ func _show_v22_jobs(payload: Dictionary) -> void:
         details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         card.add_child(details)
         var choose_button := Button.new()
-        choose_button.text = "اختيار " + job_name
-        choose_button.disabled = player_level < min_level
+        choose_button.text = "أكمل ورديتك الحالية" if ApiClient.active_v22_job_run_id > 0 else "اختيار " + job_name
+        choose_button.disabled = player_level < min_level or ApiClient.active_v22_job_run_id > 0
         choose_button.pressed.connect(_on_v22_job_selected.bind(job_id))
         card.add_child(choose_button)
         online_jobs_container.add_child(card)
