@@ -395,6 +395,15 @@ print("PASS: in-world dealership inventories exactly match backend public vehicl
 assert not ({"police_sedan", "army_transport", "guard_suv", "ems_van", "mechanic_tow"} & set(all_showroom_models)), "Faction fleet vehicles must not appear in civilian showrooms"
 print("PASS: dealership inventories contain no duplicates or faction fleet vehicles")
 
+# Career selection must not mutate the job contract of an active server shift.
+backend_job_source = backend_main_source.split("def v22_accept_job(", 1)[1].split("\n@app.post(\"/v22/jobs/start\")", 1)[0]
+active_shift_guard = backend_job_source.find('active_run=db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active"))')
+job_assignment = backend_job_source.find("p.job=data.job_id")
+assert active_shift_guard >= 0 and job_assignment > active_shift_guard, "Changing careers during an active shift must be rejected before profile mutation"
+assert 'HTTPException(409,"Finish or abandon the active shift before changing jobs")' in backend_job_source, "Active shift career lock must return HTTP 409"
+print("PASS: active job shifts cannot be changed to another career")
+
+
 showroom_label_block = main_gd.split("func _showroom_model_label(model_id: String) -> String:", 1)[1].split("\n\nfunc _build_dealership_interior", 1)[0]
 for model_id in ["taxi_sedan", "delivery_van", "city_bus", "cargo_truck"]:
     assert f'"{model_id}":' in showroom_label_block, f"Missing Arabic showroom label for {model_id}"
