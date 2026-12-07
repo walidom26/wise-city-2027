@@ -115,18 +115,18 @@ with client.websocket_connect('/ws/world/main?token='+player_token) as player_ws
         # Send a short burst of valid input so the server has a measurable elapsed movement interval.
         for seq in range(1, 6):
             player_ws.send_json({"type":"input","seq":seq,"x":1.0,"z":0.0,"run":False,"animation_state":"walk"})
-            time.sleep(0.02)
+            time.sleep(0.06)
         update = receive_ws_json(owner_ws)
         for _ in range(12):
             if update.get('type') == 'player_position' and update.get('account_id') == 2 and update.get('x', 0.0) > 0.0:
                 break
             update = receive_ws_json(owner_ws)
         assert update['type'] == 'player_position' and update['account_id'] == 2 and update['x'] > 0.0
-saved_pose = client.put('/player/position', headers={"Authorization":"Bearer "+player_token},
-                        json={"x":999.0,"y":999.0,"z":999.0,"heading":180.0})
-assert saved_pose.status_code == 200, saved_pose.text
-assert saved_pose.json()["source"] == "world_gateway"
-assert saved_pose.json()["position"][0] != 999.0
+        saved_pose = client.put('/player/position', headers={"Authorization":"Bearer "+player_token},
+                                json={"x":999.0,"y":999.0,"z":999.0,"heading":180.0})
+        assert saved_pose.status_code == 200, saved_pose.text
+        assert saved_pose.json()["source"] == "world_gateway"
+        assert saved_pose.json()["position"][0] != 999.0
 print('PASS: two authenticated clients exchange live transforms and only the server pose is persisted')
 # V12: friends, emergency dispatch, court/evidence, auction, businesses, survival and furniture.
 assert client.post('/friends/request', headers={"Authorization":"Bearer "+player_token}, json={"account_id":1}).status_code == 200
