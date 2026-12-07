@@ -29,8 +29,8 @@ class VehicleLifestyleUiTests(unittest.TestCase):
         import re
         calls = set()
         for source in (RACING, DEALERSHIP, GARAGE):
-            calls.update(re.findall(r"ApiClient\\.([A-Za-z_]\\w*)", source))
-        methods = set(re.findall(r"^func ([A-Za-z_]\\w*)", API, re.M))
+            calls.update(re.findall(r"ApiClient\.([A-Za-z_]\w*)", source))
+        methods = set(re.findall(r"^func ([A-Za-z_]\w*)", API, re.M))
         self.assertTrue(calls - {"request_finished"} <= methods, sorted(calls - methods))
 
     def test_racing_refreshes_authoritative_position_frequently(self):
