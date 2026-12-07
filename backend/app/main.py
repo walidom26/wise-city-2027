@@ -3257,7 +3257,20 @@ def police_wanted_list(actor: Account = Depends(current_account), db: Session = 
 
 @app.post("/police/wanted")
 def police_update_wanted(data: WantedUpdateIn, actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
-    member = _require_law_enforcement(actor, db)
+    # Wanted-list authority is intentionally checked independently from custody
+    # actions: the Guard may issue ordinary civilian wanted levels, while its
+    # custody capability remains governed by the stricter detention policy.
+    member = db.get(FactionMembership, actor.id)
+    if not member or not member.on_duty:
+        raise HTTPException(403, "Active on-duty law-enforcement membership required")
+    actor_faction = str(member.faction_id or "").strip().lower()
+    try:
+        actor_rank = int(member.rank or 0)
+    except (TypeError, ValueError):
+        actor_rank = 0
+    wanted_rank = {"police": 3, "republican_guard": 5}.get(actor_faction)
+    if wanted_rank is None or actor_rank < wanted_rank:
+        raise HTTPException(403, "Your faction rank does not grant wanted-list authority")
     target, profile = _target_profile(db, data.target_account_id)
     if target.id == actor.id:
         raise HTTPException(400, "You cannot issue a wanted status to yourself")
