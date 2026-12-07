@@ -150,6 +150,14 @@ jobs:
             python tests/test_hospital_three_floor_layout.py
             python tests/test_hospital_medical_supply.py
             python tests/test_asset_readiness_audit.py
+      - run:
+          name: Produce honest production asset readiness report
+          command: |
+            python tools/asset_readiness_audit.py --output build/asset_readiness_report.json
+            test -s build/asset_readiness_report.json
+      - store_artifacts:
+          path: build/asset_readiness_report.json
+          destination: wise-city-rp-audit/asset_readiness_report.json
 
 workflows:
   wise-city-ci-fallback:
