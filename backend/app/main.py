@@ -806,8 +806,13 @@ FACTION_CAPABILITY_THRESHOLDS = {
 GUARD_UNITS = {"personal_protection","government_protection","convoy","ceremonial","operations","heavy_vehicles"}
 
 def faction_capabilities(membership: FactionMembership) -> list[str]:
-    thresholds = FACTION_CAPABILITY_THRESHOLDS.get(membership.faction_id, {})
-    return [key for key, minimum_rank in thresholds.items() if membership.rank >= minimum_rank]
+    faction_id = str(membership.faction_id or "").strip().lower()
+    try:
+        rank = int(membership.rank or 0)
+    except (TypeError, ValueError):
+        rank = 0
+    thresholds = FACTION_CAPABILITY_THRESHOLDS.get(faction_id, {})
+    return [key for key, minimum_rank in thresholds.items() if rank >= minimum_rank]
 
 def _guard_month_key(now: int) -> str:
     return datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m")
