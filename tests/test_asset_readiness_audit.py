@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
 """Unit tests for the asset payload/LFS audit."""
+import binascii
 import struct
 import tempfile
 import unittest
 import sys
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tools.asset_readiness_audit import build_report, is_lfs_pointer, validate_payload
 
 
+def png_chunk(kind: bytes, payload: bytes) -> bytes:
+    body = kind + payload
+    return struct.pack(">I", len(payload)) + body + struct.pack(">I", binascii.crc32(body) & 0xFFFFFFFF)
+
+
 class AssetReadinessAuditTests(unittest.TestCase):
     def test_detects_git_lfs_pointer(self):
-        pointer = b"version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 1000\n"
+        pointer = b"version https://git-lfs.github.com/spec/v1\\noid sha256:abc\\nsize 1000\\n"
         self.assertTrue(is_lfs_pointer(pointer))
         self.assertIn("Git LFS pointer", validate_payload(Path("model.glb"), pointer))
 
@@ -24,7 +31,13 @@ class AssetReadinessAuditTests(unittest.TestCase):
         self.assertIn("invalid GLB", validate_payload(Path("model.glb"), bytes(128)))
 
     def test_accepts_compact_png_texture_with_valid_signature(self):
-        tiny_png = b"\\x89PNG\\r\\n\\x1a\\n" + bytes(50)
+        tiny_png = (
+            b"\\x89PNG\\r\\n\\x1a\\n"
+            + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0))
+            + png_chunk(b"IDAT", zlib.compress(b"\\x00\\x00"))
+            + png_chunk(b"IEND", b"")
+        )
+        self.assertLessEqual(len(tiny_png), 100)
         self.assertIsNone(validate_payload(Path("tile.png"), tiny_png))
 
     def test_report_exposes_missing_clothing_and_animation_categories(self):
