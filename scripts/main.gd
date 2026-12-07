@@ -24,6 +24,9 @@ const MECHANIC_TAXI_SERVICES = preload("res://scripts/systems/mechanic_taxi.gd")
 const WORLD_AUDIO_SCRIPT = preload("res://scripts/systems/world_audio.gd")
 const JOBS_SYSTEM = preload("res://scripts/systems/jobs_system.gd")
 const CHALLENGE_COURSE_SCRIPT = preload("res://scripts/systems/challenge_course_manager.gd")
+const RACING_DASHBOARD = preload("res://scripts/systems/racing_dashboard.gd")
+const VEHICLE_DEALERSHIP_DASHBOARD = preload("res://scripts/systems/vehicle_dealership_dashboard.gd")
+const PERSONAL_GARAGE_DASHBOARD = preload("res://scripts/systems/personal_garage_dashboard.gd")
 
 var player: CharacterBody3D
 var vehicle: CharacterBody3D
@@ -136,6 +139,9 @@ var nearest_guard_point := -1
 var active_guard_site := ""
 var ems_hospital: CanvasLayer
 var mechanic_taxi_services: CanvasLayer
+var racing_dashboard: CanvasLayer
+var vehicle_dealership_dashboard: CanvasLayer
+var personal_garage_dashboard: CanvasLayer
 var hospital_points: Array[Dictionary] = []
 var nearest_hospital_point := -1
 var hospital_floor := 0
@@ -183,6 +189,19 @@ func _ready() -> void:
     mechanic_taxi_services.name = "MechanicTaxiServices"
     add_child(mechanic_taxi_services)
     mechanic_taxi_services.configure(self)
+    racing_dashboard = RACING_DASHBOARD.new()
+    racing_dashboard.name = "RacingDashboard"
+    add_child(racing_dashboard)
+    racing_dashboard.configure(self)
+    vehicle_dealership_dashboard = VEHICLE_DEALERSHIP_DASHBOARD.new()
+    vehicle_dealership_dashboard.name = "VehicleDealershipDashboard"
+    add_child(vehicle_dealership_dashboard)
+    vehicle_dealership_dashboard.configure(self)
+    personal_garage_dashboard = PERSONAL_GARAGE_DASHBOARD.new()
+    personal_garage_dashboard.name = "PersonalGarageDashboard"
+    add_child(personal_garage_dashboard)
+    personal_garage_dashboard.configure(self)
+    personal_garage_dashboard.store_requested.connect(_on_personal_garage_store_requested)
     ApiClient.request_finished.connect(_on_api_request_finished)
     ApiClient.live_player_update.connect(_on_live_player_update)
     ApiClient.live_player_avatar.connect(_on_live_player_avatar)
@@ -2053,6 +2072,16 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             _online_feedback("تم تغيير حالة العالم على الخادم والمشهد.")
         "v26_incident_create": _online_feedback("تم إنشاء حادثة خادمية وستظهر للاعبين المتصلين: " + str(payload))
         _: _online_feedback("نجح الطلب: " + operation)
+
+func _on_personal_garage_store_requested(vehicle_id: int) -> void:
+    if vehicle_id <= 0 or active_server_vehicle_id != vehicle_id or active_vehicle_lease_token.is_empty():
+        personal_garage_dashboard.store_request_failed("هذه ليست المركبة النشطة حالياً أو انتهت عهدة القيادة.")
+        _online_feedback("يجب أن تكون هذه المركبة هي المركبة النشطة التي تقودها لإرجاعها.")
+        return
+    var err := ApiClient.store_owned_vehicle(vehicle_id, active_vehicle_lease_token)
+    if err != OK:
+        personal_garage_dashboard.store_request_failed("تعذر إرسال طلب الإرجاع: " + str(err))
+        _online_feedback("تعذر إرسال طلب إرجاع المركبة: " + str(err))
 
 func _on_vehicle_collision_damage(amount: int, _remaining_health: float, impact_speed: float) -> void:
     if active_server_vehicle_id <= 0 or active_vehicle_lease_token.is_empty():
@@ -3928,7 +3957,11 @@ func _process(delta: float) -> void:
         var stream_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
         world_expansion.call("set_stream_focus", stream_target.global_position)
     _position_save_elapsed += delta
-    if _position_save_elapsed >= 20.0 and not ApiClient.access_token.is_empty():
+    var race_position_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
+    if is_instance_valid(racing_dashboard) and is_instance_valid(race_position_target):
+        racing_dashboard.update_local_position(race_position_target.global_position)
+    var position_save_interval := 3.0 if is_instance_valid(racing_dashboard) and racing_dashboard.is_live_racing() else 20.0
+    if _position_save_elapsed >= position_save_interval and not ApiClient.access_token.is_empty():
         _position_save_elapsed = 0.0
         var save_target: Node3D = vehicle if in_vehicle else player
         ApiClient.save_player_position(save_target.global_position, save_target.rotation.y)
