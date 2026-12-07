@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master, ai-development]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, integration/v52-racing-mainline-v1]
   workflow_dispatch:
 
 permissions:
@@ -222,6 +222,7 @@ jobs:
           python tests/test_hospital_three_floor_layout.py
           python tests/test_hospital_medical_supply.py
           python tests/test_asset_readiness_audit.py
+          python tests/test_vehicle_lifestyle_ui.py
 
       - name: Audit real asset payloads and missing categories
         run: python tools/asset_readiness_audit.py
