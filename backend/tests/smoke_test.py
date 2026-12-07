@@ -1,5 +1,5 @@
 """Run with: python backend/tests/smoke_test.py (requires backend requirements + httpx)."""
-import os, tempfile
+import os, tempfile, time
 from pathlib import Path
 _tmp = tempfile.TemporaryDirectory()
 os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "test.db")
@@ -92,9 +92,12 @@ with client.websocket_connect('/ws/world/main?token='+player_token) as player_ws
         assert player_ws.receive_json()['type'] == 'welcome'
         assert owner_ws.receive_json()['type'] == 'welcome'
         # Legacy client-authored position packets are rejected; movement uses sequenced server-authorized input.
-        player_ws.send_json({"type":"input","seq":1,"x":1.0,"z":0.0,"run":False,"animation_state":"walk"})
+        # Send a short burst of valid input so the server has a measurable elapsed movement interval.
+        for seq in range(1, 6):
+            player_ws.send_json({"type":"input","seq":seq,"x":1.0,"z":0.0,"run":False,"animation_state":"walk"})
+            time.sleep(0.02)
         update = owner_ws.receive_json()
-        for _ in range(10):
+        for _ in range(12):
             if update.get('type') == 'player_position' and update.get('account_id') == 2 and update.get('x', 0.0) > 0.0:
                 break
             update = owner_ws.receive_json()
