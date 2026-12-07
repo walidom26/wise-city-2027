@@ -24,6 +24,11 @@ class V52RacingContractTests(unittest.TestCase):
         self.assertIn('يجب اختيار سيارة سليمة ومملوكة لك وخارج المرآب', RACING)
         self.assertIn('تحتاج إلى رخصة قيادة سارية للمشاركة في السباق', RACING)
 
+    def test_checkpoint_requires_an_unexpired_owned_vehicle_lease(self):
+        self.assertIn('vehicle = db.get(OwnedVehicle, entry.vehicle_id)', RACING)
+        self.assertIn('vehicle.lease_until <= now', RACING)
+        self.assertIn('انتهت عهدة قيادة سيارة السباق', RACING)
+
     def test_checkpoint_is_server_position_verified_and_ordered(self):
         self.assertIn('data.checkpoint_key != checkpoints[expected_index]["key"]', RACING)
         self.assertIn('state = db.get(PlayerState, account.id)', RACING)
