@@ -36,6 +36,7 @@ class VehicleLifestyleUiTests(unittest.TestCase):
     def test_racing_refreshes_authoritative_position_frequently(self):
         self.assertIn("racing_dashboard.update_local_position", MAIN)
         self.assertIn("else 20.0", MAIN)
+        self.assertIn(":= 3.0 if is_instance_valid(racing_dashboard)", MAIN)
         self.assertIn("is_live_racing()", MAIN)
 
     def test_race_checkpoints_only_submit_after_server_started_race(self):
