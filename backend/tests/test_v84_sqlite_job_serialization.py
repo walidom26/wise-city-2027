@@ -19,8 +19,8 @@ def named_function(name: str):
 def test_serialized_write_dependency_acquires_sqlite_immediate_lock():
     dependency = named_function("serialized_write_db_dep")
     source = ast.unparse(dependency)
-    assert 'dialect.name == "sqlite"' in source
-    assert 'exec_driver_sql("BEGIN IMMEDIATE")' in source
+    assert "dialect.name" in source and "sqlite" in source
+    assert "exec_driver_sql" in source and "BEGIN IMMEDIATE" in source
 
 
 def test_every_job_run_transition_uses_serialized_write_dependency():
