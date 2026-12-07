@@ -25,6 +25,7 @@ var vehicle_class := "family"
 var _world_expansion: Node3D
 var _collision_damage_cooldown := 0.0
 const VehicleAudioScript = preload("res://scripts/systems/vehicle_audio.gd")
+const VehicleVisualFactory = preload("res://scripts/vehicle_visual_factory.gd")
 var _vehicle_audio: Node3D
 
 
@@ -139,6 +140,7 @@ func _physics_process(delta: float) -> void:
     else:
         velocity.y = 0.0
     move_and_slide()
+    VehicleVisualFactory.update_wheel_motion(self, speed, steer_axis, delta)
     _check_collision_damage()
 
 
