@@ -52,6 +52,7 @@ def install() -> dict:
     archive = fetch_archive()
     DEST.mkdir(parents=True, exist_ok=True)
     extracted = []
+    seen_paths = set()
     with tempfile.TemporaryDirectory(prefix="wise-city-animations-") as temp:
         archive_path = Path(temp) / "animations.zip"
         archive_path.write_bytes(archive)
@@ -69,9 +70,11 @@ def install() -> dict:
                 if not relative_parts:
                     continue
                 relative_path = Path(*relative_parts)
+                relative_key = relative_path.as_posix()
+                if relative_key in seen_paths:
+                    raise RuntimeError(f"Duplicate animation path in archive: {relative_key}")
+                seen_paths.add(relative_key)
                 target = DEST / relative_path
-                if target.exists():
-                    raise RuntimeError(f"Duplicate animation path: {relative_path.as_posix()}")
                 data = bundle.read(member)
                 if len(data) < 20:
                     raise RuntimeError(f"Invalid animation payload: {member.filename}")
@@ -79,13 +82,19 @@ def install() -> dict:
                     version, declared_length = struct.unpack("<II", data[4:12])
                     if data[:4] != b"glTF" or version != 2 or declared_length != len(data):
                         raise RuntimeError(f"Invalid GLB header/length: {member.filename}")
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(data)
+                digest = hashlib.sha256(data).hexdigest()
+                if target.exists():
+                    existing_digest = hashlib.sha256(target.read_bytes()).hexdigest()
+                    if existing_digest != digest:
+                        raise RuntimeError(f"Existing animation differs from pinned archive: {relative_key}")
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(data)
                 extracted.append({
                     "file": target.relative_to(ROOT).as_posix(),
                     "source_member": member.filename,
                     "size_bytes": len(data),
-                    "sha256": hashlib.sha256(data).hexdigest(),
+                    "sha256": digest,
                 })
     if not extracted:
         raise RuntimeError("No GLB/GLTF animation files were found in the pinned archive")
