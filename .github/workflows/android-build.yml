@@ -68,7 +68,13 @@ jobs:
           cp "$APK" "$GITHUB_WORKSPACE/wise_city_rp.apk"
           test -s "$GITHUB_WORKSPACE/wise_city_rp.apk"
           unzip -tq "$GITHUB_WORKSPACE/wise_city_rp.apk"
-          apksigner verify --verbose "$GITHUB_WORKSPACE/wise_city_rp.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "Android build-tools apksigner was not found under $ANDROID_HOME/build-tools"
+            find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner -print || true
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose "$GITHUB_WORKSPACE/wise_city_rp.apk"
           stat --printf='Validated APK size: %s bytes\\n' "$GITHUB_WORKSPACE/wise_city_rp.apk"
 
       - name: Import project resources
