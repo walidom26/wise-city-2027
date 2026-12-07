@@ -39,7 +39,7 @@ class AnimationImporterTests(unittest.TestCase):
             self.assertIn("pending_rig_compatibility", manifest["integration_status"])
 
     def test_import_is_idempotent_for_the_same_pinned_payload(self):
-        payload = b"glTF" + b"\\x02\\x00\\x00\\x00" + (20).to_bytes(4, "little") + b"12345678"
+        payload = b"glTF" + b"\x02\x00\x00\x00" + (20).to_bytes(4, "little") + b"12345678"
         archive = make_zip([("pack/idle.glb", payload)])
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
