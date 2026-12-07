@@ -381,3 +381,8 @@ for role, model_ids in showroom_contract.items():
 assert len(all_showroom_models) == len(set(all_showroom_models)), "A civilian model must not appear in multiple dealership interiors"
 assert not ({"police_sedan", "army_transport", "guard_suv", "ems_van", "mechanic_tow"} & set(all_showroom_models)), "Faction fleet vehicles must not appear in civilian showrooms"
 print("PASS: dealership inventories contain no duplicates or faction fleet vehicles")
+
+showroom_label_block = main_gd.split("func _showroom_model_label(model_id: String) -> String:", 1)[1].split("\n\nfunc _build_dealership_interior", 1)[0]
+for model_id in ["taxi_sedan", "delivery_van", "city_bus", "cargo_truck"]:
+    assert f'"{model_id}":' in showroom_label_block, f"Missing Arabic showroom label for {model_id}"
+require("ShowroomVehicleListScroll" in main_gd and "ScrollContainer.new()" in main_gd, "Dealership purchase list scrolls on mobile screens")
