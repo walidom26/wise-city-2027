@@ -134,6 +134,8 @@ def test_challenge_run_requires_registration_and_validates_checkpoints(monkeypat
     set_server_pose("league-runner@test.invalid", 0, -48)
     assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
                        json={"checkpoint_index": 1}, headers=headers).status_code == 200
+    # Let the checkpoint spacing window elapse so this specifically tests stale-session rejection.
+    clock["now"] += 1
     # A cached pose from a disconnected session must not advance the next gate.
     with SessionLocal() as db:
         account = db.scalar(select(Account).where(Account.email == "league-runner@test.invalid"))
