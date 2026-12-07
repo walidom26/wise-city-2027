@@ -53,7 +53,10 @@ def validate_payload(path: Path, data: bytes) -> str | None:
         return "invalid JPEG payload"
     elif suffix == ".webp" and not (data.startswith(b"RIFF") and data[8:12] == b"WEBP"):
         return "invalid WebP payload"
-    if len(data) <= 100:
+    # Tiny PNG/WebP/JPEG textures can be legitimate atlas/UI tiles. Their
+    # format signatures are validated above, so do not reject them solely
+    # because the compressed image is <= 100 bytes.
+    if len(data) <= 100 and suffix not in {".png", ".jpg", ".jpeg", ".webp"}:
         return "suspiciously small asset payload"
     return None
 
