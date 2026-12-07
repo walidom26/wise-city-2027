@@ -233,9 +233,11 @@ func _render_races() -> void:
             continue
         var own_entry: Variant = race.get("my_entry")
         var this_race_id := int(race.get("id", 0))
-        if this_race_id == _active_race_id and (not own_entry is Dictionary or not str(own_entry.get("status", "")) in ["registered", "racing"]):
+        var entry_status := str(own_entry.get("status", "")) if own_entry is Dictionary else ""
+        var race_is_live := race_status_is_running(race)
+        if this_race_id == _active_race_id and (not race_is_live or entry_status != "racing"):
             _active_race_id = 0
-        if own_entry is Dictionary and str(own_entry.get("status", "")) in ["registered", "racing"]:
+        if race_is_live and entry_status == "racing":
             _active_race_id = this_race_id
         var card := PanelContainer.new()
         var column := VBoxContainer.new()
@@ -271,14 +273,19 @@ func _render_races() -> void:
         column.add_child(actions)
         _race_list.add_child(card)
 
+func race_status_is_running(race: Dictionary) -> bool:
+    return str(race.get("status", "")) == "running"
+
 func update_local_position(position: Vector3) -> void:
     if _active_race_id <= 0 or _checkpoint_pending:
         return
     for race in _races:
         if not race is Dictionary or int(race.get("id", 0)) != _active_race_id:
             continue
+        if not race_status_is_running(race):
+            return
         var entry: Variant = race.get("my_entry")
-        if not entry is Dictionary or not str(entry.get("status", "")) in ["registered", "racing"]:
+        if not entry is Dictionary or str(entry.get("status", "")) != "racing":
             return
         var points: Variant = race.get("checkpoints", [])
         var index := int(entry.get("next_checkpoint", 0))
