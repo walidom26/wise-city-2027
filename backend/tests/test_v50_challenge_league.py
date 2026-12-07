@@ -138,6 +138,8 @@ def test_challenge_run_requires_registration_and_validates_checkpoints(monkeypat
         account = db.scalar(select(Account).where(Account.email == "league-runner@test.invalid"))
         session = live_world.by_account.pop(account.id)
         live_world.rooms.get(session[0], {}).pop(account.id, None)
+    # Let the server's minimum checkpoint interval elapse so this specifically tests stale-session rejection.
+    clock["now"] += 2
     assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
                        json={"checkpoint_index": 2}, headers=headers).status_code == 409
 
