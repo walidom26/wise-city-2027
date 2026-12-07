@@ -8,7 +8,8 @@ os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "guard_wanted_
 os.environ["JWT_SECRET"] = "test-only-guard-wanted-jurisdiction-secret-000000000000"
 
 from fastapi.testclient import TestClient
-from app.main import app, SessionLocal, FactionMembership, Profile, Account, account_from_token, _require_law_enforcement, FACTION_CAPABILITY_THRESHOLDS
+from sqlalchemy import select
+from app.main import app, SessionLocal, FactionMembership, Profile, Account, account_from_token, _require_law_enforcement
 
 client = TestClient(app)
 
@@ -37,7 +38,7 @@ with SessionLocal() as db:
         account_id=police_id, faction_id="police", rank=2, on_duty=True
     ))
     db.commit()
-    guard_member = db.get(FactionMembership, guard_id)
+    guard_member = db.scalar(select(FactionMembership).where(FactionMembership.account_id == guard_id).order_by(FactionMembership.id.desc()).limit(1))
     assert guard_member is not None
     assert guard_member.faction_id == "republican_guard"
     assert int(guard_member.rank) >= 5 and guard_member.on_duty is True
@@ -47,9 +48,8 @@ assert account_from_token(guard["access_token"]) == guard_id
 with SessionLocal() as db:
     guard_account = db.get(Account, guard_id)
     assert guard_account is not None and guard_account.id == guard_id
-    actual_member = db.get(FactionMembership, guard_account.id)
+    actual_member = db.scalar(select(FactionMembership).where(FactionMembership.account_id == guard_account.id).order_by(FactionMembership.id.desc()).limit(1))
     assert actual_member is not None
-    print("GUARD_AUTH_DEBUG", {"account_id": guard_account.id, "membership_account_id": actual_member.account_id, "faction_id": repr(actual_member.faction_id), "rank": repr(actual_member.rank), "on_duty": repr(actual_member.on_duty), "threshold": FACTION_CAPABILITY_THRESHOLDS.get(str(actual_member.faction_id).strip().lower(), {}).get("guard.detain")})
     assert _require_law_enforcement(guard_account, db).faction_id == "republican_guard"
 
 # Membership is authoritative even when the legacy profile faction is stale.
