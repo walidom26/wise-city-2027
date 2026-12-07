@@ -3213,9 +3213,14 @@ def _require_law_enforcement(account: Account, db: Session, guard_allowed: bool 
     except (TypeError, ValueError):
         rank = 0
     thresholds = FACTION_CAPABILITY_THRESHOLDS.get(faction_id, {})
-    if faction_id == "police" and rank >= thresholds.get("police.detain", 10**9):
+    police_custody_rank = int(thresholds.get("police.detain", 3))
+    # Guard custody is a fixed constitutional authority threshold (rank 5+).
+    # Keep it explicit so changes to unrelated capability catalogues cannot
+    # silently remove the Guard's legal custody authority.
+    guard_custody_rank = 5
+    if faction_id == "police" and rank >= police_custody_rank:
         return member
-    if guard_allowed and faction_id == "republican_guard" and rank >= thresholds.get("guard.detain", 10**9):
+    if guard_allowed and faction_id == "republican_guard" and rank >= guard_custody_rank:
         return member
     raise HTTPException(403, "Your faction rank does not grant custody authority")
 
