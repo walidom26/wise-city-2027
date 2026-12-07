@@ -3960,7 +3960,7 @@ func _process(delta: float) -> void:
     var race_position_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
     if is_instance_valid(racing_dashboard) and is_instance_valid(race_position_target):
         racing_dashboard.update_local_position(race_position_target.global_position)
-    var position_save_interval := 5.0 if is_instance_valid(racing_dashboard) and racing_dashboard.is_live_racing() else 20.0
+    var position_save_interval := 3.0 if is_instance_valid(racing_dashboard) and racing_dashboard.is_live_racing() else 20.0
     if _position_save_elapsed >= position_save_interval and not ApiClient.access_token.is_empty():
         _position_save_elapsed = 0.0
         var save_target: Node3D = vehicle if in_vehicle else player
