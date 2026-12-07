@@ -61,7 +61,7 @@ class AndroidExportProfileTests(unittest.TestCase):
         self.assertIn("wise-city-rp-apk-manifest", workflow)
         self.assertIn("Reassemble and verify split APK before upload", workflow)
         self.assertIn("cmp --silent wise_city_rp.apk build/reassembled-wise-city-rp.apk", workflow)
-        self.assertIn("sha256sum -c SHA256SUMS", workflow)
+        self.assertIn("sha256sum -c build/apk-parts/SHA256SUMS", workflow)
         self.assertIn('"$APKSIGNER" verify --verbose build/reassembled-wise-city-rp.apk', workflow)
         self.assertIn('APKSIGNER="$(find "$ANDROID_HOME/build-tools"', workflow)
 
