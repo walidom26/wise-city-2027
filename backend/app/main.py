@@ -4488,3 +4488,18 @@ register_v50_runs(app, engine, SessionLocal, current_account, Profile, live_worl
 # V53: player-owned businesses, employee invitations and business payroll.
 from app.v53_player_businesses import register_v53_businesses
 register_v53_businesses(app, Base, engine, current_account, db_dep, Profile, Account, WalletTransaction)
+
+# V52: server-authoritative street racing, driver-license checks and race prize ledger.
+from app.v52_racing import register_v52
+register_v52(app, {
+    "Base": Base,
+    "engine": engine,
+    "Account": Account,
+    "Profile": Profile,
+    "WalletTransaction": WalletTransaction,
+    "OwnedVehicle": OwnedVehicle,
+    "PlayerState": PlayerState,
+    "current_account": current_account,
+    "admin_account": admin_account,
+    "db_dep": db_dep,
+})
