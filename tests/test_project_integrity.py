@@ -227,7 +227,7 @@ for relative in sorted(legacy_city_assets):
 for relative in sorted(new_city_assets):
     # Commercial venues may reuse already-vendored landmark/road GLBs from
     # user_pack; the newer dedicated city bundle lives in new_city_bundle.
-    if relative.startswith(("landmarks/", "roads/")):
+    if relative.startswith("landmarks/") or relative.startswith("roads/صف المطاعم/"):
         asset_path = ROOT / "assets/models/user_pack" / relative
     else:
         asset_path = ROOT / "assets/models/user_pack/new_city_bundle" / relative
