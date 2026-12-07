@@ -171,10 +171,11 @@ def register_v52(app, context: dict[str, Any]) -> None:
         profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
         if not profile:
             raise HTTPException(404, "ملف اللاعب غير موجود")
+        now = int(datetime.now(timezone.utc).timestamp())
         vehicle = db.scalar(select(OwnedVehicle).where(OwnedVehicle.id == data.vehicle_id, OwnedVehicle.owner_account_id == account.id))
-        if not vehicle or vehicle.stored or vehicle.health <= 0:
-            raise HTTPException(409, "يجب اختيار سيارة سليمة ومملوكة لك وخارج المرآب")
-        license_row = db.execute(text("SELECT id FROM v28_license_applications WHERE account_id=:a AND license_type='car' AND status='active' AND expires_at>:n ORDER BY id DESC LIMIT 1"), {"a": account.id, "n": int(datetime.now(timezone.utc).timestamp())}).first()
+        if not vehicle or vehicle.stored or vehicle.health <= 0 or not vehicle.lease_token or vehicle.lease_until <= now:
+            raise HTTPException(409, "يجب إخراج سيارة سليمة تملكها بعهدة قيادة نشطة قبل التسجيل")
+        license_row = db.execute(text("SELECT id FROM v28_license_applications WHERE account_id=:a AND license_type='car' AND status='active' AND expires_at>:n ORDER BY id DESC LIMIT 1"), {"a": account.id, "n": now}).first()
         if not license_row:
             raise HTTPException(403, "تحتاج إلى رخصة قيادة سارية للمشاركة في السباق")
         entry = V52RaceEntry(race_id=race_id, account_id=account.id, display_name=profile.display_name, vehicle_id=vehicle.id)
@@ -216,6 +217,9 @@ def register_v52(app, context: dict[str, Any]) -> None:
         if expected_index >= len(checkpoints) or data.checkpoint_key != checkpoints[expected_index]["key"]:
             raise HTTPException(409, "يجب اجتياز نقاط المسار بالترتيب")
         now = int(datetime.now(timezone.utc).timestamp())
+        vehicle = db.get(OwnedVehicle, entry.vehicle_id)
+        if not vehicle or vehicle.owner_account_id != account.id or vehicle.stored or not vehicle.lease_token or vehicle.lease_until <= now:
+            raise HTTPException(409, "انتهت عهدة قيادة سيارة السباق؛ أعد إخراج السيارة")
         state = db.get(PlayerState, account.id)
         if not state or (now - int(state.updated_at.timestamp())) > 5:
             raise HTTPException(409, "يجب تحديث موقعك المباشر قبل تسجيل نقطة السباق")
