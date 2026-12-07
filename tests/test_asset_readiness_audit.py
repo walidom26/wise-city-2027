@@ -19,7 +19,14 @@ def png_chunk(kind: bytes, payload: bytes) -> bytes:
 
 class AssetReadinessAuditTests(unittest.TestCase):
     def test_detects_git_lfs_pointer(self):
-        pointer = b"version https://git-lfs.github.com/spec/v1\\noid sha256:abc\\nsize 1000\\n"
+        pointer = (
+            b"version https://git-lfs.github.com/spec/v1"
+            + bytes([10])
+            + b"oid sha256:abc"
+            + bytes([10])
+            + b"size 1000"
+            + bytes([10])
+        )
         self.assertTrue(is_lfs_pointer(pointer))
         self.assertIn("Git LFS pointer", validate_payload(Path("model.glb"), pointer))
 
@@ -32,9 +39,9 @@ class AssetReadinessAuditTests(unittest.TestCase):
 
     def test_accepts_compact_png_texture_with_valid_signature(self):
         tiny_png = (
-            b"\\x89PNG\\r\\n\\x1a\\n"
+            bytes.fromhex("89504e470d0a1a0a")
             + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0))
-            + png_chunk(b"IDAT", zlib.compress(b"\\x00\\x00"))
+            + png_chunk(b"IDAT", zlib.compress(bytes.fromhex("0000")))
             + png_chunk(b"IEND", b"")
         )
         self.assertLessEqual(len(tiny_png), 100)
