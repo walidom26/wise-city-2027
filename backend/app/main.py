@@ -3203,14 +3203,8 @@ GUARD_SERIOUS_WANTED_LEVEL = 3
 GUARD_PROTECTED_FACTIONS = {"police", "army", "ems", "medical", "emergency medical services", "government", "republican_guard", "mechanic", "taxi", "media"}
 
 def _require_law_enforcement(account: Account, db: Session, guard_allowed: bool = True) -> FactionMembership:
-    # FactionMembership uses its own row primary key; account.id is a
-    # foreign key, not the membership row's primary key. Query by account_id.
-    member = db.scalar(
-        select(FactionMembership)
-        .where(FactionMembership.account_id == account.id)
-        .order_by(FactionMembership.id.desc())
-        .limit(1)
-    )
+    # FactionMembership.account_id is the model primary key.
+    member = db.get(FactionMembership, account.id)
     if not member or not member.on_duty:
         raise HTTPException(403, "Active on-duty law-enforcement membership required")
     faction_id = str(member.faction_id or "").strip().lower()
@@ -3267,12 +3261,7 @@ def police_update_wanted(data: WantedUpdateIn, actor: Account = Depends(current_
     # Wanted-list authority is intentionally checked independently from custody
     # actions: the Guard may issue ordinary civilian wanted levels, while its
     # custody capability remains governed by the stricter detention policy.
-    member = db.scalar(
-        select(FactionMembership)
-        .where(FactionMembership.account_id == actor.id)
-        .order_by(FactionMembership.id.desc())
-        .limit(1)
-    )
+    member = db.get(FactionMembership, actor.id)
     if not member or not member.on_duty:
         raise HTTPException(403, "Active on-duty law-enforcement membership required")
     actor_faction = str(member.faction_id or "").strip().lower()
@@ -3288,12 +3277,7 @@ def police_update_wanted(data: WantedUpdateIn, actor: Account = Depends(current_
         raise HTTPException(400, "You cannot issue a wanted status to yourself")
     actor_faction = str(member.faction_id or "").strip().lower()
     if actor_faction == "republican_guard":
-        target_membership = db.scalar(
-            select(FactionMembership)
-            .where(FactionMembership.account_id == target.id)
-            .order_by(FactionMembership.id.desc())
-            .limit(1)
-        )
+        target_membership = db.get(FactionMembership, target.id)
         target_faction = str(
             target_membership.faction_id if target_membership else profile.faction
         ).strip().lower()
