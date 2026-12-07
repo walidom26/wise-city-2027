@@ -19,6 +19,11 @@ class AndroidExportProfileTests(unittest.TestCase):
         for extension in SOURCE_EXTENSIONS:
             self.assertIn(f"*.{extension}", excluded)
 
+    def test_submitted_source_archives_are_excluded_from_godot_import_and_export(self):
+        marker = ROOT / "assets/models/submitted_materials/.gdignore"
+        self.assertTrue(marker.is_file(), "Raw submitted source packs must stay in Git but be excluded from Godot import/export")
+        self.assertTrue(marker.read_text(encoding="utf-8").strip())
+
     def test_runtime_resources_do_not_reference_excluded_source_files(self):
         pattern = re.compile(r'res://[^"\s]+\.(?:fbx|obj|blend1?|dae)(?:[?#][^"\s]*)?', re.IGNORECASE)
         checked = (".gd", ".tscn", ".tres", ".godot", ".cfg")
