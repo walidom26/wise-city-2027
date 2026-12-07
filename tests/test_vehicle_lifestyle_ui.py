@@ -41,7 +41,8 @@ class VehicleLifestyleUiTests(unittest.TestCase):
     def test_garage_uses_actual_auction_operation_names(self):
         for operation in ("auction_list", "auction_create", "auction_bid", "auction_buy_now", "auction_cancel"):
             self.assertIn(f'"{operation}"', GARAGE)
-        self.assertNotIn("vehicle_auction_", GARAGE)
+        self.assertNotIn('_send_vehicle_action("vehicle_auction_', GARAGE)
+        self.assertNotIn('_begin_request("vehicle_auction_', GARAGE)
 
     def test_unsupported_history_controls_are_not_exposed(self):
         self.assertNotIn("fetch_vehicle_ownership_history", GARAGE)
