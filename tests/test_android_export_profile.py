@@ -24,6 +24,11 @@ class AndroidExportProfileTests(unittest.TestCase):
             "assets/models/submitted_materials/expanded_kenney_buildings/.gdignore",
             "assets/models/submitted_materials/source_archive/New Folder/.gdignore",
             "assets/models/submitted_materials/source_archive/222/New Folder 11/.gdignore",
+            "assets/models/submitted_materials/source_archive/222/New Folder 1/.gdignore",
+            "assets/models/submitted_materials/source_archive/222/New Folder 2/.gdignore",
+            "assets/models/submitted_materials/source_archive/222/New Folder 3/.gdignore",
+            "assets/models/submitted_materials/source_archive/222/New Folder 9/.gdignore",
+            "assets/models/submitted_materials/source_archive/شخصيات و الزي الرسمي  الفصائل/.gdignore",
         ]
         for relative in ignored:
             marker = ROOT / relative
