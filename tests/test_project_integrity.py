@@ -176,7 +176,11 @@ print("V26.2 static integration checks passed; device/Android/audio-server tests
 
 # V27.1.2 original vehicle asset pack and runtime integration.
 vehicle_assets = json.loads((ROOT / "assets/models/vehicles/vehicle_asset_manifest.json").read_text(encoding="utf-8"))
-require(vehicle_assets.get("count") == 25 and len(vehicle_assets.get("vehicles", [])) == 25, "V27.1.2 includes 25 original vehicle GLBs")
+original_vehicle_assets = [item for item in vehicle_assets.get("vehicles", []) if str(item.get("license", "")).startswith("Original WISE CITY RP")]
+attributed_vehicle_assets = [item for item in vehicle_assets.get("vehicles", []) if not str(item.get("license", "")).startswith("Original WISE CITY RP")]
+require(vehicle_assets.get("count") == 35 and len(vehicle_assets.get("vehicles", [])) == 35, "V27.1.2 includes 35 total vehicle GLBs")
+require(len(original_vehicle_assets) == 25, "V27.1.2 includes 25 original WISE CITY RP vehicle GLBs")
+require(len(attributed_vehicle_assets) == 10 and all(item.get("source_license") for item in attributed_vehicle_assets), "V27.1.2 includes 10 separately attributed CC BY vehicle GLBs")
 require((ROOT / "scripts/vehicle_visual_factory.gd").is_file(), "V27.1.2 vehicle visual factory exists")
 main_source = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
 require("VEHICLE_VISUAL_FACTORY.apply_model(vehicle, model_id" in main_source, "Owned vehicle spawn loads model-specific GLB")
