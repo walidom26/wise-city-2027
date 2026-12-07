@@ -28,7 +28,7 @@ applicant,ap_id=register("applicant-v23@example.com","ApplicantV23")
 admin,admin_id=register("admin-v23@example.com","AdminV23")
 with SessionLocal() as db:
     db.get(Account,admin_id).role="owner"
-    rows=[(pid,"police",7,"swat"),(aid,"army",9,"logistics"),(gid,"republican_guard",18,"convoy"),(eid,"ems",4,"emergency")]
+    rows=[(pid,"police",7,"swat"),(aid,"army",9,"logistics"),(gid,"republican_guard",18,"convoy"),(eid,"ems",4,"emergency"),(ap_id,"republican_guard",8,"convoy")]
     for account_id,faction,rank,unit in rows:
         profile=db.scalar(select(Profile).where(Profile.account_id==account_id)); profile.faction=faction
         db.add(FactionMembership(account_id=account_id,faction_id=faction,rank=rank,on_duty=True))
@@ -88,11 +88,11 @@ assert mission.status_code==200,mission.text
 permit=c.post("/v23/guard/entry-permits",headers=h(guard),json={"floor":2,"room_id":"commander_office","visitor_account_id":tid,"reason":"اجتماع رسمي مسجل"})
 assert permit.status_code==200,permit.text
 assert c.post("/factions/garage/dispatch",headers=h(guard),json={"model_id":"guard_armored"}).status_code==403
-guard_permit=c.post("/republican-guard/vehicle-permits",headers=h(guard),json={"account_id":gid,"vehicle_class":"armored","duration_hours":24})
+guard_permit=c.post("/republican-guard/vehicle-permits",headers=h(guard),json={"account_id":ap_id,"vehicle_class":"armored","duration_hours":24})
 assert guard_permit.status_code==200,guard_permit.text
-guard_vehicle=c.post("/factions/garage/dispatch",headers=h(guard),json={"model_id":"guard_armored"})
+guard_vehicle=c.post("/factions/garage/dispatch",headers=h(applicant),json={"model_id":"guard_armored"})
 assert guard_vehicle.status_code==200,guard_vehicle.text
-assert c.post("/factions/garage/return",headers=h(guard),json={"lease_token":guard_vehicle.json()["lease_token"]}).status_code==200
+assert c.post("/factions/garage/return",headers=h(applicant),json={"lease_token":guard_vehicle.json()["lease_token"]}).status_code==200
 assert c.get("/republican-guard/headquarters/access",headers=h(target)).json()["allowed"] is False
 # EMS intake, training-gated treatment/revival, patient transport, and room catalog.
 assert c.get("/v23/hospital/facilities").json()["rooms"]

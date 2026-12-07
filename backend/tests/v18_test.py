@@ -15,14 +15,23 @@ with SessionLocal() as db: db.get(Account,adid).role='owner'; db.commit()
 assert c.post('/admin/world-zones',headers=h(a),json={'zone_key':'city_safe','display_name':'مركز المدينة الآمن','zone_type':'safe','x':0,'y':0,'z':0,'radius':100}).status_code==403
 safe=c.post('/admin/world-zones',headers=h(adm),json={'zone_key':'city_safe','display_name':'مركز المدينة الآمن','zone_type':'safe','x':0,'y':0,'z':0,'radius':100}); assert safe.status_code==200,safe.text
 red=c.post('/admin/world-zones',headers=h(adm),json={'zone_key':'old_harbor_red','display_name':'الميناء القديم','zone_type':'red','x':500,'y':0,'z':500,'radius':100}); assert red.status_code==200,red.text
-# Save authoritative server-side state; no coordinates are accepted by combat authorize.
-for token in (a,b): assert c.put('/player/position',headers=h(token),json={'x':0,'y':0,'z':0,'heading':0}).status_code==200
+# Seed server-persisted poses directly: the HTTP endpoint intentionally rejects client-authored movement.
+def set_server_position(account_id, x, z):
+    from datetime import datetime, timezone
+    with SessionLocal() as db:
+        row = db.get(PlayerState, account_id) or PlayerState(account_id=account_id)
+        row.x, row.y, row.z, row.heading = x, 0.0, z, 0.0
+        row.updated_at = datetime.now(timezone.utc)
+        db.add(row)
+        db.commit()
+
+set_server_position(aid, 0, 0); set_server_position(bid, 0, 0)
 assert c.post('/combat/authorize',headers=h(a),json={'target_account_id':bid}).status_code==403
-for token in (a,b): assert c.put('/player/position',headers=h(token),json={'x':500,'y':0,'z':500,'heading':0}).status_code==200
+set_server_position(aid, 500, 500); set_server_position(bid, 500, 500)
 r=c.post('/combat/authorize',headers=h(a),json={'target_account_id':bid}); assert r.status_code==200,r.text
 assert c.get('/world-zones/me',headers=h(a)).json()['combat_allowed'] is True
 # Mixed-zone target is blocked.
-assert c.put('/player/position',headers=h(b),json={'x':0,'y':0,'z':0,'heading':0}).status_code==200
+set_server_position(bid, 0, 0)
 assert c.post('/combat/authorize',headers=h(a),json={'target_account_id':bid}).status_code==403
 assert len(c.get('/admin/world-zones/security-log',headers=h(adm)).json()) >= 3
 assert len(c.get('/world-zones').json()['zones'])==2

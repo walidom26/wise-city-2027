@@ -1963,6 +1963,24 @@ def complete_job(data: JobCompleteIn, account: Account = Depends(current_account
 def vehicle_catalog():
     return [{"id":key,**value,"available_to_players":value["price"] > 0} for key,value in VEHICLE_CATALOG.items()]
 
+@app.get("/vehicles/showrooms")
+def vehicle_showrooms():
+    """Public civilian showroom catalogue; faction-only vehicles never leak into it."""
+    civilian = [
+        {"id": key, **value}
+        for key, value in VEHICLE_CATALOG.items()
+        if int(value.get("price", 0)) > 0
+    ]
+    standard = [v for v in civilian if v["category"] not in {"luxury", "sports", "motorcycle"}]
+    luxury = [v for v in civilian if v["category"] in {"luxury", "sports"}]
+    motorcycles = [v for v in civilian if v["category"] == "motorcycle"]
+    return [
+        {"id": "standard", "name": "المعرض العادي", "vehicles": standard},
+        {"id": "luxury", "name": "المعرض الفاخر والرياضي", "vehicles": luxury},
+        {"id": "motorcycles", "name": "معرض الدراجات النارية", "vehicles": motorcycles},
+    ]
+
+
 @app.post("/vehicles/buy")
 def buy_vehicle(data: PurchaseIn, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
     if data.item_id not in VEHICLE_CATALOG: raise HTTPException(404, "Vehicle not found")
@@ -4488,3 +4506,18 @@ register_v50_runs(app, engine, SessionLocal, current_account, Profile, live_worl
 # V53: player-owned businesses, employee invitations and business payroll.
 from app.v53_player_businesses import register_v53_businesses
 register_v53_businesses(app, Base, engine, current_account, db_dep, Profile, Account, WalletTransaction)
+
+# V52: server-authoritative street racing, driver-license checks and race prize ledger.
+from app.v52_racing import register_v52
+register_v52(app, {
+    "Base": Base,
+    "engine": engine,
+    "Account": Account,
+    "Profile": Profile,
+    "WalletTransaction": WalletTransaction,
+    "OwnedVehicle": OwnedVehicle,
+    "PlayerState": PlayerState,
+    "current_account": current_account,
+    "admin_account": admin_account,
+    "db_dep": db_dep,
+})
