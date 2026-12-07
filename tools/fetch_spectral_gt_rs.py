@@ -114,6 +114,8 @@ def write_json(path: Path, payload: dict[str, Any]) -> None:
 
 def upsert_vehicle_record(path: Path, record: dict[str, Any], vehicle_id: str) -> None:
     payload = json.loads(path.read_text(encoding="utf-8"))
+    if path.name == "vehicle_asset_manifest.json":
+        payload["license_policy"] = "Original WISE CITY RP assets plus attributed CC BY 4.0 assets and pinned CC0 1.0 public-domain assets; every external asset retains its source license path."
     vehicles = payload.setdefault("vehicles", [])
     existing = next((item for item in vehicles if item.get("id") == vehicle_id), None)
     if existing is None:
