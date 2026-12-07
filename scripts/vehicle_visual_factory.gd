@@ -130,7 +130,10 @@ static func _build_spectral_gt_wheel_rigs(instance: Node3D) -> void:
 		spin_pivot.name = "WheelSpin"
 		steering_pivot.add_child(spin_pivot)
 		for part in parts:
-			part.reparent(spin_pivot, true)
+			if part.name.ends_with("_Brake_Caliper"):
+				part.reparent(steering_pivot, true)
+			else:
+				part.reparent(spin_pivot, true)
 
 
 static func update_wheel_motion(vehicle_root: Node3D, speed_mps: float, steering_input: float, delta: float) -> void:
