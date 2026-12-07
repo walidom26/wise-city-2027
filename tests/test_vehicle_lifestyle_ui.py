@@ -38,6 +38,16 @@ class VehicleLifestyleUiTests(unittest.TestCase):
         self.assertIn("else 20.0", MAIN)
         self.assertIn("is_live_racing()", MAIN)
 
+    def test_dealership_filters_the_actual_vehicle_catalog_categories(self):
+        self.assertIn('func _belongs_to_dealership(item: Dictionary)', DEALERSHIP)
+        self.assertIn('"regular"', DEALERSHIP)
+        self.assertIn('"luxury"', DEALERSHIP)
+        self.assertIn('"motorcycles"', DEALERSHIP)
+        self.assertIn('"sports"', DEALERSHIP)
+        self.assertIn('"legendary"', DEALERSHIP)
+        self.assertIn('item.get("category", "")', DEALERSHIP)
+        self.assertNotIn('item.get("dealership_id"', DEALERSHIP)
+
     def test_garage_uses_actual_auction_operation_names(self):
         for operation in ("auction_list", "auction_create", "auction_bid", "auction_buy_now", "auction_cancel"):
             self.assertIn(f'"{operation}"', GARAGE)
