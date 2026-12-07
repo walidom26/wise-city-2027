@@ -359,12 +359,12 @@ func _create_vehicle_auction() -> void:
         _status.text = "أدخل سعراً ابتدائياً صحيحاً، واجعل الشراء الفوري أعلى منه أو اتركه فارغاً."
         return
     var title := str(vehicle.get("display_name", vehicle.get("model_id", "سيارة"))) + " | " + str(vehicle.get("plate", ""))
-    _send_vehicle_action("vehicle_auction_create", "جارٍ إدراج السيارة في المزاد...", func(): return ApiClient.create_auction("vehicle", _selected_vehicle_id, title, start_price, buy_now, 24))
+    _send_vehicle_action("auction_create", "جارٍ إدراج السيارة في المزاد...", func(): return ApiClient.create_auction("vehicle", _selected_vehicle_id, title, start_price, buy_now, 24))
 
 func _load_vehicle_auctions() -> void:
     if not _pending_operation.is_empty():
         return
-    if not _begin_request("vehicle_auction_list", "جارٍ تحميل مزادات السيارات..."):
+    if not _begin_request("auction_list", "جارٍ تحميل مزادات السيارات..."):
         return
     var err := ApiClient.fetch_auctions()
     if err != OK:
@@ -373,17 +373,17 @@ func _load_vehicle_auctions() -> void:
 func _bid_vehicle_auction(listing_id: int, amount: int) -> void:
     if listing_id <= 0 or amount <= 0:
         return
-    _send_vehicle_action("vehicle_auction_bid", "جارٍ تسجيل مزايدتك...", func(): return ApiClient.bid_auction(listing_id, amount))
+    _send_vehicle_action("auction_bid", "جارٍ تسجيل مزايدتك...", func(): return ApiClient.bid_auction(listing_id, amount))
 
 func _buy_vehicle_auction_now(listing_id: int) -> void:
     if listing_id <= 0:
         return
-    _send_vehicle_action("vehicle_auction_buy_now", "جارٍ تنفيذ الشراء الفوري...", func(): return ApiClient.buy_auction_now(listing_id))
+    _send_vehicle_action("auction_buy_now", "جارٍ تنفيذ الشراء الفوري...", func(): return ApiClient.buy_auction_now(listing_id))
 
 func _cancel_vehicle_auction(listing_id: int) -> void:
     if listing_id <= 0:
         return
-    _send_vehicle_action("vehicle_auction_cancel", "جارٍ إلغاء المزاد وإرجاع السيارة إلى المرآب...", func(): return ApiClient.cancel_auction(listing_id))
+    _send_vehicle_action("auction_cancel", "جارٍ إلغاء المزاد وإرجاع السيارة إلى المرآب...", func(): return ApiClient.cancel_auction(listing_id))
 
 func _render_vehicle_auctions(rows: Array) -> void:
     for child in _auction_list.get_children():
@@ -555,7 +555,7 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         else:
             _end_request("تعذر إرجاع المركبة: " + str(payload.get("detail", "تحقق من عهدة القيادة.")))
         return
-    if operation == "vehicle_auction_list":
+    if operation == "auction_list":
         if not success:
             _end_request("فشل تحميل المزادات: " + str(payload.get("detail", "خطأ في الاتصال")))
             return
@@ -564,7 +564,7 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         var listings: Variant = payload.get("items", [])
         _render_vehicle_auctions(listings if listings is Array else [])
         return
-    if operation == "vehicle_auction_cancel":
+    if operation == "auction_cancel":
         if success:
             _pending_operation = ""
             _set_controls_disabled(false)
@@ -574,12 +574,12 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         else:
             _end_request("تعذر إلغاء المزاد: " + str(payload.get("detail", "لا يمكن الإلغاء بعد بدء المزايدات.")))
         return
-    if operation in ["vehicle_auction_create", "vehicle_auction_bid", "vehicle_auction_buy_now"]:
+    if operation in ["auction_create", "auction_bid", "auction_buy_now"]:
         if success:
             _pending_operation = ""
             _set_controls_disabled(false)
-            _status.text = "تم إدراج السيارة في المزاد." if operation == "vehicle_auction_create" else "تم تسجيل العملية في المزاد."
-            if operation == "vehicle_auction_create":
+            _status.text = "تم إدراج السيارة في المزاد." if operation == "auction_create" else "تم تسجيل العملية في المزاد."
+            if operation == "auction_create":
                 _sale_price_input.clear()
                 _auction_buy_now_input.clear()
                 _load_vehicles()
