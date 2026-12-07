@@ -37,10 +37,18 @@ with SessionLocal() as db:
         account_id=police_id, faction_id="police", rank=2, on_duty=True
     ))
     db.commit()
+    guard_member = db.get(FactionMembership, guard_id)
+    assert guard_member is not None
+    assert guard_member.faction_id == "republican_guard"
+    assert int(guard_member.rank) >= 5 and guard_member.on_duty is True
 
 headers = {"Authorization": "Bearer " + guard["access_token"]}
 
 # Membership is authoritative even when the legacy profile faction is stale.
+with SessionLocal() as db:
+    guard_member = db.get(FactionMembership, guard_id)
+    assert guard_member is not None and guard_member.faction_id == "republican_guard"
+    assert int(guard_member.rank) >= 5 and guard_member.on_duty is True
 protected = client.post("/police/wanted", headers=headers, json={
     "target_account_id": police_id,
     "level": 1,
