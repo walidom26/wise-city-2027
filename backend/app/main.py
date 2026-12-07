@@ -3888,6 +3888,11 @@ def v22_accept_job(data:V22JobStartIn,account:Account=Depends(current_account),d
     if data.job_id not in JOB_CATALOG_V22: raise HTTPException(404,"Unknown job")
     p=_v22_profile(db,account.id); cat=JOB_CATALOG_V22[data.job_id]
     if p.level<cat[5]: raise HTTPException(403,"Character level is too low")
+    # A running shift is bound to the job selected when it started. Prevent
+    # switching careers mid-shift and changing the reward/stage contract.
+    active_run=db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active"))
+    if active_run:
+        raise HTTPException(409,"Finish or abandon the active shift before changing jobs")
     p.job=data.job_id; db.commit(); return {"success":True,"job_id":data.job_id,"name":cat[0],"location":cat[1]}
 @app.post("/v22/jobs/start")
 def v22_start_job(account:Account=Depends(current_account),db:Session=Depends(db_dep)):
