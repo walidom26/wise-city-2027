@@ -1,12 +1,6 @@
 name: Import pinned CC0 humanoid animation pack
 
 on:
-  push:
-    branches: [assets/charactercreator-wardrobe-integration-v1]
-    paths:
-      - "tools/fetch_cc0_animations.py"
-      - ".github/workflows/import-cc0-animations.yml"
-      - ".github/workflows/android-build.yml"
   pull_request:
     branches: [main, fix/integrated-ci-repair]
     paths:
@@ -25,7 +19,6 @@ concurrency:
 jobs:
   import:
     if: |
-      (github.event_name == 'push' && github.ref == 'refs/heads/assets/charactercreator-wardrobe-integration-v1') ||
       (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'assets/charactercreator-wardrobe-integration-v1') ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/assets/charactercreator-wardrobe-integration-v1')
     runs-on: ubuntu-latest

@@ -84,9 +84,14 @@ def install() -> dict:
                         raise RuntimeError(f"Invalid GLB header/length: {member.filename}")
                 digest = hashlib.sha256(data).hexdigest()
                 if target.exists():
-                    existing_digest = hashlib.sha256(target.read_bytes()).hexdigest()
-                    if existing_digest != digest:
-                        raise RuntimeError(f"Existing animation differs from pinned archive: {relative_key}")
+                    existing_data = target.read_bytes()
+                    # A no-LFS checkout contains pointer text, not the GLB payload.
+                    if existing_data.startswith(b"version https://git-lfs.github.com/spec/v1"):
+                        target.write_bytes(data)
+                    else:
+                        existing_digest = hashlib.sha256(existing_data).hexdigest()
+                        if existing_digest != digest:
+                            raise RuntimeError(f"Existing animation differs from pinned archive: {relative_key}")
                 else:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_bytes(data)

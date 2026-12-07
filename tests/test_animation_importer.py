@@ -50,6 +50,22 @@ class AnimationImporterTests(unittest.TestCase):
             self.assertEqual(first["assets"][0]["sha256"], second["assets"][0]["sha256"])
             self.assertEqual(second["asset_count"], 1)
 
+    def test_replaces_unhydrated_lfs_pointer_with_verified_payload(self):
+        payload = b"glTF" + b"\x02\x00\x00\x00" + (20).to_bytes(4, "little") + b"12345678"
+        archive = make_zip([("pack/idle.glb", payload)])
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            destination = root / "assets" / "animations" / "kinemiq_cc0"
+            destination.mkdir(parents=True)
+            (destination / "idle.glb").write_text(
+                "version https://git-lfs.github.com/spec/v1\n"
+                "oid sha256:" + "0" * 64 + "\nsize 20\n",
+                encoding="utf-8",
+            )
+            with patch.object(importer, "ROOT", root), patch.object(importer, "DEST", destination), patch.object(importer, "fetch_archive", return_value=archive):
+                importer.install()
+            self.assertEqual((destination / "idle.glb").read_bytes(), payload)
+
     def test_rejects_path_traversal_before_extracting(self):
         payload = b"glTF" + b"\x02\x00\x00\x00" + (20).to_bytes(4, "little") + b"12345678"
         archive = make_zip([("../escape.glb", payload)])
