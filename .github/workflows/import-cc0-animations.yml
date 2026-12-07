@@ -6,6 +6,7 @@ on:
     paths:
       - "tools/fetch_cc0_animations.py"
       - ".github/workflows/import-cc0-animations.yml"
+      - ".github/workflows/android-build.yml"
   workflow_dispatch:
 
 permissions:
