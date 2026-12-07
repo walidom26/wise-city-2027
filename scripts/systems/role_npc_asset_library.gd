@@ -31,7 +31,7 @@ func instantiate_visual(role_id: String) -> Node3D:
     if not ROLE_MODELS.has(normalized):
         push_warning("[RoleNpcAssetLibrary] Unknown role id: " + normalized)
         return null
-    var model_path := ASSET_ROOT + ROLE_MODELS[normalized]
+    var model_path: String = ASSET_ROOT + ROLE_MODELS[normalized]
     if not ResourceLoader.exists(model_path):
         push_warning("[RoleNpcAssetLibrary] Optional CC0 NPC asset is not installed: " + model_path)
         return null
