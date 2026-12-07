@@ -48,6 +48,15 @@ class AndroidExportProfileTests(unittest.TestCase):
         for relative in required_runtime_models:
             self.assertTrue((ROOT / relative).is_file(), f"Runtime character model missing: {relative}")
 
+    def test_android_workflow_audits_and_splits_large_apk_artifacts(self):
+        workflow = (ROOT / ".github/workflows/android-build.yml").read_text(encoding="utf-8")
+        self.assertIn("Audit APK contents and largest payloads", workflow)
+        self.assertIn("wise-city-apk-content-audit", workflow)
+        self.assertIn("split -b 350M -d -a 2", workflow)
+        for part in range(1, 9):
+            self.assertIn(f"wise-city-rp-apk-part-{part:02d}", workflow)
+        self.assertIn("wise-city-rp-apk-manifest", workflow)
+
     def test_runtime_resources_do_not_reference_excluded_source_files(self):
         pattern = re.compile(r'res://[^"\s]+\.(?:fbx|obj|blend1?|dae)(?:[?#][^"\s]*)?', re.IGNORECASE)
         checked = (".gd", ".tscn", ".tres", ".godot", ".cfg")
