@@ -3206,9 +3206,15 @@ def _require_law_enforcement(account: Account, db: Session, guard_allowed: bool 
     member = db.get(FactionMembership, account.id)
     if not member or not member.on_duty:
         raise HTTPException(403, "Active on-duty law-enforcement membership required")
-    if member.faction_id == "police" and "police.detain" in faction_capabilities(member):
+    faction_id = str(member.faction_id or "").strip().lower()
+    try:
+        rank = int(member.rank or 0)
+    except (TypeError, ValueError):
+        rank = 0
+    thresholds = FACTION_CAPABILITY_THRESHOLDS.get(faction_id, {})
+    if faction_id == "police" and rank >= thresholds.get("police.detain", 10**9):
         return member
-    if guard_allowed and member.faction_id == "republican_guard" and "guard.detain" in faction_capabilities(member):
+    if guard_allowed and faction_id == "republican_guard" and rank >= thresholds.get("guard.detain", 10**9):
         return member
     raise HTTPException(403, "Your faction rank does not grant custody authority")
 
