@@ -77,6 +77,54 @@ jobs:
           "$APKSIGNER" verify --verbose "$GITHUB_WORKSPACE/wise_city_rp.apk"
           stat --printf='Validated APK size: %s bytes\\n' "$GITHUB_WORKSPACE/wise_city_rp.apk"
 
+      - name: Audit APK contents and largest payloads
+        run: |
+          python3 - <<'PY'
+          import json
+          import zipfile
+          from collections import Counter
+          from pathlib import Path
+
+          apk = Path("wise_city_rp.apk")
+          report_path = Path("build/android_apk_contents_report.json")
+          report_path.parent.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(apk) as archive:
+              entries = [item for item in archive.infolist() if not item.is_dir()]
+          extensions = Counter()
+          for item in entries:
+              suffix = Path(item.filename).suffix.lower() or "[no extension]"
+              extensions[suffix]["count"] += 1 if False else 0
+          by_extension = {}
+          for item in entries:
+              suffix = Path(item.filename).suffix.lower() or "[no extension]"
+              bucket = by_extension.setdefault(suffix, {"file_count": 0, "uncompressed_bytes": 0, "compressed_bytes": 0})
+              bucket["file_count"] += 1
+              bucket["uncompressed_bytes"] += item.file_size
+              bucket["compressed_bytes"] += item.compress_size
+          largest = sorted(entries, key=lambda item: item.file_size, reverse=True)[:100]
+          report = {
+              "apk_size_bytes": apk.stat().st_size,
+              "entry_count": len(entries),
+              "total_uncompressed_bytes": sum(item.file_size for item in entries),
+              "total_compressed_bytes": sum(item.compress_size for item in entries),
+              "extension_summary": dict(sorted(by_extension.items(), key=lambda pair: pair[1]["uncompressed_bytes"], reverse=True)),
+              "largest_entries": [{"path": item.filename, "uncompressed_bytes": item.file_size, "compressed_bytes": item.compress_size} for item in largest],
+          }
+          report_path.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+          print(f"APK entries: {report['entry_count']}")
+          print(f"APK size: {report['apk_size_bytes']} bytes")
+          print("Largest APK payloads:")
+          for item in report["largest_entries"][:25]:
+              print(f"{item['uncompressed_bytes']:>12} {item['path']}")
+          PY
+      - name: Upload APK content audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-apk-content-audit
+          path: build/android_apk_contents_report.json
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Import project resources
         run: |
           set -o pipefail
