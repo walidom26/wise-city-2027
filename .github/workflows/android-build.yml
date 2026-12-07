@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master, ai-development]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, fix/integrated-ci-repair]
   workflow_dispatch:
 
 permissions:
@@ -148,6 +148,36 @@ jobs:
             exit 1
           fi
 
+      - name: Verify CC0 humanoid body, modular clothing and hair at runtime
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_charactercreator_assets_runtime.gd 2>&1 | tee /tmp/godot-charactercreator-assets.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\[CharacterCreatorAssetsTest\] FAIL)' /tmp/godot-charactercreator-assets.log; then
+            echo "CharacterCreator body/clothing/hair runtime test failed."
+            exit 1
+          fi
+
+      - name: Verify player wardrobe shares one animated skeleton
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_charactercreator_wardrobe_runtime.gd 2>&1 | tee /tmp/godot-charactercreator-wardrobe.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\[CharacterCreatorWardrobeTest\] FAIL)' /tmp/godot-charactercreator-wardrobe.log; then
+            echo "CharacterCreator wardrobe/animation binding test failed."
+            exit 1
+          fi
+
       - name: Verify licensed interior furniture at runtime
         run: |
           set -o pipefail
@@ -208,6 +238,21 @@ jobs:
             exit 1
           fi
 
+      - name: Verify imported CC0 animation pack at runtime
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_animation_pack_runtime.gd 2>&1 | tee /tmp/godot-animation-pack.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\\[AnimationPackTest\\] FAIL)' /tmp/godot-animation-pack.log; then
+            echo "CC0 animation pack runtime test failed."
+            exit 1
+          fi
+
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -253,6 +298,8 @@ jobs:
           python tests/test_asset_readiness_audit.py
           python tests/test_role_npc_asset_catalog.py
           python tests/test_android_export_profile.py
+          python tests/test_animation_importer.py
+          python tests/test_charactercreator_payload_manifest.py
 
       - name: Audit real asset payloads and missing categories
         run: python tools/asset_readiness_audit.py
