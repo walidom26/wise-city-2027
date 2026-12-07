@@ -62,6 +62,21 @@ jobs:
             exit 1
           fi
 
+      - name: Verify CC0 Spectral GT RS vehicle and wheel rigs at runtime
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_spectral_gt_rs_runtime.gd 2>&1 | tee /tmp/godot-spectral-gt.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|\\[SpectralGTTest\\] FAIL)' /tmp/godot-spectral-gt.log; then
+            echo "Spectral GT RS runtime test failed."
+            exit 1
+          fi
+
       - name: Verify project loads
         run: |
           set -o pipefail
