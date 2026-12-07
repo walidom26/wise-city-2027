@@ -3190,17 +3190,19 @@ func _buy_auction_now(listing_id: int) -> void:
 
 
 func _showroom_models_for_role(role: String) -> Array[String]:
+    # Keep the in-world dealership displays aligned with backend /vehicles/showrooms.
+    # Every civilian model appears in exactly one dealership and faction fleets stay private.
     match role:
         "Standard Dealership":
-            return ["compact_sedan","economy_hatch","family_sedan","family_suv","pickup","offroad_4x4"]
+            return ["compact_sedan","economy_hatch","family_sedan","family_suv","pickup","offroad_4x4","electric_sedan","taxi_sedan","delivery_van","city_bus","cargo_truck"]
         "Luxury Dealership":
-            return ["luxury_sedan","electric_sedan","luxury_limousine"]
+            return ["luxury_sedan","luxury_limousine"]
         "Motorcycle Dealership":
             return ["sport_motorcycle","chopper_motorcycle","scooter_motorcycle","moped_motorcycle","enduro_motorcycle"]
         "Sports Dealership":
             return ["sport_coupe","grand_tourer","drag_coupe","track_day_coupe","rear_engine_sports_coupe"]
         "Legendary Dealership":
-            return ["hypercar","grand_tourer","luxury_limousine"]
+            return ["hypercar"]
     return []
 
 
