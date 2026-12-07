@@ -678,6 +678,45 @@ func logout() -> void:
     access_token = ""
     _save_config()
 
+
+func fetch_v52_gold_balance() -> Error:
+    return _send("v52_gold_balance", "/v52/wallet/gold", HTTPClient.METHOD_GET, {}, true)
+
+func fetch_v52_gold_ledger(limit: int = 100) -> Error:
+    return _send("v52_gold_ledger", "/v52/wallet/gold/ledger?limit=" + str(clampi(limit, 1, 200)), HTTPClient.METHOD_GET, {}, true)
+
+func fetch_v52_races() -> Error:
+    return _send("v52_races", "/v52/races", HTTPClient.METHOD_GET, {}, true)
+
+func create_v52_race(title: String, checkpoints: Array[Dictionary], max_players: int = 100) -> Error:
+    var clean_title := title.strip_edges()
+    if clean_title.length() < 3 or clean_title.length() > 80 or checkpoints.size() < 2 or checkpoints.size() > 50:
+        return ERR_INVALID_PARAMETER
+    for point in checkpoints:
+        if not point.has_all(["key", "x", "y", "z"]):
+            return ERR_INVALID_DATA
+    return _send("v52_race_create", "/v52/races", HTTPClient.METHOD_POST, {"title":clean_title,"checkpoints":checkpoints,"max_players":clampi(max_players, 2, 100)}, true)
+
+func join_v52_race(race_id: int, vehicle_id: int) -> Error:
+    if race_id <= 0 or vehicle_id <= 0: return ERR_INVALID_PARAMETER
+    return _send("v52_race_join", "/v52/races/" + str(race_id) + "/join", HTTPClient.METHOD_POST, {"vehicle_id":vehicle_id}, true)
+
+func start_v52_race(race_id: int) -> Error:
+    if race_id <= 0: return ERR_INVALID_PARAMETER
+    return _send("v52_race_start", "/v52/races/" + str(race_id) + "/start", HTTPClient.METHOD_POST, {}, true)
+
+func submit_v52_race_checkpoint(race_id: int, checkpoint_key: String) -> Error:
+    var key := checkpoint_key.strip_edges()
+    if race_id <= 0 or key.is_empty() or key.length() > 64: return ERR_INVALID_PARAMETER
+    return _send("v52_race_checkpoint", "/v52/races/" + str(race_id) + "/checkpoint", HTTPClient.METHOD_POST, {"checkpoint_key":key}, true)
+
+func fetch_v52_race_leaderboard(race_id: int) -> Error:
+    if race_id <= 0: return ERR_INVALID_PARAMETER
+    return _send("v52_race_leaderboard", "/v52/races/" + str(race_id) + "/leaderboard", HTTPClient.METHOD_GET, {}, true)
+
+func settle_v52_race(race_id: int) -> Error:
+    if race_id <= 0: return ERR_INVALID_PARAMETER
+    return _send("v52_race_settle", "/v52/races/" + str(race_id) + "/settle", HTTPClient.METHOD_POST, {}, true)
 func _send(operation: String, path: String, method: int, data: Dictionary, authenticated: bool) -> Error:
     if _http == null or _http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
         return ERR_BUSY
