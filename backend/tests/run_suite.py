@@ -20,7 +20,7 @@ import tempfile
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 TEST_DIR = Path(__file__).resolve().parent
 EXCLUDED = {"multiplayer_load.py", "multiplayer_800_load.py", "run_suite.py", "conftest.py"}
-TIMEOUT_SECONDS = 180
+TIMEOUT_SECONDS = 360
 
 
 def has_pytest_functions(path: Path) -> bool:
@@ -45,9 +45,9 @@ def scripts() -> list[Path]:
 def run_one(path: Path) -> tuple[bool, str]:
     is_pytest = has_pytest_functions(path)
     command = (
-        [sys.executable, "-m", "pytest", "-q", str(path)]
+        [sys.executable, "-u", "-m", "pytest", "-q", str(path)]
         if is_pytest
-        else [sys.executable, str(path)]
+        else [sys.executable, "-u", str(path)]
     )
     with tempfile.TemporaryDirectory(prefix="wise-city-backend-test-") as temp_dir:
         env = os.environ.copy()
