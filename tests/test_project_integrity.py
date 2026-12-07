@@ -401,6 +401,8 @@ active_shift_guard = backend_job_source.find('active_run=db.scalar(select(JobRun
 job_assignment = backend_job_source.find("p.job=data.job_id")
 assert active_shift_guard >= 0 and job_assignment > active_shift_guard, "Changing careers during an active shift must be rejected before profile mutation"
 assert 'HTTPException(409,"Finish or abandon the active shift before changing jobs")' in backend_job_source, "Active shift career lock must return HTTP 409"
+assert 'choose_button.disabled = player_level < min_level or ApiClient.active_v22_job_run_id > 0' in main_gd, "Career selection UI must be disabled while a shift is active"
+assert "لديك وردية نشطة. أكملها أو ألغها قبل اختيار مهنة أخرى." in main_gd, "Active shift UI must explain why career selection is locked"
 print("PASS: active job shifts cannot be changed to another career")
 
 
