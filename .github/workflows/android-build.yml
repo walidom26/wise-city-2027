@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build:
     name: Build Android Debug APK
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
 
     steps:
@@ -39,7 +39,7 @@ jobs:
       - name: Export Android debug APK
         uses: firebelley/godot-export@v6.0.0
         with:
-          godot_executable_download_url: "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.arm64.zip"
+          godot_executable_download_url: "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
           godot_export_templates_download_url: "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz"
           relative_project_path: "./"
           use_preset_export_path: true
@@ -50,7 +50,7 @@ jobs:
       - name: Import project resources
         run: |
           set -o pipefail
-          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.arm64' -print -quit)"
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
           if [ -z "$GODOT_BIN" ]; then
             echo "Godot executable was not found after export setup."
             exit 1
@@ -65,7 +65,7 @@ jobs:
       - name: Verify project loads
         run: |
           set -o pipefail
-          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.arm64' -print -quit)"
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
           if [ -z "$GODOT_BIN" ]; then
             echo "Godot executable was not found after export setup."
             exit 1
@@ -80,7 +80,7 @@ jobs:
       - name: Verify streamed night lighting at runtime
         run: |
           set -o pipefail
-          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.arm64' -print -quit)"
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
           if [ -z "$GODOT_BIN" ]; then
             echo "Godot executable was not found after export setup."
             exit 1
@@ -95,7 +95,7 @@ jobs:
       - name: Verify licensed city foliage at runtime
         run: |
           set -o pipefail
-          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.arm64' -print -quit)"
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
           if [ -z "$GODOT_BIN" ]; then
             echo "Godot executable was not found after export setup."
             exit 1
@@ -110,7 +110,7 @@ jobs:
       - name: Verify licensed animated civilian NPCs at runtime
         run: |
           set -o pipefail
-          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.arm64' -print -quit)"
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
           if [ -z "$GODOT_BIN" ]; then
             echo "Godot executable was not found after export setup."
             exit 1
@@ -125,7 +125,7 @@ jobs:
       - name: Verify licensed interior furniture at runtime
         run: |
           set -o pipefail
-          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.arm64' -print -quit)"
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
           if [ -z "$GODOT_BIN" ]; then
             echo "Godot executable was not found after export setup."
             exit 1
@@ -140,7 +140,7 @@ jobs:
       - name: Verify licensed furniture placement in faction headquarters
         run: |
           set -o pipefail
-          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.arm64' -print -quit)"
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
           if [ -z "$GODOT_BIN" ]; then
             echo "Godot executable was not found after export setup."
             exit 1
@@ -155,7 +155,7 @@ jobs:
       - name: Verify streamed CC0 street furniture at runtime
         run: |
           set -o pipefail
-          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.arm64' -print -quit)"
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
           if [ -z "$GODOT_BIN" ]; then
             echo "Godot executable was not found after export setup."
             exit 1
@@ -170,7 +170,7 @@ jobs:
       - name: Verify detailed rich-quarter landmarks at runtime
         run: |
           set -o pipefail
-          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.arm64' -print -quit)"
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
           if [ -z "$GODOT_BIN" ]; then
             echo "Godot executable was not found after export setup."
             exit 1
@@ -192,7 +192,7 @@ jobs:
 
   test:
     name: Run Backend and Project Integrity Tests
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Checkout repository
