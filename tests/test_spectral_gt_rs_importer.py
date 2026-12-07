@@ -8,7 +8,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from tools.fetch_spectral_gt_rs import git_blob_sha1, parse_glb, REQUIRED_ANIMATIONS
+from tools.fetch_spectral_gt_rs import (
+    git_blob_sha1, parse_glb, REQUIRED_ANIMATIONS,
+    SOURCE_COMMIT, SOURCE_BLOB_SHA1, SOURCE_SIZE, SOURCE_URL,
+    upsert_vehicle_record,
+)
 
 
 def make_glb():
@@ -26,6 +30,25 @@ def make_glb():
 
 
 class SpectralGtRsImporterTests(unittest.TestCase):
+    def test_source_is_pinned_to_immutable_commit_and_git_blob(self):
+        self.assertEqual(len(SOURCE_COMMIT), 40)
+        self.assertEqual(len(SOURCE_BLOB_SHA1), 40)
+        self.assertEqual(SOURCE_SIZE, 4_688_844)
+        self.assertIn(SOURCE_COMMIT, SOURCE_URL)
+
+    def test_manifest_upsert_is_idempotent(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "manifest.json"
+            path.write_text(json.dumps({"count": 0, "vehicles": []}), encoding="utf-8")
+            record = {"id": "spectral_gt_rs", "path": "res://flagship.glb"}
+            upsert_vehicle_record(path, record, "spectral_gt_rs")
+            upsert_vehicle_record(path, record, "spectral_gt_rs")
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(saved["count"], 1)
+            self.assertEqual(len(saved["vehicles"]), 1)
+
     def test_git_blob_sha1_uses_git_object_header(self):
         self.assertEqual(git_blob_sha1(b"hello\n"), "ce013625030ba8dba906f756967f9e9ca394464a")
 
