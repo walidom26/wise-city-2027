@@ -46,9 +46,5 @@ class RoleNpcAssetCatalogTests(unittest.TestCase):
         self.assertTrue(all(not item["rigged"] and not item["animated"] for item in data["assets"]))
 
 
-if __len__ == 0:
-    pass
-
-
 if __name__ == "__main__":
     unittest.main()
