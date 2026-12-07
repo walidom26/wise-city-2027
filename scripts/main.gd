@@ -3214,7 +3214,8 @@ func _showroom_model_label(model_id: String) -> String:
         "sport_motorcycle":"دراجة رياضية","chopper_motorcycle":"دراجة كروزر","scooter_motorcycle":"سكوتر",
         "moped_motorcycle":"دراجة خفيفة","enduro_motorcycle":"دراجة إندورو",
         "sport_coupe":"كوبيه رياضية","grand_tourer":"جراند تورر","drag_coupe":"كوبيه دراغ",
-        "track_day_coupe":"كوبيه حلبات","rear_engine_sports_coupe":"كوبيه بمحرك خلفي","hypercar":"هايبركار أسطورية"
+        "track_day_coupe":"كوبيه حلبات","rear_engine_sports_coupe":"كوبيه بمحرك خلفي","hypercar":"هايبركار أسطورية",
+        "taxi_sedan":"سيارة أجرة","delivery_van":"شاحنة توصيل","city_bus":"حافلة المدينة","cargo_truck":"شاحنة نقل بضائع"
     }
     return str(labels.get(model_id, model_id))
 
@@ -3278,15 +3279,25 @@ func _build_showroom_purchase_panel(role: String, model_ids: Array[String]) -> v
     panel.size = Vector2(330,420)
     layer.add_child(panel)
     var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 8)
     panel.add_child(column)
     var heading := Label.new()
     heading.text = "شراء من " + role + " • الدفع من البنك"
     column.add_child(heading)
+    var scroll := ScrollContainer.new()
+    scroll.name = "ShowroomVehicleListScroll"
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    scroll.custom_minimum_size = Vector2(300, 300)
+    column.add_child(scroll)
+    var vehicle_list := VBoxContainer.new()
+    vehicle_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(vehicle_list)
     for model_id in model_ids:
         var purchase := Button.new()
         purchase.text = "شراء " + _showroom_model_label(model_id)
+        purchase.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         purchase.pressed.connect(_purchase_showroom_vehicle.bind(model_id))
-        column.add_child(purchase)
+        vehicle_list.add_child(purchase)
     var close_button := Button.new()
     close_button.text = "إغلاق قائمة الشراء"
     close_button.pressed.connect(func(): layer.queue_free())
