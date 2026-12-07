@@ -53,8 +53,11 @@ class AndroidExportProfileTests(unittest.TestCase):
         self.assertIn("Audit APK contents and largest payloads", workflow)
         self.assertIn("wise-city-apk-content-audit", workflow)
         self.assertIn("split -b 350M -d -a 2", workflow)
-        for part in range(1, 9):
+        for part in range(1, 17):
             self.assertIn(f"wise-city-rp-apk-part-{part:02d}", workflow)
+        self.assertIn("hashFiles('build/apk-parts/wise-city-rp.part-07') != ''", workflow)
+        self.assertIn('PART_COUNT="$(find build/apk-parts', workflow)
+        self.assertIn('printf \'Parts: %s\\n\' "$PART_COUNT"', workflow)
         self.assertIn("wise-city-rp-apk-manifest", workflow)
 
     def test_runtime_resources_do_not_reference_excluded_source_files(self):
