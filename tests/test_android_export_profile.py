@@ -20,9 +20,27 @@ class AndroidExportProfileTests(unittest.TestCase):
             self.assertIn(f"*.{extension}", excluded)
 
     def test_submitted_source_archives_are_excluded_from_godot_import_and_export(self):
-        marker = ROOT / "assets/models/submitted_materials/.gdignore"
-        self.assertTrue(marker.is_file(), "Raw submitted source packs must stay in Git but be excluded from Godot import/export")
-        self.assertTrue(marker.read_text(encoding="utf-8").strip())
+        ignored = [
+            "assets/models/submitted_materials/expanded_kenney_buildings/.gdignore",
+            "assets/models/submitted_materials/source_archive/New Folder/.gdignore",
+            "assets/models/submitted_materials/source_archive/222/New Folder 11/.gdignore",
+        ]
+        for relative in ignored:
+            marker = ROOT / relative
+            self.assertTrue(marker.is_file(), f"Unused source archive must be excluded: {relative}")
+            self.assertTrue(marker.read_text(encoding="utf-8").strip())
+
+        # The live character selector still loads these source models dynamically.
+        required_runtime_models = [
+            "assets/models/submitted_materials/source_archive/222/New Folder 4/woman-base-character-rigged.glb",
+            "assets/models/submitted_materials/source_archive/222/New Folder 5/businessman-rigged.glb",
+            "assets/models/submitted_materials/source_archive/222/New Folder 6/doctor-rigged.glb",
+            "assets/models/submitted_materials/source_archive/222/New Folder 7/police-officer-rigged.glb",
+            "assets/models/submitted_materials/source_archive/222/New Folder 8/soldier-rigged.glb",
+            "assets/models/submitted_materials/source_archive/222/New Folder 10/nurse-rigged.glb",
+        ]
+        for relative in required_runtime_models:
+            self.assertTrue((ROOT / relative).is_file(), f"Runtime character model missing: {relative}")
 
     def test_runtime_resources_do_not_reference_excluded_source_files(self):
         pattern = re.compile(r'res://[^"\s]+\.(?:fbx|obj|blend1?|dae)(?:[?#][^"\s]*)?', re.IGNORECASE)
