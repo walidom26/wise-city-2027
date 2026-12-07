@@ -12,6 +12,7 @@ ASSET_ROOT = ROOT / "assets"
 EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".png", ".jpg", ".jpeg", ".webp", ".wav", ".ogg", ".mp3", ".ttf", ".otf"}
 CATEGORY_PATHS = {
     "characters": ["assets/models/characters"],
+    "role_npc_models": ["assets/models/role_npcs"],
     "clothing": ["assets/models/clothing"],
     "vehicles": ["assets/models/vehicles"],
     "buildings": ["assets/models/buildings", "assets/models/user_pack/new_city_bundle"],
