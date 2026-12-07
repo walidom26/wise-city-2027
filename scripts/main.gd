@@ -2073,6 +2073,10 @@ func _show_v22_jobs(payload: Dictionary) -> void:
         online_jobs_container.add_child(empty_label)
         return
     if ApiClient.active_v22_job_run_id > 0:
+        var active_shift_notice := Label.new()
+        active_shift_notice.text = "لديك وردية نشطة. أكملها أو ألغها قبل اختيار مهنة أخرى."
+        active_shift_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        online_jobs_container.add_child(active_shift_notice)
         var abandon_button := Button.new()
         abandon_button.text = "إلغاء الوردية النشطة دون مكافأة"
         abandon_button.pressed.connect(func():
@@ -2106,8 +2110,8 @@ func _show_v22_jobs(payload: Dictionary) -> void:
         details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         card.add_child(details)
         var choose_button := Button.new()
-        choose_button.text = "اختيار " + job_name
-        choose_button.disabled = player_level < min_level
+        choose_button.text = "أكمل ورديتك الحالية" if ApiClient.active_v22_job_run_id > 0 else "اختيار " + job_name
+        choose_button.disabled = player_level < min_level or ApiClient.active_v22_job_run_id > 0
         choose_button.pressed.connect(_on_v22_job_selected.bind(job_id))
         card.add_child(choose_button)
         online_jobs_container.add_child(card)
@@ -3190,17 +3194,19 @@ func _buy_auction_now(listing_id: int) -> void:
 
 
 func _showroom_models_for_role(role: String) -> Array[String]:
+    # Keep the in-world dealership displays aligned with backend /vehicles/showrooms.
+    # Every civilian model appears in exactly one dealership and faction fleets stay private.
     match role:
         "Standard Dealership":
-            return ["compact_sedan","economy_hatch","family_sedan","family_suv","pickup","offroad_4x4"]
+            return ["compact_sedan","economy_hatch","family_sedan","family_suv","pickup","offroad_4x4","electric_sedan","taxi_sedan","delivery_van","city_bus","cargo_truck"]
         "Luxury Dealership":
-            return ["luxury_sedan","electric_sedan","luxury_limousine"]
+            return ["luxury_sedan","luxury_limousine"]
         "Motorcycle Dealership":
             return ["sport_motorcycle","chopper_motorcycle","scooter_motorcycle","moped_motorcycle","enduro_motorcycle"]
         "Sports Dealership":
             return ["sport_coupe","grand_tourer","drag_coupe","track_day_coupe","rear_engine_sports_coupe"]
         "Legendary Dealership":
-            return ["hypercar","grand_tourer","luxury_limousine"]
+            return ["hypercar"]
     return []
 
 
@@ -3212,7 +3218,8 @@ func _showroom_model_label(model_id: String) -> String:
         "sport_motorcycle":"دراجة رياضية","chopper_motorcycle":"دراجة كروزر","scooter_motorcycle":"سكوتر",
         "moped_motorcycle":"دراجة خفيفة","enduro_motorcycle":"دراجة إندورو",
         "sport_coupe":"كوبيه رياضية","grand_tourer":"جراند تورر","drag_coupe":"كوبيه دراغ",
-        "track_day_coupe":"كوبيه حلبات","rear_engine_sports_coupe":"كوبيه بمحرك خلفي","hypercar":"هايبركار أسطورية"
+        "track_day_coupe":"كوبيه حلبات","rear_engine_sports_coupe":"كوبيه بمحرك خلفي","hypercar":"هايبركار أسطورية",
+        "taxi_sedan":"سيارة أجرة","delivery_van":"شاحنة توصيل","city_bus":"حافلة المدينة","cargo_truck":"شاحنة نقل بضائع"
     }
     return str(labels.get(model_id, model_id))
 
@@ -3276,15 +3283,25 @@ func _build_showroom_purchase_panel(role: String, model_ids: Array[String]) -> v
     panel.size = Vector2(330,420)
     layer.add_child(panel)
     var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 8)
     panel.add_child(column)
     var heading := Label.new()
     heading.text = "شراء من " + role + " • الدفع من البنك"
     column.add_child(heading)
+    var scroll := ScrollContainer.new()
+    scroll.name = "ShowroomVehicleListScroll"
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    scroll.custom_minimum_size = Vector2(300, 300)
+    column.add_child(scroll)
+    var vehicle_list := VBoxContainer.new()
+    vehicle_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(vehicle_list)
     for model_id in model_ids:
         var purchase := Button.new()
         purchase.text = "شراء " + _showroom_model_label(model_id)
+        purchase.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         purchase.pressed.connect(_purchase_showroom_vehicle.bind(model_id))
-        column.add_child(purchase)
+        vehicle_list.add_child(purchase)
     var close_button := Button.new()
     close_button.text = "إغلاق قائمة الشراء"
     close_button.pressed.connect(func(): layer.queue_free())

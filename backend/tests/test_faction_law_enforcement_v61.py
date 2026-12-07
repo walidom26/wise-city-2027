@@ -46,14 +46,14 @@ class FactionLawEnforcementV61Tests(unittest.TestCase):
         self.assertIn('Target must be handcuffed before custody transfer', BACKEND)
         self.assertIn('profile.jail_until = now + seconds', BACKEND)
         self.assertIn('action="jail"', BACKEND)
-        self.assertIn('facility={facility};', BACKEND)
+        self.assertIn('reason=f"facility={facility}; {data.reason}"', BACKEND)
 
     def test_arrest_routes_to_distinct_ground_floor_prisons(self):
         self.assertIn('GUARD_CIVILIAN_CUSTODY_POSITION = {"x": -11.0, "y": -149.75, "z": -9.8', BACKEND)
         self.assertIn('GUARD_GOVERNMENT_CUSTODY_POSITION = {"x": 11.0, "y": -149.75, "z": -9.8', BACKEND)
         self.assertIn("def custody_position_for_account(", BACKEND)
-        self.assertIn('facility=guard_civilian;', BACKEND)
-        self.assertIn('facility=guard_government;', BACKEND)
+        self.assertIn('"guard_civilian": GUARD_CIVILIAN_CUSTODY_POSITION', BACKEND)
+        self.assertIn('"guard_government": GUARD_GOVERNMENT_CUSTODY_POSITION', BACKEND)
         self.assertIn('await live_world.notify_account(target.id, {"type":"admin_teleport"', BACKEND)
 
     def test_guard_headquarters_exposes_two_ground_floor_prison_entries(self):

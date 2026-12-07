@@ -12,6 +12,7 @@ ASSET_ROOT = ROOT / "assets"
 EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".png", ".jpg", ".jpeg", ".webp", ".wav", ".ogg", ".mp3", ".ttf", ".otf"}
 CATEGORY_PATHS = {
     "characters": ["assets/models/characters"],
+    "role_npc_models": ["assets/models/role_npcs"],
     "clothing": ["assets/models/clothing"],
     "vehicles": ["assets/models/vehicles"],
     "buildings": ["assets/models/buildings", "assets/models/user_pack/new_city_bundle"],
@@ -52,7 +53,10 @@ def validate_payload(path: Path, data: bytes) -> str | None:
         return "invalid JPEG payload"
     elif suffix == ".webp" and not (data.startswith(b"RIFF") and data[8:12] == b"WEBP"):
         return "invalid WebP payload"
-    if len(data) <= 100:
+    # Tiny PNG/WebP/JPEG textures can be legitimate atlas/UI tiles. Their
+    # format signatures are validated above, so do not reject them solely
+    # because the compressed image is <= 100 bytes.
+    if len(data) <= 100 and suffix not in {".png", ".jpg", ".jpeg", ".webp"}:
         return "suspiciously small asset payload"
     return None
 
@@ -61,12 +65,21 @@ def build_report(root: Path = ROOT) -> dict:
     asset_root = root / "assets"
     files = sorted(p for p in asset_root.rglob("*") if p.is_file() and p.suffix.lower() in EXTENSIONS)
     invalid = []
+    asset_sizes = []
+    extension_summary = {}
     for path in files:
         try:
             data = path.read_bytes()
         except OSError as exc:
             invalid.append({"path": str(path.relative_to(root)), "error": f"read failed: {exc}"})
             continue
+        size_bytes = len(data)
+        relative_path = path.relative_to(root).as_posix()
+        asset_sizes.append({"path": relative_path, "size_bytes": size_bytes})
+        extension = path.suffix.lower()
+        summary = extension_summary.setdefault(extension, {"file_count": 0, "size_bytes": 0})
+        summary["file_count"] += 1
+        summary["size_bytes"] += size_bytes
         problem = validate_payload(path, data)
         if problem:
             invalid.append({"path": str(path.relative_to(root)), "error": problem})
@@ -85,9 +98,16 @@ def build_report(root: Path = ROOT) -> dict:
         }
 
     missing = [name for name, item in categories.items() if item["status"] == "missing"]
+    source_archive = [item for item in asset_sizes if item["path"].startswith("assets/models/submitted_materials/")]
     return {
         "schema": "wise-city-asset-readiness-v1",
         "asset_file_count": len(files),
+        "total_asset_bytes": sum(item["size_bytes"] for item in asset_sizes),
+        "assets_outside_submitted_materials_bytes": sum(item["size_bytes"] for item in asset_sizes) - sum(item["size_bytes"] for item in source_archive),
+        "submitted_materials_source_bytes": sum(item["size_bytes"] for item in source_archive),
+        "submitted_materials_source_file_count": len(source_archive),
+        "extension_summary": dict(sorted(extension_summary.items())),
+        "largest_assets": sorted(asset_sizes, key=lambda item: item["size_bytes"], reverse=True)[:20],
         "invalid_or_unhydrated_count": len(invalid),
         "invalid_or_unhydrated": invalid,
         "categories": categories,

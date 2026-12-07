@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Static integrity checks; these do not replace importing/running the project in Godot."""
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -175,7 +176,11 @@ print("V26.2 static integration checks passed; device/Android/audio-server tests
 
 # V27.1.2 original vehicle asset pack and runtime integration.
 vehicle_assets = json.loads((ROOT / "assets/models/vehicles/vehicle_asset_manifest.json").read_text(encoding="utf-8"))
-require(vehicle_assets.get("count") == 25 and len(vehicle_assets.get("vehicles", [])) == 25, "V27.1.2 includes 25 original vehicle GLBs")
+original_vehicle_assets = [item for item in vehicle_assets.get("vehicles", []) if str(item.get("license", "")).startswith("Original WISE CITY RP")]
+attributed_vehicle_assets = [item for item in vehicle_assets.get("vehicles", []) if not str(item.get("license", "")).startswith("Original WISE CITY RP")]
+require(vehicle_assets.get("count") == 35 and len(vehicle_assets.get("vehicles", [])) == 35, "V27.1.2 includes 35 total vehicle GLBs")
+require(len(original_vehicle_assets) == 25, "V27.1.2 includes 25 original WISE CITY RP vehicle GLBs")
+require(len(attributed_vehicle_assets) == 10 and all(item.get("source_license") for item in attributed_vehicle_assets), "V27.1.2 includes 10 separately attributed CC BY vehicle GLBs")
 require((ROOT / "scripts/vehicle_visual_factory.gd").is_file(), "V27.1.2 vehicle visual factory exists")
 main_source = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
 require("VEHICLE_VISUAL_FACTORY.apply_model(vehicle, model_id" in main_source, "Owned vehicle spawn loads model-specific GLB")
@@ -220,7 +225,12 @@ for relative in sorted(legacy_city_assets):
     require(asset_path.is_file(), f"legacy city landmark exists: {relative}")
     require(asset_path.stat().st_size > 100_000, f"legacy city landmark is hydrated from Git LFS: {relative}")
 for relative in sorted(new_city_assets):
-    asset_path = ROOT / "assets/models/user_pack/new_city_bundle" / relative
+    # Commercial venues may reuse already-vendored landmark/road GLBs from
+    # user_pack; the newer dedicated city bundle lives in new_city_bundle.
+    if relative.startswith("landmarks/") or relative.startswith("roads/صف المطاعم/"):
+        asset_path = ROOT / "assets/models/user_pack" / relative
+    else:
+        asset_path = ROOT / "assets/models/user_pack/new_city_bundle" / relative
     require(asset_path.is_file(), f"new city landmark exists: {relative}")
     require(asset_path.stat().st_size > 100_000, f"new city landmark is hydrated from Git LFS: {relative}")
 print("V48 streamed city GLB integrity checks passed; scene scale, visual quality and Android GPU performance still require runtime review.")
@@ -356,3 +366,56 @@ require('ApiClient.submit_car_challenge_checkpoint(checkpoint_index)' in main_so
 require('func confirm_checkpoint(checkpoint_index: int, accepted: bool)' in challenge_course_source, "V65 race gates advance only after server acknowledgement")
 require("صياد" not in main_source and "fisher" not in jobs_source, "V65 rejected fishing gameplay is absent from local player-facing systems")
 print("V65 car challenge client integration checks passed; server position proof, rewards and live device testing remain release gates.")
+
+
+# V63 showroom presentation must match the server's public vehicle categories.
+main_gd = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
+showroom_block = main_gd.split("func _showroom_models_for_role(role: String) -> Array[String]:", 1)[1].split("\n\nfunc _showroom_model_label", 1)[0]
+showroom_contract = {
+    "Standard Dealership": ["compact_sedan", "economy_hatch", "family_sedan", "family_suv", "pickup", "offroad_4x4", "electric_sedan", "taxi_sedan", "delivery_van", "city_bus", "cargo_truck"],
+    "Luxury Dealership": ["luxury_sedan", "luxury_limousine"],
+    "Motorcycle Dealership": ["sport_motorcycle", "chopper_motorcycle", "scooter_motorcycle", "moped_motorcycle", "enduro_motorcycle"],
+    "Sports Dealership": ["sport_coupe", "grand_tourer", "drag_coupe", "track_day_coupe", "rear_engine_sports_coupe"],
+    "Legendary Dealership": ["hypercar"],
+}
+all_showroom_models = []
+for role, model_ids in showroom_contract.items():
+    match = re.search(r'(?m)^\s*"' + re.escape(role) + r'":\s*\n\s*return \[([^\]]*)\]', showroom_block)
+    assert match, f"Missing showroom inventory for {role}"
+    returned = match.group(1)
+    for model_id in model_ids:
+        assert f'"{model_id}"' in returned, f"{model_id} missing from {role}"
+    all_showroom_models.extend(re.findall(r'"([^"]+)"', returned))
+    print(f"PASS: {role} dealership inventory is complete")
+assert len(all_showroom_models) == len(set(all_showroom_models)), "A civilian model must not appear in multiple dealership interiors"
+backend_main_source = (ROOT / "backend/app/main.py").read_text(encoding="utf-8")
+vehicle_catalog_block = backend_main_source.split("VEHICLE_CATALOG = {", 1)[1].split("\n}\nFACTION_FLEET", 1)[0]
+backend_public_models = set()
+for vehicle_match in re.finditer(r'(?m)^\s*"([^"]+)":\s*\{"name":.*?"price":(\d+).*?"category":"[^"]+"([^}]*)\}', vehicle_catalog_block):
+    model_id, price_text, trailing_fields = vehicle_match.groups()
+    if int(price_text) > 0 and '"faction"' not in trailing_fields:
+        backend_public_models.add(model_id)
+assert set(all_showroom_models) == backend_public_models, (
+    f"Dealership displays must exactly cover backend public vehicles; "
+    f"missing={sorted(backend_public_models - set(all_showroom_models))}, "
+    f"extra={sorted(set(all_showroom_models) - backend_public_models)}"
+)
+print("PASS: in-world dealership inventories exactly match backend public vehicle catalog")
+assert not ({"police_sedan", "army_transport", "guard_suv", "ems_van", "mechanic_tow"} & set(all_showroom_models)), "Faction fleet vehicles must not appear in civilian showrooms"
+print("PASS: dealership inventories contain no duplicates or faction fleet vehicles")
+
+# Career selection must not mutate the job contract of an active server shift.
+backend_job_source = backend_main_source.split("def v22_accept_job(", 1)[1].split("\n@app.post(\"/v22/jobs/start\")", 1)[0]
+active_shift_guard = backend_job_source.find('active_run=db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active"))')
+job_assignment = backend_job_source.find("p.job=data.job_id")
+assert active_shift_guard >= 0 and job_assignment > active_shift_guard, "Changing careers during an active shift must be rejected before profile mutation"
+assert 'HTTPException(409,"Finish or abandon the active shift before changing jobs")' in backend_job_source, "Active shift career lock must return HTTP 409"
+assert 'choose_button.disabled = player_level < min_level or ApiClient.active_v22_job_run_id > 0' in main_gd, "Career selection UI must be disabled while a shift is active"
+assert "لديك وردية نشطة. أكملها أو ألغها قبل اختيار مهنة أخرى." in main_gd, "Active shift UI must explain why career selection is locked"
+print("PASS: active job shifts cannot be changed to another career")
+
+
+showroom_label_block = main_gd.split("func _showroom_model_label(model_id: String) -> String:", 1)[1].split("\n\nfunc _build_dealership_interior", 1)[0]
+for model_id in ["taxi_sedan", "delivery_van", "city_bus", "cargo_truck"]:
+    assert f'"{model_id}":' in showroom_label_block, f"Missing Arabic showroom label for {model_id}"
+require("ShowroomVehicleListScroll" in main_gd and "ScrollContainer.new()" in main_gd, "Dealership purchase list scrolls on mobile screens")

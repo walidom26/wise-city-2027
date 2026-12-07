@@ -35,7 +35,7 @@ func _run() -> void:
 			_fail("manifest count mismatch for " + category)
 			return
 		for model_id in expected:
-			var path := ROOT_PATH + category + "/" + model_id + ".glb"
+			var path: String = ROOT_PATH + str(category) + "/" + str(model_id) + ".glb"
 			var packed := load(path) as PackedScene
 			if packed == null:
 				_fail("GLB did not import as PackedScene: " + path)

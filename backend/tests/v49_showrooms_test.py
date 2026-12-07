@@ -15,7 +15,7 @@ def test_showroom_catalog_is_split_and_civilian_only():
     response = client.get("/vehicles/showrooms")
     assert response.status_code == 200
     showrooms = response.json()
-    assert [item["id"] for item in showrooms] == ["standard", "luxury", "motorcycles"]
+    assert [item["id"] for item in showrooms] == ["standard", "luxury", "sports", "motorcycles", "legendary"]
     ids = []
     for showroom in showrooms:
         vehicles = showroom["vehicles"]
@@ -24,7 +24,9 @@ def test_showroom_catalog_is_split_and_civilian_only():
         ids.extend(vehicle["id"] for vehicle in vehicles)
     assert len(ids) == len(set(ids)), "a vehicle must not appear in multiple showrooms"
     by_id = {item["id"]: item["vehicles"] for item in showrooms}
-    assert all(v["category"] in {"luxury", "sports"} for v in by_id["luxury"])
+    assert all(v["category"] == "luxury" for v in by_id["luxury"])
+    assert all(v["category"] == "sports" for v in by_id["sports"])
+    assert all(v["category"] == "legendary" for v in by_id["legendary"])
     assert all(v["category"] == "motorcycle" for v in by_id["motorcycles"])
     assert all(v["category"] not in {"luxury", "sports", "motorcycle"} for v in by_id["standard"])
 

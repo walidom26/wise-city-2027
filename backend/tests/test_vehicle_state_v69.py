@@ -20,14 +20,14 @@ def _register(email: str, name: str) -> tuple[dict, int]:
     return payload, int(payload["account_id"])
 
 
-def _vehicle(account_id: int, *, token: str, last_state_at: int | None = None) -> int:
+def _vehicle(account_id: int, *, token: str, model_id: str = "compact_sedan", last_state_at: int | None = None) -> int:
     now = int(time.time())
     with SessionLocal() as db:
         row = OwnedVehicle(
             owner_account_id=account_id,
-            model_id="compact_sedan",
+            model_id=model_id,
             display_name="Wise Sedan",
-            plate=f"V{account_id:07d}",
+            plate=f"V{account_id:05d}{token[:3].upper()}",
             stored=False,
             locked=False,
             lease_token=token,
@@ -100,7 +100,7 @@ def test_vehicle_state_rejects_expired_lease_and_impossible_reported_speed():
     assert expired.status_code == 409
 
     active_token = "d" * 48
-    active_id = _vehicle(account_id, token=active_token)
+    active_id = _vehicle(account_id, token=active_token, model_id="economy_hatch")
     speed = client.post(
         f"/vehicles/{active_id}/state",
         headers=headers,

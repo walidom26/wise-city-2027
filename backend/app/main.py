@@ -806,8 +806,13 @@ FACTION_CAPABILITY_THRESHOLDS = {
 GUARD_UNITS = {"personal_protection","government_protection","convoy","ceremonial","operations","heavy_vehicles"}
 
 def faction_capabilities(membership: FactionMembership) -> list[str]:
-    thresholds = FACTION_CAPABILITY_THRESHOLDS.get(membership.faction_id, {})
-    return [key for key, minimum_rank in thresholds.items() if membership.rank >= minimum_rank]
+    faction_id = str(membership.faction_id or "").strip().lower()
+    try:
+        rank = int(membership.rank or 0)
+    except (TypeError, ValueError):
+        rank = 0
+    thresholds = FACTION_CAPABILITY_THRESHOLDS.get(faction_id, {})
+    return [key for key, minimum_rank in thresholds.items() if rank >= minimum_rank]
 
 def _guard_month_key(now: int) -> str:
     return datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m")
@@ -1962,6 +1967,28 @@ def complete_job(data: JobCompleteIn, account: Account = Depends(current_account
 @app.get("/vehicles/catalog")
 def vehicle_catalog():
     return [{"id":key,**value,"available_to_players":value["price"] > 0} for key,value in VEHICLE_CATALOG.items()]
+
+@app.get("/vehicles/showrooms")
+def vehicle_showrooms():
+    """Return civilian vehicle inventory grouped by the public showroom locations."""
+    civilian = [
+        {"id": key, **value}
+        for key, value in VEHICLE_CATALOG.items()
+        if value.get("price", 0) > 0 and not value.get("faction")
+    ]
+    # Keep each advertised dealership separate. In particular, sports and
+    # legendary vehicles must never silently fall into the standard showroom.
+    groups = {
+        "standard": [v for v in civilian if v["category"] not in {"luxury", "sports", "motorcycle", "legendary"}],
+        "luxury": [v for v in civilian if v["category"] == "luxury"],
+        "sports": [v for v in civilian if v["category"] == "sports"],
+        "motorcycles": [v for v in civilian if v["category"] == "motorcycle"],
+        "legendary": [v for v in civilian if v["category"] == "legendary"],
+    }
+    return [
+        {"id": showroom_id, "vehicles": vehicles}
+        for showroom_id, vehicles in groups.items()
+    ]
 
 @app.post("/vehicles/buy")
 def buy_vehicle(data: PurchaseIn, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
@@ -3176,12 +3203,24 @@ GUARD_SERIOUS_WANTED_LEVEL = 3
 GUARD_PROTECTED_FACTIONS = {"police", "army", "ems", "medical", "emergency medical services", "government", "republican_guard", "mechanic", "taxi", "media"}
 
 def _require_law_enforcement(account: Account, db: Session, guard_allowed: bool = True) -> FactionMembership:
+    # FactionMembership.account_id is the model primary key.
     member = db.get(FactionMembership, account.id)
     if not member or not member.on_duty:
         raise HTTPException(403, "Active on-duty law-enforcement membership required")
-    if member.faction_id == "police" and "police.detain" in faction_capabilities(member):
+    faction_id = str(member.faction_id or "").strip().lower()
+    try:
+        rank = int(member.rank or 0)
+    except (TypeError, ValueError):
+        rank = 0
+    thresholds = FACTION_CAPABILITY_THRESHOLDS.get(faction_id, {})
+    police_custody_rank = int(thresholds.get("police.detain", 3))
+    # Guard custody is a fixed constitutional authority threshold (rank 5+).
+    # Keep it explicit so changes to unrelated capability catalogues cannot
+    # silently remove the Guard's legal custody authority.
+    guard_custody_rank = 5
+    if faction_id == "police" and rank >= police_custody_rank:
         return member
-    if guard_allowed and member.faction_id == "republican_guard" and "guard.detain" in faction_capabilities(member):
+    if guard_allowed and faction_id == "republican_guard" and rank >= guard_custody_rank:
         return member
     raise HTTPException(403, "Your faction rank does not grant custody authority")
 
@@ -3224,16 +3263,39 @@ def police_wanted_list(actor: Account = Depends(current_account), db: Session = 
 
 @app.post("/police/wanted")
 def police_update_wanted(data: WantedUpdateIn, actor: Account = Depends(current_account), db: Session = Depends(db_dep)):
-    member = _require_law_enforcement(actor, db)
+    # Wanted-list authority is intentionally checked independently from custody
+    # actions: the Guard may issue ordinary civilian wanted levels, while its
+    # custody capability remains governed by the stricter detention policy.
+    member = db.get(FactionMembership, actor.id)
+    if not member or not member.on_duty:
+        raise HTTPException(403, "Active on-duty law-enforcement membership required")
+    actor_faction = str(member.faction_id or "").strip().lower()
+    try:
+        actor_rank = int(member.rank or 0)
+    except (TypeError, ValueError):
+        actor_rank = 0
+    wanted_rank = {"police": 3, "republican_guard": 5}.get(actor_faction)
+    if wanted_rank is None or actor_rank < wanted_rank:
+        raise HTTPException(403, "Your faction rank does not grant wanted-list authority")
     target, profile = _target_profile(db, data.target_account_id)
     if target.id == actor.id:
         raise HTTPException(400, "You cannot issue a wanted status to yourself")
-    if member.faction_id == "republican_guard":
+    actor_faction = str(member.faction_id or "").strip().lower()
+    if actor_faction == "republican_guard":
         target_membership = db.get(FactionMembership, target.id)
-        target_faction = target_membership.faction_id if target_membership else profile.faction.strip().lower()
-        if data.level > 0 and target_faction in GUARD_PROTECTED_FACTIONS and data.level < GUARD_SERIOUS_WANTED_LEVEL:
+        target_faction = str(
+            target_membership.faction_id if target_membership else profile.faction
+        ).strip().lower()
+        # Membership is authoritative: even if the legacy Profile.faction is
+        # stale ("Civilian"), an active member of any non-civilian faction is
+        # protected from ordinary Guard wanted levels.
+        target_is_faction_personnel = (
+            target_faction in GUARD_PROTECTED_FACTIONS
+            or (target_membership is not None and target_faction not in {"", "civilian", "none"})
+        )
+        if data.level > 0 and target_is_faction_personnel and data.level < GUARD_SERIOUS_WANTED_LEVEL:
             raise HTTPException(403, "Guard jurisdiction requires a serious offense for faction personnel")
-    elif member.faction_id != "police":
+    elif actor_faction != "police":
         raise HTTPException(403, "Police wanted-list authority required")
     profile.wanted = data.level
     db.add(FactionActionLog(account_id=actor.id, faction_id=member.faction_id, action_key="wanted.update", target_account_id=target.id, details=f"level={data.level}; {data.reason}"))
@@ -3856,6 +3918,11 @@ def v22_accept_job(data:V22JobStartIn,account:Account=Depends(current_account),d
     if data.job_id not in JOB_CATALOG_V22: raise HTTPException(404,"Unknown job")
     p=_v22_profile(db,account.id); cat=JOB_CATALOG_V22[data.job_id]
     if p.level<cat[5]: raise HTTPException(403,"Character level is too low")
+    # A running shift is bound to the job selected when it started. Prevent
+    # switching careers mid-shift and changing the reward/stage contract.
+    active_run=db.scalar(select(JobRun).where(JobRun.account_id==account.id,JobRun.status=="active"))
+    if active_run:
+        raise HTTPException(409,"Finish or abandon the active shift before changing jobs")
     p.job=data.job_id; db.commit(); return {"success":True,"job_id":data.job_id,"name":cat[0],"location":cat[1]}
 @app.post("/v22/jobs/start")
 def v22_start_job(account:Account=Depends(current_account),db:Session=Depends(db_dep)):

@@ -5,6 +5,7 @@ Run: PYTHONPATH=backend python -m pytest backend/tests/test_v50_challenge_league
 import os
 import tempfile
 from pathlib import Path
+import pytest
 
 _tmp = tempfile.TemporaryDirectory()
 os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "v50_challenges.db")
@@ -127,12 +128,14 @@ def test_challenge_run_requires_registration_and_validates_checkpoints(monkeypat
     # Order, minimum spacing, and actual server-observed course position are required.
     assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
                        json={"checkpoint_index": 2}, headers=headers).status_code == 409
-    clock["now"] += 2
+    clock["now"] += 15
     assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
                        json={"checkpoint_index": 1}, headers=headers).status_code == 409
     set_server_pose("league-runner@test.invalid", 0, -48)
     assert client.post(f"/v50/challenges/runs/{run_id}/checkpoint",
                        json={"checkpoint_index": 1}, headers=headers).status_code == 200
+    # Let the checkpoint spacing window elapse so this specifically tests stale-session rejection.
+    clock["now"] += 1
     # A cached pose from a disconnected session must not advance the next gate.
     with SessionLocal() as db:
         account = db.scalar(select(Account).where(Account.email == "league-runner@test.invalid"))
@@ -150,7 +153,7 @@ def test_challenge_run_requires_registration_and_validates_checkpoints(monkeypat
         assert response.status_code == 200, response.text
 
     assert response.json()["status"] == "completed"
-    assert response.json()["elapsed_ms"] == 60_000
+    assert response.json()["elapsed_ms"] == 64_000
     assert response.json()["reward"] == 200
     assert response.json()["xp_awarded"] == 8
     assert response.json()["prize_status"] == "paid"
