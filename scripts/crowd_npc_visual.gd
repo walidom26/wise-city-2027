@@ -3,7 +3,7 @@ extends Node3D
 ## These are complete NPC bodies with embedded clips, not modular player clothing.
 
 const MODEL_ROOT := "res://assets/models/user_pack/vinish_casual_people/"
-const MODEL_IDS := PackedStringArray([
+const MODEL_IDS := [
 	"man-in-hoodie",
 	"woman-in-summer-dress",
 	"man-in-shorts-and-cap",
@@ -16,7 +16,7 @@ const MODEL_IDS := PackedStringArray([
 	"woman-in-dungarees",
 	"man-in-polo-shirt",
 	"woman-in-tracksuit"
-])
+]
 
 var _variant := -1
 var _model: Node3D
