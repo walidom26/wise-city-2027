@@ -21,7 +21,8 @@ class V52RacingContractTests(unittest.TestCase):
         self.assertIn('OwnedVehicle.id == data.vehicle_id, OwnedVehicle.owner_account_id == account.id', RACING)
         self.assertIn('not vehicle or vehicle.stored or vehicle.health <= 0', RACING)
         self.assertIn("status='active' AND expires_at>:n", RACING)
-        self.assertIn('يجب اختيار سيارة سليمة ومملوكة لك وخارج المرآب', RACING)
+        self.assertIn('not vehicle.lease_token or vehicle.lease_until <= now', RACING)
+        self.assertIn('يجب إخراج سيارة سليمة تملكها بعهدة قيادة نشطة قبل التسجيل', RACING)
         self.assertIn('تحتاج إلى رخصة قيادة سارية للمشاركة في السباق', RACING)
 
     def test_checkpoint_requires_an_unexpired_owned_vehicle_lease(self):
