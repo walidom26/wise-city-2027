@@ -382,7 +382,7 @@ assert len(all_showroom_models) == len(set(all_showroom_models)), "A civilian mo
 backend_main_source = (ROOT / "backend/app/main.py").read_text(encoding="utf-8")
 vehicle_catalog_block = backend_main_source.split("VEHICLE_CATALOG = {", 1)[1].split("\n}\nFACTION_FLEET", 1)[0]
 backend_public_models = set()
-for vehicle_match in re.finditer(r'(?m)^\\s*"([^"]+)":\\s*\\{"name":.*?"price":(\\d+).*?"category":"[^"]+"([^}]*)\\}', vehicle_catalog_block):
+for vehicle_match in re.finditer(r'(?m)^\s*"([^"]+)":\s*\{"name":.*?"price":(\d+).*?"category":"[^"]+"([^}]*)\}', vehicle_catalog_block):
     model_id, price_text, trailing_fields = vehicle_match.groups()
     if int(price_text) > 0 and '"faction"' not in trailing_fields:
         backend_public_models.add(model_id)
