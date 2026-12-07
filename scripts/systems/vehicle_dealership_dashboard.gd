@@ -116,12 +116,28 @@ func _select_dealership(dealer_id: String) -> void:
     _active_dealership = dealer_id
     _render_catalog()
 
+func _belongs_to_dealership(item: Dictionary) -> bool:
+    var category := str(item.get("category", "")).strip_edges().to_lower()
+    var price := int(item.get("price", 0))
+    match _active_dealership:
+        "regular":
+            return price > 0 and not (category in ["luxury", "sports", "motorcycle", "legendary"])
+        "luxury":
+            return category == "luxury" and price > 0
+        "motorcycles":
+            return category == "motorcycle" and price > 0
+        "sports":
+            return category == "sports" and price > 0
+        "legendary":
+            return category == "legendary" and price > 0
+    return false
+
 func _render_catalog() -> void:
     for child in _list.get_children():
         child.queue_free()
     var count := 0
     for item in _catalog:
-        if not item is Dictionary or str(item.get("dealership_id", "")) != _active_dealership:
+        if not item is Dictionary or not _belongs_to_dealership(item):
             continue
         count += 1
         var card := PanelContainer.new()
@@ -136,7 +152,17 @@ func _render_catalog() -> void:
         content.add_child(name)
 
         var category := Label.new()
-        category.text = "%s | %s مقاعد" % [str(item.get("category_ar", "مركبة")), str(item.get("seats", 2))]
+        var category_label := str(item.get("category_ar", ""))
+        if category_label.is_empty():
+            var category_labels := {
+                "economy": "اقتصادية", "family": "عائلية", "suv": "دفع رباعي",
+                "offroad": "طرق وعرة", "pickup": "بيك أب", "electric": "كهربائية",
+                "luxury": "فاخرة", "sports": "رياضية", "motorcycle": "دراجة نارية",
+                "legendary": "أسطورية", "taxi": "أجرة", "delivery": "توصيل",
+                "bus": "حافلة", "truck": "شاحنة"
+            }
+            category_label = str(category_labels.get(str(item.get("category", "")), "مركبة"))
+        category.text = "%s | %s مقاعد" % [category_label, str(item.get("seats", 2))]
         content.add_child(category)
 
         var specs := Label.new()
