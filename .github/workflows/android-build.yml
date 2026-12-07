@@ -227,11 +227,95 @@ jobs:
             exit 1
           fi
 
-      - name: Upload Android debug APK
+      - name: Split verified Android APK for reliable download
+        run: |
+          set -euo pipefail
+          mkdir -p build/apk-parts
+          split -b 350M -d -a 2 wise_city_rp.apk build/apk-parts/wise-city-rp.part-
+          sha256sum wise_city_rp.apk > build/apk-parts/SHA256SUMS
+          stat --printf='APK bytes: %s\n' wise_city_rp.apk > build/apk-parts/BUILD_INFO.txt
+          printf 'Parts created: '
+          find build/apk-parts -maxdepth 1 -name 'wise-city-rp.part-*' | wc -l
+
+      - name: Upload APK part 01 of 08
         uses: actions/upload-artifact@v4
         with:
-          name: wise-city-rp-debug-apk
-          path: wise_city_rp.apk
+          name: wise-city-rp-apk-part-01
+          path: build/apk-parts/wise-city-rp.part-00
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK part 02 of 08
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-part-02
+          path: build/apk-parts/wise-city-rp.part-01
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK part 03 of 08
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-part-03
+          path: build/apk-parts/wise-city-rp.part-02
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK part 04 of 08
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-part-04
+          path: build/apk-parts/wise-city-rp.part-03
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK part 05 of 08
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-part-05
+          path: build/apk-parts/wise-city-rp.part-04
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK part 06 of 08
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-part-06
+          path: build/apk-parts/wise-city-rp.part-05
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK part 07 of 08
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-part-07
+          path: build/apk-parts/wise-city-rp.part-06
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK part 08 of 08
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-part-08
+          path: build/apk-parts/wise-city-rp.part-07
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK checksum and build information
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-manifest
+          path: |
+            build/apk-parts/SHA256SUMS
+            build/apk-parts/BUILD_INFO.txt
           if-no-files-found: error
           retention-days: 30
 
