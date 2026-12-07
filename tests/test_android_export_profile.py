@@ -10,14 +10,15 @@ SOURCE_EXTENSIONS = ("fbx", "obj", "blend", "blend1", "dae")
 
 
 class AndroidExportProfileTests(unittest.TestCase):
-    def test_android_preset_excludes_editor_source_model_formats(self):
+    def test_android_preset_does_not_use_obsolete_exclude_filter_key(self):
         source = PRESET.read_text(encoding="utf-8")
         preset = source.split("[preset.0]", 1)[1].split("[preset.0.options]", 1)[0]
-        match = re.search(r'^exclude_filter="([^"]*)"$', preset, re.MULTILINE)
-        self.assertIsNotNone(match, "Android export must declare explicit source-model exclusions")
-        excluded = set(match.group(1).split(","))
-        for extension in SOURCE_EXTENSIONS:
-            self.assertIn(f"*.{extension}", excluded)
+        self.assertIn('export_filter="all_resources"', preset)
+        self.assertNotRegex(
+            preset,
+            r"^exclude_filter=",
+            "Godot 4.7 no longer reads exclude_filter from export presets; source archives use .gdignore markers.",
+        )
 
     def test_submitted_source_archives_are_excluded_from_godot_import_and_export(self):
         ignored = [
