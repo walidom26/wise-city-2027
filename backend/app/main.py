@@ -1971,10 +1971,14 @@ def vehicle_showrooms():
         for key, value in VEHICLE_CATALOG.items()
         if value.get("price", 0) > 0 and not value.get("faction")
     ]
+    # Keep each advertised dealership separate. In particular, sports and
+    # legendary vehicles must never silently fall into the standard showroom.
     groups = {
-        "standard": [v for v in civilian if v["category"] not in {"luxury", "sports", "motorcycle"}],
-        "luxury": [v for v in civilian if v["category"] in {"luxury", "sports"}],
+        "standard": [v for v in civilian if v["category"] not in {"luxury", "sports", "motorcycle", "legendary"}],
+        "luxury": [v for v in civilian if v["category"] == "luxury"],
+        "sports": [v for v in civilian if v["category"] == "sports"],
         "motorcycles": [v for v in civilian if v["category"] == "motorcycle"],
+        "legendary": [v for v in civilian if v["category"] == "legendary"],
     }
     return [
         {"id": showroom_id, "vehicles": vehicles}
