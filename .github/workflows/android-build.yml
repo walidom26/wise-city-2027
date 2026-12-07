@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master, ai-development]
   pull_request:
-    branches: [main, master, integration/v52-racing-mainline-v1]
+    branches: [main, master, integration/v52-racing-mainline-v1, ui/vehicle-lifestyle-dashboards-v1]
   workflow_dispatch:
 
 permissions:
@@ -233,6 +233,7 @@ jobs:
         run: |
           python tests/test_project_integrity.py
           python tests/test_vehicle_assets.py
+          python tests/test_spectral_gt_rs_importer.py
           python tests/test_city_venues.py
           python tests/test_hospital_three_floor_layout.py
           python tests/test_hospital_medical_supply.py
