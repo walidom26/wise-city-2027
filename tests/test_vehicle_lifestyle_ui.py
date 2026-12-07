@@ -44,6 +44,11 @@ class VehicleLifestyleUiTests(unittest.TestCase):
         self.assertIn('str(entry.get("status", "")) != "racing"', RACING)
         self.assertNotIn('in ["registered", "racing"]:\n            return', RACING)
 
+    def test_race_checkpoint_requests_are_throttled_client_side(self):
+        self.assertIn('var _checkpoint_retry_at := 0.0', RACING)
+        self.assertIn('now_seconds < _checkpoint_retry_at', RACING)
+        self.assertIn('_checkpoint_retry_at = now_seconds + 2.2', RACING)
+
     def test_dealership_filters_the_actual_vehicle_catalog_categories(self):
         self.assertIn('func _belongs_to_dealership(item: Dictionary)', DEALERSHIP)
         self.assertIn('"regular"', DEALERSHIP)
