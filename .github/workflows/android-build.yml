@@ -280,7 +280,8 @@ jobs:
           printf 'Parts created: '
           find build/apk-parts -maxdepth 1 -name 'wise-city-rp.part-*' | wc -l
 
-      - name: Upload APK part 01 of 08
+      - name: Upload APK part 01 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-00') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: wise-city-rp-apk-part-01
@@ -289,7 +290,8 @@ jobs:
           compression-level: 0
           retention-days: 30
 
-      - name: Upload APK part 02 of 08
+      - name: Upload APK part 02 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-01') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: wise-city-rp-apk-part-02
@@ -298,7 +300,8 @@ jobs:
           compression-level: 0
           retention-days: 30
 
-      - name: Upload APK part 03 of 08
+      - name: Upload APK part 03 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-02') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: wise-city-rp-apk-part-03
@@ -307,7 +310,8 @@ jobs:
           compression-level: 0
           retention-days: 30
 
-      - name: Upload APK part 04 of 08
+      - name: Upload APK part 04 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-03') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: wise-city-rp-apk-part-04
@@ -316,7 +320,8 @@ jobs:
           compression-level: 0
           retention-days: 30
 
-      - name: Upload APK part 05 of 08
+      - name: Upload APK part 05 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-04') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: wise-city-rp-apk-part-05
@@ -325,7 +330,8 @@ jobs:
           compression-level: 0
           retention-days: 30
 
-      - name: Upload APK part 06 of 08
+      - name: Upload APK part 06 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-05') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: wise-city-rp-apk-part-06
@@ -334,7 +340,8 @@ jobs:
           compression-level: 0
           retention-days: 30
 
-      - name: Upload APK part 07 of 08
+      - name: Upload APK part 07 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-06') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: wise-city-rp-apk-part-07
@@ -343,11 +350,92 @@ jobs:
           compression-level: 0
           retention-days: 30
 
-      - name: Upload APK part 08 of 08
+      - name: Upload APK part 08 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-07') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: wise-city-rp-apk-part-08
           path: build/apk-parts/wise-city-rp.part-07
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK part 09 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-08') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-part-09
+          path: build/apk-parts/wise-city-rp.part-08
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK part 10 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-09') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-part-10
+          path: build/apk-parts/wise-city-rp.part-09
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK part 11 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-10') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-part-11
+          path: build/apk-parts/wise-city-rp.part-10
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK part 12 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-11') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-part-12
+          path: build/apk-parts/wise-city-rp.part-11
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK part 13 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-12') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-part-13
+          path: build/apk-parts/wise-city-rp.part-12
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK part 14 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-13') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-part-14
+          path: build/apk-parts/wise-city-rp.part-13
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK part 15 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-14') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-part-15
+          path: build/apk-parts/wise-city-rp.part-14
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload APK part 16 of 16
+        if: ${{ hashFiles('build/apk-parts/wise-city-rp.part-15') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-rp-apk-part-16
+          path: build/apk-parts/wise-city-rp.part-15
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
