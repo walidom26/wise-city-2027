@@ -8,7 +8,7 @@ os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "guard_wanted_
 os.environ["JWT_SECRET"] = "test-only-guard-wanted-jurisdiction-secret-000000000000"
 
 from fastapi.testclient import TestClient
-from app.main import app, SessionLocal, FactionMembership, Profile
+from app.main import app, SessionLocal, FactionMembership, Profile, Account, account_from_token, _require_law_enforcement
 
 client = TestClient(app)
 
@@ -43,6 +43,11 @@ with SessionLocal() as db:
     assert int(guard_member.rank) >= 5 and guard_member.on_duty is True
 
 headers = {"Authorization": "Bearer " + guard["access_token"]}
+assert account_from_token(guard["access_token"]) == guard_id
+with SessionLocal() as db:
+    guard_account = db.get(Account, guard_id)
+    assert guard_account is not None
+    assert _require_law_enforcement(guard_account, db).faction_id == "republican_guard"
 
 # Membership is authoritative even when the legacy profile faction is stale.
 with SessionLocal() as db:
@@ -55,6 +60,10 @@ protected = client.post("/police/wanted", headers=headers, json={
     "reason": "Jurisdiction regression test",
 })
 assert protected.status_code == 403, protected.text
+assert protected.json()["detail"] == "Guard jurisdiction requires a serious offense for faction personnel", protected.text
+with SessionLocal() as db:
+    guard_account = db.get(Account, guard_id)
+    assert _require_law_enforcement(guard_account, db).faction_id == "republican_guard"
 
 # A civilian can still receive an ordinary low-level wanted status.
 civilian_result = client.post("/police/wanted", headers=headers, json={
