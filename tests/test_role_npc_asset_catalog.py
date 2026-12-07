@@ -26,7 +26,7 @@ class RoleNpcAssetCatalogTests(unittest.TestCase):
         self.assertIn('"license": "CC0-1.0"', source)
         self.assertIn('b"glTF"', source)
         self.assertIn("declared_length != len(data)", source)
-        files = set(re.findall(r'"file": "([^"]+\\.glb)"', source))
+        files = set(re.findall(r'"file": "([^"]+\.glb)"', source))
         self.assertEqual(files, EXPECTED)
 
     def test_runtime_library_maps_every_role_asset(self):
