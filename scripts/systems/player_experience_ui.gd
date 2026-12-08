@@ -156,8 +156,57 @@ func _ready() -> void:
     ApiClient.request_started.connect(_on_request_started)
     ApiClient.request_finished.connect(_on_request_finished)
     ApiClient.world_connection_changed.connect(_on_world_connection_changed)
+    ContentPackages.manifest_loaded.connect(_on_content_manifest_loaded)
+    ContentPackages.download_progress.connect(_on_content_download_progress)
+    ContentPackages.package_installed.connect(_on_content_package_installed)
+    ContentPackages.download_failed.connect(_on_content_download_failed)
     _build_shell()
     _show_auth()
+    call_deferred("_start_content_delivery")
+
+func _start_content_delivery() -> void:
+    # Existing builds remain playable while no production content origin is configured.
+    # Once a trusted HTTPS manifest URL is supplied by the deployment, packages are
+    # downloaded and verified before the player is allowed to continue onboarding.
+    if not str(ProjectSettings.get_setting("wise_city/content_manifest_url", "")).begins_with("https://"):
+        return
+    _on_request_started("content_download")
+    _loading_detail.text = "يتم فحص تحديثات ملفات المدينة والتحقق من سلامتها."
+    if not await ContentPackages.load_manifest():
+        _on_content_download_failed("manifest", "تعذر تحميل قائمة ملفات اللعبة والتحقق منها.")
+        return
+    for package_id in ContentPackages.packages.keys():
+        var installed_path := str(ContentPackages.packages[package_id]["path"])
+        var expected_hash := str(ContentPackages.packages[package_id]["sha256"])
+        if FileAccess.file_exists(installed_path) and ContentPackages.call("_sha256_file", installed_path) == expected_hash:
+            continue
+        _loading_reason.text = "جارٍ تنزيل ملفات المدينة…"
+        _loading_detail.text = "الحزمة: %s" % str(package_id)
+        if not await ContentPackages.download_package(str(package_id)):
+            return
+    _loading_active = false
+    _loading_overlay.visible = false
+
+func _on_content_manifest_loaded(package_count: int) -> void:
+    _loading_detail.text = "تم العثور على %d حزمة للتحقق والتنزيل." % package_count
+
+func _on_content_download_progress(package_id: String, received: int, total: int) -> void:
+    var percent := int(round(float(received) * 100.0 / maxf(1.0, float(total))))
+    _loading_reason.text = "جارٍ تنزيل ملفات المدينة… %d%%" % percent
+    _loading_detail.text = "%s — %s / %s ميغابايت" % [
+        package_id,
+        str(snappedf(float(received) / 1048576.0, 0.1)),
+        str(snappedf(float(total) / 1048576.0, 0.1))
+    ]
+
+func _on_content_package_installed(package_id: String, destination: String) -> void:
+    _loading_detail.text = "تم التحقق من %s بنجاح." % package_id
+
+func _on_content_download_failed(package_id: String, reason: String) -> void:
+    _loading_active = false
+    _loading_reason.text = "تعذر تجهيز ملفات اللعبة"
+    _loading_detail.text = "%s: %s" % [package_id, reason]
+    _loading_overlay.visible = true
 
 func _build_shell() -> void:
     _root = Control.new()
