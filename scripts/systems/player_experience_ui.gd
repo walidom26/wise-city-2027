@@ -174,6 +174,8 @@ func _ready() -> void:
     call_deferred("_start_content_delivery")
 
 func _start_content_delivery() -> void:
+    if ContentPackages.delivery_complete:
+        return
     if is_instance_valid(_content_retry_button):
         _content_retry_button.visible = false
     # Existing builds remain playable while no production content origin is configured.
