@@ -1,6 +1,7 @@
 extends Node
 ## REST bridge to the WISE CITY backend. Configure the public HTTPS API URL before deployment.
 signal request_finished(operation: String, success: bool, payload: Dictionary)
+signal request_started(operation: String)
 signal live_player_update(account_id: int, position: Vector3, heading: float, animation_state: String)
 signal live_player_avatar(account_id: int, avatar: Dictionary)
 signal world_connection_changed(connected: bool)
@@ -695,9 +696,11 @@ func _send(operation: String, path: String, method: int, data: Dictionary, authe
         headers.append("Authorization: Bearer " + access_token)
     var body := "" if method == HTTPClient.METHOD_GET else JSON.stringify(data)
     _pending_operation = operation
+    request_started.emit(operation)
     var result := _http.request(api_base_url + path, headers, method, body)
     if result != OK:
         _pending_operation = ""
+        request_finished.emit(operation, false, {"detail":"تعذر بدء طلب الشبكة: " + str(result)})
     return result
 
 func _on_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
