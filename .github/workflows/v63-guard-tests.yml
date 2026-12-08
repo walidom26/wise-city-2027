@@ -5,6 +5,8 @@ on:
     branches: [main, master, ai-development]
     paths:
       - "backend/app/main.py"
+      - "backend/tests/test_content_manifest_builder.py"
+      - "tools/build_content_manifest.py"
       - "backend/tests/test_guard_discipline_v63.py"
       - "backend/tests/test_faction_law_enforcement_v61.py"
       - "backend/requirements.txt"
