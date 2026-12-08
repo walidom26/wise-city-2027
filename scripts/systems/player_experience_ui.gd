@@ -25,6 +25,8 @@ var _appearance_controls: Dictionary = {}
 var _phone_page := "الرئيسية"
 var _training_controls: Array[OptionButton] = []
 var _active_training_course := ""
+var _orbit_cars: Array[Label] = []
+var _orbit_elapsed := 0.0
 
 const INK := Color("#eaf2f4")
 const MUTED := Color("#a6b7bb")
@@ -33,6 +35,20 @@ const GOLD := Color("#e2b968")
 const BASE := Color("#101a20")
 const PANEL := Color("#1b2a31")
 const DISCORD_INVITE_URL := "https://discord.gg/KzwbzX3Uc"
+
+func _process(delta: float) -> void:
+    if _orbit_cars.is_empty():
+        return
+    _orbit_elapsed = fmod(_orbit_elapsed + delta * 0.72, TAU)
+    var center := Vector2(160.0, 92.0)
+    for i in range(_orbit_cars.size()):
+        var car := _orbit_cars[i]
+        if not is_instance_valid(car):
+            continue
+        var angle := _orbit_elapsed + TAU * float(i) / float(_orbit_cars.size())
+        var orbit := Vector2(cos(angle) * 150.0, sin(angle) * 78.0)
+        car.position = center + orbit - car.size * 0.5
+        car.rotation = cos(angle) * 0.12
 
 func _ready() -> void:
     layer = 20
@@ -92,15 +108,32 @@ func _clear() -> void:
     _status = null
 
 func _title(text: String, subtitle: String = "") -> void:
+    _orbit_cars.clear()
+    var logo_stage := Control.new()
+    logo_stage.name = "WiseCityLogoOrbitStage"
+    logo_stage.custom_minimum_size = Vector2(320, 184)
+    logo_stage.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    _body.add_child(logo_stage)
     var brand := TextureRect.new()
     brand.name = "WiseCityLuxuryBrand"
     brand.texture = load("res://assets/ui/wise_city_splash.svg") as Texture2D
+    brand.position = Vector2(20, 13)
+    brand.size = Vector2(280, 158)
     brand.custom_minimum_size = Vector2(280, 158)
     brand.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    brand.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     brand.pivot_offset = brand.custom_minimum_size * 0.5
-    _body.add_child(brand)
-    # Subtle premium idle motion; keep the mark readable and avoid heavy 3D effects on mobile.
+    logo_stage.add_child(brand)
+    # Lightweight orbiting traffic accents around the brand for loading/auth screens.
+    for car_glyph in ["🏎️", "🚘", "🚓"]:
+        var car := Label.new()
+        car.text = car_glyph
+        car.add_theme_font_size_override("font_size", 23)
+        car.add_theme_color_override("font_color", GOLD)
+        car.size = Vector2(34, 30)
+        car.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        logo_stage.add_child(car)
+        _orbit_cars.append(car)
+    # Subtle premium idle motion; keep the mark readable and light on mobile.
     var logo_tween := create_tween().set_loops()
     logo_tween.tween_property(brand, "rotation", deg_to_rad(1.4), 1.8).from(deg_to_rad(-1.4))
     logo_tween.tween_property(brand, "rotation", deg_to_rad(-1.4), 1.8)
