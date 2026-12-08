@@ -12,12 +12,14 @@ def test_default_directory_has_four_slots_and_only_main_online(monkeypatch):
     monkeypatch.delenv("GAME_SERVER_STATUS", raising=False)
     data = public_directory(local_online=12)
     servers = data["servers"]
-    assert [s["server_id"] for s in servers] == ["main", "coast", "oasis", "highlands"]
+    assert [s["server_id"] for s in servers] == ["main", "elite", "royal", "prime"]
     assert [s["capacity"] for s in servers] == [1000, 1000, 1000, 1000]
     assert servers[0]["status"] == "online"
     assert servers[0]["online"] == 12
     assert servers[0]["measured_capacity"] is False
     assert all(s["status"] == "configured" for s in servers[1:])
+    assert {s["world"] for s in servers} == {"wise-city"}
+    assert {s["region"] for s in servers} == {"WISE CITY"}
     assert all(s["online"] is None and s["ws_url"] is None for s in servers[1:])
 
 
@@ -41,7 +43,7 @@ def test_invalid_ws_configuration_falls_back_to_four_slots(monkeypatch):
     assert data["servers"][0]["ws_url"] is None
 def test_server_directory_emblems_are_distinct_and_wired_into_ui():
     root = Path(__file__).resolve().parents[2]
-    names = ["capital", "coast", "oasis", "highlands"]
+    names = ["legacy", "elite", "royal", "prime"]
     for name in names:
         emblem = root / "assets" / "ui" / "servers" / f"{name}.svg"
         assert emblem.is_file(), f"missing server emblem: {emblem}"
@@ -51,6 +53,8 @@ def test_server_directory_emblems_are_distinct_and_wired_into_ui():
     for name in names:
         assert f"servers/{name}.svg" in ui
     assert ui.index('"multiplayer_servers":') > ui.index('"register", "login":')
+    assert "servers/legacy.svg" in ui and "servers/elite.svg" in ui
+    assert "servers/royal.svg" in ui and "servers/prime.svg" in ui
     api = (root / "scripts" / "systems" / "api_client.gd").read_text(encoding="utf-8")
     assert "func select_multiplayer_server(server_id: String, ws_url: String = \"\", world_id: String = \"main\")" in api
     assert '_world_room = clean_world' in api
