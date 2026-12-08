@@ -28,5 +28,10 @@ env.pop("JWT_SECRET", None)
 env["APP_ENV"] = "production"
 env["DATABASE_URL"] = "sqlite:///:memory:"
 probe = subprocess.run([sys.executable, "-c", "import app.main"], env=env, cwd=str(Path(__file__).resolve().parents[1]), capture_output=True, text=True)
+assert probe.returncode != 0 and "Production requires PostgreSQL" in (probe.stderr + probe.stdout)
+
+# With a production PostgreSQL URL, startup must still fail closed without a strong JWT secret.
+env["DATABASE_URL"] = "postgresql://wise:unused@127.0.0.1/wise"
+probe = subprocess.run([sys.executable, "-c", "import app.main"], env=env, cwd=str(Path(__file__).resolve().parents[1]), capture_output=True, text=True)
 assert probe.returncode != 0 and "Production requires JWT_SECRET" in (probe.stderr + probe.stdout)
-print("PASS: readiness DB probe, version endpoint, login throttling, Retry-After header, and production JWT fail-closed guard")
+print("PASS: readiness DB probe, version endpoint, login throttling, Retry-After header, and production PostgreSQL/JWT fail-closed guards")
