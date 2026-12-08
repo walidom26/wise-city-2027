@@ -420,3 +420,8 @@ showroom_label_block = main_gd.split("func _showroom_model_label(model_id: Strin
 for model_id in ["taxi_sedan", "delivery_van", "city_bus", "cargo_truck"]:
     assert f'"{model_id}":' in showroom_label_block, f"Missing Arabic showroom label for {model_id}"
 require("ShowroomVehicleListScroll" in main_gd and "ScrollContainer.new()" in main_gd, "Dealership purchase list scrolls on mobile screens")
+
+# The connection/loading modal must be created after the auth shell so it renders above it.
+experience_ui_source = (ROOT / "scripts/systems/player_experience_ui.gd").read_text(encoding="utf-8")
+shell_block = experience_ui_source.split("func _build_shell() -> void:", 1)[1].split("\nfunc _clear()", 1)[0]
+require("_build_loading_overlay()" in shell_block and shell_block.find("scroll.add_child(_body)") < shell_block.find("_build_loading_overlay()"), "connection overlay is layered above the onboarding shell")
