@@ -134,7 +134,16 @@ func _download_and_verify(package: Dictionary) -> bool:
         return false
     if FileAccess.file_exists(destination):
         DirAccess.remove_absolute(absolute_destination)
-    return DirAccess.rename_absolute(absolute_part, absolute_destination) == OK
+    if DirAccess.rename_absolute(absolute_part, absolute_destination) != OK:
+        return false
+    return mount_verified_package(destination, str(package["sha256"]))
+
+func mount_verified_package(path: String, expected_sha256: String) -> bool:
+    if not _safe_destination(path) or not path.to_lower().ends_with(".pck"):
+        return false
+    if not _is_sha256(expected_sha256) or _sha256_file(path) != expected_sha256.to_lower():
+        return false
+    return ProjectSettings.load_resource_pack(path, true)
 
 func _request_chunk(url: String, headers: PackedStringArray, start_byte: int, end_byte: int, total: int) -> PackedByteArray:
     for attempt in range(MAX_RETRIES):
