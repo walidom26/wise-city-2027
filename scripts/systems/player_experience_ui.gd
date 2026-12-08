@@ -182,6 +182,7 @@ func _show_auth() -> void:
     _display_name = _field("اسم الشخصية — عند إنشاء الحساب")
     _button("تسجيل الدخول", func():
         if _validate_login():
+            _onboarding = false
             var err := ApiClient.login(_email.text.strip_edges(), _password.text)
             if err != OK: _message("تعذر بدء تسجيل الدخول: " + str(err))
     , true)
@@ -692,6 +693,9 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
     match operation:
         "register", "login":
             _message("تم التحقق من الحساب. جارٍ تحميل ملف اللاعب…")
+            var profile_error := ApiClient.fetch_profile()
+            if profile_error != OK:
+                _message("تم التحقق من الحساب لكن تعذر طلب ملف اللاعب: " + str(profile_error))
         "profile":
             if _onboarding:
                 ApiClient.fetch_character_appearance()
