@@ -41,7 +41,7 @@ def validate_payload(path: Path, data: bytes) -> str | None:
         if len(data) < 20 or data[:4] != b"glTF":
             return "invalid GLB header"
         version, declared_length = struct.unpack("<II", data[4:12])
-        if version != 2 or declared_length > len(data) or declared_length < 20:
+        if version != 2 or declared_length != len(data) or declared_length < 20:
             return "invalid GLB version or declared length"
     elif suffix == ".wav" and (len(data) < 44 or data[:4] != b"RIFF" or data[8:12] != b"WAVE"):
         return "invalid or placeholder WAV payload"

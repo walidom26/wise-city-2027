@@ -37,6 +37,14 @@ class AssetReadinessAuditTests(unittest.TestCase):
     def test_rejects_invalid_glb_header(self):
         self.assertIn("invalid GLB", validate_payload(Path("model.glb"), bytes(128)))
 
+    def test_rejects_glb_with_trailing_bytes_after_declared_container(self):
+        payload = b"glTF" + struct.pack("<II", 2, 127) + bytes(116)
+        self.assertIn("declared length", validate_payload(Path("model.glb"), payload))
+
+    def test_rejects_glb_declaring_more_bytes_than_available(self):
+        payload = b"glTF" + struct.pack("<II", 2, 129) + bytes(116)
+        self.assertIn("declared length", validate_payload(Path("model.glb"), payload))
+
     def test_accepts_compact_png_texture_with_valid_signature(self):
         tiny_png = (
             bytes.fromhex("89504e470d0a1a0a")
