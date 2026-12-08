@@ -465,7 +465,7 @@ func _show_server_selection(servers: Array) -> void:
         state.add_theme_color_override("font_color", TEAL if open else GOLD)
         stack.add_child(state)
         var choose := _button("دخول هذا الخادم" if open else "غير متاح حالياً", func():
-            if not ApiClient.select_multiplayer_server(server_id, str(server.get("ws_url", ""))):
+            if not ApiClient.select_multiplayer_server(server_id, str(server.get("ws_url", "")), str(server.get("world", "main"))):
                 _message("تعذر اختيار الخادم. تحقق من بياناته.")
                 return
             _message("تم اختيار " + server_name + ". جارٍ تحميل ملفك…")
