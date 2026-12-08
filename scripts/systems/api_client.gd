@@ -57,6 +57,11 @@ func register_account(email: String, password: String, display_name: String) -> 
 func login(email: String, password: String) -> Error:
     return _send("login", "/auth/login", HTTPClient.METHOD_POST, {"email":email,"password":password}, false)
 
+func check_server_health() -> Error:
+    if api_base_url.strip_edges().is_empty():
+        return ERR_INVALID_PARAMETER
+    return _send("health_check", "/ready", HTTPClient.METHOD_GET, {}, false)
+
 func fetch_profile() -> Error:
     return _send("profile", "/me", HTTPClient.METHOD_GET, {}, true)
 
@@ -679,6 +684,8 @@ func logout() -> void:
     _save_config()
 
 func _send(operation: String, path: String, method: int, data: Dictionary, authenticated: bool) -> Error:
+    if api_base_url.strip_edges().is_empty():
+        return ERR_INVALID_PARAMETER
     if _http == null or _http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
         return ERR_BUSY
     if authenticated and access_token.is_empty():
