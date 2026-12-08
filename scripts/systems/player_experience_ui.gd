@@ -27,6 +27,11 @@ var _training_controls: Array[OptionButton] = []
 var _active_training_course := ""
 var _orbit_cars: Array[Label] = []
 var _orbit_elapsed := 0.0
+var _loading_overlay: Control
+var _loading_reason: Label
+var _loading_detail: Label
+var _loading_ring: TextureRect
+var _loading_active := false
 
 const INK := Color("#eaf2f4")
 const MUTED := Color("#a6b7bb")
@@ -50,9 +55,92 @@ func _process(delta: float) -> void:
         car.position = center + orbit - car.size * 0.5
         car.rotation = cos(angle) * 0.12
 
+func _build_loading_overlay() -> void:
+    _loading_overlay = Control.new()
+    _loading_overlay.name = "WiseCityConnectionOverlay"
+    _loading_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _loading_overlay.visible = false
+    _loading_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+    _root.add_child(_loading_overlay)
+    var shade := ColorRect.new()
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    shade.color = Color(0.015, 0.025, 0.04, 0.94)
+    _loading_overlay.add_child(shade)
+    var center := CenterContainer.new()
+    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _loading_overlay.add_child(center)
+    var panel := PanelContainer.new()
+    panel.custom_minimum_size = Vector2(300, 300)
+    center.add_child(panel)
+    var stack := VBoxContainer.new()
+    stack.alignment = BoxContainer.ALIGNMENT_CENTER
+    stack.add_theme_constant_override("separation", 12)
+    panel.add_child(stack)
+    var logo := TextureRect.new()
+    logo.texture = load("res://assets/ui/wise_city_splash.svg") as Texture2D
+    logo.custom_minimum_size = Vector2(250, 140)
+    logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    stack.add_child(logo)
+    _loading_ring = TextureRect.new()
+    _loading_ring.texture = load("res://assets/ui/wise_city_glow_orbit.svg") as Texture2D
+    _loading_ring.custom_minimum_size = Vector2(250, 44)
+    _loading_ring.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    stack.add_child(_loading_ring)
+    _loading_reason = Label.new()
+    _loading_reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _loading_reason.add_theme_font_size_override("font_size", 21)
+    _loading_reason.add_theme_color_override("font_color", GOLD)
+    stack.add_child(_loading_reason)
+    _loading_detail = Label.new()
+    _loading_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _loading_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _loading_detail.add_theme_color_override("font_color", MUTED)
+    stack.add_child(_loading_detail)
+
+func _operation_title(operation: String) -> String:
+    var labels := {
+        "health_check":"جارٍ التحقق من الاتصال بالخادم وقاعدة البيانات…",
+        "login":"جارٍ تسجيل الدخول والتحقق من بياناتك…",
+        "register":"جارٍ إنشاء حسابك وتجهيز شخصيتك…",
+        "profile":"جارٍ تحميل ملف اللاعب…",
+        "appearance_fetch":"جارٍ تحميل مظهر الشخصية…",
+        "appearance_save":"جارٍ حفظ مظهر شخصيتك…",
+        "logout":"جارٍ تسجيل الخروج بأمان…",
+        "save_position":"جارٍ حفظ موقعك في المدينة…",
+        "friends":"جارٍ تحميل قائمة الأصدقاء…",
+        "messages":"جارٍ تحميل الرسائل…"
+    }
+    return str(labels.get(operation, "جارٍ تنفيذ طلبك، انتظر من فضلك…"))
+
+func _on_request_started(operation: String) -> void:
+    _loading_active = true
+    _loading_overlay.visible = true
+    _loading_reason.text = _operation_title(operation)
+    _loading_detail.text = "يتم التواصل مع خوادم WISE CITY RP. لا تغلق اللعبة."
+    if _loading_ring != null:
+        var tw := create_tween().set_loops()
+        tw.tween_property(_loading_ring, "rotation", TAU, 2.8).from(0.0)
+
+func _on_world_connection_changed(connected: bool) -> void:
+    if connected:
+        _show_loading_message("تم الاتصال بعالم المدينة بنجاح.", "الاتصال المباشر نشط.")
+    elif _is_entered:
+        _show_loading_message("انقطع اتصالك بعالم المدينة.", "تحقق من الإنترنت. سنحاول إعادة الاتصال تلقائياً.")
+
+func _show_loading_message(reason: String, detail: String) -> void:
+    _loading_overlay.visible = true
+    _loading_reason.text = reason
+    _loading_detail.text = detail
+    get_tree().create_timer(2.5).timeout.connect(func():
+        if not _loading_active and is_instance_valid(_loading_overlay):
+            _loading_overlay.visible = false
+    )
+
 func _ready() -> void:
     layer = 20
+    ApiClient.request_started.connect(_on_request_started)
     ApiClient.request_finished.connect(_on_request_finished)
+    ApiClient.world_connection_changed.connect(_on_world_connection_changed)
     _build_shell()
     _show_auth()
 
@@ -62,6 +150,7 @@ func _build_shell() -> void:
     _root.mouse_filter = Control.MOUSE_FILTER_STOP
     _root.layout_direction = Control.LAYOUT_DIRECTION_RTL
     add_child(_root)
+    _build_loading_overlay()
     var dim := ColorRect.new()
     dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     # Keep the un-authenticated world hidden; the city is revealed only after the onboarding flow completes.
@@ -210,6 +299,8 @@ func _button(label: String, callback: Callable, primary := false) -> Button:
     return b
 
 func _message(text: String) -> void:
+    if is_instance_valid(_loading_detail):
+        _loading_detail.text = text
     if is_instance_valid(_status):
         _status.text = text
     status_changed.emit(text)
@@ -746,6 +837,8 @@ func _show_v28_license_exam(payload: Dictionary) -> void:
     _button("العودة إلى تطبيق الهوية والتراخيص", func(): _open_phone_app("civic"))
 
 func _on_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
+    _loading_active = false
+    _loading_overlay.visible = false
     if operation == "health_check":
         if _server_note != null and is_instance_valid(_server_note):
             if success and str(payload.get("status", "")) == "ready":
