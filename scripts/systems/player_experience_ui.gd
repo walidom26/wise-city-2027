@@ -423,7 +423,7 @@ func _show_server_selection(servers: Array) -> void:
         var online_text := "عدد اللاعبين غير متاح" if online_value == null else str(int(online_value)) + " لاعب متصل"
         var open := status == "online" and not server_id.is_empty()
         var state_text := "متاح للدخول" if open else "قريباً — مغلق حالياً"
-        var detail := server_name + "\\n" + str(server.get("region", "WISE CITY")) + "  •  " + str(capacity) + " لاعب كحد إعداد" + "\\n" + online_text + "  •  " + state_text
+        var detail := server_name + "\\n" + "الخريطة نفسها في جميع الخوادم" + "  •  " + str(capacity) + " لاعب كحد إعداد" + "\\n" + online_text + "  •  " + state_text
         var card := PanelContainer.new()
         card.custom_minimum_size.y = 112
         card.add_theme_stylebox_override("panel", _field_style(open))
@@ -433,10 +433,10 @@ func _show_server_selection(servers: Array) -> void:
         card.add_child(row)
         var emblem := TextureRect.new()
         var emblem_paths := {
-            "main":"res://assets/ui/servers/capital.svg",
-            "coast":"res://assets/ui/servers/coast.svg",
-            "oasis":"res://assets/ui/servers/oasis.svg",
-            "highlands":"res://assets/ui/servers/highlands.svg"
+            "main":"res://assets/ui/servers/legacy.svg",
+            "elite":"res://assets/ui/servers/elite.svg",
+            "royal":"res://assets/ui/servers/royal.svg",
+            "prime":"res://assets/ui/servers/prime.svg"
         }
         var emblem_path := str(emblem_paths.get(server_id, "res://assets/ui/wise_city_splash.svg"))
         emblem.texture = load(emblem_path) as Texture2D
@@ -455,7 +455,7 @@ func _show_server_selection(servers: Array) -> void:
         name_label.add_theme_color_override("font_color", GOLD if open else MUTED)
         stack.add_child(name_label)
         var info := Label.new()
-        info.text = str(server.get("region", "WISE CITY")) + "  •  " + str(capacity) + " لاعب كحد إعداد"
+        info.text = "الخريطة نفسها في جميع الخوادم" + "  •  " + str(capacity) + " لاعب كحد إعداد"
         info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
         info.add_theme_color_override("font_color", MUTED)
         stack.add_child(info)
