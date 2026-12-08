@@ -603,6 +603,7 @@ jobs:
           python tests/test_asset_readiness_audit.py
           python tests/test_role_npc_asset_catalog.py
           python tests/test_android_export_profile.py
+          python tests/test_vehicle_lifestyle_ui.py
 
       - name: Audit real asset payloads and missing categories
         run: python tools/asset_readiness_audit.py
