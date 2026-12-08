@@ -8,7 +8,10 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from content_manifest_signing import sign_manifest
+try:
+    from .content_manifest_signing import sign_manifest
+except ImportError:  # Support direct script execution from the tools directory.
+    from content_manifest_signing import sign_manifest
 
 
 def _valid_package_id(value: str) -> bool:
