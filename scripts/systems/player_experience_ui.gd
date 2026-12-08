@@ -218,6 +218,12 @@ func _on_content_download_failed(package_id: String, reason: String) -> void:
     _loading_detail.text = "%s: %s" % [package_id, reason]
     _loading_overlay.visible = true
 
+func _on_content_retry_pressed() -> void:
+    if is_instance_valid(_content_retry_button):
+        _content_retry_button.visible = false
+    _loading_active = true
+    call_deferred("_start_content_delivery")
+
 func _build_shell() -> void:
     _root = Control.new()
     _root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
