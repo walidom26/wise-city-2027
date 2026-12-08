@@ -57,7 +57,7 @@ func load_manifest() -> bool:
         var digest := str(entry.get("sha256", "")).to_lower()
         if package_id.is_empty() or validated.has(package_id):
             return false
-        if not url.begins_with("https://") or not _safe_destination(destination):
+        if not url.begins_with("https://") or not _safe_destination(destination) or not destination.to_lower().ends_with(".pck"):
             return false
         if size <= 0 or not _is_sha256(digest):
             return false
