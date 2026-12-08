@@ -120,6 +120,34 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Export standalone Android content PCK for delivery validation
+        run: |
+          set -euo pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found after Android export setup."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          mkdir -p build/content-delivery
+          "$GODOT_BIN" --headless --path . --export-pack "Android" build/content-delivery/wise-city-content.pck
+          test -s build/content-delivery/wise-city-content.pck
+          sha256sum build/content-delivery/wise-city-content.pck > build/content-delivery/SHA256SUMS
+          stat --printf='PCK bytes: %s\\n' build/content-delivery/wise-city-content.pck > build/content-delivery/BUILD_INFO.txt
+          echo "Standalone PCK export completed and SHA-256 recorded."
+
+      - name: Upload standalone content PCK validation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-standalone-content-pck
+          path: |
+            build/content-delivery/wise-city-content.pck
+            build/content-delivery/SHA256SUMS
+            build/content-delivery/BUILD_INFO.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
       - name: Import project resources
         run: |
           set -o pipefail
