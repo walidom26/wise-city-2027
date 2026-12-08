@@ -33,6 +33,7 @@ var _loading_detail: Label
 var _loading_ring: TextureRect
 var _loading_active := false
 var _loading_ring_tween: Tween
+var _content_retry_button: Button
 
 const INK := Color("#eaf2f4")
 const MUTED := Color("#a6b7bb")
@@ -105,6 +106,13 @@ func _build_loading_overlay() -> void:
     _loading_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _loading_detail.add_theme_color_override("font_color", MUTED)
     stack.add_child(_loading_detail)
+    _content_retry_button = Button.new()
+    _content_retry_button.text = "إعادة المحاولة"
+    _content_retry_button.custom_minimum_size = Vector2(180, 48)
+    _content_retry_button.visible = false
+    _content_retry_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    _content_retry_button.pressed.connect(_on_content_retry_pressed)
+    stack.add_child(_content_retry_button)
 
 func _operation_title(operation: String) -> String:
     var labels := {
@@ -165,6 +173,8 @@ func _ready() -> void:
     call_deferred("_start_content_delivery")
 
 func _start_content_delivery() -> void:
+    if is_instance_valid(_content_retry_button):
+        _content_retry_button.visible = false
     # Existing builds remain playable while no production content origin is configured.
     # Once a trusted HTTPS manifest URL is supplied by the deployment, packages are
     # downloaded and verified before the player is allowed to continue onboarding.
