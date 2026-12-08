@@ -9,7 +9,7 @@ import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from tools.asset_readiness_audit import build_report, is_lfs_pointer, validate_payload
+from tools.asset_readiness_audit import CATEGORY_PATHS, build_report, is_lfs_pointer, validate_payload
 
 
 def png_chunk(kind: bytes, payload: bytes) -> bytes:
@@ -46,6 +46,25 @@ class AssetReadinessAuditTests(unittest.TestCase):
         )
         self.assertLessEqual(len(tiny_png), 100)
         self.assertIsNone(validate_payload(Path("tile.png"), tiny_png))
+
+    def test_present_and_valid_files_do_not_certify_production_readiness(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            payload = b"glTF" + struct.pack("<II", 2, 128) + bytes(116)
+            for rel_paths in CATEGORY_PATHS.values():
+                for rel in rel_paths:
+                    folder = root / rel
+                    folder.mkdir(parents=True, exist_ok=True)
+                    (folder / "audit_probe.glb").write_bytes(payload)
+
+            report = build_report(root)
+
+            self.assertEqual(report["missing_categories"], [])
+            self.assertEqual(report["invalid_or_unhydrated_count"], 0)
+            self.assertTrue(report["asset_integrity_passed"])
+            self.assertFalse(report["production_ready"])
+            self.assertIn("visual_quality_review", report["production_blockers"])
+            self.assertIn("android_device_performance_and_installation_tests", report["production_blockers"])
 
     def test_report_exposes_missing_clothing_and_animation_categories(self):
         with tempfile.TemporaryDirectory() as tmp:
