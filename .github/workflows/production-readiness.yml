@@ -5,7 +5,10 @@ on:
     branches: [main]
     paths:
       - "backend/deploy/**"
+      - "backend/requirements.txt"
       - "tools/production_preflight.py"
+      - "tools/content_manifest_signing.py"
+      - "tools/test_content_manifest_signing.py"
       - "tools/configure_android_endpoints.py"
       - "tools/test_configure_android_endpoints.py"
       - "project.godot"
@@ -14,6 +17,7 @@ on:
       - "scripts/main.gd"
       - ".github/workflows/android-build.yml"
       - "tools/test_production_preflight.py"
+      - "tools/build_content_manifest.py"
       - "tools/publish_content_package.sh"
       - "docs/PRODUCTION_LAUNCH_RUNBOOK_AR.md"
   push:
@@ -33,10 +37,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Unit-test fail-closed production checks
-        run: python -m unittest discover -s tools -p "test_*endpoints.py" -v && python -m unittest discover -s tools -p "test_production_preflight.py" -v
+      - name: Install pinned manifest signing dependency
+        run: python -m pip install cryptography==44.0.2
+      - name: Unit-test fail-closed production checks and manifest signatures
+        run: |
+          python -m unittest discover -s tools -p "test_*endpoints.py" -v
+          python -m unittest discover -s tools -p "test_production_preflight.py" -v
+          python -m unittest discover -s tools -p "test_content_manifest_signing.py" -v
       - name: Compile deployment validation scripts
-        run: python -m py_compile tools/production_preflight.py tools/build_content_manifest.py tools/configure_android_endpoints.py
+        run: python -m py_compile tools/production_preflight.py tools/content_manifest_signing.py tools/build_content_manifest.py tools/configure_android_endpoints.py
       - name: Validate Compose production stack
         run: docker compose --env-file backend/deploy/.env.production.example -f backend/deploy/compose.production.yml config --quiet
       - name: Validate publishing script syntax

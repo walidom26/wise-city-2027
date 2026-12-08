@@ -9,6 +9,8 @@ import re
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+from content_manifest_signing import verify_manifest
+
 
 def fail(message: str) -> None:
     print(f"FAIL: {message}")
@@ -17,9 +19,8 @@ def fail(message: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check-live", action="store_true", help="Probe API readiness, manifest and CDN byte ranges")
+    parser.add_argument("--check-live", action="store_true", help="Probe API readiness, signed manifest and CDN byte ranges")
     args = parser.parse_args(argv)
-
     if os.getenv("APP_ENV", "").strip().lower() != "production":
         fail("APP_ENV must be production")
     if not os.getenv("DATABASE_URL", "").startswith(("postgresql://", "postgresql+psycopg://")):
@@ -42,12 +43,13 @@ def main(argv: list[str] | None = None) -> int:
         fail("PUBLIC_API_URL must use HTTPS")
     if not manifest_url.startswith("https://"):
         fail("CONTENT_MANIFEST_URL must be a real HTTPS manifest URL")
-
-    print("PASS: production environment, PostgreSQL, shared Redis, secrets, domain and HTTPS endpoints.")
+    public_key = os.getenv("CONTENT_MANIFEST_PUBLIC_KEY_FILE", "")
+    if not public_key or not os.path.isfile(public_key):
+        fail("CONTENT_MANIFEST_PUBLIC_KEY_FILE must point to the pinned RSA public key PEM")
+    print("PASS: production environment, PostgreSQL, shared Redis, secrets, domain, HTTPS and pinned signing key.")
     if not args.check_live:
         print("NOTE: static checks do not prove public services are reachable.")
         return 0
-
     try:
         with urlopen(Request(api_base + "/ready"), timeout=8) as response:
             if response.status != 200:
@@ -60,6 +62,9 @@ def main(argv: list[str] | None = None) -> int:
         packages = manifest.get("packages")
         if manifest.get("schema_version") != 1 or not isinstance(packages, list) or not packages:
             fail("Manifest schema or package list is invalid")
+        if not verify_manifest(manifest, public_key):
+            fail("Manifest RSA signature is missing or invalid; refusing unsigned content")
+        print("PASS: manifest publisher signature verified")
         for package in packages:
             url = package.get("url", "")
             size = int(package.get("size", 0))
