@@ -52,9 +52,16 @@ func _build_shell() -> void:
     center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     _root.add_child(center)
     _card = PanelContainer.new()
-    _card.custom_minimum_size = Vector2(0, 0)
-    _card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    # A PanelContainer with a zero minimum can collapse inside CenterContainer.
+    # That left only the dim overlay visible on some Android landscape devices.
+    # Give the authentication/character card a real responsive footprint.
+    var viewport_size := get_viewport().get_visible_rect().size
+    _card.custom_minimum_size = Vector2(
+        minf(560.0, maxf(420.0, viewport_size.x - 48.0)),
+        minf(620.0, maxf(500.0, viewport_size.y - 32.0))
+    )
+    _card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    _card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     _card.custom_maximum_size = Vector2(620, 900)
     center.add_child(_card)
     var style := StyleBoxFlat.new()
