@@ -100,7 +100,7 @@ func _download_and_verify(package: Dictionary) -> bool:
     if mkdir_error != OK and mkdir_error != ERR_ALREADY_EXISTS:
         return false
 
-    var received := FileAccess.get_file_as_bytes(part_path).size() if FileAccess.file_exists(part_path) else 0
+    var received := _file_length(part_path) if FileAccess.file_exists(part_path) else 0
     var total := int(package["size"])
     if received > total:
         DirAccess.remove_absolute(absolute_part)
@@ -114,7 +114,7 @@ func _download_and_verify(package: Dictionary) -> bool:
             "Accept: application/octet-stream",
             "Range: bytes=%d-%d" % [received, end_byte]
         ])
-        var chunk: PackedByteArray = await _request_chunk(str(package["url"]), headers, received)
+        var chunk: PackedByteArray = await _request_chunk(str(package["url"]), headers, received, end_byte, total)
         if chunk.is_empty():
             return false
         var file := FileAccess.open(part_path, FileAccess.READ_WRITE) if FileAccess.file_exists(part_path) else FileAccess.open(part_path, FileAccess.WRITE)
@@ -136,7 +136,7 @@ func _download_and_verify(package: Dictionary) -> bool:
         DirAccess.remove_absolute(absolute_destination)
     return DirAccess.rename_absolute(absolute_part, absolute_destination) == OK
 
-func _request_chunk(url: String, headers: PackedStringArray, start_byte: int) -> PackedByteArray:
+func _request_chunk(url: String, headers: PackedStringArray, start_byte: int, end_byte: int, total: int) -> PackedByteArray:
     for attempt in range(MAX_RETRIES):
         if _cancel_requested:
             return PackedByteArray()
@@ -153,11 +153,25 @@ func _request_chunk(url: String, headers: PackedStringArray, start_byte: int) ->
         request.queue_free()
         var code := int(response[1])
         var body: PackedByteArray = response[3]
-        var expected_status := code == 206 if start_byte > 0 else (code == 206 or code == 200)
-        if response[0] == HTTPRequest.RESULT_SUCCESS and expected_status and not body.is_empty():
+        var expected_length := end_byte - start_byte + 1
+        var valid_range := false
+        for header in response[2]:
+            var normalized := str(header).strip_edges().to_lower()
+            if normalized.begins_with("content-range:"):
+                valid_range = normalized.replace("content-range:", "").strip_edges() == "bytes %d-%d/%d" % [start_byte, end_byte, total]
+                break
+        if response[0] == HTTPRequest.RESULT_SUCCESS and code == 206 and valid_range and body.size() == expected_length:
             return body
         await get_tree().create_timer(1.0 * (attempt + 1)).timeout
     return PackedByteArray()
+
+func _file_length(path: String) -> int:
+    var file := FileAccess.open(path, FileAccess.READ)
+    if file == null:
+        return 0
+    var length := file.get_length()
+    file.close()
+    return int(length)
 
 func _sha256_file(path: String) -> String:
     var file := FileAccess.open(path, FileAccess.READ)
