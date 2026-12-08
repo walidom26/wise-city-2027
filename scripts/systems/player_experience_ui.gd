@@ -155,6 +155,8 @@ func _title(text: String, subtitle: String = "") -> void:
     var rule := HSeparator.new()
     _body.add_child(rule)
     var discord_button := _button("انضم إلى مجتمعنا على Discord  ↗", _open_discord)
+    discord_button.icon = load("res://assets/ui/discord_mark.svg") as Texture2D
+    discord_button.expand_icon = false
     discord_button.add_theme_color_override("font_color", Color("#d9dcff"))
 
 func _open_discord() -> void:
