@@ -1819,7 +1819,16 @@ async def world_socket(websocket: WebSocket, room: str):
                 stamp=packet.get("sent_ms")
                 if isinstance(stamp,(int,float)) and abs(time.time()*1000-float(stamp))<120000:
                     current["rtt_ms"]=round(max(0,time.time()*1000-float(stamp)),1)
-                await asyncio.to_thread(cluster_registry.touch, account_id, safe_room, current.get("cluster_session_token", ""))
+                session_owned = await asyncio.to_thread(
+                    cluster_registry.touch,
+                    account_id,
+                    safe_room,
+                    current.get("cluster_session_token", ""),
+                )
+                if not session_owned:
+                    await live_world.send(websocket, {"type": "fatal", "code": "session_replaced"})
+                    await websocket.close(code=4001, reason="session_replaced")
+                    break
                 await live_world.send(websocket,{"type":"pong","nonce":str(packet.get("nonce",""))[:48],"server_time_ms":int(time.time()*1000)})
                 continue
             if kind=="input":
