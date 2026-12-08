@@ -38,9 +38,10 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install pinned glTF Transform CLI
+      - name: Install pinned glTF Transform CLI and accessor tools
         run: |
           npm install --global @gltf-transform/cli@4.5.0
+          npm install --no-save @gltf-transform/core@4.5.0
           gltf-transform --version
 
       - name: Dequantize CharacterCreator assets for Godot
@@ -57,14 +58,22 @@ jobs:
             while IFS= read -r -d '' source; do
               temporary="${source%.glb}.godot-compatible.tmp.glb"
               rm -f "$temporary"
+              dense="${source%.glb}.godot-dense.tmp.glb"
+              rm -f "$temporary" "$dense"
               gltf-transform dequantize "$source" "$temporary"
               test -s "$temporary"
-              if grep -a -q 'KHR_mesh_quantization' "$temporary"; then
+              # Godot 4.7.2 rejects sparse accessor index buffer views emitted
+              # by the dequantizer for these meshes. Expand sparse accessors
+              # to dense arrays without changing their decoded values.
+              node tools/gltf_densify_accessors.mjs "$temporary" "$dense"
+              test -s "$dense"
+              if grep -a -q 'KHR_mesh_quantization' "$dense"; then
                 echo "Dequantization left KHR_mesh_quantization in $source"
-                rm -f "$temporary"
+                rm -f "$temporary" "$dense"
                 exit 1
               fi
-              mv "$temporary" "$source"
+              mv "$dense" "$source"
+              rm -f "$temporary"
               converted=$((converted + 1))
             done < <(find "$directory" -type f -name '*.glb' -print0)
           done
