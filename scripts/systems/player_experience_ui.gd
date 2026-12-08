@@ -178,7 +178,7 @@ func _start_content_delivery() -> void:
     for package_id in ContentPackages.packages.keys():
         var installed_path := str(ContentPackages.packages[package_id]["path"])
         var expected_hash := str(ContentPackages.packages[package_id]["sha256"])
-        if FileAccess.file_exists(installed_path) and ContentPackages.call("_sha256_file", installed_path) == expected_hash:
+        if FileAccess.file_exists(installed_path) and ContentPackages.mount_verified_package(installed_path, expected_hash):
             continue
         _loading_reason.text = "جارٍ تنزيل ملفات المدينة…"
         _loading_detail.text = "الحزمة: %s" % str(package_id)
