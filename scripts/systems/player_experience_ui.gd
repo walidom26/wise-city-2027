@@ -13,6 +13,7 @@ var _email: LineEdit
 var _password: LineEdit
 var _display_name: LineEdit
 var _server: LineEdit
+var _server_note: Label
 var _onboarding := false
 var _is_entered := false
 var _gender := "male"
@@ -172,9 +173,19 @@ func _show_auth() -> void:
     _clear()
     _title("ابدأ رحلتك", "سجّل الدخول إلى حسابك، أو أنشئ حساباً جديداً واحفظ شخصيتك على الخادم.")
     _server = _field("عنوان API الآمن — https://…", false, ApiClient.api_base_url)
-    var save_server := _button("حفظ عنوان الخادم", func():
+    _button("حفظ عنوان الخادم", func():
         var ok := ApiClient.configure_server(_server.text)
-        _message("تم حفظ العنوان الآمن." if ok else "أدخل عنواناً يبدأ بـ https:// (يسمح http محلياً للتطوير فقط).")
+        _server_note.text = "تم حفظ العنوان. اختبر جاهزية الخادم قبل إنشاء الحساب." if ok else "العنوان غير صالح. استخدم HTTPS آمناً؛ HTTP مسموح فقط للتطوير المحلي."
+        _message(_server_note.text)
+    )
+    _button("اختبار اتصال الخادم وقاعدة البيانات", func():
+        if ApiClient.api_base_url.strip_edges().is_empty():
+            _server_note.text = "أدخل عنوان API الآمن واحفظه أولاً."
+            return
+        _server_note.text = "جارٍ فحص HTTPS واتصال قاعدة البيانات…"
+        var err := ApiClient.check_server_health()
+        if err != OK:
+            _server_note.text = "تعذر بدء الفحص: " + str(err)
     )
     _email = _field("البريد الإلكتروني")
     _email.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
@@ -197,12 +208,12 @@ func _show_auth() -> void:
     _button("نسيت كلمة المرور؟", func():
         _message("استعادة البريد غير مفعّلة: يتطلب الخادم إعداد مزوّد بريد موثوق لإرسال رابط آمن. لا نعرض نجاحاً زائفاً.")
     )
-    var server_note := Label.new()
-    server_note.text = "خادم الحسابات لم يُربط بعد. لن نُنشئ حساباً وهمياً أو نفتح اللعب الجماعي قبل ضبط عنوان HTTPS الرسمي."
-    server_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-    server_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    server_note.add_theme_color_override("font_color", GOLD)
-    _body.add_child(server_note)
+    _server_note = Label.new()
+    _server_note.text = "لم يُحفظ عنوان خادم بعد. أدخل عنوان API الإنتاجي عبر HTTPS ثم اختبر جاهزية الخادم." if ApiClient.api_base_url.is_empty() else "عنوان الخادم محفوظ. اختبر جاهزيته واتصال قاعدة البيانات قبل تسجيل الدخول."
+    _server_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    _server_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _server_note.add_theme_color_override("font_color", GOLD)
+    _body.add_child(_server_note)
     _status_line()
     var note := Label.new()
     note.text = "Google غير متاح حتى إعداد OAuth موثّق للخادم. لا تُدخل كلمة المرور إلا على API موثوق عبر HTTPS."
@@ -683,6 +694,15 @@ func _show_v28_license_exam(payload: Dictionary) -> void:
     _button("العودة إلى تطبيق الهوية والتراخيص", func(): _open_phone_app("civic"))
 
 func _on_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
+    if operation == "health_check":
+        if _server_note != null and is_instance_valid(_server_note):
+            if success and str(payload.get("status", "")) == "ready":
+                _server_note.text = "الخادم جاهز وقاعدة البيانات متصلة. يمكنك الآن تسجيل الدخول أو إنشاء حساب."
+                _server_note.add_theme_color_override("font_color", TEAL)
+            else:
+                _server_note.text = "الخادم لم يجتز فحص الجاهزية: " + str(payload.get("detail", payload))
+                _server_note.add_theme_color_override("font_color", GOLD)
+        return
     if not _root.visible and _is_entered: return
     if not success:
         if operation in ["register", "login", "profile", "appearance_save"]:
