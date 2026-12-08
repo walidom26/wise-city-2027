@@ -17,13 +17,24 @@ except ImportError:  # pragma: no cover - exercised when optional dependency is 
 
 class ClusterRegistry:
     def __init__(self) -> None:
+        self.app_env = os.getenv("APP_ENV", "development").strip().lower()
         self.server_id = os.getenv("GAME_SERVER_ID", "main").strip() or "main"
         self.ttl_seconds = max(15, min(300, int(os.getenv("CLUSTER_SESSION_TTL_SECONDS", "45"))))
         self.redis_url = os.getenv("REDIS_URL", "").strip()
         self._redis = None
         self._local: dict[int, dict[str, Any]] = {}
+        if self.app_env == "production" and not self.redis_url:
+            raise RuntimeError("Production requires REDIS_URL; process-local presence is development-only")
+        if self.app_env == "production" and redis is None:
+            raise RuntimeError("Production requires the redis Python package")
         if self.redis_url and redis is not None:
             self._redis = redis.Redis.from_url(self.redis_url, decode_responses=True, socket_connect_timeout=1, socket_timeout=1)
+
+    def _redis_unavailable(self, exc: Exception) -> None:
+        if self.app_env == "production":
+            # Never silently downgrade production sessions to per-process state.
+            raise RuntimeError("Redis is unavailable in production; refusing process-local fallback") from exc
+        self._redis = None
 
     @property
     def mode(self) -> str:
@@ -44,8 +55,8 @@ class ClusterRegistry:
                 self._redis.set(self._session_key(account_id), data, ex=self.ttl_seconds)
                 self._redis.zadd(self._presence_key(), {str(account_id): now})
                 return
-            except Exception:
-                self._redis = None
+            except Exception as exc:
+                self._redis_unavailable(exc)
         self._local[int(account_id)] = payload
 
     def touch(self, account_id: int, room: str) -> None:
@@ -57,8 +68,8 @@ class ClusterRegistry:
                 self._redis.delete(self._session_key(account_id))
                 self._redis.zrem(self._presence_key(), str(account_id))
                 return
-            except Exception:
-                self._redis = None
+            except Exception as exc:
+                self._redis_unavailable(exc)
         self._local.pop(int(account_id), None)
 
     def online_count(self) -> int:
@@ -67,8 +78,8 @@ class ClusterRegistry:
             try:
                 self._redis.zremrangebyscore(self._presence_key(), 0, cutoff)
                 return int(self._redis.zcard(self._presence_key()))
-            except Exception:
-                self._redis = None
+            except Exception as exc:
+                self._redis_unavailable(exc)
         stale = [aid for aid, item in self._local.items() if float(item.get("last_seen", 0)) < cutoff]
         for aid in stale:
             self._local.pop(aid, None)
@@ -85,4 +96,6 @@ class ClusterRegistry:
         except Exception as exc:
             result["shared"] = False
             result["error"] = type(exc).__name__
+            if self.app_env != "production":
+                self._redis = None
         return result

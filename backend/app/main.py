@@ -1047,9 +1047,17 @@ def readiness():
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
-        return {"status":"ready", "database":"reachable", "version":"0.28.4"}
     except Exception:
         raise HTTPException(503, "Database is not ready")
+    cluster_health = cluster_registry.health()
+    if APP_ENV == "production" and not cluster_health.get("shared", False):
+        raise HTTPException(503, "Shared Redis presence is not ready")
+    return {
+        "status": "ready",
+        "database": "reachable",
+        "cluster": cluster_health,
+        "version": "0.28.4",
+    }
 
 @app.get("/version")
 def version_info():
@@ -1710,7 +1718,14 @@ async def world_socket(websocket: WebSocket, room: str):
     if not live_world.can_join(safe_room,account_id):
         await websocket.accept(); await live_world.send(websocket,{"type":"fatal","code":"room_full_or_server_full"}); await websocket.close(code=4429,reason="room_full_or_server_full"); return
     await live_world.join(safe_room,account_id,websocket)
-    await asyncio.to_thread(cluster_registry.register, account_id, safe_room)
+    try:
+        await asyncio.to_thread(cluster_registry.register, account_id, safe_room)
+    except RuntimeError:
+        # Redis is mandatory in production. Roll back the just-accepted socket
+        # instead of leaving a ghost player in the process-local world.
+        live_world.leave(safe_room, account_id, websocket)
+        await websocket.close(code=1013, reason="presence_service_unavailable")
+        return
     current=live_world.rooms[safe_room][account_id]
     try:
         # Resume from authoritative durable position; V20 does not store health/vehicle occupancy in the live protocol.
@@ -1872,7 +1887,11 @@ async def world_socket(websocket: WebSocket, room: str):
     finally:
         active=live_world.by_account.get(account_id)
         if not active or active[1] is websocket:
-            await asyncio.to_thread(cluster_registry.remove, account_id)
+            try:
+                await asyncio.to_thread(cluster_registry.remove, account_id)
+            except RuntimeError:
+                # Preserve local socket cleanup even if Redis disappeared mid-session.
+                pass
         removed=live_world.leave(safe_room,account_id,websocket)
         if removed: await live_world.broadcast_leave(safe_room,account_id)
 
