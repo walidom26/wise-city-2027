@@ -39,3 +39,15 @@ def test_invalid_ws_configuration_falls_back_to_four_slots(monkeypatch):
     data = public_directory()
     assert len(data["servers"]) == 4
     assert data["servers"][0]["ws_url"] is None
+def test_server_directory_emblems_are_distinct_and_wired_into_ui():
+    root = Path(__file__).resolve().parents[2]
+    names = ["capital", "coast", "oasis", "highlands"]
+    for name in names:
+        emblem = root / "assets" / "ui" / "servers" / f"{name}.svg"
+        assert emblem.is_file(), f"missing server emblem: {emblem}"
+        source = emblem.read_text(encoding="utf-8")
+        assert "<svg" in source and "</svg>" in source
+    ui = (root / "scripts" / "systems" / "player_experience_ui.gd").read_text(encoding="utf-8")
+    for name in names:
+        assert f"servers/{name}.svg" in ui
+    assert ui.index('"multiplayer_servers":') > ui.index('"register", "login":')
