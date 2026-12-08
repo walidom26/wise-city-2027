@@ -49,5 +49,26 @@ func _run() -> void:
         quit(1)
         return
 
-    print("[ContentDeliveryTest] PASS: 11 validation checks and streaming file SHA-256")
+
+    var bootstrap_scene := load("res://scenes/bootstrap.tscn") as PackedScene
+    if bootstrap_scene == null:
+        push_error("[ContentDeliveryTest] FAIL: lightweight bootstrap scene cannot be loaded")
+        quit(1)
+        return
+    var bootstrap_instance := bootstrap_scene.instantiate()
+    if not bootstrap_instance is Control or bootstrap_instance.get_script() == null:
+        push_error("[ContentDeliveryTest] FAIL: bootstrap scene does not have its Control script")
+        quit(1)
+        return
+    bootstrap_instance.free()
+    if str(ProjectSettings.get_setting("application/run/main_scene", "")) != "res://scenes/bootstrap.tscn":
+        push_error("[ContentDeliveryTest] FAIL: project does not start from the lightweight bootstrap")
+        quit(1)
+        return
+    if downloader.get("delivery_complete") != false:
+        push_error("[ContentDeliveryTest] FAIL: delivery completion state is missing or has wrong default")
+        quit(1)
+        return
+
+    print("[ContentDeliveryTest] PASS: 11 validation checks, streaming SHA-256 and pre-world bootstrap structure")
     quit(0)
