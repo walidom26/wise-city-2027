@@ -780,11 +780,13 @@ func _load_config() -> void:
         access_token = str(cfg.get_value("session", "token", ""))
         selected_server_id = str(cfg.get_value("server", "server_id", selected_server_id))
         selected_server_ws_url = str(cfg.get_value("server", "ws_url", selected_server_ws_url))
+        _world_room = str(cfg.get_value("server", "world", _world_room))
 func _save_config() -> void:
     var cfg := ConfigFile.new()
     cfg.set_value("server", "url", api_base_url)
     cfg.set_value("server", "server_id", selected_server_id)
     cfg.set_value("server", "ws_url", selected_server_ws_url)
+    cfg.set_value("server", "world", _world_room)
     cfg.set_value("session", "token", access_token)
     cfg.save(CONFIG_PATH)
 
