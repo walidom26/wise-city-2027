@@ -60,8 +60,9 @@ func _build_ui() -> void:
     body.add_child(heading)
 
     var subtitle := Label.new()
-    subtitle.text = "100 متسابق كحد أقصى | 1,000,000$ + 15 ذهب للأول | 700,000$ + 10 ذهب للثاني | 400,000$ + 5 ذهب للثالث"
+    subtitle.text = "100 متسابق كحد أقصى | الجوائز: الأول 1,000,000$ + 15 ذهب، الثاني 700,000$ + 10، الثالث 400,000$ + 5، الرابع 200,000$، الخامس 100,000$، السادس 50,000$، السابع 28,000$، الثامن 14,000$، التاسع 7,000$، العاشر 5,000$"
     subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     body.add_child(subtitle)
 
     var refresh := Button.new()
