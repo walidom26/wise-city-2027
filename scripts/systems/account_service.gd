@@ -89,7 +89,7 @@ func save_profile() -> bool:
     var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
     if f == null:
         return false
-    f.store_string(JSON.stringify(profile, "\\t"))
+    f.store_string(JSON.stringify(profile, "\t"))
     return true
 
 func load_profile() -> bool:
