@@ -222,6 +222,8 @@ func _on_content_download_failed(package_id: String, reason: String) -> void:
     _loading_reason.text = "تعذر تجهيز ملفات اللعبة"
     _loading_detail.text = "%s: %s" % [package_id, reason]
     _loading_overlay.visible = true
+    if is_instance_valid(_content_retry_button):
+        _content_retry_button.visible = true
 
 func _on_content_retry_pressed() -> void:
     if is_instance_valid(_content_retry_button):
