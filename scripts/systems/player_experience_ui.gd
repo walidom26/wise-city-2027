@@ -15,6 +15,7 @@ var _display_name: LineEdit
 var _server: LineEdit
 var _server_note: Label
 var _onboarding := false
+var _awaiting_server_selection := false
 var _is_entered := false
 var _gender := "male"
 var _skin := "medium"
@@ -397,6 +398,67 @@ func _validate_login(needs_name := false) -> bool:
         _message("اسم الشخصية يجب أن يكون بين 3 و24 حرفاً.")
         return false
     return true
+
+func _show_server_selection(servers: Array) -> void:
+    _awaiting_server_selection = false
+    _clear()
+    _title("اختر خادمك", "أربعة عوالم مخططة، والخادم الرئيسي وحده متاح حالياً. اختره للمتابعة.")
+    if servers.is_empty():
+        _message("لم تُرجع الخدمة أي خوادم. لا يمكن الدخول دون قائمة موثوقة.")
+        _button("إعادة المحاولة", func():
+            var err := ApiClient.fetch_multiplayer_servers()
+            if err != OK: _message("تعذر بدء الطلب: " + str(err))
+        , true)
+        _status_line()
+        return
+    for raw_server in servers:
+        if not raw_server is Dictionary:
+            continue
+        var server: Dictionary = raw_server
+        var server_id := str(server.get("server_id", ""))
+        var server_name := str(server.get("name", server_id))
+        var status := str(server.get("status", "configured")).to_lower()
+        var capacity := int(server.get("capacity", 1000))
+        var online_value: Variant = server.get("online", null)
+        var online_text := "عدد اللاعبين غير متاح" if online_value == null else str(int(online_value)) + " لاعب متصل"
+        var open := status == "online" and not server_id.is_empty()
+        var state_text := "متاح للدخول" if open else "قريباً — مغلق حالياً"
+        var detail := server_name + "\\n" + str(server.get("region", "WISE CITY")) + "  •  " + str(capacity) + " لاعب كحد إعداد" + "\\n" + online_text + "  •  " + state_text
+        var card := PanelContainer.new()
+        card.custom_minimum_size.y = 112
+        card.add_theme_stylebox_override("panel", _field_style(open))
+        _body.add_child(card)
+        var stack := VBoxContainer.new()
+        stack.add_theme_constant_override("separation", 5)
+        card.add_child(stack)
+        var name_label := Label.new()
+        name_label.text = server_name
+        name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+        name_label.add_theme_font_size_override("font_size", 19)
+        name_label.add_theme_color_override("font_color", GOLD if open else MUTED)
+        stack.add_child(name_label)
+        var info := Label.new()
+        info.text = str(server.get("region", "WISE CITY")) + "  •  " + str(capacity) + " لاعب كحد إعداد"
+        info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+        info.add_theme_color_override("font_color", MUTED)
+        stack.add_child(info)
+        var state := Label.new()
+        state.text = online_text + "  •  " + state_text
+        state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+        state.add_theme_color_override("font_color", TEAL if open else GOLD)
+        stack.add_child(state)
+        var choose := _button("دخول هذا الخادم" if open else "غير متاح حالياً", func():
+            if not ApiClient.select_multiplayer_server(server_id, str(server.get("ws_url", ""))):
+                _message("تعذر اختيار الخادم. تحقق من بياناته.")
+                return
+            _message("تم اختيار " + server_name + ". جارٍ تحميل ملفك…")
+            var profile_error := ApiClient.fetch_profile()
+            if profile_error != OK:
+                _message("تعذر تحميل ملف اللاعب: " + str(profile_error))
+        , open)
+        choose.disabled = not open
+    _status_line()
+
 
 func _show_character() -> void:
     _clear()
@@ -869,7 +931,8 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
     if not _root.visible and _is_entered: return
     if not success:
         var error_detail := str(payload.get("detail", "حدث خطأ غير معروف."))
-        if operation in ["register", "login", "profile", "appearance_save"]:
+        if operation in ["register", "login", "profile", "appearance_save", "multiplayer_servers"]:
+            _awaiting_server_selection = false
             _show_loading_message("لم تكتمل العملية. يمكنك المحاولة مجدداً.", error_detail)
             _message("تعذر إكمال الرحلة: " + error_detail)
         elif _root.visible and _is_entered:
@@ -877,10 +940,14 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         return
     match operation:
         "register", "login":
-            _message("تم التحقق من الحساب. جارٍ تحميل ملف اللاعب…")
-            var profile_error := ApiClient.fetch_profile()
-            if profile_error != OK:
-                _message("تم التحقق من الحساب لكن تعذر طلب ملف اللاعب: " + str(profile_error))
+            _message("تم التحقق من الحساب. جارٍ تحميل قائمة الخوادم…")
+            _awaiting_server_selection = true
+            var directory_error := ApiClient.fetch_multiplayer_servers()
+            if directory_error != OK:
+                _awaiting_server_selection = false
+                _message("تعذر تحميل قائمة الخوادم: " + str(directory_error))
+        "multiplayer_servers":
+            _show_server_selection(payload.get("servers", []))
         "profile":
             if _onboarding:
                 ApiClient.fetch_character_appearance()
