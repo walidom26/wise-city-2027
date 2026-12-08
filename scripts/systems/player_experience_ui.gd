@@ -90,11 +90,12 @@ func _clear() -> void:
     _status = null
 
 func _title(text: String, subtitle: String = "") -> void:
-    var brand := Label.new()
-    brand.text = "W  /  WISE CITY"
-    brand.add_theme_color_override("font_color", TEAL)
-    brand.add_theme_font_size_override("font_size", 14)
-    brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    var brand := TextureRect.new()
+    brand.name = "WiseCityLuxuryBrand"
+    brand.texture = load("res://assets/ui/wise_city_splash.svg") as Texture2D
+    brand.custom_minimum_size = Vector2(280, 158)
+    brand.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    brand.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     _body.add_child(brand)
     var heading := Label.new()
     heading.text = text
