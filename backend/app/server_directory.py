@@ -35,7 +35,7 @@ def _server(raw: dict[str, Any]) -> dict[str, Any]:
     return {
         "server_id": server_id,
         "name": _clean(raw.get("name"), server_id, 80),
-        "region": _clean(raw.get("region"), "unknown", 40),
+        "region": "WISE CITY",
         "world": _clean(raw.get("world"), "wise-city", 48),
         "protocol": max(1, int(raw.get("protocol", 22))),
         "capacity": capacity,
@@ -46,16 +46,16 @@ def _server(raw: dict[str, Any]) -> dict[str, Any]:
 
 
 def _default_servers() -> list[dict[str, Any]]:
-    """Return four branded slots; only the configured main shard is playable."""
+    """Return four branded slots for the same WISE CITY map; only main is playable."""
     main_ws = os.getenv("GAME_SERVER_WS_URL", "").strip()
     if not main_ws.startswith(("wss://", "ws://")):
         main_ws = ""
     return [
         _server({
             "server_id": os.getenv("GAME_SERVER_ID", "main"),
-            "name": os.getenv("GAME_SERVER_NAME", "WISE CITY — العاصمة"),
-            "region": os.getenv("GAME_SERVER_REGION", "المنطقة الرئيسية"),
-            "world": "wise-city-capital",
+            "name": os.getenv("GAME_SERVER_NAME", "WISE CITY | LEGACY"),
+            "region": "WISE CITY",
+            "world": "wise-city",
             "protocol": os.getenv("GAME_PROTOCOL", "22"),
             "capacity": os.getenv("GAME_SERVER_CAPACITY", "1000"),
             "status": os.getenv("GAME_SERVER_STATUS", "online"),
@@ -63,26 +63,26 @@ def _default_servers() -> list[dict[str, Any]]:
             "measured_capacity": os.getenv("GAME_SERVER_MEASURED_CAPACITY", "false").lower() == "true",
         }),
         _server({
-            "server_id": "coast",
-            "name": "WISE CITY — الساحل",
-            "region": "الساحل",
-            "world": "wise-city-coast",
+            "server_id": "elite",
+            "name": "WISE CITY | ELITE",
+            "region": "WISE CITY",
+            "world": "wise-city",
             "capacity": 1000,
             "status": "configured",
         }),
         _server({
-            "server_id": "oasis",
-            "name": "WISE CITY — الواحة",
-            "region": "الواحة",
-            "world": "wise-city-oasis",
+            "server_id": "royal",
+            "name": "WISE CITY | ROYAL",
+            "region": "WISE CITY",
+            "world": "wise-city",
             "capacity": 1000,
             "status": "configured",
         }),
         _server({
-            "server_id": "highlands",
-            "name": "WISE CITY — المرتفعات",
-            "region": "المرتفعات",
-            "world": "wise-city-highlands",
+            "server_id": "prime",
+            "name": "WISE CITY | PRIME",
+            "region": "WISE CITY",
+            "world": "wise-city",
             "capacity": 1000,
             "status": "configured",
         }),
@@ -127,6 +127,7 @@ def public_directory(local_online: int = 0, local_server_id: str = "main") -> di
         "notes": [
             "capacity is an operator-configured limit, not a universal performance guarantee",
             "online is local-process presence until shared presence/Redis is enabled",
+            "all server slots use the same WISE CITY map and game content",
             "configured servers are planned slots and are not playable until deployed",
         ],
     }
