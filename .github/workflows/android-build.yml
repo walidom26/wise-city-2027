@@ -133,8 +133,10 @@ jobs:
           "$GODOT_BIN" --headless --path . --export-pack "Android" build/content-delivery/wise-city-content.pck
           test -s build/content-delivery/wise-city-content.pck
           sha256sum build/content-delivery/wise-city-content.pck > build/content-delivery/SHA256SUMS
-          stat --printf='PCK bytes: %s\\n' build/content-delivery/wise-city-content.pck > build/content-delivery/BUILD_INFO.txt
-          echo "Standalone PCK export completed and SHA-256 recorded."
+          sha256sum -c build/content-delivery/SHA256SUMS
+          stat --printf='PCK bytes: %s\n' build/content-delivery/wise-city-content.pck > build/content-delivery/BUILD_INFO.txt
+          cat build/content-delivery/BUILD_INFO.txt
+          echo "Standalone PCK export completed and SHA-256 verified."
 
       - name: Upload standalone content PCK validation artifact
         uses: actions/upload-artifact@v4
