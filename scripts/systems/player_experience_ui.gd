@@ -197,12 +197,12 @@ func _show_auth() -> void:
     _button("نسيت كلمة المرور؟", func():
         _message("استعادة البريد غير مفعّلة: يتطلب الخادم إعداد مزوّد بريد موثوق لإرسال رابط آمن. لا نعرض نجاحاً زائفاً.")
     )
-    _button("دخول محلي دون حساب", func():
-        _onboarding = false
-        _is_entered = true
-        _root.visible = false
-        entered_world.emit()
-    )
+    var server_note := Label.new()
+    server_note.text = "خادم الحسابات لم يُربط بعد. لن نُنشئ حساباً وهمياً أو نفتح اللعب الجماعي قبل ضبط عنوان HTTPS الرسمي."
+    server_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    server_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    server_note.add_theme_color_override("font_color", GOLD)
+    _body.add_child(server_note)
     _status_line()
     var note := Label.new()
     note.text = "Google غير متاح حتى إعداد OAuth موثّق للخادم. لا تُدخل كلمة المرور إلا على API موثوق عبر HTTPS."
