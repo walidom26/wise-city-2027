@@ -1063,12 +1063,38 @@ def readiness():
     except Exception:
         raise HTTPException(503, "Database or shared presence is not ready")
 
+def voice_capability_status() -> dict:
+    """Report configuration without claiming that external media services are reachable."""
+    api_key = os.getenv("LIVEKIT_API_KEY", "").strip()
+    api_secret = os.getenv("LIVEKIT_API_SECRET", "").strip()
+    public_url = os.getenv("LIVEKIT_PUBLIC_URL", "").strip()
+    credentials_ready = bool(
+        api_key and api_secret
+        and not api_key.startswith("CHANGE_THIS")
+        and not api_secret.startswith("CHANGE_THIS")
+    )
+    url_ready = public_url.startswith(("wss://", "ws://"))
+    turn_secret = os.getenv("TURN_SHARED_SECRET", "").strip()
+    turn_host = os.getenv("TURN_PUBLIC_HOST", "").strip()
+    turn_ready = bool(
+        turn_secret and not turn_secret.startswith("CHANGE_ME")
+        and turn_host and turn_host not in {"localhost", "127.0.0.1", "::1"}
+    )
+    return {
+        "mode": "livekit_sfu_webrtc",
+        "configured": credentials_ready and url_ready,
+        "media_active": None,
+        "turn_configured": turn_ready,
+        "url": public_url if credentials_ready and url_ready else None,
+        "note": "Configuration is not a live connectivity or media-health measurement.",
+    }
+
+
 @app.get("/version")
 def version_info():
     return {"game":"WISE CITY RP", "api_version":"0.28.4", "environment":APP_ENV,
             "database_driver":engine.dialect.name,
-            "voice":{"mode":"livekit_sfu_webrtc", "media_active":True, "turn":True,
-                      "url":os.getenv("LIVEKIT_URL", "ws://127.0.0.1:7880")}}
+            "voice":voice_capability_status()}
 
 @app.post("/voice/token")
 def voice_token(data: VoiceTokenIn, account: Account = Depends(current_account)):
