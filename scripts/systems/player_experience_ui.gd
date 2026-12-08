@@ -32,6 +32,7 @@ var _loading_reason: Label
 var _loading_detail: Label
 var _loading_ring: TextureRect
 var _loading_active := false
+var _loading_ring_tween: Tween
 
 const INK := Color("#eaf2f4")
 const MUTED := Color("#a6b7bb")
@@ -118,13 +119,17 @@ func _on_request_started(operation: String) -> void:
     _loading_reason.text = _operation_title(operation)
     _loading_detail.text = "يتم التواصل مع خوادم WISE CITY RP. لا تغلق اللعبة."
     if _loading_ring != null:
-        var tw := create_tween().set_loops()
-        tw.tween_property(_loading_ring, "rotation", TAU, 2.8).from(0.0)
+        if _loading_ring_tween and _loading_ring_tween.is_running():
+            _loading_ring_tween.kill()
+        _loading_ring_tween = create_tween().set_loops()
+        _loading_ring_tween.tween_property(_loading_ring, "rotation", TAU, 2.8).from(0.0)
 
 func _on_world_connection_changed(connected: bool) -> void:
     if connected:
         _show_loading_message("تم الاتصال بعالم المدينة بنجاح.", "الاتصال المباشر نشط.")
     elif _is_entered:
+        # The login shell is hidden while playing; reveal it so the full-screen overlay is visible.
+        _root.visible = true
         _show_loading_message("انقطع اتصالك بعالم المدينة.", "تحقق من الإنترنت. سنحاول إعادة الاتصال تلقائياً.")
 
 func _show_loading_message(reason: String, detail: String) -> void:
@@ -134,6 +139,8 @@ func _show_loading_message(reason: String, detail: String) -> void:
     get_tree().create_timer(2.5).timeout.connect(func():
         if not _loading_active and is_instance_valid(_loading_overlay):
             _loading_overlay.visible = false
+            if _is_entered:
+                _root.visible = false
     )
 
 func _ready() -> void:
