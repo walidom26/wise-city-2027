@@ -98,6 +98,17 @@ def build_report(root: Path = ROOT) -> dict:
         }
 
     missing = [name for name, item in categories.items() if item["status"] == "missing"]
+    asset_integrity_passed = not invalid and not missing
+    # This audit checks bytes and category presence only. It cannot verify that
+    # assets look correct in-game, are wired into gameplay, are licensed,
+    # retarget correctly, or run acceptably on a physical Android device.
+    production_blockers = [
+        "visual_quality_review",
+        "runtime_scene_and_gameplay_integration",
+        "license_and_provenance_review",
+        "character_rig_and_animation_retarget_validation",
+        "android_device_performance_and_installation_tests",
+    ]
     source_archive = [item for item in asset_sizes if item["path"].startswith("assets/models/submitted_materials/")]
     return {
         "schema": "wise-city-asset-readiness-v1",
@@ -112,8 +123,10 @@ def build_report(root: Path = ROOT) -> dict:
         "invalid_or_unhydrated": invalid,
         "categories": categories,
         "missing_categories": missing,
-        "production_ready": not invalid and not missing,
-        "note": "Presence and file-format validation do not prove visual quality, runtime integration, licensing, animation retargeting, or Android performance.",
+        "asset_integrity_passed": asset_integrity_passed,
+        "production_ready": False,
+        "production_blockers": production_blockers,
+        "note": "This report validates payload integrity and category presence only. It never certifies production readiness; all listed production blockers require separate evidence.",
     }
 
 
@@ -128,12 +141,13 @@ def main() -> int:
     print(f"Asset files scanned: {report['asset_file_count']}")
     print(f"Invalid/unhydrated files: {report['invalid_or_unhydrated_count']}")
     print(f"Missing asset categories: {', '.join(report['missing_categories']) or 'none'}")
-    print(f"Production asset readiness: {'READY' if report['production_ready'] else 'INCOMPLETE'}")
+    print(f"Asset payload integrity: {'PASS' if report['asset_integrity_passed'] else 'FAIL'}")
+    print("Production readiness: NOT CERTIFIED (requires separate visual, runtime, licensing, retargeting, and Android device validation)")
     if report["invalid_or_unhydrated"]:
         for item in report["invalid_or_unhydrated"][:30]:
             print(f"FAIL: {item['path']}: {item['error']}")
-    # Missing categories are reported as an honest production gap; malformed or
-    # unhydrated files fail CI immediately so pointer stubs cannot pass as assets.
+    # Missing categories are reported as an honest gap; malformed or unhydrated
+    # files fail CI. Production readiness is deliberately never inferred here.
     return 1 if report["invalid_or_unhydrated_count"] else 0
 
 
