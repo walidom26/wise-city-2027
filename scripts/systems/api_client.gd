@@ -11,7 +11,7 @@ signal world_player_left(account_id: int)
 signal world_protocol_notice(kind: String, payload: Dictionary)
 signal multiplayer_servers_received(servers: Array)
 const CONFIG_PATH := "user://wise_city_connection.cfg"
-var api_base_url := "http://127.0.0.1:8000"
+var api_base_url := ""
 var access_token := ""
 var _http: HTTPRequest
 var _pending_operation := ""
