@@ -852,15 +852,19 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
                 _server_note.text = "الخادم جاهز وقاعدة البيانات متصلة. يمكنك الآن تسجيل الدخول أو إنشاء حساب."
                 _server_note.add_theme_color_override("font_color", TEAL)
             else:
-                _server_note.text = "الخادم لم يجتز فحص الجاهزية: " + str(payload.get("detail", payload))
+                var health_detail := str(payload.get("detail", payload))
+                _server_note.text = "الخادم غير جاهز: " + health_detail
                 _server_note.add_theme_color_override("font_color", GOLD)
+                _show_loading_message("تعذر الاتصال بخدمات المدينة.", health_detail)
         return
     if not _root.visible and _is_entered: return
     if not success:
+        var error_detail := str(payload.get("detail", "حدث خطأ غير معروف."))
         if operation in ["register", "login", "profile", "appearance_save"]:
-            _message("تعذر إكمال الرحلة: " + str(payload.get("detail", payload)))
+            _show_loading_message("لم تكتمل العملية. يمكنك المحاولة مجدداً.", error_detail)
+            _message("تعذر إكمال الرحلة: " + error_detail)
         elif _root.visible and _is_entered:
-            _message("فشل " + operation + ": " + str(payload.get("detail", payload)))
+            _message("فشل " + operation + ": " + error_detail)
         return
     match operation:
         "register", "login":
