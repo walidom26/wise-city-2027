@@ -37,3 +37,6 @@ CI now exports one standalone Android PCK validation artifact and verifies its S
 
 This change provides the downloader service contract, not a published content
 origin, not a production split between launcher and game assets, and not a completed launcher UI.
+
+
+CI also runs `tests/test_content_delivery_runtime.gd` to exercise package ID/path validation, HTTPS manifest URL enforcement, SHA-256 format checks, and a real file-digest comparison before a build can pass.
