@@ -204,7 +204,7 @@ func _ready() -> void:
     # Applied after the HUD exists so every overlay layer is included.
     if capture_mode:
         _apply_capture_hide()
-    _set_status("جاهز — سجّل الدخول أو اختر اللعب المحلي")
+    _set_status("جاهز — أكمل إعداد الحساب للمتابعة إلى المدينة")
 
 func _build_environment() -> void:
     var world := WorldEnvironment.new()
