@@ -37,3 +37,21 @@ CI now exports one standalone Android PCK validation artifact and verifies its S
 
 This change provides the downloader service contract, not a published content
 origin, not a production split between launcher and game assets, and not a completed launcher UI.
+
+## Pre-world bootstrap
+
+The Android startup scene is now `scenes/bootstrap.tscn`, a lightweight
+Control scene with no city-world script preloads. When a deployment build
+provides an HTTPS manifest URL, this bootstrap validates the manifest,
+downloads/resumes packages, checks their SHA-256 digests, mounts verified PCKs,
+and only then opens `scenes/main.tscn`. A failed download stays in the bootstrap
+and offers retry; the world scene is not instantiated first. The in-world
+onboarding downloader skips duplicate work after successful bootstrap delivery.
+
+When no manifest URL is configured, the bootstrap opens the embedded game
+content for development compatibility. This is **not** proof of a production
+content split. The current export preset still needs a curated dependency
+closure and separate asset export, plus a real HTTPS origin and signed-manifest
+verification before public rollout. CI runtime checks verify that the bootstrap
+scene loads and is configured as the startup scene; Android device download and
+installation tests remain separate release gates.
