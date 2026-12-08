@@ -196,6 +196,11 @@ func _start_content_delivery() -> void:
             return
     _loading_active = false
     _loading_overlay.visible = false
+    # The first city scene was constructed before external PCK files were mounted.
+    # Reload it once so world builders and preload paths can resolve the new assets.
+    if not ContentPackages.scene_reloaded_after_mount:
+        ContentPackages.scene_reloaded_after_mount = true
+        get_tree().call_deferred("reload_current_scene")
 
 func _on_content_manifest_loaded(package_count: int) -> void:
     _loading_detail.text = "تم العثور على %d حزمة للتحقق والتنزيل." % package_count
