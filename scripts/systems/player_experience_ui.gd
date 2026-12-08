@@ -33,6 +33,7 @@ var _loading_detail: Label
 var _loading_ring: TextureRect
 var _loading_active := false
 var _loading_ring_tween: Tween
+var _content_retry_button: Button
 
 const INK := Color("#eaf2f4")
 const MUTED := Color("#a6b7bb")
@@ -105,6 +106,13 @@ func _build_loading_overlay() -> void:
     _loading_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _loading_detail.add_theme_color_override("font_color", MUTED)
     stack.add_child(_loading_detail)
+    _content_retry_button = Button.new()
+    _content_retry_button.text = "إعادة المحاولة"
+    _content_retry_button.custom_minimum_size = Vector2(180, 48)
+    _content_retry_button.visible = false
+    _content_retry_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    _content_retry_button.pressed.connect(_on_content_retry_pressed)
+    stack.add_child(_content_retry_button)
 
 func _operation_title(operation: String) -> String:
     var labels := {
@@ -156,8 +164,72 @@ func _ready() -> void:
     ApiClient.request_started.connect(_on_request_started)
     ApiClient.request_finished.connect(_on_request_finished)
     ApiClient.world_connection_changed.connect(_on_world_connection_changed)
+    ContentPackages.manifest_loaded.connect(_on_content_manifest_loaded)
+    ContentPackages.download_progress.connect(_on_content_download_progress)
+    ContentPackages.package_installed.connect(_on_content_package_installed)
+    ContentPackages.download_failed.connect(_on_content_download_failed)
     _build_shell()
     _show_auth()
+    call_deferred("_start_content_delivery")
+
+func _start_content_delivery() -> void:
+    if is_instance_valid(_content_retry_button):
+        _content_retry_button.visible = false
+    # Existing builds remain playable while no production content origin is configured.
+    # Once a trusted HTTPS manifest URL is supplied by the deployment, packages are
+    # downloaded and verified before the player is allowed to continue onboarding.
+    if not str(ProjectSettings.get_setting("wise_city/content_manifest_url", "")).begins_with("https://"):
+        return
+    _on_request_started("content_download")
+    _loading_detail.text = "يتم فحص تحديثات ملفات المدينة والتحقق من سلامتها."
+    if not await ContentPackages.load_manifest():
+        _on_content_download_failed("manifest", "تعذر تحميل قائمة ملفات اللعبة والتحقق منها.")
+        return
+    for package_id in ContentPackages.packages.keys():
+        var installed_path := str(ContentPackages.packages[package_id]["path"])
+        var expected_hash := str(ContentPackages.packages[package_id]["sha256"])
+        if FileAccess.file_exists(installed_path) and ContentPackages.mount_verified_package(installed_path, expected_hash):
+            continue
+        _loading_reason.text = "جارٍ تنزيل ملفات المدينة…"
+        _loading_detail.text = "الحزمة: %s" % str(package_id)
+        if not await ContentPackages.download_package(str(package_id)):
+            return
+    _loading_active = false
+    _loading_overlay.visible = false
+    # The first city scene was constructed before external PCK files were mounted.
+    # Reload it once so world builders and preload paths can resolve the new assets.
+    if not ContentPackages.scene_reloaded_after_mount:
+        ContentPackages.scene_reloaded_after_mount = true
+        get_tree().call_deferred("reload_current_scene")
+
+func _on_content_manifest_loaded(package_count: int) -> void:
+    _loading_detail.text = "تم العثور على %d حزمة للتحقق والتنزيل." % package_count
+
+func _on_content_download_progress(package_id: String, received: int, total: int) -> void:
+    var percent := int(round(float(received) * 100.0 / maxf(1.0, float(total))))
+    _loading_reason.text = "جارٍ تنزيل ملفات المدينة… %d%%" % percent
+    _loading_detail.text = "%s — %s / %s ميغابايت" % [
+        package_id,
+        str(snappedf(float(received) / 1048576.0, 0.1)),
+        str(snappedf(float(total) / 1048576.0, 0.1))
+    ]
+
+func _on_content_package_installed(package_id: String, destination: String) -> void:
+    _loading_detail.text = "تم التحقق من %s بنجاح." % package_id
+
+func _on_content_download_failed(package_id: String, reason: String) -> void:
+    _loading_active = false
+    _loading_reason.text = "تعذر تجهيز ملفات اللعبة"
+    _loading_detail.text = "%s: %s" % [package_id, reason]
+    _loading_overlay.visible = true
+    if is_instance_valid(_content_retry_button):
+        _content_retry_button.visible = true
+
+func _on_content_retry_pressed() -> void:
+    if is_instance_valid(_content_retry_button):
+        _content_retry_button.visible = false
+    _loading_active = true
+    call_deferred("_start_content_delivery")
 
 func _build_shell() -> void:
     _root = Control.new()

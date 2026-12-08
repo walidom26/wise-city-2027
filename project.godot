@@ -21,6 +21,8 @@ config/features=PackedStringArray("4.7")
 
 [autoload]
 
+ContentPackages="*res://scripts/systems/content_package_downloader.gd"
+
 GameCore="*res://scripts/systems/game_core.gd"
 ArmyFactionSystem="*res://scripts/systems/army_faction_system.gd"
 AccountService="*res://scripts/systems/account_service.gd"
