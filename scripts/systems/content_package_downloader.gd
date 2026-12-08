@@ -17,6 +17,7 @@ var manifest_url := ""
 var packages: Dictionary = {}
 var _active_package := ""
 var _cancel_requested := false
+var scene_reloaded_after_mount := false
 
 func _ready() -> void:
     manifest_url = str(ProjectSettings.get_setting(MANIFEST_URL_SETTING, "")).strip_edges()
