@@ -38,7 +38,9 @@ chmod 600 content-signing-private.pem
 ## 4. Multiplayer وتعدد العمليات
 
 - Compose يوفّر PostgreSQL وRedis وFastAPI وMinIO وCaddy، لكنه لا ينشر خادماً عاماً تلقائياً.
-- WebSocket العالم الحالي أحادي العملية؛ Redis presence لا يساوي مزامنة حالة العالم بين العمليات.
+- سجل Redis يستخدم رمز ملكية مستقل لكل اتصال؛ فصل اتصال قديم أو heartbeat متأخر لا يستطيع حذف/استبدال جلسة أحدث، ويُغلق المقبس القديم عند heartbeat التالي.
+- هذا يحمي ملكية الجلسة والحضور فقط. WebSocket rooms وAOI وpose fanout ما زالت محلية للعملية؛ Redis presence لا يساوي مزامنة حالة العالم بين العمليات.
+- لا ترفع عدد Uvicorn workers أو replicas على أنها عالم واحد متزامن قبل تنفيذ Redis Pub/Sub/room routing واختبارات لاعبين موزعين على عمليتين.
 - لا تشغّل أكثر من World worker حتى يُضاف Pub/Sub/room routing موحد وتنجح اختبارات لاعبين على عمليتين منفصلتين تشمل الحركة والمركبات وإعادة الاتصال.
 
 ## 5. أجنحة الحرس الجمهوري وبقية اللعب
