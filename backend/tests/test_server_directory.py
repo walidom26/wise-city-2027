@@ -51,3 +51,8 @@ def test_server_directory_emblems_are_distinct_and_wired_into_ui():
     for name in names:
         assert f"servers/{name}.svg" in ui
     assert ui.index('"multiplayer_servers":') > ui.index('"register", "login":')
+    api = (root / "scripts" / "systems" / "api_client.gd").read_text(encoding="utf-8")
+    assert "func select_multiplayer_server(server_id: String, ws_url: String = \"\", world_id: String = \"main\")" in api
+    assert '_world_room = clean_world' in api
+    assert 'cfg.set_value("server", "world", _world_room)' in api
+    assert 'str(server.get("world", "main"))' in ui
