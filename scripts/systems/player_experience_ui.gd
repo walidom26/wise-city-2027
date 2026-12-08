@@ -98,7 +98,14 @@ func _title(text: String, subtitle: String = "") -> void:
     brand.custom_minimum_size = Vector2(280, 158)
     brand.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     brand.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    brand.pivot_offset = brand.custom_minimum_size * 0.5
     _body.add_child(brand)
+    # Subtle premium idle motion; keep the mark readable and avoid heavy 3D effects on mobile.
+    var logo_tween := create_tween().set_loops()
+    logo_tween.tween_property(brand, "rotation", deg_to_rad(1.4), 1.8).from(deg_to_rad(-1.4))
+    logo_tween.tween_property(brand, "rotation", deg_to_rad(-1.4), 1.8)
+    logo_tween.tween_property(brand, "scale", Vector2(1.025, 1.025), 1.2)
+    logo_tween.tween_property(brand, "scale", Vector2.ONE, 1.2)
     var heading := Label.new()
     heading.text = text
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
