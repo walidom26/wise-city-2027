@@ -46,7 +46,8 @@ func _build_shell() -> void:
     add_child(_root)
     var dim := ColorRect.new()
     dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    dim.color = Color(0.025, 0.055, 0.065, 0.78)
+    # Keep the un-authenticated world hidden; the city is revealed only after the onboarding flow completes.
+    dim.color = Color(0.025, 0.055, 0.065, 1.0)
     _root.add_child(dim)
     var center := CenterContainer.new()
     center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -62,7 +63,6 @@ func _build_shell() -> void:
     )
     _card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     _card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    _card.custom_maximum_size = Vector2(620, 900)
     center.add_child(_card)
     var style := StyleBoxFlat.new()
     style.bg_color = BASE
