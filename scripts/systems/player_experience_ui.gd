@@ -32,6 +32,7 @@ const TEAL := Color("#45d6bd")
 const GOLD := Color("#e2b968")
 const BASE := Color("#101a20")
 const PANEL := Color("#1b2a31")
+const DISCORD_INVITE_URL := "https://discord.gg/KzwbzX3Uc"
 
 func _ready() -> void:
     layer = 20
@@ -113,6 +114,15 @@ func _title(text: String, subtitle: String = "") -> void:
         _body.add_child(sub)
     var rule := HSeparator.new()
     _body.add_child(rule)
+    var discord_button := _button("انضم إلى مجتمعنا على Discord  ↗", _open_discord)
+    discord_button.add_theme_color_override("font_color", Color("#d9dcff"))
+
+func _open_discord() -> void:
+    var error_code := OS.shell_open(DISCORD_INVITE_URL)
+    if error_code != OK:
+        _message("تعذر فتح Discord. تحقق من اتصال الإنترنت أو افتح الرابط: " + DISCORD_INVITE_URL)
+    else:
+        _message("جارٍ فتح دعوة مجتمع WISE CITY RP على Discord…")
 
 func _field(placeholder: String, secret := false, initial := "") -> LineEdit:
     var field := LineEdit.new()
