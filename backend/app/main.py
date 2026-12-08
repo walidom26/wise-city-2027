@@ -1049,9 +1049,19 @@ def readiness():
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
-        return {"status":"ready", "database":"reachable", "version":"0.28.4"}
+        cluster = cluster_registry.health()
+        if APP_ENV == "production" and not cluster.get("shared", False):
+            raise HTTPException(503, "Shared Redis presence is not ready")
+        return {
+            "status":"ready",
+            "database":"reachable",
+            "cluster":cluster,
+            "version":"0.28.4",
+        }
+    except HTTPException:
+        raise
     except Exception:
-        raise HTTPException(503, "Database is not ready")
+        raise HTTPException(503, "Database or shared presence is not ready")
 
 @app.get("/version")
 def version_info():

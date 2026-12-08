@@ -549,14 +549,16 @@ func start_world_session(room: String = "main") -> Error:
 func fetch_multiplayer_servers() -> Error:
     return _send("multiplayer_servers", "/multiplayer/servers", HTTPClient.METHOD_GET, {}, true)
 
-func select_multiplayer_server(server_id: String, ws_url: String = "") -> bool:
+func select_multiplayer_server(server_id: String, ws_url: String = "", world_id: String = "main") -> bool:
     var clean_id := server_id.strip_edges().substr(0, 40)
     var clean_ws := ws_url.strip_edges().trim_suffix("/")
-    if clean_id.is_empty(): return false
+    var clean_world := world_id.strip_edges().substr(0, 48)
+    if clean_id.is_empty() or clean_world.is_empty(): return false
     if not clean_ws.is_empty() and not (clean_ws.begins_with("wss://") or clean_ws.begins_with("ws://")):
         return false
     selected_server_id = clean_id
     selected_server_ws_url = clean_ws
+    _world_room = clean_world
     _save_config()
     return true
 
@@ -778,11 +780,13 @@ func _load_config() -> void:
         access_token = str(cfg.get_value("session", "token", ""))
         selected_server_id = str(cfg.get_value("server", "server_id", selected_server_id))
         selected_server_ws_url = str(cfg.get_value("server", "ws_url", selected_server_ws_url))
+        _world_room = str(cfg.get_value("server", "world", _world_room))
 func _save_config() -> void:
     var cfg := ConfigFile.new()
     cfg.set_value("server", "url", api_base_url)
     cfg.set_value("server", "server_id", selected_server_id)
     cfg.set_value("server", "ws_url", selected_server_ws_url)
+    cfg.set_value("server", "world", _world_room)
     cfg.set_value("session", "token", access_token)
     cfg.save(CONFIG_PATH)
 

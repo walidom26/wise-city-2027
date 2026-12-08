@@ -1,10 +1,11 @@
-"""Server directory for future multi-shard deployments.
+"""Configuration-driven directory for WISE CITY RP game shards.
 
-The directory is configuration-driven and deliberately does not claim that a
-configured capacity is a measured capacity. Runtime occupancy is local to the
-current process until a shared presence service is introduced.
+Only the main shard is enabled by default. Additional entries are visible as
+planned servers, but are not advertised as playable until an operator supplies
+a live WebSocket endpoint and changes their status to online.
 """
 from __future__ import annotations
+
 import json
 import os
 from typing import Any
@@ -19,26 +20,73 @@ def _clean(value: Any, default: str = "", limit: int = 96) -> str:
 
 def _server(raw: dict[str, Any]) -> dict[str, Any]:
     server_id = _clean(raw.get("server_id"), "main", 40)
-    if not server_id or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for ch in server_id):
+    if not server_id or any(
+        ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+        for ch in server_id
+    ):
         raise ValueError("invalid server_id")
     status = _clean(raw.get("status"), "configured", 20).lower()
     if status not in _ALLOWED_STATUS:
         status = "configured"
-    capacity = max(1, min(100000, int(raw.get("capacity", 800))))
+    capacity = max(1, min(100000, int(raw.get("capacity", 1000))))
     ws_url = _clean(raw.get("ws_url"), "", 512)
     if ws_url and not ws_url.startswith(("wss://", "ws://")):
         raise ValueError("ws_url must use ws:// or wss://")
     return {
         "server_id": server_id,
         "name": _clean(raw.get("name"), server_id, 80),
-        "region": _clean(raw.get("region"), "unknown", 40),
+        "region": "WISE CITY",
         "world": _clean(raw.get("world"), "wise-city", 48),
-        "protocol": max(1, int(raw.get("protocol", 21))),
+        "protocol": max(1, int(raw.get("protocol", 22))),
         "capacity": capacity,
         "status": status,
         "ws_url": ws_url or None,
         "measured_capacity": bool(raw.get("measured_capacity", False)),
     }
+
+
+def _default_servers() -> list[dict[str, Any]]:
+    """Return four branded slots for the same WISE CITY map; only main is playable."""
+    main_ws = os.getenv("GAME_SERVER_WS_URL", "").strip()
+    if not main_ws.startswith(("wss://", "ws://")):
+        main_ws = ""
+    return [
+        _server({
+            "server_id": os.getenv("GAME_SERVER_ID", "main"),
+            "name": os.getenv("GAME_SERVER_NAME", "WISE CITY | LEGACY"),
+            "region": "WISE CITY",
+            "world": "wise-city",
+            "protocol": os.getenv("GAME_PROTOCOL", "22"),
+            "capacity": os.getenv("GAME_SERVER_CAPACITY", "1000"),
+            "status": os.getenv("GAME_SERVER_STATUS", "online"),
+            "ws_url": main_ws,
+            "measured_capacity": os.getenv("GAME_SERVER_MEASURED_CAPACITY", "false").lower() == "true",
+        }),
+        _server({
+            "server_id": "elite",
+            "name": "WISE CITY | ELITE",
+            "region": "WISE CITY",
+            "world": "wise-city",
+            "capacity": 1000,
+            "status": "configured",
+        }),
+        _server({
+            "server_id": "royal",
+            "name": "WISE CITY | ROYAL",
+            "region": "WISE CITY",
+            "world": "wise-city",
+            "capacity": 1000,
+            "status": "configured",
+        }),
+        _server({
+            "server_id": "prime",
+            "name": "WISE CITY | PRIME",
+            "region": "WISE CITY",
+            "world": "wise-city",
+            "capacity": 1000,
+            "status": "configured",
+        }),
+    ]
 
 
 def configured_servers() -> list[dict[str, Any]]:
@@ -54,20 +102,8 @@ def configured_servers() -> list[dict[str, Any]]:
     else:
         servers = []
     if not servers:
-        configured_ws = os.getenv("GAME_SERVER_WS_URL", "").strip()
-        if not configured_ws.startswith(("wss://", "ws://")):
-            configured_ws = ""
-        servers = [_server({
-            "server_id": os.getenv("GAME_SERVER_ID", "main"),
-            "name": os.getenv("GAME_SERVER_NAME", "WISE CITY — الخادم الرئيسي"),
-            "region": os.getenv("GAME_SERVER_REGION", "unknown"),
-            "world": os.getenv("GAME_SERVER_WORLD", "wise-city"),
-            "protocol": os.getenv("GAME_PROTOCOL", "21"),
-            "capacity": os.getenv("GAME_SERVER_CAPACITY", "800"),
-            "status": os.getenv("GAME_SERVER_STATUS", "online"),
-            "ws_url": configured_ws,
-            "measured_capacity": os.getenv("GAME_SERVER_MEASURED_CAPACITY", "false").lower() == "true",
-        })]
+        servers = _default_servers()
+
     seen: set[str] = set()
     result: list[dict[str, Any]] = []
     for item in servers:
@@ -91,5 +127,7 @@ def public_directory(local_online: int = 0, local_server_id: str = "main") -> di
         "notes": [
             "capacity is an operator-configured limit, not a universal performance guarantee",
             "online is local-process presence until shared presence/Redis is enabled",
+            "all server slots use the same WISE CITY map and game content",
+            "configured servers are planned slots and are not playable until deployed",
         ],
     }
