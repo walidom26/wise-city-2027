@@ -42,7 +42,7 @@ func _run() -> void:
     context.start(HashingContext.HASH_SHA256)
     context.update("WISE CITY content integrity probe".to_utf8_buffer())
     var expected := context.finish().hex_encode()
-    var actual := downloader._sha256_file(probe_path)
+    var actual: String = str(downloader._sha256_file(probe_path))
     DirAccess.remove_absolute(ProjectSettings.globalize_path(probe_path))
     if actual != expected:
         push_error("[ContentDeliveryTest] FAIL: file SHA-256 does not match expected digest")
