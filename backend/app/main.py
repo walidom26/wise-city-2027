@@ -12,8 +12,10 @@ from sqlalchemy.exc import IntegrityError
 from .server_directory import public_directory
 from .cluster_registry import ClusterRegistry
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./wise_city_dev.db")
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./wise_city_dev.db").strip()
 APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
+if APP_ENV == "production" and not DATABASE_URL.lower().startswith(("postgresql://", "postgresql+psycopg://")):
+    raise RuntimeError("Production requires PostgreSQL DATABASE_URL; SQLite is development-only")
 _configured_jwt_secret = os.getenv("JWT_SECRET", "").strip()
 if APP_ENV == "production" and len(_configured_jwt_secret) < 32:
     raise RuntimeError("Production requires JWT_SECRET with at least 32 characters")
