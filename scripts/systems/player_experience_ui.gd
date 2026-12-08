@@ -77,16 +77,24 @@ func _build_loading_overlay() -> void:
     stack.alignment = BoxContainer.ALIGNMENT_CENTER
     stack.add_theme_constant_override("separation", 12)
     panel.add_child(stack)
+    var logo_stage := Control.new()
+    logo_stage.custom_minimum_size = Vector2(280, 170)
+    logo_stage.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    stack.add_child(logo_stage)
     var logo := TextureRect.new()
     logo.texture = load("res://assets/ui/wise_city_splash.svg") as Texture2D
-    logo.custom_minimum_size = Vector2(250, 140)
+    logo.position = Vector2(24, 20)
+    logo.size = Vector2(232, 130)
     logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    stack.add_child(logo)
+    logo_stage.add_child(logo)
     _loading_ring = TextureRect.new()
     _loading_ring.texture = load("res://assets/ui/wise_city_glow_orbit.svg") as Texture2D
-    _loading_ring.custom_minimum_size = Vector2(250, 44)
+    _loading_ring.position = Vector2(0, 0)
+    _loading_ring.size = Vector2(280, 170)
+    _loading_ring.pivot_offset = Vector2(140, 85)
     _loading_ring.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    stack.add_child(_loading_ring)
+    _loading_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    logo_stage.add_child(_loading_ring)
     _loading_reason = Label.new()
     _loading_reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _loading_reason.add_theme_font_size_override("font_size", 21)
