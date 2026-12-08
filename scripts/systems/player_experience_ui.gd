@@ -62,10 +62,7 @@ func _build_shell() -> void:
     )
     _card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     _card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    # Control has no custom_maximum_size property in Godot 4; assigning one
-    # aborts this function at runtime before the card is added to the center.
-    # Keep the real bounds in custom_minimum_size and let the ScrollContainer
-    # handle content taller than the available screen.
+    _card.custom_maximum_size = Vector2(620, 900)
     center.add_child(_card)
     var style := StyleBoxFlat.new()
     style.bg_color = BASE
