@@ -54,3 +54,8 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.42, 0.63, 0.82, 1)
+
+[wise_city]
+
+api_base_url=""
+content_manifest_url=""
