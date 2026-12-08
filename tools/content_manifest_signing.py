@@ -25,11 +25,13 @@ def sign_manifest(manifest: dict[str, Any], private_key_path: str | Path) -> dic
     key = serialization.load_pem_private_key(key_data, password=None)
     if not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 3072:
         raise ValueError("Content signing key must be RSA with at least 3072 bits")
-    signature = key.sign(canonical_manifest_bytes(manifest), padding.PKCS1v15(), hashes.SHA256())
+    payload = canonical_manifest_bytes(manifest)
+    signature = key.sign(payload, padding.PKCS1v15(), hashes.SHA256())
     signed = dict(manifest)
     signed["signature"] = {
         "algorithm": SIGNATURE_ALGORITHM,
         "encoding": "base64",
+        "payload": base64.b64encode(payload).decode("ascii"),
         "value": base64.b64encode(signature).decode("ascii"),
     }
     return signed
@@ -42,11 +44,14 @@ def verify_manifest(manifest: dict[str, Any], public_key_path: str | Path) -> bo
     if signature_block.get("algorithm") != SIGNATURE_ALGORITHM or signature_block.get("encoding") != "base64":
         return False
     try:
+        payload = base64.b64decode(str(signature_block.get("payload", "")), validate=True)
+        if not payload or payload != canonical_manifest_bytes(manifest):
+            return False
         signature = base64.b64decode(str(signature_block.get("value", "")), validate=True)
         key = serialization.load_pem_public_key(Path(public_key_path).read_bytes())
         if not isinstance(key, rsa.RSAPublicKey) or key.key_size < 3072:
             return False
-        key.verify(signature, canonical_manifest_bytes(manifest), padding.PKCS1v15(), hashes.SHA256())
+        key.verify(signature, payload, padding.PKCS1v15(), hashes.SHA256())
         return True
     except Exception:
         return False
