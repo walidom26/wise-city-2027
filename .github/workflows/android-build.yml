@@ -96,6 +96,8 @@ jobs:
 
       - name: Clear stale Godot import cache
         run: rm -rf .godot/imported .godot/exported
+      - name: Optimize Android 3D texture imports for ETC2
+        run: python tools/optimize_mobile_texture_imports.py --root assets/models
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -604,6 +606,7 @@ jobs:
           python tests/test_role_npc_asset_catalog.py
           python tests/test_android_export_profile.py
           python tests/test_vehicle_lifestyle_ui.py
+          python tests/test_mobile_texture_imports.py
 
       - name: Audit real asset payloads and missing categories
         run: python tools/asset_readiness_audit.py
