@@ -1,5 +1,4 @@
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -7,31 +6,36 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.server_directory import configured_servers, public_directory
 
 
-def test_default_directory(monkeypatch):
+def test_default_directory_has_four_slots_and_only_main_online(monkeypatch):
     monkeypatch.delenv("GAME_SERVERS_JSON", raising=False)
     monkeypatch.setenv("GAME_SERVER_ID", "main")
-    monkeypatch.setenv("GAME_SERVER_CAPACITY", "800")
+    monkeypatch.delenv("GAME_SERVER_STATUS", raising=False)
     data = public_directory(local_online=12)
-    assert data["servers"][0]["server_id"] == "main"
-    assert data["servers"][0]["capacity"] == 800
-    assert data["servers"][0]["online"] == 12
-    assert data["servers"][0]["measured_capacity"] is False
+    servers = data["servers"]
+    assert [s["server_id"] for s in servers] == ["main", "coast", "oasis", "highlands"]
+    assert [s["capacity"] for s in servers] == [1000, 1000, 1000, 1000]
+    assert servers[0]["status"] == "online"
+    assert servers[0]["online"] == 12
+    assert servers[0]["measured_capacity"] is False
+    assert all(s["status"] == "configured" for s in servers[1:])
+    assert all(s["online"] is None and s["ws_url"] is None for s in servers[1:])
 
 
-def test_configured_future_servers(monkeypatch):
+def test_environment_directory_override_and_duplicate_filter(monkeypatch):
     monkeypatch.setenv("GAME_SERVERS_JSON", json.dumps([
-        {"server_id": "main", "name": "Main", "capacity": 800, "status": "online"},
-        {"server_id": "city-2", "name": "City 2", "capacity": 800, "ws_url": "wss://city-2.example/ws"},
+        {"server_id": "main", "name": "Main", "capacity": 1000, "status": "online"},
+        {"server_id": "city-2", "name": "City 2", "capacity": 1000, "ws_url": "wss://city-2.example/ws"},
         {"server_id": "city-2", "name": "duplicate"},
     ]))
     data = public_directory(local_online=10, local_server_id="main")
     assert [s["server_id"] for s in data["servers"]] == ["main", "city-2"]
     assert data["servers"][1]["online"] is None
-    assert data["servers"][1]["ws_url"].startswith("wss://")
+    assert data["servers"][1]["ws_url"] == "wss://city-2.example/ws"
 
 
-def test_invalid_ws_is_ignored_to_default(monkeypatch):
+def test_invalid_ws_configuration_falls_back_to_four_slots(monkeypatch):
     monkeypatch.setenv("GAME_SERVERS_JSON", "not-json")
     monkeypatch.setenv("GAME_SERVER_WS_URL", "https://not-a-websocket")
     data = public_directory()
+    assert len(data["servers"]) == 4
     assert data["servers"][0]["ws_url"] is None
