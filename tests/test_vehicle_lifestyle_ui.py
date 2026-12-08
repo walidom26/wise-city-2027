@@ -60,6 +60,9 @@ class VehicleLifestyleUiTests(unittest.TestCase):
         self.assertIn('item.get("category", "")', DEALERSHIP)
         self.assertNotIn('item.get("dealership_id"', DEALERSHIP)
 
+    def test_garage_vehicle_selection_uses_explicit_variant_type(self):
+        self.assertIn("var item: Variant = _vehicles[index]", GARAGE)
+
     def test_garage_uses_actual_auction_operation_names(self):
         for operation in ("auction_list", "auction_create", "auction_bid", "auction_buy_now", "auction_cancel"):
             self.assertIn(f'"{operation}"', GARAGE)

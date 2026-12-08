@@ -285,7 +285,7 @@ func _render_vehicles() -> void:
 
 func _on_vehicle_selected(index: int) -> void:
     if index >= 0 and index < _vehicle_select.item_count:
-        var item := _vehicles[index]
+        var item: Variant = _vehicles[index]
         if item is Dictionary:
             _selected_vehicle_id = int(item.get("id", 0))
 
