@@ -45,10 +45,17 @@ func load_manifest() -> bool:
     if response[0] != HTTPRequest.RESULT_SUCCESS or int(response[1]) != 200:
         return false
     var parsed: Variant = JSON.parse_string(response[3].get_string_from_utf8())
-    if not parsed is Dictionary or not parsed.get("packages", null) is Array:
+    if not parsed is Dictionary:
+        return false
+    if int(parsed.get("schema_version", 0)) != 1:
+        return false
+    if str(parsed.get("game_version", "")).strip_edges().is_empty():
+        return false
+    var manifest_packages: Variant = parsed.get("packages", null)
+    if not manifest_packages is Array or manifest_packages.is_empty():
         return false
     var validated: Dictionary = {}
-    for entry in parsed["packages"]:
+    for entry in manifest_packages:
         if not entry is Dictionary:
             return false
         var package_id := str(entry.get("id", ""))
@@ -56,7 +63,7 @@ func load_manifest() -> bool:
         var destination := str(entry.get("path", ""))
         var size := int(entry.get("size", -1))
         var digest := str(entry.get("sha256", "")).to_lower()
-        if package_id.is_empty() or validated.has(package_id):
+        if not _safe_package_id(package_id) or validated.has(package_id):
             return false
         if not url.begins_with("https://") or not _safe_destination(destination) or not destination.to_lower().ends_with(".pck"):
             return false
@@ -199,10 +206,21 @@ func _sha256_file(path: String) -> String:
     file.close()
     return context.finish().hex_encode()
 
+func _safe_package_id(value: String) -> bool:
+    if value.is_empty() or value.length() > 64:
+        return false
+    for character in value:
+        if not "abcdefghijklmnopqrstuvwxyz0123456789-_".contains(character.to_lower()):
+            return false
+    return true
+
 func _safe_destination(path: String) -> bool:
     if not path.begins_with(DATA_ROOT) or path.contains("..") or path.contains("\\"):
         return false
-    return path.length() > DATA_ROOT.length()
+    var filename := path.trim_prefix(DATA_ROOT)
+    if filename.is_empty() or filename.contains("/") or filename.contains(":"):
+        return false
+    return true
 
 func _is_sha256(value: String) -> bool:
     if value.length() != 64:
