@@ -12,7 +12,9 @@ def require(condition, message):
     print("PASS: " + message)
 
 project = (ROOT / "project.godot").read_text(encoding="utf-8")
-require('run/main_scene="res://scenes/main.tscn"' in project, "main scene configured")
+require('run/main_scene="res://scenes/bootstrap.tscn"' in project, "lightweight bootstrap is configured as the startup scene")
+require((ROOT / "scenes/main.tscn").is_file(), "full city scene remains available after bootstrap")
+require((ROOT / "scenes/bootstrap.tscn").is_file(), "lightweight bootstrap scene exists")
 require('GameCore="*res://scripts/systems/game_core.gd"' in project, "GameCore autoload configured")
 scene = (ROOT / "scenes/main.tscn").read_text(encoding="utf-8")
 require("res://scripts/main.gd" in scene, "main scene references main script")
