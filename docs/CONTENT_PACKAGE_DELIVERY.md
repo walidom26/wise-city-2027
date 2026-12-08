@@ -33,5 +33,7 @@ hashes protect package transfer integrity but do not authenticate a malicious
 manifest. A signed manifest and production release origin are still required
 before public launch.
 
+CI now exports one standalone Android PCK validation artifact and verifies its SHA-256 checksum. This confirms the Godot pack-export path, but the artifact is not a public download origin and still contains the project's current export-filter resource set.
+
 This change provides the downloader service contract, not a published content
-origin, not an already split/exported PCK set, and not a completed launcher UI.
+origin, not a production split between launcher and game assets, and not a completed launcher UI.
