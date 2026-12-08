@@ -1,6 +1,6 @@
 """WISE CITY RP backend starter: persistent accounts, profiles, wallet and admin audit."""
 from __future__ import annotations
-import asyncio, os, secrets, hashlib, hmac, base64, json, time, math, threading
+import asyncio, os, secrets, hashlib, hmac, base64, json, time, math, threading, ipaddress
 from collections import deque
 from datetime import datetime, timezone
 from typing import Optional
@@ -583,11 +583,34 @@ def voice_room_name(room: str) -> str:
     clean = "".join(ch for ch in str(room)[:48] if ch.isalnum() or ch in "-_:")
     return clean or "main"
 
+def configured_livekit_public_url() -> str:
+    value = os.getenv("LIVEKIT_PUBLIC_URL", "").strip()
+    if not value.startswith(("wss://", "ws://")) or any(ch.isspace() for ch in value):
+        return ""
+    return value
+
+
+def configured_turn_public_host() -> str:
+    host = os.getenv("TURN_PUBLIC_HOST", "").strip()
+    if not host or any(ch in host for ch in "/\\\\?#@") or any(ch.isspace() for ch in host):
+        return ""
+    if host.lower() == "localhost":
+        return ""
+    try:
+        if ipaddress.ip_address(host).is_loopback:
+            return ""
+    except ValueError:
+        pass
+    return host
+
+
 def livekit_access_token(account_id: int, room: str) -> str:
     key = os.getenv("LIVEKIT_API_KEY", "").strip()
     secret = os.getenv("LIVEKIT_API_SECRET", "").strip()
     if not key or not secret or key.startswith("CHANGE_THIS") or secret.startswith("CHANGE_THIS"):
         raise HTTPException(503, "LiveKit credentials are not configured")
+    if not configured_livekit_public_url():
+        raise HTTPException(503, "LiveKit public URL is not configured")
     now = int(time.time())
     claims = {
         "iss": key,
@@ -1073,12 +1096,12 @@ def voice_capability_status() -> dict:
         and not api_key.startswith("CHANGE_THIS")
         and not api_secret.startswith("CHANGE_THIS")
     )
-    url_ready = public_url.startswith(("wss://", "ws://"))
+    url_ready = bool(configured_livekit_public_url())
     turn_secret = os.getenv("TURN_SHARED_SECRET", "").strip()
     turn_host = os.getenv("TURN_PUBLIC_HOST", "").strip()
     turn_ready = bool(
         turn_secret and not turn_secret.startswith("CHANGE_ME")
-        and turn_host and turn_host not in {"localhost", "127.0.0.1", "::1"}
+        and configured_turn_public_host()
     )
     return {
         "mode": "livekit_sfu_webrtc",
@@ -1100,17 +1123,19 @@ def version_info():
 def voice_token(data: VoiceTokenIn, account: Account = Depends(current_account)):
     """Issue a short-lived LiveKit room token; media never passes through FastAPI."""
     room = voice_room_name(data.room)
+    public_url = configured_livekit_public_url()
+    if not public_url:
+        raise HTTPException(503, "LiveKit public URL is not configured")
     return {"token": livekit_access_token(account.id, room), "room": room,
-            "url": os.getenv("LIVEKIT_PUBLIC_URL", os.getenv("LIVEKIT_URL", "ws://127.0.0.1:7880")),
-            "expires_in": 3600, "transport": "WebRTC"}
+            "url": public_url, "expires_in": 3600, "transport": "WebRTC"}
 
 @app.get("/voice/turn-credentials")
 def voice_turn_credentials(account: Account = Depends(current_account)):
     """Return ephemeral TURN credentials derived from the deployment secret."""
     secret = os.getenv("TURN_SHARED_SECRET", "").strip()
-    host = os.getenv("TURN_PUBLIC_HOST", "127.0.0.1").strip()
-    if not secret or secret.startswith("CHANGE_ME"):
-        raise HTTPException(503, "TURN credentials are not configured")
+    host = configured_turn_public_host()
+    if not secret or secret.startswith("CHANGE_ME") or not host:
+        raise HTTPException(503, "TURN public host and credentials are not configured")
     expiry = int(time.time()) + 3600
     username = f"{expiry}:{account.id}"
     credential = b64(hmac.new(secret.encode(), username.encode(), hashlib.sha1).digest())
