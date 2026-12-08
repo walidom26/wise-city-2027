@@ -157,7 +157,6 @@ func _build_shell() -> void:
     _root.mouse_filter = Control.MOUSE_FILTER_STOP
     _root.layout_direction = Control.LAYOUT_DIRECTION_RTL
     add_child(_root)
-    _build_loading_overlay()
     var dim := ColorRect.new()
     dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     # Keep the un-authenticated world hidden; the city is revealed only after the onboarding flow completes.
@@ -197,6 +196,8 @@ func _build_shell() -> void:
     _body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _body.add_theme_constant_override("separation", 12)
     scroll.add_child(_body)
+    # Keep the modal overlay as the last child so it renders above the auth card and dim layer.
+    _build_loading_overlay()
 
 func _clear() -> void:
     for child in _body.get_children():
