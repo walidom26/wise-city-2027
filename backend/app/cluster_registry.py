@@ -43,6 +43,19 @@ return 1
 """
 
 
+_TOUCH_LUA = """
+local current = redis.call('GET', KEYS[1])
+if not current then return 0 end
+local ok, decoded = pcall(cjson.decode, current)
+if not ok then return 0 end
+if decoded.session_token ~= ARGV[2] or decoded.server_id ~= ARGV[3] then return 0 end
+decoded.last_seen = tonumber(ARGV[4])
+decoded.room = ARGV[5]
+redis.call('SET', KEYS[1], cjson.encode(decoded), 'EX', ARGV[6])
+redis.call('ZADD', KEYS[2], ARGV[4], ARGV[1])
+return 1
+"""
+
 class ClusterRegistry:
     def __init__(self) -> None:
         self.server_id = os.getenv("GAME_SERVER_ID", "main").strip() or "main"
@@ -124,11 +137,33 @@ class ClusterRegistry:
         if previous and previous.get("session_token") == session_token:
             previous.update(payload)
 
-    def touch(self, account_id: int, room: str, session_token: str) -> None:
-        current = self._local.get(int(account_id)) if self._redis is None else None
-        if current and current.get("session_token") != session_token:
-            return
-        self.register(account_id, room, session_token)
+    def touch(self, account_id: int, room: str, session_token: str) -> bool:
+        if not session_token:
+            return False
+        now = time.time()
+        if self._redis is not None:
+            try:
+                return bool(self._redis.eval(
+                    _TOUCH_LUA,
+                    2,
+                    self._session_key(account_id),
+                    self._presence_key(),
+                    str(int(account_id)),
+                    session_token,
+                    self.server_id,
+                    str(now),
+                    room[:40],
+                    str(self.ttl_seconds),
+                ))
+            except Exception as exc:
+                self._redis_failed(exc)
+        self._require_redis()
+        current = self._local.get(int(account_id))
+        if not current or current.get("session_token") != session_token:
+            return False
+        current["last_seen"] = now
+        current["room"] = room[:40]
+        return True
 
     def remove(self, account_id: int, session_token: str) -> bool:
         if not session_token:
