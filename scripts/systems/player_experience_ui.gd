@@ -428,9 +428,26 @@ func _show_server_selection(servers: Array) -> void:
         card.custom_minimum_size.y = 112
         card.add_theme_stylebox_override("panel", _field_style(open))
         _body.add_child(card)
+        var row := HBoxContainer.new()
+        row.add_theme_constant_override("separation", 12)
+        card.add_child(row)
+        var emblem := TextureRect.new()
+        var emblem_paths := {
+            "main":"res://assets/ui/servers/capital.svg",
+            "coast":"res://assets/ui/servers/coast.svg",
+            "oasis":"res://assets/ui/servers/oasis.svg",
+            "highlands":"res://assets/ui/servers/highlands.svg"
+        }
+        var emblem_path := str(emblem_paths.get(server_id, "res://assets/ui/wise_city_splash.svg"))
+        emblem.texture = load(emblem_path) as Texture2D
+        emblem.custom_minimum_size = Vector2(76, 76)
+        emblem.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+        emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        row.add_child(emblem)
         var stack := VBoxContainer.new()
+        stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         stack.add_theme_constant_override("separation", 5)
-        card.add_child(stack)
+        row.add_child(stack)
         var name_label := Label.new()
         name_label.text = server_name
         name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
