@@ -197,7 +197,7 @@ func _set_speaking(value: bool) -> void:
         var participant: Object = _room.call("get_local_participant")
         participant.call("publish_data", JSON.stringify({"speaking": value}).to_utf8_buffer(), true, PackedStringArray(), "radio_activity")
 
-func _on_room_data_received(data: PackedByteArray, participant: Object, _kind: int, topic: String) -> void:
+func _on_room_data_received(data: PackedByteArray, _participant: Object, _kind: int, topic: String) -> void:
     if topic == "radio_activity":
         var parsed: Variant = JSON.parse_string(data.get_string_from_utf8())
         if parsed is Dictionary:
