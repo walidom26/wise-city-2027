@@ -103,6 +103,10 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         ApiClient.fetch_needs()
         return
     if not success:
+        if operation in ["vehicle_lock", "vehicle_service", "use_item"]:
+            vehicle_action_rejected.emit(_pending_vehicle_id, str(payload.get("detail", "رفض الخادم الإجراء.")))
+            _pending_vehicle_id = ""
+            _pending_vehicle_action = ""
         return
     if operation in ["needs", "use_item"]:
         apply_server_vitals(payload)
