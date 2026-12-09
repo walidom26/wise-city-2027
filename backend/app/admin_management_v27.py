@@ -243,133 +243,19 @@ def register_admin_v27(app, engine, current_account, db_dep):
         return {"success":True,"appeal_id":appeal_id,"status":data.status}
     @router.get("/discipline")
     def list_discipline(account=Depends(current_account), db=Depends(db_dep), target_account_id: int = 0):
-        discipline_actor_rank(db, account)
+        current_role = db.execute(text("SELECT level FROM v25_admin_roles WHERE account_id=:a AND active=1"), {"a":account.id}).scalar() or account.role
+        if current_role in ("senior_admin","owner"):
+            selected_target = target_account_id
+        else:
+            selected_target = account.id
         rows = db.execute(text("""SELECT d.id,d.target_account_id,d.issuer_account_id,d.action,d.reason,
-            d.starts_at,d.ends_at,d.status,d.created_at,COALESCE(t.display_name,'') target_name,
-            COALESCE(i.display_name,'') issuer_name
+            d.starts_at,d.ends_at,
+            CASE WHEN d.action='suspension' AND d.ends_at IS NOT NULL AND d.ends_at<=:stamp THEN 'expired' ELSE d.status END status,
+            d.created_at,COALESCE(t.display_name,'') target_name,COALESCE(i.display_name,'') issuer_name
             FROM v27_admin_discipline d
             LEFT JOIN profiles t ON t.account_id=d.target_account_id
             LEFT JOIN profiles i ON i.account_id=d.issuer_account_id
             WHERE (:target=0 OR d.target_account_id=:target)
-            ORDER BY d.id DESC LIMIT 500"""), {"target":target_account_id}).mappings().all()
+            ORDER BY d.id DESC LIMIT 500"""), {"target":selected_target,"stamp":now()}).mappings().all()
         return {"cases":[dict(row) for row in rows]}
-\n    @router.post("/duty/start")
-    def duty_start(account=Depends(current_account), db=Depends(db_dep)):
-        role_for(db, account)
-        month = month_key()
-        active = db.execute(text("SELECT id FROM v27_admin_duty WHERE account_id=:a AND status='active' AND ended_at IS NULL"), {"a":account.id}).mappings().first()
-        if active:
-            return {"success": True, "session_id": active["id"], "already_active": True}
-        stamp = now()
-        result = db.execute(text("""INSERT INTO v27_admin_duty(account_id,month_key,started_at,last_seen,status)
-            VALUES(:a,:m,:t,:t,'active') RETURNING id"""), {"a":account.id,"m":month,"t":stamp}).first()
-        db.commit()
-        return {"success": True, "session_id": result[0], "month": month}
-    @router.post("/duty/heartbeat")
-    def duty_heartbeat(account=Depends(current_account), db=Depends(db_dep)):
-        role_for(db, account)
-        stamp = now()
-        row = db.execute(text("""SELECT id,last_seen FROM v27_admin_duty
-            WHERE account_id=:a AND status='active' AND ended_at IS NULL ORDER BY id DESC LIMIT 1"""), {"a":account.id}).mappings().first()
-        if not row:
-            raise HTTPException(409, "No active duty session")
-        # Only accumulate intervals confirmed by recent activity heartbeats.
-        gap = stamp - int(row["last_seen"])
-        delta = gap if 0 <= gap <= ACTIVE_HEARTBEAT_SECONDS else 0
-        db.execute(text("UPDATE v27_admin_duty SET active_seconds=active_seconds+:d,last_seen=:t WHERE id=:i"),
-                   {"d":delta,"t":stamp,"i":row["id"]})
-        db.commit()
-        return {"success":True,"added_seconds":delta}
-    @router.post("/duty/stop")
-    def duty_stop(account=Depends(current_account), db=Depends(db_dep)):
-        role_for(db, account)
-        stamp = now()
-        row = db.execute(text("""SELECT id,last_seen FROM v27_admin_duty
-            WHERE account_id=:a AND status='active' AND ended_at IS NULL ORDER BY id DESC LIMIT 1"""), {"a":account.id}).mappings().first()
-        if not row:
-            return {"success":True,"already_stopped":True}
-        gap = stamp - int(row["last_seen"])
-        delta = gap if 0 <= gap <= ACTIVE_HEARTBEAT_SECONDS else 0
-        db.execute(text("""UPDATE v27_admin_duty SET active_seconds=active_seconds+:d,
-            ended_at=:t,last_seen=:t,status='closed' WHERE id=:i"""), {"d":delta,"t":stamp,"i":row["id"]})
-        db.commit()
-        return {"success":True,"session_seconds_added":delta}
-    @router.post("/ratings")
-    def add_rating(data: RatingIn, account=Depends(current_account), db=Depends(db_dep)):
-        # Ratings are player feedback after service; never self-rate or rate an unassigned ticket.
-        if data.admin_id == account.id:
-            raise HTTPException(400, "Administrators cannot rate themselves")
-        admin = db.execute(text("SELECT account_id FROM v25_admin_roles WHERE account_id=:a AND active=1"), {"a":data.admin_id}).first()
-        if not admin:
-            raise HTTPException(404, "Administrator not found")
-        if data.ticket_id > 0:
-            ticket = db.execute(text("""SELECT id,requester_id,assigned_admin_id,status FROM v25_tickets
-                WHERE id=:i"""), {"i":data.ticket_id}).mappings().first()
-            if not ticket or ticket["requester_id"] != account.id or ticket["assigned_admin_id"] != data.admin_id or ticket["status"] != "closed":
-                raise HTTPException(403, "Only the requester may rate the assigned administrator after ticket closure")
-        stamp = now()
-        try:
-            db.execute(text("""INSERT INTO v27_admin_ratings(admin_id,rater_id,ticket_id,month_key,service,performance,discipline,note,created_at)
-                VALUES(:a,:r,:t,:m,:s,:p,:d,:n,:x)"""),
-                {"a":data.admin_id,"r":account.id,"t":data.ticket_id,"m":month_key(),"s":data.service,"p":data.performance,"d":data.discipline,"n":data.note.strip(),"x":stamp})
-            db.commit()
-        except Exception:
-            db.rollback()
-            raise HTTPException(409, "This ticket has already been rated")
-        return {"success":True,"average":round((data.service+data.performance+data.discipline)/3,2)}
-    @router.get("/monthly")
-    def monthly(account=Depends(current_account), db=Depends(db_dep), month: str = ""):
-        metrics_role_for(db, account)
-        selected = validate_month(month or month_key())
-        admins = db.execute(text("""SELECT a.id,COALESCE(r.level,a.role) rank
-            FROM accounts a LEFT JOIN v25_admin_roles r ON r.account_id=a.id AND r.active=1
-            WHERE COALESCE(r.level,a.role) IN ('helper','moderator','administrator','faction_supervisor','senior_admin','owner')
-            ORDER BY a.id""")).mappings().all()
-        result = []
-        for admin in admins:
-            secs = seconds_for(db, admin["id"], selected)
-            scores = db.execute(text("""SELECT AVG((service+performance+discipline)/3.0) avg,
-                COUNT(*) n, SUM(service+performance+discipline) points
-                FROM v27_admin_ratings WHERE admin_id=:a AND month_key=:m"""),
-                {"a":admin["id"],"m":selected}).mappings().first()
-            average = round(float(scores["avg"] or 0), 2)
-            mins = RANK_MINUTES.get(admin["rank"], 0) * 60
-            result.append({"account_id":admin["id"],"rank":admin["rank"],"active_seconds":secs,
-                "hours_hhmm":f"{secs//3600:02d}:{(secs%3600)//60:02d}",
-                "minimum_seconds":mins,"minimum_met":secs>=mins,
-                "rating_average":average,"rating_count":int(scores["n"] or 0),
-                "rating_points":int(scores["points"] or 0)})
-        eligible = [x for x in result if x["rating_count"] > 0 and x["active_seconds"] >= MIN_TOP_RATED_SECONDS]
-        top_rated = max(eligible, key=lambda x:(x["rating_average"],x["rating_count"],x["rating_points"]), default=None)
-        highest = max(result, key=lambda x:({"helper":1,"moderator":2,"administrator":3,"faction_supervisor":4,"senior_admin":4,"owner":5}.get(x["rank"],0),x["active_seconds"]), default=None)
-        return {"month":selected,"admins":result,"top_rated_admin":top_rated,"highest_rank_admin":highest,
-            "minimum_activity_seconds_for_top_rated":MIN_TOP_RATED_SECONDS}
-    @router.post("/archive-month")
-    def archive_month(account=Depends(current_account), db=Depends(db_dep), month: str = ""):
-        rank = metrics_role_for(db, account)
-        if rank != "owner":
-            raise HTTPException(403, "Only OWNER can archive a monthly cycle")
-        selected = validate_month(month or previous_month_key())
-        if not is_archivable_month(selected, month_key()):
-            raise HTTPException(409, "The current or a future month cannot be archived")
-        existing = db.execute(text("SELECT COUNT(*) FROM v27_admin_month_archive WHERE month_key=:m"), {"m":selected}).scalar() or 0
-        if existing:
-            raise HTTPException(409, "This month is already archived and is immutable")
-        rows = monthly(account, db, selected)["admins"]
-        stamp = now()
-        for row in rows:
-            db.execute(text("""INSERT INTO v27_admin_month_archive(month_key,account_id,rank,active_seconds,rating_average,rating_points,archived_at)
-                VALUES(:m,:a,:r,:s,:v,:p,:t)"""),
-                {"m":selected,"a":row["account_id"],"r":row["rank"],"s":row["active_seconds"],"v":row["rating_average"],"p":row["rating_points"],"t":stamp})
-        db.commit()
-        return {"success":True,"month":selected,"archived_admins":len(rows),"immutable":True}
-    @router.get("/archive")
-    def get_archive(account=Depends(current_account), db=Depends(db_dep), month: str = ""):
-        metrics_role_for(db, account)
-        selected = validate_month(month) if month else ""
-        query = """SELECT month_key,account_id,rank,active_seconds,rating_average,rating_points,archived_at
-            FROM v27_admin_month_archive WHERE (:m='' OR month_key=:m)
-            ORDER BY month_key DESC,account_id ASC LIMIT 1000"""
-        rows = db.execute(text(query), {"m":selected}).mappings().all()
-        return {"month":selected or None,"archives":[dict(row) for row in rows]}
     app.include_router(router)
