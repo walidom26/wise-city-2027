@@ -101,7 +101,7 @@ func _build_ui() -> void:
     _add_button(column, "الانضمام إلى مقابلة نشطة (المتقدم)", _join_active_interview)
 
     mic_button = Button.new()
-    mic_button.text = "فتح الميكروفون"
+    mic_button.text = "اضغط مطولاً للتحدث"
     mic_button.disabled = true
     mic_button.button_down.connect(_start_interview_ptt)
     mic_button.button_up.connect(_stop_interview_ptt)
