@@ -621,7 +621,7 @@ func _show_phone() -> void:
     var apps := [
         ["جهات الاتصال","contacts"],["الرسائل","messages"],["المكالمات","calls"],["الطوارئ 911","emergency"],["الخرائط","map"],
         ["البنك والتحويل","bank"],["الوظائف","jobs"],["الفصائل","factions"],["العقارات","properties"],
-        ["المركبات","vehicles"],["الهوية والتراخيص","civic"],["سوق اللاعبين","market"],["المزادات","auctions"],["البلاغات","reports"],
+        ["المركبات","vehicles"],["الهوية والتراخيص","civic"],["سوق اللاعبين","market"],["المزادات","auctions"],["البلاغات","reports"],["استئناف العقوبات","appeals"],
         ["الإعدادات","settings"],["الإشعارات","notifications"]
     ]
     for app in apps:
@@ -633,7 +633,7 @@ func _show_phone() -> void:
 
 func _open_phone_app(app: String) -> void:
     _clear()
-    var names := {"contacts":"جهات الاتصال","messages":"الرسائل","calls":"المكالمات","emergency":"الطوارئ 911","map":"الخرائط","bank":"البنك","jobs":"الوظائف","factions":"الفصائل","properties":"العقارات","vehicles":"المركبات","civic":"الهوية والتراخيص","market":"سوق اللاعبين","auctions":"المزادات","reports":"البلاغات","settings":"الإعدادات","notifications":"الإشعارات"}
+    var names := {"contacts":"جهات الاتصال","messages":"الرسائل","calls":"المكالمات","emergency":"الطوارئ 911","map":"الخرائط","bank":"البنك","jobs":"الوظائف","factions":"الفصائل","properties":"العقارات","vehicles":"المركبات","civic":"الهوية والتراخيص","market":"سوق اللاعبين","auctions":"المزادات","reports":"البلاغات","appeals":"استئناف العقوبات","settings":"الإعدادات","notifications":"الإشعارات"}
     _phone_page = str(names.get(app, "الهاتف"))
     _title(_phone_page, "تطبيق مربوط بخدمات الحساب عند توفر اتصال بالخادم.")
     match app:
@@ -844,6 +844,27 @@ func _open_phone_app(app: String) -> void:
                 var e := ApiClient.submit_player_report(int(target.text), "player_report", description.text)
                 _message("تعذر إرسال البلاغ: " + str(e) if e != OK else "أُرسل البلاغ للمراجعة.")
             , true)
+        "appeals":
+            _message("يمكنك استئناف عقوبة نشطة تخص حسابك فقط. لا يُرفع الحظر أو السجن إلا بعد قرار إداري موثق.")
+            _button("عرض عقوباتي النشطة وأرقامها", func():
+                var e := V25AdminService.my_punishments()
+                if e != OK: _message("تعذر تحميل عقوباتك: " + str(e))
+            , true)
+            var punishment_id := _field("رقم العقوبة الظاهر في سجل عقوباتك")
+            punishment_id.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+            var appeal_reason := _field("سبب الاستئناف بالتفصيل (10 أحرف على الأقل)")
+            _button("تقديم استئناف العقوبة", func():
+                var reason := appeal_reason.text.strip_edges()
+                if int(punishment_id.text) <= 0 or reason.length() < 10:
+                    _message("أدخل رقم عقوبة صحيحاً وسبباً لا يقل عن 10 أحرف.")
+                    return
+                var e := V25AdminService.create_appeal(int(punishment_id.text), reason)
+                _message("تعذر تقديم الاستئناف: " + str(e) if e != OK else "تم إرسال الاستئناف إلى الإدارة.")
+            , true)
+            _button("متابعة حالة استئنافي", func():
+                var e := V25AdminService.appeals()
+                if e != OK: _message("تعذر تحميل الاستئنافات: " + str(e))
+            )
         "settings":
             _root.visible = false
             control_settings_requested.emit()
