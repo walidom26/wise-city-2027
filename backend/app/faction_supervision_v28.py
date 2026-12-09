@@ -75,6 +75,8 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
         db.execute(text("""INSERT INTO v28_faction_supervisors(account_id,faction_id,assigned_by,assigned_at,active)
             VALUES(:a,:f,:by,:t,1) ON CONFLICT(account_id) DO UPDATE SET faction_id=:f,assigned_by=:by,assigned_at=:t,active=1"""),
             {"a":target.id,"f":data.faction_id,"by":actor.id,"t":int(time.time())})
+        db.execute(text("INSERT INTO v25_audit(admin_id,target_id,action,reason,before_json,after_json,created_at) VALUES(:a,:t,'faction.supervisor.assign',:r,'{}',:f,:x)"),
+                   {"a":actor.id,"t":target.id,"r":data.reason,"f":data.faction_id,"x":int(time.time())})
         db.commit()
         return {"success":True,"account_id":target.id,"role":"faction_supervisor","faction_id":data.faction_id,
                 "scope":"leader_appointment_only"}
@@ -100,9 +102,11 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
             saved = db.execute(text("SELECT previous_rank FROM v28_faction_leaders WHERE faction_id=:f"), {"f":faction}).mappings().first()
             previous.rank = max(1, int(saved["previous_rank"]) if saved else 1)
         uniform = leader_uniform(db, member, faction)
-        db.execute(text("""INSERT INTO v28_faction_leaders(faction_id,account_id,appointed_by,appointed_at)
+        db.execute(text("""INSERT INTO v28_faction_leaders(faction_id,account_id,appointed_by,appointed_at,previous_rank)
             VALUES(:f,:a,:by,:t,:pr) ON CONFLICT(faction_id) DO UPDATE SET account_id=:a,appointed_by=:by,appointed_at=:t,previous_rank=:pr"""),
             {"f":faction,"a":member.account_id,"by":actor.id,"t":int(time.time()),"pr":incoming_previous_rank})
+        db.execute(text("INSERT INTO v25_audit(admin_id,target_id,action,reason,before_json,after_json,created_at) VALUES(:a,:t,'faction.leader.appoint',:r,'{}',:f,:x)"),
+                   {"a":actor.id,"t":member.account_id,"r":data.reason,"f":faction,"x":int(time.time())})
         db.commit()
         return {"success":True,"faction_id":faction,"leader_account_id":member.account_id,
                 "rank":member.rank,"uniform":uniform,"message":"Leader appointed; faction supervisor has no operational faction powers."}
@@ -117,6 +121,8 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
             saved = db.execute(text("SELECT previous_rank FROM v28_faction_leaders WHERE faction_id=:f"), {"f":faction}).mappings().first()
             member.rank = max(1, int(saved["previous_rank"]) if saved else 1)
         db.execute(text("DELETE FROM v28_faction_leaders WHERE faction_id=:f"), {"f":faction})
+        db.execute(text("INSERT INTO v25_audit(admin_id,target_id,action,reason,before_json,after_json,created_at) VALUES(:a,:t,'faction.leader.remove',:r,:f,'{}',:x)"),
+                   {"a":actor.id,"t":data.account_id,"r":data.reason,"f":faction,"x":int(time.time())})
         db.commit()
         return {"success":True,"faction_id":faction,"removed_leader_id":data.account_id,
                 "message":"Leadership removed; member returned to the rank below commander."}
