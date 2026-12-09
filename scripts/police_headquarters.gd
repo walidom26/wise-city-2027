@@ -1,6 +1,7 @@
 extends RefCounted
 
 const INTERIOR_FURNITURE = preload("res://scripts/systems/faction_interior_furniture.gd")
+const INTERACTION_ZONE_CATALOG = preload("res://scripts/systems/interaction_zone_catalog.gd")
 
 const FLOOR_HEIGHT := 4.25
 const BLUE := Color(0.12, 0.62, 1.0)
@@ -175,38 +176,27 @@ static func _add_lights(root: Node3D, offset: Vector3, floor_index: int) -> void
 		root.add_child(lamp)
 
 static func _add_marker(root: Node3D, points: Array[Dictionary], pos: Vector3, title: String, action: String, room_id: String) -> void:
-	var marker := Node3D.new()
-	marker.name = "HQInteraction_" + action
-	marker.position = pos
-	var ring := MeshInstance3D.new()
-	var mesh := TorusMesh.new()
-	mesh.inner_radius = 0.62
-	mesh.outer_radius = 0.82
-	mesh.rings = 4
-	mesh.ring_segments = 24
-	ring.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = BLUE
-	mat.emission_enabled = true
-	mat.emission = BLUE
-	mat.emission_energy_multiplier = 0.65
-	ring.material_override = mat
-	marker.add_child(ring)
-	var light := OmniLight3D.new()
-	light.light_color = BLUE
-	light.light_energy = 0.42
-	light.omni_range = 2.2
-	light.shadow_enabled = false
-	marker.add_child(light)
-	var label := Label3D.new()
-	label.text = title
-	label.position = Vector3(0, 1.4, 0)
-	label.font_size = 28
-	label.outline_size = 6
-	label.modulate = Color(0.82, 0.93, 1.0)
-	marker.add_child(label)
-	root.add_child(marker)
-	points.append({"position": pos, "title": title, "action": action, "room_id": room_id})
+    var faction_id := ""
+    var permission_key := ""
+    var minimum_rank := 1
+    match action:
+        "garage", "return_vehicle":
+            faction_id = "police"; permission_key = "police_vehicle"; minimum_rank = 2
+        "armory", "weapon_shop":
+            faction_id = "police"; permission_key = "police_armory"; minimum_rank = 3
+        "custody":
+            faction_id = "police"; permission_key = "police_custody"; minimum_rank = 4
+        "investigations":
+            faction_id = "police"; permission_key = "police_investigations"; minimum_rank = 5
+        "swat":
+            faction_id = "police"; permission_key = "police_swat"; minimum_rank = 6
+        "leadership":
+            faction_id = "police"; permission_key = "police_leadership"; minimum_rank = 10
+        "missions", "dispatch", "duty", "training", "range":
+            faction_id = "police"; permission_key = "police_hq"; minimum_rank = 1
+    var payload := {"faction":"police","point_index":points.size(),"room_id":room_id}
+    INTERACTION_ZONE_CATALOG.make_custom_zone(root, "HQInteraction_" + action + "_" + str(points.size()), title, action, Color("#0088FF"), faction_id, minimum_rank, permission_key, pos, payload, "P")
+    points.append({"position": pos, "title": title, "action": action, "room_id": room_id})
 
 static func _part(root: Node3D, name: String, pos: Vector3, size: Vector3, color: Color, collision: bool, metallic: float) -> void:
 	var body := StaticBody3D.new() if collision else Node3D.new()
