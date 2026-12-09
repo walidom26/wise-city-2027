@@ -28,6 +28,10 @@ const SECTOR_CENTERS := {
 	"desert": Vector3(390, 0, 285),
 	"winter": Vector3(5, 0, -425),
 	"mountain_base": Vector3(365, 0, -425),
+	"university": Vector3(-300, 0, -280),
+	"coastal_resort": Vector3(-590, 0, 150),
+	"south_suburbs": Vector3(80, 0, 535),
+	"eastern_business": Vector3(610, 0, 100),
 }
 
 var _materials: Dictionary = {}
@@ -168,6 +172,22 @@ func _build_sector(sector_id: String) -> void:
 		"mountain_base":
 			_ground_patch("MilitaryPlateau", Vector3(366, -0.02, -425), Vector2(160, 170), "rock")
 			_create_mountain_base()
+		"university":
+			_ground_patch("UniversityCampusLand", Vector3(-300, -0.10, -280), Vector2(250, 230), GRASS)
+			_ground_patch("UniversityCentralQuad", Vector3(-300, -0.01, -280), Vector2(78, 66), STONE)
+			_create_university_district()
+		"coastal_resort":
+			_ground_patch("CoastalResortLand", Vector3(-590, -0.10, 150), Vector2(250, 280), GRASS)
+			_ground_patch("CoastalPromenade", Vector3(-590, -0.01, 95), Vector2(210, 42), STONE)
+			_ground_patch("CoastalWater", Vector3(-660, -0.03, 150), Vector2(100, 270), "water")
+			_create_coastal_resort()
+		"south_suburbs":
+			_ground_patch("SouthSuburbsLand", Vector3(80, -0.10, 535), Vector2(300, 250), GRASS)
+			_create_south_suburbs()
+		"eastern_business":
+			_ground_patch("EasternBusinessLand", Vector3(610, -0.10, 100), Vector2(280, 300), GRASS)
+			_ground_patch("EasternBusinessPlaza", Vector3(610, -0.01, 100), Vector2(90, 74), CONCRETE)
+			_create_eastern_business()
 		_:
 			pass
 	_create_city_asset_pack(sector_id)
@@ -367,6 +387,14 @@ func _create_roads() -> void:
 	# Two narrow airport access ramps join the existing airport expressway at both ends.
 	_add_route("منحدر دخول الطريق السريع للمطار", "rural", 9.0, [Vector3(190, 0, 2), Vector3(216, 0, -22), Vector3(246, 0, -34), Vector3(278, 0, -14)])
 	_add_route("منحدر خروج الطريق السريع للمطار", "rural", 9.0, [Vector3(300, 0, -18), Vector3(325, 0, -48), Vector3(364, 0, -52), Vector3(402, 0, -40)])
+	# Four new connected districts extend the playable world beyond the original city ring.
+	_add_route("طريق الجامعة الشمالية الغربية", "arterial", 12.0, [Vector3(-254, 0, 151), Vector3(-265, 0, 80), Vector3(-275, 0, -20), Vector3(-290, 0, -140), Vector3(-300, 0, -235)])
+	_add_route("طريق الكورنيش والمنتجع الساحلي", "coastal", 11.0, [Vector3(-545, 0, -70), Vector3(-565, 0, -22), Vector3(-585, 0, 35), Vector3(-590, 0, 92), Vector3(-590, 0, 150)])
+	_add_route("طريق الضواحي الجنوبية", "arterial", 12.0, [Vector3(335, 0, 325), Vector3(280, 0, 390), Vector3(210, 0, 450), Vector3(130, 0, 500), Vector3(80, 0, 535)])
+	_add_route("طريق الأعمال الشرقي", "highway", 15.0, [Vector3(472, 0, -10), Vector3(520, 0, 5), Vector3(565, 0, 40), Vector3(610, 0, 100), Vector3(640, 0, 150)])
+	_add_route("شارع الحرم الجامعي", "local", 8.0, [Vector3(-360, 0, -300), Vector3(-300, 0, -300), Vector3(-240, 0, -300)])
+	_add_route("شارع المساكن الجنوبية", "local", 8.0, [Vector3(-40, 0, 535), Vector3(40, 0, 535), Vector3(120, 0, 535), Vector3(200, 0, 535)])
+	_add_route("شارع الأبراج الشرقية", "local", 8.0, [Vector3(610, 0, 20), Vector3(610, 0, 100), Vector3(610, 0, 180)])
 
 
 func _place_complete_road_asset_set() -> void:
@@ -1155,6 +1183,61 @@ func _create_desert_race_hub() -> void:
 	_add_region("محطة الإرسال القديمة", "منطقة استيلاء العصابات ٢", "gang", Vector3(322, 0, 229), Vector3(58, 8, 58), Color(0.88, 0.28, 0.22), "desert_relay")
 
 
+func _create_university_district() -> void:
+	_add_city_asset("external/cc0_buildings/modern_school_building.glb", Vector3(-342, 0, -300), 0.0, 0.88)
+	_register_building(Vector3(-342, 0, -300), Vector3(52, 18, 38))
+	_add_city_asset("external/cc0_buildings/public_library_building.glb", Vector3(-258, 0, -300), PI, 0.82)
+	_register_building(Vector3(-258, 0, -300), Vector3(42, 15, 34))
+	_add_city_asset("external/cc0_buildings/football_stadium.glb", Vector3(-300, 0, -190), PI * 0.5, 0.76)
+	_register_building(Vector3(-300, 0, -190), Vector3(112, 22, 86))
+	_add_city_asset("props/city_furniture/lighting/street-light.glb", Vector3(-365, 0, -250), 0.0, 1.05)
+	_add_city_asset("props/city_furniture/lighting/street-light.glb", Vector3(-235, 0, -250), PI, 1.05)
+	_add_city_asset("props/city_furniture/transit/bus-stop.glb", Vector3(-300, 0, -335), PI * 0.5)
+	_add_custom_landmark("جامعة وايز الدولية", Vector3(-300, 0, -280), Vector3(24, 8, 18), Color(0.72, 0.70, 0.58), true)
+
+
+func _create_coastal_resort() -> void:
+	_add_city_asset("external/cc0_buildings/hotel_building.glb", Vector3(-590, 0, 170), PI, 0.82)
+	_register_building(Vector3(-590, 0, 170), Vector3(54, 26, 42))
+	_add_city_asset("external/cc0_buildings/restaurant_building.glb", Vector3(-650, 0, 205), PI * 0.5, 0.78)
+	_register_building(Vector3(-650, 0, 205), Vector3(34, 12, 28))
+	_add_city_asset("external/cc0_buildings/corner_cafe_building.glb", Vector3(-530, 0, 205), -PI * 0.5, 0.82)
+	_register_building(Vector3(-530, 0, 205), Vector3(24, 10, 20))
+	_add_city_asset("props/city_furniture/parks/litter-bin.glb", Vector3(-590, 0, 98))
+	_add_city_asset("props/city_furniture/lighting/street-light.glb", Vector3(-555, 0, 105), PI * 0.5, 1.05)
+	_add_city_asset("props/city_furniture/lighting/street-light.glb", Vector3(-625, 0, 105), -PI * 0.5, 1.05)
+	_add_custom_landmark("منتجع وايز الساحلي", Vector3(-590, 0, 150), Vector3(22, 7, 16), Color(0.78, 0.72, 0.58), true)
+
+
+func _create_south_suburbs() -> void:
+	_add_city_asset("external/cc0_buildings/apartment_tower_block.glb", Vector3(28, 0, 520), 0.0, 0.78)
+	_register_building(Vector3(28, 0, 520), Vector3(34, 42, 30))
+	_add_city_asset("external/cc0_buildings/city_block_corner_building.glb", Vector3(112, 0, 500), PI * 0.5, 0.82)
+	_register_building(Vector3(112, 0, 500), Vector3(38, 16, 30))
+	_add_city_asset("external/cc0_buildings/corner_grocery_store.glb", Vector3(142, 0, 570), PI, 0.9)
+	_register_building(Vector3(142, 0, 570), Vector3(24, 10, 18))
+	_add_city_asset("external/cc0_buildings/corner_cafe_building.glb", Vector3(18, 0, 590), -PI * 0.5, 0.82)
+	_register_building(Vector3(18, 0, 590), Vector3(24, 10, 20))
+	_add_city_asset("props/city_furniture/transit/bus-stop.glb", Vector3(80, 0, 535), PI * 0.5)
+	_add_city_asset("props/city_furniture/parks/litter-bin.glb", Vector3(80, 0, 545))
+	_add_custom_landmark("ضواحي وايز الجنوبية", Vector3(80, 0, 535), Vector3(20, 6, 16), Color(0.72, 0.67, 0.55), true)
+
+
+func _create_eastern_business() -> void:
+	_add_city_asset("external/cc0_buildings/glass_skyscraper_tower.glb", Vector3(600, 0, 55), 0.0, 0.86)
+	_register_building(Vector3(600, 0, 55), Vector3(38, 68, 38))
+	_add_city_asset("external/cc0_buildings/modern_office_skyscraper.glb", Vector3(670, 0, 120), PI * 0.5, 0.78)
+	_register_building(Vector3(670, 0, 120), Vector3(42, 56, 36))
+	_add_city_asset("external/cc0_buildings/neoclassical_bank_building.glb", Vector3(550, 0, 165), -PI * 0.5, 0.84)
+	_register_building(Vector3(550, 0, 165), Vector3(34, 18, 28))
+	_add_city_asset("external/cc0_buildings/concrete_parking_garage.glb", Vector3(680, 0, 225), 0.0, 0.8)
+	_register_building(Vector3(680, 0, 225), Vector3(52, 22, 38))
+	_add_city_asset("props/city_furniture/transit/bus-stop.glb", Vector3(610, 0, 20), PI * 0.5)
+	_add_city_asset("props/city_furniture/lighting/street-light.glb", Vector3(570, 0, 35), 0.0, 1.0)
+	_add_city_asset("props/city_furniture/lighting/street-light.glb", Vector3(650, 0, 185), PI, 1.0)
+	_add_custom_landmark("المركز المالي الشرقي", Vector3(610, 0, 100), Vector3(24, 8, 18), Color(0.55, 0.68, 0.76), true)
+
+
 func _add_dune(center: Vector3, radius_x: float, height: float, radius_z: float) -> void:
 	var sides := 9
 	var top := center + Vector3(_rng.randf_range(-3, 3), height, _rng.randf_range(-3, 3))
@@ -1703,6 +1786,10 @@ func _register_region_catalog() -> void:
 		["مركز القيادة العسكري", "منطقة آمنة", "safe", Vector3(375,0,-448), Vector3(49,10,35), Color(0.40,0.75,0.50), ""],
 		["قصر الشمال الثلجي", "منطقة عامة", "public", Vector3(4,0,-449), Vector3(88,22,74), Color(0.55,0.78,0.93), ""],
 		["ساحة مهرجانات الشمال", "منطقة عامة", "public", Vector3(10,0,-411), Vector3(110,13,81), Color(0.45,0.75,0.92), ""],
+		["الحرم الجامعي", "منطقة تعليمية عامة", "public", Vector3(-300,0,-280), Vector3(240,12,220), Color(0.35,0.72,0.82), ""],
+		["المنتجع والكورنيش الساحلي", "منطقة سياحية عامة", "public", Vector3(-590,0,150), Vector3(235,12,260), Color(0.22,0.72,0.82), ""],
+		["الضواحي الجنوبية", "منطقة سكنية", "public", Vector3(80,0,535), Vector3(280,12,230), Color(0.35,0.76,0.53), ""],
+		["المركز المالي الشرقي", "منطقة تجارية", "public", Vector3(610,0,100), Vector3(260,14,280), Color(0.44,0.68,0.91), ""],
 		["الطريق الجليدي", "منطقة زلقة", "slippery", Vector3(5,0,-343), Vector3(30,7,214), Color(0.60,0.83,0.95), ""],
 		["الحي الشمالي", "منطقة استيلاء العصابات ٣", "gang", Vector3(-34,0,-375), Vector3(50,8,48), Color(0.90,0.25,0.23), "north_market"],
 	]
