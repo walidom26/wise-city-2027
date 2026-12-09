@@ -422,6 +422,7 @@ func _on_room_disconnected(room: Object) -> void:
         return
     voice_connected = false
     microphone_enabled = false
+    _cleanup_remote_audio("main")
     if _audio_track != null and _audio_track.has_method("mute"):
         _audio_track.call("mute")
     if not radio_microphone_enabled:
@@ -448,6 +449,7 @@ func _on_radio_room_disconnected(room: Object) -> void:
         return
     radio_voice_connected = false
     radio_microphone_enabled = false
+    _cleanup_remote_audio("radio")
     if _radio_audio_track != null and _radio_audio_track.has_method("mute"):
         _radio_audio_track.call("mute")
     if not microphone_enabled:
