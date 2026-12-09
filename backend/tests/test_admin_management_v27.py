@@ -69,6 +69,7 @@ def test_owner_is_the_only_rank_allowed_to_archive_months():
 
 
 from app.admin_management_v27 import can_discipline_staff
+from app.admin_management_v27 import can_review_discipline_appeal
 
 
 def test_senior_admin_can_discipline_only_lower_staff_ranks():
@@ -97,3 +98,9 @@ def test_staff_complaints_are_decided_only_by_a_different_owner():
     assert not can_review_staff_complaint("owner", 3, 2, 3)
     assert not can_review_staff_complaint("senior_admin", 1, 2)
     assert not can_review_staff_complaint("moderator", 1, 2)
+
+def test_discipline_appeals_require_an_uninvolved_owner():
+    assert can_review_discipline_appeal("owner", 10, 20, 30)
+    assert not can_review_discipline_appeal("owner", 20, 20, 30)
+    assert not can_review_discipline_appeal("owner", 30, 20, 30)
+    assert not can_review_discipline_appeal("senior_admin", 10, 20, 30)
