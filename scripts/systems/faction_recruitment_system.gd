@@ -2,6 +2,7 @@ extends Node
 
 signal recruitment_updated(snapshot: Dictionary)
 signal board_updated(items: Array)
+signal interviewers_updated(items: Array)
 signal outfit_changed(uniform: Dictionary)
 signal status_changed(message: String, is_error: bool)
 
@@ -22,6 +23,7 @@ const COLORS := {
 var faction_config: Dictionary = {}
 var application: Dictionary = {}
 var board_items: Array = []
+var interviewer_items: Array = []
 var selected_recruitment_id := 0
 var available_faction := ""
 var can_sign_here := false
@@ -149,9 +151,11 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             refresh_board()
         "faction_interviewer_assign":
             status_changed.emit("تم تحديث لجنة المقابلات.", false)
+            ApiClient.fetch_faction_interviewers()
             refresh_board()
         "faction_interviewers":
-            status_changed.emit("تم تحميل قائمة لجنة المقابلات.", false)
+            interviewer_items = payload.get("items", [])
+            interviewers_updated.emit(interviewer_items)
 
 func _apply_local_faction_state(payload: Dictionary) -> void:
     var faction_id := str(payload.get("faction_id", ""))
