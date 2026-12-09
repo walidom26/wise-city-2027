@@ -49,6 +49,11 @@ def can_manage_assigned_ticket(actor_role, actor_id, assigned_admin_id):
     return "tickets.assign" in permissions or "*" in permissions
 
 
+def can_assign_ticket(status, target_is_active_staff):
+    """Closed tickets cannot be claimed or reassigned; assignees must be active staff."""
+    return status != "closed" and bool(target_is_active_staff)
+
+
 def install(engine):
     ddl = [
     "CREATE TABLE IF NOT EXISTS v25_admin_roles (account_id INTEGER PRIMARY KEY, level VARCHAR(24) NOT NULL, assigned_by INTEGER, reason VARCHAR(300) NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, updated_at INTEGER NOT NULL)",
