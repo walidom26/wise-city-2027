@@ -12,6 +12,8 @@ const SAVE_PATH := "user://wise_city_vitals_vehicle.json"
 var vitals := {"hunger":100.0,"thirst":100.0,"health":100.0,"condition":"healthy"}
 var vehicle_states: Dictionary = {}
 var _elapsed := 0.0
+var _pending_vehicle_id := ""
+var _pending_vehicle_action := ""
 
 func _ready() -> void:
     _load_local()
@@ -22,7 +24,6 @@ func _process(delta: float) -> void:
     _elapsed += delta
     if _elapsed < 60.0:
         return
-    var minutes := floori(_elapsed / 60.0)
     _elapsed = fmod(_elapsed, 60.0)
     # The backend owns needs decay; fetch its computed state instead of trusting client time.
     ApiClient.fetch_needs()
@@ -87,6 +88,8 @@ func request_vehicle_action(vehicle_id: String, action: String, value: Variant =
     if request_error != OK:
         vehicle_action_rejected.emit(vehicle_id, "تعذر إرسال الإجراء إلى الخادم.")
         return request_error
+    _pending_vehicle_id = vehicle_id
+    _pending_vehicle_action = action
     vehicle_action_requested.emit(vehicle_id, action, value)
     return OK
 
@@ -98,9 +101,20 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         return
     if operation in ["needs", "use_item"]:
         apply_server_vitals(payload)
-    elif operation == "vehicle_lock":
-        # Request URL identifies the vehicle; the current selected vehicle is retained by caller.
-        pass
+    elif operation == "vehicle_lock" and not _pending_vehicle_id.is_empty():
+        var lock_state: Dictionary = vehicle_states.get(_pending_vehicle_id, {}).duplicate(true)
+        lock_state["locked"] = bool(payload.get("locked", _pending_vehicle_action == "lock"))
+        set_vehicle_snapshot(_pending_vehicle_id, lock_state)
+        _pending_vehicle_id = ""
+        _pending_vehicle_action = ""
+    elif operation == "vehicle_service" and not _pending_vehicle_id.is_empty():
+        var service_state: Dictionary = vehicle_states.get(_pending_vehicle_id, {}).duplicate(true)
+        service_state["fuel"] = float(payload.get("fuel", service_state.get("fuel", 100.0)))
+        service_state["health"] = float(payload.get("health", service_state.get("health", 100.0)))
+        service_state["damaged"] = float(service_state["health"]) < 35.0
+        set_vehicle_snapshot(_pending_vehicle_id, service_state)
+        _pending_vehicle_id = ""
+        _pending_vehicle_action = ""
 
 func _refresh_condition() -> void:
     var h := float(vitals.health)
