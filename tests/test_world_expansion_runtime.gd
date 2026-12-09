@@ -37,8 +37,8 @@ func _run() -> void:
     var airport_loaded: Array = airport_stream.get("loaded", [])
     _check("airport" in airport_loaded and not ("downtown" in airport_loaded),
         "الانتقال إلى المطار يحمّل قطاعه ويفرّغ القطاعات البعيدة")
-    _check(get_nodes_in_group("gang_territory").size() == 3,
-        "بقاء مناطق الفصائل الثلاث قابلة للاستعلام بعد تفريغ الرسوم البعيدة")
+    _check(get_nodes_in_group("gang_territory").size() == 5,
+        "بقاء مناطق السيطرة الخمس قابلة للاستعلام بعد تفريغ الرسوم البعيدة")
     expansion.call("debug_focus_at", Vector3.ZERO)
     await process_frame
     await process_frame
@@ -172,7 +172,7 @@ func _run() -> void:
         if zone_type == "safe": safe_count += 1
         elif zone_type == "danger": danger_count += 1
         elif zone_type == "public": public_count += 1
-    _check(gang_zones.size() == 3, "تسجيل ثلاث مناطق استيلاء مستقلة للعصابات (%d)" % gang_zones.size())
+    _check(gang_zones.size() == 5, "تسجيل خمس مناطق استيلاء مستقلة للعصابات (%d)" % gang_zones.size())
     _check(safe_count >= 2 and danger_count >= 2 and public_count >= 4,
         "تصنيف مناطق آمنة وعامة وخطرة (آمنة %d، عامة %d، خطرة %d)" % [safe_count, public_count, danger_count])
     _check(bool(expansion.call("is_slippery", Vector3(5, 0, -350))), "تحديد جزء الطريق الشمالي كطريق زلق")
