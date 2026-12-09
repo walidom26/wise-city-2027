@@ -616,8 +616,8 @@ func _create_commercial_venues(sector_id: String) -> void:
 		"downtown":
 			venues = [
 				{"id":"city_car_market","label":"سوق السيارات المستعملة • USED CARS","asset":"buildings/corner_shop_block","position":Vector3(-14,0,-14),"target":Vector3(28,14,22),"yaw":0.0},
-				{"id":"republican_guard_hq","label":"مقر الحرس الجمهوري • REPUBLICAN GUARD","asset":"external/cc0_buildings/police_station","position":Vector3(-62,0,-14),"target":Vector3(38,20,30),"yaw":0.0},
-				{"id":"presidential_palace","label":"القصر الرئاسي • PRESIDENTIAL PALACE","asset":"external/cc0_buildings/domed_government_capitol","position":Vector3(-118,0,108),"target":Vector3(42,24,36),"yaw":0.0},
+				{"id":"republican_guard_hq","label":"مقر الحرس الجمهوري • REPUBLICAN GUARD","asset":"external/cc0_buildings/police_station","position":Vector3(-62,0,-14),"target":Vector3(32,18,26),"yaw":0.0},
+				{"id":"presidential_palace","label":"القصر الرئاسي • PRESIDENTIAL PALACE","asset":"external/cc0_buildings/domed_government_capitol","position":Vector3(-105,0,180),"target":Vector3(42,24,36),"yaw":0.0},
 				{"id":"standard_dealership","label":"معرض وايز للسيارات • STANDARD","asset":"buildings/corner_shop_block","position":Vector3(112,0,30),"target":Vector3(34,15,25),"yaw":0.0},
 				{"id":"city_theatre","label":"مسرح وايز الوطني • THEATRE","asset":"landmarks/قصر/domed-palace","position":Vector3(62,0,14),"target":Vector3(32,18,26),"yaw":0.0},
 				{"id":"vehicle_auction","label":"قاعة مزاد المركبات • AUCTION","asset":"buildings/workshop_building","position":Vector3(-120,0,-20),"target":Vector3(32,14,24),"yaw":0.0},
@@ -1241,7 +1241,7 @@ func _create_entertainment_district() -> void:
 
 func _create_training_grounds() -> void:
 	var grounds := [
-		{"id":"army_training_ground","title":"ميدان تدريب الجيش","center":Vector3(285,0,-300),"size":Vector2(96,76),"accent":Color("#4B8061")},
+		{"id":"army_training_ground","title":"ميدان تدريب الجيش","center":Vector3(170,0,-310),"size":Vector2(96,76),"accent":Color("#4B8061")},
 		{"id":"guard_training_ground","title":"ميدان تدريب الحرس الجمهوري","center":Vector3(395,0,-300),"size":Vector2(96,76),"accent":Color("#8B7650")}
 	]
 	for ground in grounds:
