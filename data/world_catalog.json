@@ -396,6 +396,61 @@
         0,
         -78
       ]
+    },
+    {
+      "id": "gang_hq_01",
+      "name_ar": "مقر العصابة 01",
+      "type": "gang_headquarters",
+      "gang_slot": 1,
+      "position": [
+        -330,
+        0,
+        175
+      ]
+    },
+    {
+      "id": "gang_hq_02",
+      "name_ar": "مقر العصابة 02",
+      "type": "gang_headquarters",
+      "gang_slot": 2,
+      "position": [
+        -280,
+        0,
+        175
+      ]
+    },
+    {
+      "id": "gang_hq_03",
+      "name_ar": "مقر العصابة 03",
+      "type": "gang_headquarters",
+      "gang_slot": 3,
+      "position": [
+        -230,
+        0,
+        175
+      ]
+    },
+    {
+      "id": "gang_hq_04",
+      "name_ar": "مقر العصابة 04",
+      "type": "gang_headquarters",
+      "gang_slot": 4,
+      "position": [
+        -330,
+        0,
+        235
+      ]
+    },
+    {
+      "id": "gang_hq_05",
+      "name_ar": "مقر العصابة 05",
+      "type": "gang_headquarters",
+      "gang_slot": 5,
+      "position": [
+        -280,
+        0,
+        235
+      ]
     }
   ],
   "vehicles": [
