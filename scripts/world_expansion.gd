@@ -390,7 +390,7 @@ func _create_roads() -> void:
 	# Four new connected districts extend the playable world beyond the original city ring.
 	_add_route("طريق الجامعة الشمالية الغربية", "arterial", 12.0, [Vector3(-254, 0, 151), Vector3(-265, 0, 80), Vector3(-275, 0, -20), Vector3(-290, 0, -140), Vector3(-300, 0, -235)])
 	_add_route("طريق الكورنيش والمنتجع الساحلي", "arterial", 11.0, [Vector3(-545, 0, -70), Vector3(-565, 0, -22), Vector3(-585, 0, 35), Vector3(-590, 0, 92)])
-	_add_route("طريق الضواحي الجنوبية", "arterial", 12.0, [Vector3(335, 0, 325), Vector3(280, 0, 390), Vector3(210, 0, 450), Vector3(130, 0, 500), Vector3(80, 0, 535)])
+	_add_route("طريق الضواحي الجنوبية", "arterial", 12.0, [Vector3(335, 0, 270), Vector3(335, 0, 325), Vector3(280, 0, 390), Vector3(210, 0, 450), Vector3(130, 0, 500), Vector3(80, 0, 535)])
 	_add_route("طريق الأعمال الشرقي", "highway", 15.0, [Vector3(472, 0, -10), Vector3(520, 0, 5), Vector3(565, 0, 40), Vector3(610, 0, -20), Vector3(680, 0, -20), Vector3(720, 0, 20)])
 	_add_route("شارع الحرم الجامعي", "local", 8.0, [Vector3(-360, 0, -355), Vector3(-360, 0, -235), Vector3(-300, 0, -235)])
 	_add_route("شارع المنتجع الساحلي", "local", 8.0, [Vector3(-590, 0, 92), Vector3(-555, 0, 92), Vector3(-520, 0, 92)])
