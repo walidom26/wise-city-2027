@@ -137,8 +137,12 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
 
 func _on_room_connected() -> void:
     _audio_source = ClassDB.class_call_static("LiveKitAudioSource", "create", SAMPLE_RATE, 1, 200)
+    if _audio_source == null:
+        voice_state_changed.emit("error", "تعذر إنشاء مصدر الميكروفون.")
+        _room.call("disconnect_from_room")
+        return
     _audio_track = ClassDB.class_call_static("LiveKitLocalAudioTrack", "create", "interview_microphone", _audio_source)
-    if _audio_source == null or _audio_track == null or not _setup_microphone_capture():
+    if _audio_track == null or not _setup_microphone_capture():
         voice_connected = false
         voice_state_changed.emit("error", "تعذر تجهيز التقاط الميكروفون؛ لن تُعتمد المقابلة.")
         _room.call("disconnect_from_room")
@@ -219,10 +223,20 @@ func _on_track_subscribed(track: Object, _publication: Object, participant: Obje
 func _on_room_disconnected() -> void:
     voice_connected = false
     microphone_enabled = false
+    if is_instance_valid(_mic_player):
+        _mic_player.stop()
+    if _audio_track != null and _audio_track.has_method("mute"):
+        _audio_track.call("mute")
+    _set_speaking(false)
     voice_state_changed.emit("disconnected", "انقطع اتصال غرفة المقابلة.")
 
 func _on_room_connection_failed(error: String) -> void:
     voice_connected = false
     microphone_enabled = false
+    if is_instance_valid(_mic_player):
+        _mic_player.stop()
+    if _audio_track != null and _audio_track.has_method("mute"):
+        _audio_track.call("mute")
+    _set_speaking(false)
     voice_state_changed.emit("error", "فشل اتصال LiveKit: " + error)
 
