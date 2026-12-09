@@ -233,6 +233,9 @@ func get_world_summary() -> Dictionary:
 		"airport_bridge_approx_length_m": 990.0,
 		"port_center": PORT_COMPLEX_CENTER,
 		"port_side": "west_opposite_airport",
+		"world_east_west_span_m": 5650.0,
+		"world_north_south_span_m": 3200.0,
+		"estimated_playable_land_area_km2": 12.67,
 		"roads": _road_records.duplicate(true),
 		"regions": _region_records.duplicate(true),
 		"road_triangles": _road_faces.size() / 3
