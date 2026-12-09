@@ -125,8 +125,8 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
     @router.get("/supervisors")
     def supervisors(actor=Depends(current_account), db=Depends(db_dep)):
         actor_role = role(db, actor.id) or actor.role
-        if actor_role not in SUPERVISOR_APPOINTING_ROLES:
-            raise HTTPException(403, "Only MODERATOR, ADMINISTRATOR, SENIOR ADMIN or OWNER can view supervisor assignments")
+        if actor_role not in SUPERVISOR_READING_ROLES:
+            raise HTTPException(403, "Only MODERATOR or higher can view supervisor assignments")
         rows = db.execute(text("""SELECT s.account_id,COALESCE(p.display_name,'') display_name,
             s.faction_id,s.assigned_by,s.assigned_at,s.previous_role
             FROM v28_faction_supervisors s LEFT JOIN profiles p ON p.account_id=s.account_id
