@@ -58,11 +58,15 @@ def run_faction_lifecycle(faction_id: str):
     leader_id, leader_token = register("Leader")
     interviewer_id, interviewer_token = register("Interviewer")
     outsider_id, outsider_token = register("Junior")
+    high_rank_id, high_rank_token = register("Senior")
+    deputy_id, deputy_token = register("Deputy")
 
     with SessionLocal() as db:
         db.add(FactionMembership(account_id=leader_id, faction_id=faction_id, rank=14, on_duty=True))
         db.add(FactionMembership(account_id=interviewer_id, faction_id=faction_id, rank=1, on_duty=True))
         db.add(FactionMembership(account_id=outsider_id, faction_id=faction_id, rank=11, on_duty=True))
+        db.add(FactionMembership(account_id=high_rank_id, faction_id=faction_id, rank=15, on_duty=True))
+        db.add(FactionMembership(account_id=deputy_id, faction_id=faction_id, rank=13, on_duty=True))
         db.commit()
 
     reception_id = "reception" if faction_id in ("police", "ems") else "gate"
@@ -82,6 +86,9 @@ def run_faction_lifecycle(faction_id: str):
         assert visited.status_code == 200, visited.text
     assert visited.json()["status"] == "ready_for_interview"
 
+    deputy_appointment = client.post("/factions/recruitment/interviewers",
+        headers=auth(deputy_token), json={"account_id": interviewer_id, "active": True})
+    assert deputy_appointment.status_code == 403, "rank 13 cannot appoint interviewers"
     appointed = client.post("/factions/recruitment/interviewers",
         headers=auth(leader_token), json={"account_id": interviewer_id, "active": True})
     assert appointed.status_code == 200, appointed.text
@@ -111,6 +118,9 @@ def run_faction_lifecycle(faction_id: str):
     denied = client.post("/factions/recruitment/invite", headers=auth(outsider_token),
                          json={"recruitment_id": recruitment_id})
     assert denied.status_code == 403, "rank 11 must never invite"
+    denied_high = client.post("/factions/recruitment/invite", headers=auth(high_rank_token),
+                              json={"recruitment_id": recruitment_id})
+    assert denied_high.status_code == 403, "rank 15 must never invite"
 
     passed = client.post("/factions/recruitment/interview/result",
         headers=auth(interviewer_token),
@@ -138,7 +148,7 @@ def run_faction_lifecycle(faction_id: str):
         assert membership and membership.faction_id == faction_id and membership.rank == 1
         assert profile and profile.faction == faction_id
 
-    for account_id in (candidate_id, leader_id, interviewer_id, outsider_id):
+    for account_id in (candidate_id, leader_id, interviewer_id, outsider_id, high_rank_id, deputy_id):
         session = live_world.by_account.pop(account_id, None)
         if session:
             room, _ws = session
