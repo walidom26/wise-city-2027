@@ -1,17 +1,10 @@
 #!/usr/bin/env python3
-"""Download a curated, license-checked audio batch for WISE CITY RP."""
+"""Import a large, curated CC0 audio batch for WISE CITY RP."""
 from __future__ import annotations
-import hashlib, json, os, pathlib, shutil, urllib.request, zipfile, io
+import hashlib, json, pathlib, shutil, subprocess, urllib.request
 
 ROOT = pathlib.Path("assets/audio/library")
 AUDIO_EXTS = {".ogg", ".wav", ".mp3", ".flac", ".aiff", ".aif"}
-KENNEY = [
-    ("ui-audio", "https://kenney.nl/media/pages/assets/ui-audio/490d233f68-1677590494/kenney_ui-audio.zip", 50),
-    ("interface-sounds", "https://kenney.nl/media/pages/assets/interface-sounds/fa43c1dd4d-1677589452/kenney_interface-sounds.zip", 100),
-    ("impact-sounds", "https://kenney.nl/media/pages/assets/impact-sounds/87b4ddecda-1677589768/kenney_impact-sounds.zip", 130),
-    ("sci-fi-sounds", "https://kenney.nl/media/pages/assets/sci-fi-sounds/6b296f9ecf-1677589334/kenney_sci-fi-sounds.zip", 70),
-    ("digital-audio", "https://kenney.nl/media/pages/assets/digital-audio/216eac4753-1677590265/kenney_digital-audio.zip", 60),
-]
 RACING = {
     "countdown": "https://sfxmint.com/dl/ui-countdown-04.mp3",
     "race-start": "https://sfxmint.com/dl/feedback-start-04.mp3",
@@ -40,58 +33,66 @@ def fetch(url: str) -> bytes:
         raise RuntimeError(f"Downloaded file is unexpectedly small: {url}")
     return data
 
-def safe_name(s: str) -> str:
-    return pathlib.PurePosixPath(s).name
+def digest(path: pathlib.Path) -> dict:
+    raw = path.read_bytes()
+    return {"path": path.as_posix(), "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
 
 ROOT.mkdir(parents=True, exist_ok=True)
 records = []
-for pack, url, expected in KENNEY:
-    dest = ROOT / "kenney" / pack
-    dest.mkdir(parents=True, exist_ok=True)
-    payload = fetch(url)
-    with zipfile.ZipFile(io.BytesIO(payload)) as zf:
-        for info in zf.infolist():
-            if info.is_dir():
-                continue
-            ext = pathlib.PurePosixPath(info.filename).suffix.lower()
-            if ext not in AUDIO_EXTS:
-                continue
-            # Keep the original folder layout, but reject traversal.
-            rel = pathlib.PurePosixPath(info.filename)
-            if rel.is_absolute() or ".." in rel.parts:
-                continue
-            out = dest.joinpath(*rel.parts)
-            out.parent.mkdir(parents=True, exist_ok=True)
-            raw = zf.read(info)
-            if len(raw) < 128:
-                continue
-            out.write_bytes(raw)
-            records.append({"path": out.as_posix(), "source_pack": pack, "source": "Kenney", "license": "CC0-1.0", "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()})
-    (dest / "LICENSE_CC0.txt").write_text(
-        "Kenney asset pack: " + pack + "\nLicense: Creative Commons CC0 1.0 Universal.\n"
-        "Source: https://kenney.nl/assets/" + pack + "\n"
-        "The upstream pack page identifies this pack as CC0. Verify the live source terms before release.\n",
-        encoding="utf-8")
+# GitHub mirror contains the original Kenney UI Audio + Interface Sounds packs (152 CC0 files).
+mirror = pathlib.Path("/tmp/wise-city-audio-mirror")
+if mirror.exists():
+    shutil.rmtree(mirror)
+subprocess.run(["git", "clone", "--depth", "1", "https://github.com/GeorgeQLe/assets-sfx-ui.git", str(mirror)], check=True)
+src_assets = mirror / "assets" / "kenney"
+dst_assets = ROOT / "kenney"
+if not src_assets.exists():
+    raise RuntimeError("Expected Kenney audio directory is missing from the public mirror.")
+for source in src_assets.rglob("*"):
+    if not source.is_file() or source.suffix.lower() not in AUDIO_EXTS:
+        continue
+    rel = source.relative_to(src_assets)
+    target = dst_assets / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
+    item = digest(target)
+    item.update({"source": "Kenney", "source_pack": rel.parts[0] if len(rel.parts) > 1 else "kenney-ui", "license": "CC0-1.0"})
+    records.append(item)
+# Preserve original upstream license files.
+license_src = mirror / "LICENSES"
+if license_src.exists():
+    license_dst = ROOT / "kenney" / "LICENSES"
+    shutil.copytree(license_src, license_dst, dirs_exist_ok=True)
+(ROOT / "kenney" / "SOURCE.txt").write_text(
+    "Source mirror: https://github.com/GeorgeQLe/assets-sfx-ui\n"
+    "Original creator: Kenney (kenney.nl)\n"
+    "Source packs: Kenney Interface Sounds (100) and UI Audio (50/52 listed)\n"
+    "License: CC0-1.0. Keep the upstream license files in LICENSES/.\n",
+    encoding="utf-8")
 
 race_dir = ROOT / "sfxmint" / "racing"
 race_dir.mkdir(parents=True, exist_ok=True)
 for name, url in RACING.items():
-    raw = fetch(url)
-    out = race_dir / (name + ".mp3")
-    out.write_bytes(raw)
-    records.append({"path": out.as_posix(), "source_pack": "racing-game", "source": "SFXMint", "source_url": url, "license": "CC0-1.0", "note": "AI-generated/procedurally synthesized source sound; retain as a separate stylized layer, not a substitute for recorded engine loops.", "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()})
+    target = race_dir / (name + ".mp3")
+    target.write_bytes(fetch(url))
+    item = digest(target)
+    item.update({"source": "SFXMint", "source_pack": "racing-game", "source_url": url, "license": "CC0-1.0", "note": "AI-generated/procedurally synthesized; use as event cues layered with recorded vehicle loops."})
+    records.append(item)
 (race_dir / "LICENSE_CC0.txt").write_text(
-    "SFXMint Racing Game Sound Effects Pack\nLicense: CC0 1.0 Universal; free for commercial use, no attribution required.\n"
+    "SFXMint Racing Game Sound Effects Pack\nLicense: CC0 1.0 Universal.\n"
     "Source: https://sfxmint.com/sets/racing-game\n"
-    "These selected sounds are AI-generated or procedurally synthesized according to the source site.\n",
+    "The source states the selected sounds are AI-generated or procedurally synthesized.\n",
     encoding="utf-8")
 
 manifest = {
     "schema": "wise-city-audio-library-v56",
-    "status": "downloaded_by_github_actions_when_workflow_succeeds",
-    "format_policy": "Keep source audio files; prefer OGG for in-game short SFX after Godot import verification. Do not convert originals in this batch.",
-    "source_packs": [{"name": n, "url": "https://kenney.nl/assets/" + n, "license": "CC0-1.0", "upstream_audio_count": c} for n, _, c in KENNEY] + [{"name": "SFXMint Racing Game", "url": "https://sfxmint.com/sets/racing-game", "license": "CC0-1.0", "selected_files": len(RACING), "note": "AI-generated/procedurally synthesized"}],
+    "status": "imported_by_github_actions",
     "downloaded_file_count": len(records),
+    "source_packs": [
+        {"name": "Kenney Interface Sounds", "source": "https://kenney.nl/assets/interface-sounds", "mirror": "https://github.com/GeorgeQLe/assets-sfx-ui", "license": "CC0-1.0"},
+        {"name": "Kenney UI Audio", "source": "https://kenney.nl/assets/ui-audio", "mirror": "https://github.com/GeorgeQLe/assets-sfx-ui", "license": "CC0-1.0"},
+        {"name": "SFXMint Racing Game", "source": "https://sfxmint.com/sets/racing-game", "license": "CC0-1.0", "selected_files": len(RACING), "note": "AI-generated/procedurally synthesized"},
+    ],
     "files": records,
 }
 (ROOT / "audio_manifest_v56.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
