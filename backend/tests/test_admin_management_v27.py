@@ -21,3 +21,19 @@ def test_monthly_activity_thresholds_are_rank_specific():
 def test_afk_heartbeat_is_bounded_and_top_rated_requires_activity():
     assert ACTIVE_HEARTBEAT_SECONDS == 90
     assert MIN_TOP_RATED_SECONDS >= 3600
+
+from app.v25_admin import normalize_admin_role
+
+def test_regular_player_is_never_implicitly_promoted_to_helper():
+    assert normalize_admin_role("player") is None
+    assert normalize_admin_role("civilian") is None
+    assert normalize_admin_role("helper") == "helper"
+
+def test_faction_supervisor_is_leader_appointment_only():
+    allowed = PERMISSIONS["faction_supervisor"]
+    assert allowed == {"factions.supervise"}
+    assert "players.ban" not in allowed
+    assert "players.jail" not in allowed
+    assert "tickets.read" not in allowed
+    assert "factions.manage" not in allowed
+    assert "roles.manage" not in allowed
