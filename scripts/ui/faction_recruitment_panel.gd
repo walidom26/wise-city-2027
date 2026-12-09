@@ -1,0 +1,212 @@
+extends CanvasLayer
+
+var game_root: Node3D
+var panel: PanelContainer
+var status_label: Label
+var application_label: Label
+var faction_select: OptionButton
+var interviewer_input: LineEdit
+var candidate_select: OptionButton
+var interview_note: LineEdit
+var toggle_button: Button
+var mic_button: Button
+var _voice_connected := false
+var _mic_enabled := false
+
+func _ready() -> void:
+    layer = 44
+    FactionRecruitmentSystem.recruitment_updated.connect(_on_recruitment_updated)
+    FactionRecruitmentSystem.board_updated.connect(_on_board_updated)
+    FactionRecruitmentSystem.status_changed.connect(_on_status_changed)
+    FactionRecruitmentSystem.outfit_changed.connect(_on_outfit_changed)
+    VoiceInterviewSystem.voice_state_changed.connect(_on_voice_state_changed)
+    _build_ui()
+
+func configure(root: Node3D) -> void:
+    game_root = root
+
+func _build_ui() -> void:
+    toggle_button = Button.new()
+    toggle_button.text = "الفصائل والتوظيف"
+    toggle_button.position = Vector2(18, 250)
+    toggle_button.custom_minimum_size = Vector2(190, 46)
+    toggle_button.pressed.connect(_toggle_panel)
+    add_child(toggle_button)
+
+    panel = PanelContainer.new()
+    panel.name = "FactionRecruitmentPanel"
+    panel.position = Vector2(18, 304)
+    panel.size = Vector2(390, 560)
+    panel.visible = false
+    add_child(panel)
+
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    panel.add_child(scroll)
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 7)
+    column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(column)
+
+    var title := Label.new()
+    title.text = "التوظيف والمقابلات للفصائل الأربعة"
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 18)
+    column.add_child(title)
+
+    application_label = Label.new()
+    application_label.text = "سجّل الدخول لعرض حالة طلبك."
+    application_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(application_label)
+
+    faction_select = OptionButton.new()
+    for item in [["الشرطة", "police"], ["الطب والإسعاف", "ems"], ["الجيش", "army"], ["الحرس الجمهوري", "republican_guard"]]:
+        faction_select.add_item(item[0])
+        faction_select.set_item_metadata(faction_select.item_count - 1, item[1])
+    column.add_child(faction_select)
+
+    _add_button(column, "تحديث حالة التوظيف", func(): FactionRecruitmentSystem.refresh())
+    _add_button(column, "توقيع طلب الانضمام إلى الفصيل", _sign_selected_faction)
+    _add_button(column, "تحديث قائمة المتقدمين", func(): FactionRecruitmentSystem.refresh_board())
+
+    interviewer_input = LineEdit.new()
+    interviewer_input.placeholder_text = "رقم حساب العضو لتعيينه مقابِلاً"
+    interviewer_input.keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    column.add_child(interviewer_input)
+    _add_button(column, "تعيين عضو في لجنة المقابلات (القائد 14)", _assign_interviewer)
+
+    candidate_select = OptionButton.new()
+    candidate_select.add_item("اختر متقدماً من القائمة")
+    candidate_select.set_item_metadata(0, 0)
+    candidate_select.item_selected.connect(_on_candidate_selected)
+    column.add_child(candidate_select)
+
+    _add_button(column, "بدء المقابلة الصوتية (المقابِل)", _start_interview)
+    _add_button(column, "الانضمام إلى مقابلة نشطة (المتقدم)", _join_active_interview)
+
+    mic_button = Button.new()
+    mic_button.text = "فتح الميكروفون"
+    mic_button.disabled = true
+    mic_button.pressed.connect(_toggle_microphone)
+    column.add_child(mic_button)
+
+    interview_note = LineEdit.new()
+    interview_note.placeholder_text = "ملاحظة قصيرة للقيادة بعد المقابلة"
+    column.add_child(interview_note)
+    _add_button(column, "اعتماد اجتياز المقابلة الصوتية", func(): FactionRecruitmentSystem.submit_interview_result(true, interview_note.text))
+    _add_button(column, "إعادة المقابلة لاحقاً", func(): FactionRecruitmentSystem.submit_interview_result(false, interview_note.text))
+    _add_button(column, "إرسال الدعوة الرسمية (الرتب 12–14)", _invite_selected)
+    _add_button(column, "قبول دعوة الانضمام (المتقدم)", _accept_my_invite)
+    _add_button(column, "مغادرة غرفة المقابلة", func(): VoiceInterviewSystem.leave_interview())
+
+    status_label = Label.new()
+    status_label.text = "المقابلة الصوتية لا تستخدم أسئلة آلية."
+    status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(status_label)
+
+func _add_button(parent: VBoxContainer, caption: String, callback: Callable) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size.y = 40
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    button.pressed.connect(callback)
+    parent.add_child(button)
+
+func _toggle_panel() -> void:
+    panel.visible = not panel.visible
+    if panel.visible:
+        FactionRecruitmentSystem.refresh()
+        FactionRecruitmentSystem.refresh_board()
+
+func _sign_selected_faction() -> void:
+    var faction_id := str(faction_select.get_item_metadata(faction_select.selected))
+    FactionRecruitmentSystem.sign_up(faction_id)
+
+func _assign_interviewer() -> void:
+    var account_id := int(interviewer_input.text)
+    if account_id <= 0:
+        _on_status_changed("أدخل رقم حساب صحيحاً.", true)
+        return
+    FactionRecruitmentSystem.assign_interviewer(account_id, true)
+
+func _selected_id() -> int:
+    if candidate_select.selected < 0:
+        return 0
+    return int(candidate_select.get_item_metadata(candidate_select.selected))
+
+func _on_candidate_selected(index: int) -> void:
+    FactionRecruitmentSystem.selected_recruitment_id = int(candidate_select.get_item_metadata(index))
+
+func _start_interview() -> void:
+    var recruitment_id := _selected_id()
+    if recruitment_id > 0:
+        FactionRecruitmentSystem.start_interview(recruitment_id)
+
+func _join_active_interview() -> void:
+    var recruitment_id := int(FactionRecruitmentSystem.application.get("id", 0))
+    if recruitment_id > 0 and str(FactionRecruitmentSystem.application.get("status", "")) == "interviewing":
+        VoiceInterviewSystem.join_interview(recruitment_id)
+    else:
+        _on_status_changed("لا توجد مقابلة نشطة لهذا الطلب.", true)
+
+func _toggle_microphone() -> void:
+    _mic_enabled = not _mic_enabled
+    VoiceInterviewSystem.set_microphone_enabled(_mic_enabled)
+    mic_button.text = "كتم الميكروفون" if _mic_enabled else "فتح الميكروفون"
+
+func _invite_selected() -> void:
+    var recruitment_id := _selected_id()
+    if recruitment_id > 0:
+        FactionRecruitmentSystem.invite(recruitment_id)
+
+func _accept_my_invite() -> void:
+    var recruitment_id := int(FactionRecruitmentSystem.application.get("id", 0))
+    if recruitment_id > 0:
+        FactionRecruitmentSystem.accept_invite(recruitment_id)
+
+func _on_recruitment_updated(snapshot: Dictionary) -> void:
+    if snapshot.is_empty():
+        application_label.text = "لا يوجد طلب توظيف نشط."
+        return
+    var status := str(snapshot.get("status", ""))
+    var progress: Array = snapshot.get("tour_progress", [])
+    var required: Array = snapshot.get("tour_required", [])
+    application_label.text = "الفصيل: %s | الحالة: %s\nالجولة: %d / %d\nالزي: %s" % [
+        str(snapshot.get("faction_name", snapshot.get("faction_id", ""))),
+        _status_ar(status), progress.size(), required.size(), str(snapshot.get("outfit_key", "مدني"))
+    ]
+
+func _on_board_updated(items: Array) -> void:
+    candidate_select.clear()
+    candidate_select.add_item("اختر متقدماً من القائمة")
+    candidate_select.set_item_metadata(0, 0)
+    for item in items:
+        candidate_select.add_item("%s | %s" % [str(item.get("display_name", "متقدم")), _status_ar(str(item.get("status", "")))])
+        candidate_select.set_item_metadata(candidate_select.item_count - 1, int(item.get("id", 0)))
+
+func _on_status_changed(message: String, is_error: bool) -> void:
+    if is_instance_valid(status_label):
+        status_label.text = ("رفض: " if is_error else "") + message
+
+func _on_outfit_changed(uniform: Dictionary) -> void:
+    status_label.text = "تم تحديث الزي الخادمي: %s" % str(uniform.get("id", "uniform"))
+
+func _on_voice_state_changed(state: String, message: String) -> void:
+    _voice_connected = state == "connected"
+    if is_instance_valid(mic_button):
+        mic_button.disabled = not _voice_connected
+        if not _voice_connected:
+            _mic_enabled = false
+            mic_button.text = "فتح الميكروفون"
+    _on_status_changed("الصوت: %s — %s" % [state, message], state in ["error", "unavailable"])
+
+func _status_ar(status: String) -> String:
+    return {
+        "trainee": "متدرب",
+        "ready_for_interview": "جاهز للمقابلة",
+        "interviewing": "مقابلة صوتية جارية",
+        "passed_voice_interview": "اجتاز المقابلة الصوتية",
+        "invited": "أُرسلت الدعوة",
+        "joined": "عضو برتبة 1",
+        "rejected": "مرفوض"
+    }.get(status, status)
