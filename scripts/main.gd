@@ -4804,7 +4804,11 @@ func _input(event: InputEvent) -> void:
         elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
             camera.position.z = minf(11.0, camera.position.z + 0.6)
     elif event is InputEventKey and event.pressed and not event.echo:
-        if event.keycode == KEY_E:
+        if event.keycode == KEY_M:
+            var map_ui := get_node_or_null("WorldMapUI")
+            if map_ui != null:
+                map_ui.call("toggle_full_map")
+        elif event.keycode == KEY_E:
             _toggle_vehicle()
         elif event.keycode == KEY_L:
             _toggle_headlights()
