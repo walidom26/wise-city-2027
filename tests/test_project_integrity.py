@@ -598,3 +598,14 @@ achievement_source = (ROOT / gameplay_services["ProfileAchievementsSystem"]).rea
 require("ContractSystem.contract_completed.connect" in achievement_source, "completed contracts advance achievement statistics")
 require("WantedReputationSystem.reputation_changed.connect" in achievement_source, "reputation updates feed achievement evaluation")
 print("V64 gameplay systems static integrity checks passed; Godot runtime and backend endpoint tests remain required.")
+
+# Confirm client methods match real backend routes rather than speculative endpoints.
+api_source = (ROOT / "scripts/systems/api_client.gd").read_text(encoding="utf-8")
+for method in ["fetch_needs", "use_inventory_item", "set_owned_vehicle_lock", "service_owned_vehicle"]:
+    require(f"func {method}(" in api_source, f"ApiClient exposes {method}")
+for route in ['@app.get("/needs")', '@app.post("/inventory/use")', '@app.patch("/vehicles/{vehicle_id}/lock")', '@app.post("/vehicles/{vehicle_id}/service")']:
+    require(route in backend_source, f"backend confirms route: {route}")
+require('"job_id":"delivery_driver"' in contract_source and '"job_id":"taxi_driver"' in contract_source, "quick contracts use backend-supported job identifiers")
+require("ApiClient.start_job()" in contract_source and 'operation == "start_job"' in contract_source, "contract starts a server-issued job run before countdown")
+require('operation == "vehicle_lock"' in vitals_source and 'operation == "vehicle_service"' in vitals_source, "vehicle UI state reconciles successful server responses")
+print("V64 API route compatibility checks passed.")
