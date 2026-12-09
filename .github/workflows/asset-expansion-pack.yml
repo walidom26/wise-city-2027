@@ -8,7 +8,7 @@ on:
       - "tools/fetch_cc0_role_npc_batch.py"
       - "tools/assets/download_polyhaven_textures.py"
       - "tools/assets/download_mint_cc0_interiors.py"
-      - "tools/assets/download_mint_vehicle_towers.py"
+      - "tools/assets/download_mint_vehicle_towers.py"\n      - "tools/assets/download_mint_world_detail.py"
       - "assets/catalogs/weapon_gameplay_catalog.json"
       - ".github/workflows/asset-expansion-pack.yml"
   workflow_dispatch:
@@ -62,7 +62,7 @@ jobs:
           gltf_files = [p for p in poly.rglob("*") if p.is_file() and p.suffix.lower() in {".gltf", ".glb"}]
           mint_root = root / "assets/models/external/mint_cc0"
           mint_models = [p for p in mint_root.rglob("*.glb") if p.is_file()] if mint_root.exists() else []
-          vehicle_tower_root = root / "assets/models/external/mint_vehicle_towers"
+          world_detail_root = root / "assets/models/external/mint_world_detail"\n          world_detail_models = [p for p in world_detail_root.rglob("*.glb") if p.is_file()] if world_detail_root.exists() else []\n          vehicle_tower_root = root / "assets/models/external/mint_vehicle_towers"
           vehicle_tower_models = [p for p in vehicle_tower_root.rglob("*.glb") if p.is_file()] if vehicle_tower_root.exists() else []
           texture_root = root / "assets/textures/external/polyhaven"
           texture_files = [p for p in texture_root.rglob("*") if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".tif", ".tiff"}] if texture_root.exists() else []
@@ -84,12 +84,12 @@ jobs:
           report = {
               "schema": "wise-city-cc0-expansion-pack-v1",
               "new_mint_cc0_glb_models": len(mint_models),
-              "new_vehicle_tower_glb_models": len(vehicle_tower_models),
+              "new_vehicle_tower_glb_models": len(vehicle_tower_models),\n              "new_world_detail_glb_models": len(world_detail_models),
               "new_polyhaven_model_folders": len(model_folders),
               "new_polyhaven_gltf_files": len(gltf_files),
               "new_polyhaven_model_payload_files": len(model_payload_files),
               "new_polyhaven_pbr_texture_map_files": len(texture_files),
-              "new_total_downloaded_asset_files": len(mint_models) + len(vehicle_tower_models) + len(model_payload_files) + len(texture_files),
+              "new_total_downloaded_asset_files": len(mint_models) + len(vehicle_tower_models) + len(world_detail_models) + len(model_payload_files) + len(texture_files),
               "verified_static_role_npc_models": len(role_models),
               "existing_project_asset_counts": counts,
               "license": "Mint catalog and Poly Haven assets are CC0-1.0/CC0; role NPC batch is CC0. Existing packs retain their included licenses.",
@@ -107,9 +107,9 @@ jobs:
               raise SystemExit(f"Only {len(mint_models)} Mint CC0 GLB models downloaded; expected at least 900.")
           if len(vehicle_tower_models) < 125:
               raise SystemExit(f"Only {len(vehicle_tower_models)} vehicle/tower GLBs downloaded; expected at least 125.")
-          if len(texture_files) < 400:
+          if len(world_detail_models) < 450:\n              raise SystemExit(f"Only {len(world_detail_models)} world detail GLBs downloaded; expected at least 450.")\n          if len(texture_files) < 400:
               raise SystemExit(f"Only {len(texture_files)} PBR texture maps downloaded; expected at least 400.")
-          total_payload_files = len(mint_models) + len(vehicle_tower_models) + len(model_payload_files) + len(texture_files)
+          total_payload_files = len(mint_models) + len(vehicle_tower_models) + len(world_detail_models) + len(model_payload_files) + len(texture_files)
           if total_payload_files < 1000:
               raise SystemExit(f"Only {total_payload_files} actual asset payload files downloaded; expected at least 1000.")
           if len(gltf_files) < 50:
@@ -123,7 +123,7 @@ jobs:
           set -euo pipefail
           mkdir -p build/wise-city-asset-expansion
           cp -a assets/models/external/mint_cc0 build/wise-city-asset-expansion/
-          cp -a assets/models/external/mint_vehicle_towers build/wise-city-asset-expansion/
+          cp -a assets/models/external/mint_vehicle_towers build/wise-city-asset-expansion/\n          cp -a assets/models/external/mint_world_detail build/wise-city-asset-expansion/
           mkdir -p build/wise-city-asset-expansion/catalogs
           cp assets/catalogs/weapon_gameplay_catalog.json build/wise-city-asset-expansion/catalogs/
           cp -a assets/models/external/polyhaven build/wise-city-asset-expansion/
