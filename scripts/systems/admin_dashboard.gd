@@ -479,11 +479,11 @@ func _has_permission(permission: String) -> bool:
 
 func _apply_permissions() -> void:
     var supervisor := admin_role_name == "faction_supervisor"
-    supervision_box.visible = supervisor or _has_permission("factions.supervisors.manage")
+    supervision_box.visible = supervisor or _has_permission("factions.supervisors.read") or _has_permission("factions.supervisors.manage")
     supervisor_assignment_row.visible = _has_permission("factions.supervisors.manage")
     supervisor_assignment_button.visible = _has_permission("factions.supervisors.manage")
     supervisor_removal_button.visible = _has_permission("factions.supervisors.manage")
-    supervisor_roster_button.visible = _has_permission("factions.supervisors.manage")
+    supervisor_roster_button.visible = _has_permission("factions.supervisors.read") or _has_permission("factions.supervisors.manage")
     leader_management_row.visible = _has_permission("factions.supervise")
     nav_tabs.visible = not supervisor
     duty_controls_row.visible = true
