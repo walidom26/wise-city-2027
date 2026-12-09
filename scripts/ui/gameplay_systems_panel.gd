@@ -95,6 +95,12 @@ func _connect_services() -> void:
         ProfileAchievementsSystem.achievement_unlocked.connect(_on_achievement_unlocked)
     if not WantedReputationSystem.wanted_changed.is_connected(_on_wanted_changed):
         WantedReputationSystem.wanted_changed.connect(_on_wanted_changed)
+    if not WantedReputationSystem.jurisdiction_denied.is_connected(_on_system_notice):
+        WantedReputationSystem.jurisdiction_denied.connect(_on_system_notice)
+    if not VitalsVehicleSystem.vehicle_action_rejected.is_connected(_on_vehicle_action_rejected):
+        VitalsVehicleSystem.vehicle_action_rejected.connect(_on_vehicle_action_rejected)
+    if not ContractSystem.contract_error.is_connected(_on_system_notice):
+        ContractSystem.contract_error.connect(_on_system_notice)
 
 func _show_tab(tab: String) -> void:
     _active_tab = tab
@@ -189,6 +195,12 @@ func _build_profile_tab() -> void:
         int(stats.get("vehicles_owned", 0)), int(stats.get("playtime_minutes", 0)),
         WantedReputationSystem.reputation, WantedReputationSystem.wanted_level
     ])
+    _add_heading("سجل المخالفات الأخير")
+    if WantedReputationSystem.offence_history.is_empty():
+        _add_label("لا توجد مخالفات مسجلة.")
+    else:
+        for offence in WantedReputationSystem.offence_history.slice(0, 5):
+            _add_label("%s — شدة %d" % [str(offence.get("description", offence.get("code", "مخالفة"))), int(offence.get("severity", 1))])
     _add_heading("الألقاب المفتوحة")
     if ProfileAchievementsSystem.unlocked.is_empty():
         _add_label("لم تفتح إنجازات بعد. أكمل العقود وحقق أهداف القيادة.")
@@ -282,3 +294,9 @@ func _on_achievement_unlocked(_id: String, title: String, reward_cash: int, rewa
 
 func _on_wanted_changed(level: int, _reason: String) -> void:
     if _active_tab == "profile": _refresh_all()
+
+func _on_system_notice(message: String) -> void:
+    _set_status(message)
+
+func _on_vehicle_action_rejected(_vehicle_id: String, reason: String) -> void:
+    _set_status(reason)
