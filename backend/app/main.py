@@ -3206,10 +3206,11 @@ def update_territory(territory_id:int,data:TerritoryUpdateIn,actor:Account=Depen
     db.add(AdminAudit(actor_account_id=actor.id,action="territory_update",reason=f"{row.territory_key}: {data.controlling_gang} / {data.influence}")); db.commit()
     return {"success":True,"key":row.territory_key,"gang":row.controlling_gang,"influence":row.influence}
 
+# (center_x, center_z, half_width, half_depth): these are true square arena bounds.
 GANG_TERRITORY_CAPTURE_POINTS = {
-    "harbor_yard": (-380.0, -28.0, 55.0),
-    "desert_relay": (340.0, -425.0, 55.0),
-    "north_market": (92.0, -78.0, 54.0),
+    "harbor_yard": (-380.0, -28.0, 55.0, 55.0),
+    "desert_relay": (340.0, -425.0, 55.0, 55.0),
+    "north_market": (92.0, -78.0, 54.0, 54.0),
 }
 
 @app.post("/gangs/territories/{territory_key}/capture")
@@ -3230,9 +3231,10 @@ def capture_gang_territory(territory_key: str, account: Account = Depends(curren
     pose = live_world.last_pose.get(account.id)
     if not session or not pose or time.monotonic() - float(pose[3]) > 8.0:
         raise HTTPException(409, "An active multiplayer session and fresh server pose are required")
-    center_x, center_z, radius = GANG_TERRITORY_CAPTURE_POINTS[territory_key]
-    if math.hypot(float(pose[0]) - center_x, float(pose[2]) - center_z) > radius:
-        raise HTTPException(403, "Move into the territory before starting a capture")
+    center_x, center_z, half_width, half_depth = GANG_TERRITORY_CAPTURE_POINTS[territory_key]
+    if (abs(float(pose[0]) - center_x) > half_width
+            or abs(float(pose[2]) - center_z) > half_depth):
+        raise HTTPException(403, "Move inside the marked capture arena before starting a capture")
     row = db.scalar(select(GangTerritory).where(GangTerritory.territory_key == territory_key).with_for_update())
     if row is None:
         raise HTTPException(404, "Territory record not found")
