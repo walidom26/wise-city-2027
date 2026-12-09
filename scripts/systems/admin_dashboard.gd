@@ -30,6 +30,10 @@ var leader_management_row: Control
 var duty_controls_row: Control
 var player_action_panel: Control
 var ticket_panel: Control
+var appeals_panel: PanelContainer
+var appeal_id_input: LineEdit
+var appeal_reason_input: LineEdit
+var appeal_review_controls: Control
 var player_search_row: Control
 var admin_permissions: Array = []
 var admin_role_name := ""
@@ -126,6 +130,7 @@ func _build() -> void:
     tabs.add_child(_button("لوحة الملخص", func(): _load_dashboard(), true))
     tabs.add_child(_button("اللاعبون والمراقبة", func(): _load_players()))
     tabs.add_child(_button("التذاكر والمحادثات", func(): _load_tickets()))
+    tabs.add_child(_button("استئنافات العقوبات", func(): _load_appeals()))
     tabs.add_child(_button("الفصائل والبلاغات", func(): _load_tools()))
     tabs.add_child(_button("السجلات", func(): _load_audit()))
     tabs.add_child(_button("تقييمات وساعات الإداريين", func(): _load_monthly()))
@@ -230,6 +235,27 @@ func _build() -> void:
     ticket_assign_button = _button("تعيين لإداري", func(): _assign_ticket())
     ticket_actions.add_child(ticket_assign_button)
     ticket_actions.add_child(_button("تحديث الحالة", func(): _update_ticket_status()))
+    appeals_panel = PanelContainer.new()
+    appeals_panel.add_theme_stylebox_override("panel", _style(CARD))
+    root.add_child(appeals_panel)
+    var appeals_content := VBoxContainer.new()
+    appeals_content.add_theme_constant_override("separation", 7)
+    appeals_panel.add_child(appeals_content)
+    appeals_content.add_child(_label("استئنافات العقوبات — مراجعة موثقة", 16, GOLD))
+    appeals_content.add_child(_label("يمكن للاعب استئناف عقوبة نشطة مرة واحدة. المساعد يطالع الطلب، والمودريتور فما فوق يقرر القبول أو الرفض مع سبب.", 12, MUTED))
+    var appeal_row := HBoxContainer.new()
+    appeals_content.add_child(appeal_row)
+    appeal_id_input = _line("رقم الاستئناف")
+    appeal_row.add_child(appeal_id_input)
+    appeal_reason_input = _line("سبب القرار (5 أحرف على الأقل)")
+    appeals_content.add_child(appeal_reason_input)
+    var appeal_buttons := HBoxContainer.new()
+    appeals_content.add_child(appeal_buttons)
+    appeal_buttons.add_child(_button("عرض قائمة الاستئنافات", func(): _load_appeals(), true))
+    appeal_review_controls = HBoxContainer.new()
+    appeal_buttons.add_child(appeal_review_controls)
+    appeal_review_controls.add_child(_button("قبول ورفع العقوبة", func(): _review_appeal("approved")))
+    appeal_review_controls.add_child(_button("رفض الاستئناف", func(): _review_appeal("rejected")))
     var search_box := HBoxContainer.new()
     player_search_row = search_box
     root.add_child(search_box)
@@ -289,6 +315,22 @@ func _load_players() -> void:
 
 func _search_players() -> void:
     _load_players()
+
+func _load_appeals() -> void:
+    var err := V25AdminService.appeals()
+    if err != OK: _set_status("تعذر تحميل الاستئنافات: " + str(err), true)
+
+func _review_appeal(decision: String) -> void:
+    var appeal_id := int(appeal_id_input.text.strip_edges())
+    var reason := appeal_reason_input.text.strip_edges()
+    if appeal_id <= 0 or reason.length() < 5:
+        _set_status("أدخل رقم الاستئناف وسبب القرار (5 أحرف على الأقل)", true)
+        return
+    if not _has_permission("appeals.review"):
+        _set_status("لا تملك صلاحية البت في الاستئنافات", true)
+        return
+    var err := V25AdminService.review_appeal(appeal_id, decision, reason)
+    if err != OK: _set_status("تعذر تسجيل قرار الاستئناف: " + str(err), true)
 
 func _load_tickets() -> void:
     var err := V25AdminService.tickets()
@@ -427,7 +469,7 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         var err := V25AdminService.player_action(pending_sensitive_target, pending_sensitive_action, reason_input.text.strip_edges(), confirmation_token, pending_duration_seconds, pending_sensitive_position)
         if err != OK: _set_status("تعذر تنفيذ الإجراء المؤكد: " + str(err), true)
         return
-    if operation.begins_with("v25_") or operation.begins_with("v28_") or operation in ["admin_dashboard", "admin_players", "admin_player_detail", "admin_player_history"]:
+    if operation.begins_with("v25_") or operation.begins_with("v28_") or operation.begins_with("v29_") or operation in ["admin_dashboard", "admin_players", "admin_player_detail", "admin_player_history"]:
         _set_status("اكتمل الطلب على الخادم: " + operation)
         _show(operation, payload)
 
@@ -447,6 +489,8 @@ func _apply_permissions() -> void:
     duty_controls_row.visible = true
     player_action_panel.visible = _has_permission("players.read")
     ticket_panel.visible = _has_permission("tickets.read") or _has_permission("tickets.reply") or _has_permission("tickets.assign_self")
+    appeals_panel.visible = _has_permission("appeals.read")
+    appeal_review_controls.visible = _has_permission("appeals.review")
     ticket_claim_button.visible = _has_permission("tickets.assign_self") or _has_permission("tickets.assign")
     ticket_assign_button.visible = _has_permission("tickets.assign")
     ticket_admin_input.visible = _has_permission("tickets.assign")
