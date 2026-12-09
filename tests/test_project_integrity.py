@@ -609,3 +609,7 @@ require('"job_id":"delivery_driver"' in contract_source and '"job_id":"taxi_driv
 require("ApiClient.start_job()" in contract_source and 'operation == "start_job"' in contract_source, "contract starts a server-issued job run before countdown")
 require('operation == "vehicle_lock"' in vitals_source and 'operation == "vehicle_service"' in vitals_source, "vehicle UI state reconciles successful server responses")
 print("V64 API route compatibility checks passed.")
+
+require('@app.post("/jobs/abandon")' in backend_source, "timed contract expiry has a server-side job abandonment endpoint")
+require("func abandon_job()" in api_source and '"/jobs/abandon"' in api_source, "ApiClient can cancel expired job runs")
+require('operation == "abandon_job"' in contract_source, "contract expiry waits for backend cancellation confirmation")
