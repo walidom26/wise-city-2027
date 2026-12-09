@@ -4748,3 +4748,7 @@ register_radio_v1(app, {
     "configured_livekit_public_url": configured_livekit_public_url,
     "make_hs256_jwt": make_hs256_jwt, "voice_room_name": voice_room_name,
 })
+
+# V28: faction-scoped supervisor; only leader appointment/removal is permitted.
+from app.faction_supervision_v28 import register_v28_faction_supervision
+register_v28_faction_supervision(app, engine, Account, Profile, FactionMembership, CharacterAppearance, FactionMemberUnit, current_account, db_dep, official_uniform_payload, FACTION_REFERENCE_CATALOG)
