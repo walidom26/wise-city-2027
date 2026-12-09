@@ -71,8 +71,17 @@ func _run() -> void:
         "الميناء الصناعي على الساحل المقابل للمطار")
 
     var gang_zones := get_nodes_in_group("gang_territory")
-    _check(gang_zones.size() == 3,
-        "بقاء ثلاث مناطق استيلاء للعصابات داخل المدينة المتصلة (%d)" % gang_zones.size())
+    _check(gang_zones.size() == 5,
+        "وجود خمس مناطق استيلاء مربعة للعصابات داخل المدينة المتصلة (%d)" % gang_zones.size())
+    var capture_boundaries := get_nodes_in_group("capture_territory_boundary")
+    _check(capture_boundaries.size() == 5,
+        "ظهور حدود مربعة مرئية لكل مناطق الاستيلاء (%d)" % capture_boundaries.size())
+    var complete_square_boundaries := 0
+    for capture_boundary in capture_boundaries:
+        if capture_boundary.get_child_count() == 4 and str(capture_boundary.get_meta("boundary_shape", "")) == "square":
+            complete_square_boundaries += 1
+    _check(complete_square_boundaries == 5,
+        "كل منطقة استيلاء لها أربعة أضلاع مرئية (%d/5)" % complete_square_boundaries)
     var building_nodes := get_nodes_in_group("wise_metro_buildings")
     _check(building_nodes.size() >= 100,
         "تحميل نماذج مبانٍ حضرية فعلية (%d)" % building_nodes.size())
