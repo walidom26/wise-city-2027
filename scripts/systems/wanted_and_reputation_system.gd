@@ -1,0 +1,64 @@
+extends Node
+## Wanted/reputation UI state. Arrests, fines and custody timers are server-authoritative.
+signal wanted_changed(level: int, reason: String)
+signal reputation_changed(score: int, reason: String)
+signal offence_recorded(record: Dictionary)
+signal custody_requested(minutes: int, reason: String, target_account_id: int)
+signal custody_state_changed(until_unix: int, remaining_seconds: int)
+signal jurisdiction_denied(message: String)
+signal server_sync_required(operation: String, payload: Dictionary)
+
+const CUSTODY_MINUTES := [5, 10, 20]
+var wanted_level := 0
+var reputation := 0
+var offence_history: Array[Dictionary] = []
+var custody_until_unix := 0
+
+func record_offence(code: String, description: String, severity: int = 1) -> void:
+    if code.strip_edges().is_empty() or description.strip_edges().is_empty():
+        return
+    var safe_severity := clampi(severity, 1, 5)
+    var record := {"code":code,"description":description,"severity":safe_severity,"timestamp":int(Time.get_unix_time_from_system())}
+    offence_history.append(record)
+    if offence_history.size() > 100:
+        offence_history.pop_front()
+    wanted_level = clampi(wanted_level + safe_severity, 0, 5)
+    reputation = clampi(reputation - safe_severity * 2, -1000, 1000)
+    offence_recorded.emit(record.duplicate(true))
+    wanted_changed.emit(wanted_level, description)
+    reputation_changed.emit(reputation, "مخالفة: " + description)
+    server_sync_required.emit("offence", record.duplicate(true))
+
+func add_reputation(amount: int, reason: String) -> void:
+    if amount == 0 or reason.strip_edges().is_empty():
+        return
+    reputation = clampi(reputation + amount, -1000, 1000)
+    reputation_changed.emit(reputation, reason)
+    server_sync_required.emit("reputation", {"amount":amount,"reason":reason})
+
+func apply_server_status(snapshot: Dictionary) -> void:
+    wanted_level = clampi(int(snapshot.get("wanted", wanted_level)), 0, 5)
+    reputation = clampi(int(snapshot.get("reputation", reputation)), -1000, 1000)
+    custody_until_unix = maxi(0, int(snapshot.get("custody_until", custody_until_unix)))
+    wanted_changed.emit(wanted_level, "تحديث الخادم")
+    reputation_changed.emit(reputation, "تحديث الخادم")
+    _emit_custody_remaining()
+
+func request_custody(minutes: int, reason: String, target_account_id: int) -> Error:
+    if not CUSTODY_MINUTES.has(minutes) or reason.strip_edges().length() < 5 or target_account_id <= 0:
+        return ERR_INVALID_PARAMETER
+    var faction := PermissionManager.profile.faction_id if PermissionManager.profile != null else "civilian"
+    if not ["police","republican_guard"].has(faction):
+        jurisdiction_denied.emit("لا تملك صلاحية تنفيذ الاحتجاز.")
+        return ERR_UNAUTHORIZED
+    custody_requested.emit(minutes, reason.strip_edges(), target_account_id)
+    server_sync_required.emit("custody", {"minutes":minutes,"reason":reason.strip_edges(),"target_account_id":target_account_id,"actor_faction":faction})
+    return OK
+
+func _process(_delta: float) -> void:
+    if custody_until_unix > 0:
+        _emit_custody_remaining()
+
+func _emit_custody_remaining() -> void:
+    var remaining := maxi(0, custody_until_unix - int(Time.get_unix_time_from_system()))
+    custody_state_changed.emit(custody_until_unix, remaining)
