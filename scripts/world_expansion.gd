@@ -7,7 +7,6 @@ const CONCRETE := "concrete"
 const STONE := "stone"
 const GRASS := "grass"
 const SAND := "sand"
-const SNOW := "snow"
 const GLASS := "glass"
 const METAL := "metal"
 const PAINT := "paint"
@@ -174,7 +173,6 @@ func _setup_materials() -> void:
 	_materials[STONE] = _surface_material("Concrete034", Color(0.70, 0.65, 0.55), 0.90)
 	_materials[GRASS] = _surface_material("Grass004", Color(0.34, 0.42, 0.28), 1.0)
 	_materials[SAND] = _surface_material("", Color(0.68, 0.53, 0.34), 1.0)
-	_materials[SNOW] = _surface_material("", Color(0.79, 0.86, 0.90), 0.92)
 	_materials[GLASS] = _colored_material(Color(0.10, 0.28, 0.36), 0.25, 0.35)
 	_materials[METAL] = _colored_material(Color(0.20, 0.25, 0.28), 0.78, 0.45)
 	_materials[PAINT] = _colored_material(Color(0.90, 0.77, 0.49), 0.06, 0.75)
@@ -599,7 +597,7 @@ func _add_tree(pos: Vector3, scale_value: float) -> void:
 
 
 ## Build streamed street furniture from the Costa Vista CC0 pack.
-## Each instance is parented to the active sector and unloads with that sector.
+## Reusable environment props placed directly in the unified city root.
 func _add_costa_vista_prop(relative_path: String, position: Vector3, target_height: float) -> Node3D:
 	var path := "res://assets/models/user_pack/costa_vista_cc0/" + relative_path
 	var packed := _costa_vista_scenes.get(path) as PackedScene
@@ -804,10 +802,7 @@ func _flush_geometry(flush_roads: bool = true) -> void:
 				color = Color("#c8a35d")
 			elif material_key == "mosque_glass":
 				color = Color("#24454a")
-			if material_key.begins_with("mountain_"):
-				var mountain_colors := [Color("#525950"), Color("#66675e"), Color("#464e4b"), Color("#707069")]
-				material = _colored_material(mountain_colors[int(material_key.get_slice("_", 1)) % 4], 0.0, 1.0)
-			elif material_key == "military_olive":
+			if material_key == "military_olive":
 				material = _colored_material(Color("#515a49"), 0.0, 0.9)
 			else:
 				material = _colored_material(color, 0.12 if material_key == "mosque_gold" else 0.0, 0.88)
