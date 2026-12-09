@@ -37,3 +37,14 @@ def test_faction_supervisor_is_leader_appointment_only():
     assert "tickets.read" not in allowed
     assert "factions.manage" not in allowed
     assert "roles.manage" not in allowed
+
+def test_helper_can_claim_but_not_reassign_support_tickets():
+    assert "tickets.assign_self" in PERMISSIONS["helper"]
+    assert "tickets.assign" not in PERMISSIONS["helper"]
+    assert "tickets.assign" in PERMISSIONS["moderator"]
+
+def test_moderation_controls_are_explicitly_rank_gated():
+    assert "players.freeze" not in PERMISSIONS["helper"]
+    assert "players.spectate" not in PERMISSIONS["helper"]
+    assert "players.freeze" in PERMISSIONS["moderator"]
+    assert "players.spectate" in PERMISSIONS["administrator"]
