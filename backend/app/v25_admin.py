@@ -237,15 +237,18 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         punishment=one(db,"SELECT id,action,active FROM punishments WHERE id=:i AND target_account_id=:a",i=appeal["punishment_id"],a=appeal["requester_id"])
         if not punishment:
             raise HTTPException(409,"Linked punishment record is missing")
+        stamp=now()
+        claimed=db.execute(text("""UPDATE v25_appeals SET status=:s,reviewer_id=:r,decision_reason=:d,updated_at=:t
+            WHERE id=:i AND status='open'"""),{"s":data.status,"r":account.id,"d":data.reason.strip(),"t":stamp,"i":appeal_id})
+        if claimed.rowcount != 1:
+            db.rollback()
+            raise HTTPException(409,"This appeal has already been reviewed")
         if data.status=="approved" and punishment["active"]:
-            db.execute(text("UPDATE punishments SET active=0 WHERE id=:i"),{"i":punishment["id"]})
+            db.execute(text("UPDATE punishments SET active=0 WHERE id=:i AND active=1"),{"i":punishment["id"]})
             if punishment["action"]=="jail":
                 profile=db.get(Profile,appeal["requester_id"])
                 if profile:
                     profile.jail_until=now()
-        stamp=now()
-        db.execute(text("""UPDATE v25_appeals SET status=:s,reviewer_id=:r,decision_reason=:d,updated_at=:t
-            WHERE id=:i AND status='open'"""),{"s":data.status,"r":account.id,"d":data.reason.strip(),"t":stamp,"i":appeal_id})
         audit(db,account.id,appeal["requester_id"],"appeal."+data.status,data.reason.strip(),str(punishment),str(appeal["punishment_id"]))
         db.commit()
         return {"success":True,"appeal_id":appeal_id,"status":data.status,"punishment_revoked":data.status=="approved" and bool(punishment["active"])}
