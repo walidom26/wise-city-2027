@@ -1220,7 +1220,6 @@ func _create_south_suburbs() -> void:
 	_register_building(Vector3(18, 0, 590), Vector3(24, 10, 20))
 	_add_city_asset("props/city_furniture/transit/bus-stop.glb", Vector3(80, 0, 535), PI * 0.5)
 	_add_city_asset("props/city_furniture/parks/litter-bin.glb", Vector3(80, 0, 545))
-	_add_custom_landmark("ضواحي وايز الجنوبية", Vector3(80, 0, 535), Vector3(20, 6, 16), Color(0.72, 0.67, 0.55), true)
 
 
 func _create_eastern_business() -> void:
