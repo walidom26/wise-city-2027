@@ -203,8 +203,8 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         punishment = one(db,"SELECT id,action,reason,expires_at,active FROM punishments WHERE id=:i AND target_account_id=:a",i=data.punishment_id,a=account.id)
         if not punishment:
             raise HTTPException(404,"Punishment not found for this account")
-        if not punishment["active"]:
-            raise HTTPException(409,"Only active punishments can be appealed")
+        if not punishment["active"] or (int(punishment["expires_at"] or 0) > 0 and int(punishment["expires_at"]) <= now()):
+            raise HTTPException(409,"Only active, unexpired punishments can be appealed")
         existing = one(db,"SELECT id,status FROM v25_appeals WHERE punishment_id=:i",i=data.punishment_id)
         if existing:
             raise HTTPException(409,"An appeal for this punishment already exists")
@@ -237,6 +237,8 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         punishment=one(db,"SELECT id,action,active FROM punishments WHERE id=:i AND target_account_id=:a",i=appeal["punishment_id"],a=appeal["requester_id"])
         if not punishment:
             raise HTTPException(409,"Linked punishment record is missing")
+        if data.status=="approved" and not punishment["active"]:
+            raise HTTPException(409,"This punishment is no longer active and cannot be revoked again")
         stamp=now()
         claimed=db.execute(text("""UPDATE v25_appeals SET status=:s,reviewer_id=:r,decision_reason=:d,updated_at=:t
             WHERE id=:i AND status='open'"""),{"s":data.status,"r":account.id,"d":data.reason.strip(),"t":stamp,"i":appeal_id})
