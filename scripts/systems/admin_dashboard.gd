@@ -14,6 +14,8 @@ var ticket_input: LineEdit
 var ticket_reply_input: LineEdit
 var ticket_admin_input: LineEdit
 var ticket_status_select: OptionButton
+var ticket_assign_button: Control
+var ticket_claim_button: Control
 var supervisor_id_input: LineEdit
 var faction_select: OptionButton
 var leader_id_input: LineEdit
@@ -220,7 +222,10 @@ func _build() -> void:
     ticket_actions.add_child(_button("قائمة التذاكر", func(): _load_tickets(), true))
     ticket_actions.add_child(_button("فتح التذكرة والمحادثة", func(): _load_ticket()))
     ticket_actions.add_child(_button("إرسال الرد", func(): _reply_ticket()))
-    ticket_actions.add_child(_button("تعيين لإداري", func(): _assign_ticket()))
+    ticket_claim_button = _button("استلام التذكرة", func(): _claim_ticket())
+    ticket_actions.add_child(ticket_claim_button)
+    ticket_assign_button = _button("تعيين لإداري", func(): _assign_ticket())
+    ticket_actions.add_child(ticket_assign_button)
     ticket_actions.add_child(_button("تحديث الحالة", func(): _update_ticket_status()))
     var search_box := HBoxContainer.new()
     player_search_row = search_box
@@ -301,6 +306,15 @@ func _reply_ticket() -> void:
     if id <= 0 or body.is_empty(): _set_status("أدخل رقم التذكرة والرد", true); return
     var err := V25AdminService.ticket_message(id, body)
     if err != OK: _set_status("تعذر إرسال الرد: " + str(err), true)
+
+
+func _claim_ticket() -> void:
+    var id := _ticket_id()
+    if id <= 0:
+        _set_status("أدخل رقم التذكرة التي تريد استلامها", true)
+        return
+    var err := V25AdminService.ticket_claim(id)
+    if err != OK: _set_status("تعذر استلام التذكرة: " + str(err), true)
 
 func _assign_ticket() -> void:
     var id := _ticket_id()
@@ -428,8 +442,24 @@ func _apply_permissions() -> void:
     nav_tabs.visible = not supervisor
     duty_controls_row.visible = not supervisor
     player_action_panel.visible = _has_permission("players.read")
-    ticket_panel.visible = _has_permission("tickets.read") or _has_permission("tickets.reply")
+    ticket_panel.visible = _has_permission("tickets.read") or _has_permission("tickets.reply") or _has_permission("tickets.assign_self")
+    ticket_claim_button.visible = _has_permission("tickets.assign_self")
+    ticket_assign_button.visible = _has_permission("tickets.assign")
+    ticket_admin_input.visible = _has_permission("tickets.assign")
     player_search_row.visible = _has_permission("players.read")
+        var action_permissions := {
+        "warn":"players.warn", "mute":"players.mute", "unmute":"players.mute",
+        "repair_vehicle":"vehicles.repair", "freeze":"players.freeze", "unfreeze":"players.freeze",
+        "spectate":"players.spectate", "unspectate":"players.spectate",
+        "teleport":"players.teleport", "bring":"players.bring", "eject_vehicle":"vehicles.manage",
+        "jail":"players.jail", "kick":"players.kick", "ban":"players.ban", "pardon":"players.pardon"
+    }
+    for index in range(action_select.item_count - 1, -1, -1):
+        var action_name := str(action_select.get_item_metadata(index))
+        if not _has_permission(str(action_permissions.get(action_name, ""))):
+            action_select.remove_item(index)
+    if action_select.item_count > 0:
+        action_select.select(0)
     if supervisor:
         _set_status("صلاحيتك محصورة في تعيين قائد فصيلك وعزله فقط.", false)
 
