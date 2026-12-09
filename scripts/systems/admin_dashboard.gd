@@ -47,6 +47,12 @@ var discipline_controls: Control
 var discipline_appeal_id_input: LineEdit
 var discipline_appeal_reason_input: LineEdit
 var discipline_appeal_review_controls: Control
+var staff_complaint_target_input: LineEdit
+var staff_complaint_category_select: OptionButton
+var staff_complaint_description_input: LineEdit
+var staff_complaint_id_input: LineEdit
+var staff_complaint_decision_reason_input: LineEdit
+var staff_complaint_review_controls: Control
 var appeal_id_input: LineEdit
 var appeal_reason_input: LineEdit
 var appeal_review_controls: Control
@@ -333,6 +339,33 @@ func _build() -> void:
     discipline_appeal_review_controls.add_child(_button("رفض الاستئناف", func(): _review_staff_discipline_appeal("rejected")))
 
 
+    var complaint_box := VBoxContainer.new()
+    staff_content.add_child(complaint_box)
+    complaint_box.add_child(_label("شكاوى التجاوزات الإدارية — مراجعة مستقلة", 15, GOLD))
+    complaint_box.add_child(_label("يستطيع المستخدم تقديم شكوى موثقة ضد إداري. الاطلاع العام للإداري الأول والمالك، والقرار النهائي للمالك فقط، مع منع المالك من الفصل في شكوى تخص حسابه.", 12, MUTED))
+    staff_complaint_target_input = _line("رقم حساب الإداري المشكو منه")
+    complaint_box.add_child(staff_complaint_target_input)
+    staff_complaint_category_select = OptionButton.new()
+    for item in [["إساءة استخدام الصلاحيات","abuse"],["سلوك غير مهني","unprofessional"],["تجاوز الصلاحيات","power_misuse"],["إهمال متكرر","neglect"],["أخرى","other"]]:
+        staff_complaint_category_select.add_item(item[0])
+        staff_complaint_category_select.set_item_metadata(staff_complaint_category_select.item_count - 1, item[1])
+    complaint_box.add_child(staff_complaint_category_select)
+    staff_complaint_description_input = _line("وصف الواقعة والأدلة (20 حرفاً على الأقل)")
+    complaint_box.add_child(staff_complaint_description_input)
+    var complaint_submit_row := HBoxContainer.new()
+    complaint_box.add_child(complaint_submit_row)
+    complaint_submit_row.add_child(_button("إرسال الشكوى", func(): _submit_staff_complaint(), true))
+    complaint_submit_row.add_child(_button("عرض الشكاوى المتاحة", func(): _load_staff_complaints()))
+    staff_complaint_id_input = _line("رقم الشكوى")
+    complaint_box.add_child(staff_complaint_id_input)
+    staff_complaint_decision_reason_input = _line("سبب القرار (10 أحرف على الأقل)")
+    complaint_box.add_child(staff_complaint_decision_reason_input)
+    staff_complaint_review_controls = HBoxContainer.new()
+    complaint_box.add_child(staff_complaint_review_controls)
+    staff_complaint_review_controls.add_child(_button("تثبيت المخالفة", func(): _review_staff_complaint("upheld")))
+    staff_complaint_review_controls.add_child(_button("رفض الشكوى", func(): _review_staff_complaint("dismissed")))
+
+
     var search_box := HBoxContainer.new()
     player_search_row = search_box
     root.add_child(search_box)
@@ -415,6 +448,35 @@ func _set_staff_role() -> void:
         return
     var err := V25AdminService.set_admin_role(aid, level_name, reason)
     if err != OK: _set_status("تعذر تغيير رتبة الإداري: " + str(err), true)
+
+func _submit_staff_complaint() -> void:
+    var target := int(staff_complaint_target_input.text.strip_edges())
+    var description := staff_complaint_description_input.text.strip_edges()
+    var category := str(staff_complaint_category_select.get_item_metadata(staff_complaint_category_select.selected))
+    if target <= 0 or description.length() < 20:
+        _set_status("أدخل حساب الإداري ووصفاً لا يقل عن 20 حرفاً", true)
+        return
+    var err := V25AdminService.create_staff_complaint(target, category, description)
+    if err != OK: _set_status("تعذر إرسال الشكوى: " + str(err), true)
+
+func _load_staff_complaints() -> void:
+    if admin_role_name not in ["senior_admin", "owner"]:
+        _set_status("عرض قائمة الشكاوى الإدارية متاح للإداري الأول والمالك", true)
+        return
+    var err := V25AdminService.staff_complaints()
+    if err != OK: _set_status("تعذر تحميل الشكاوى الإدارية: " + str(err), true)
+
+func _review_staff_complaint(decision: String) -> void:
+    if admin_role_name != "owner":
+        _set_status("الفصل في الشكاوى الإدارية للمالك فقط", true)
+        return
+    var complaint_id := int(staff_complaint_id_input.text.strip_edges())
+    var reason := staff_complaint_decision_reason_input.text.strip_edges()
+    if complaint_id <= 0 or reason.length() < 10:
+        _set_status("أدخل رقم الشكوى وسبب قرار لا يقل عن 10 أحرف", true)
+        return
+    var err := V25AdminService.review_staff_complaint(complaint_id, decision, reason)
+    if err != OK: _set_status("تعذر حفظ قرار الشكوى: " + str(err), true)
 
 func _issue_staff_discipline() -> void:
     if admin_role_name not in ["senior_admin", "owner"]:
@@ -640,6 +702,15 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
     if operation == "v27_staff_discipline_appeal_review":
         _show("تم حفظ قرار الاستئناف الإداري", payload)
         return
+    if operation == "v27_staff_complaint_create":
+        _show("تم تسجيل الشكوى الإدارية", payload)
+        return
+    if operation == "v27_staff_complaints":
+        _show("سجل الشكاوى الإدارية", payload)
+        return
+    if operation == "v27_staff_complaint_review":
+        _show("تم حفظ قرار الشكوى الإدارية", payload)
+        return
     if operation == "v25_confirm":
         confirmation_token = str(payload.get("confirmation_token", ""))
         if confirmation_token.is_empty(): _set_status("لم يعط الخادم رمز تأكيد", true); return
@@ -675,6 +746,7 @@ func _apply_permissions() -> void:
     archive_month_button.visible = admin_role_name == "owner"
     discipline_controls.visible = admin_role_name in ["senior_admin", "owner"]
     discipline_appeal_review_controls.visible = admin_role_name == "owner"
+    staff_complaint_review_controls.visible = admin_role_name == "owner"
     ticket_claim_button.visible = _has_permission("tickets.assign_self") or _has_permission("tickets.assign")
     ticket_assign_button.visible = _has_permission("tickets.assign")
     ticket_admin_input.visible = _has_permission("tickets.assign")
