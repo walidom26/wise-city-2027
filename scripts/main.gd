@@ -1954,6 +1954,9 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
                 GameCore.profile.police_on_duty = false
                 GameCore.profile.police_on_leave = false
                 GameCore.profile.leave_ends_at = 0
+            var permission_faction := str(payload.get("faction", "")).to_lower() if bool(payload.get("member", false)) else "civilian"
+            var permission_rank := int(payload.get("rank", 1)) if bool(payload.get("member", false)) else 1
+            PermissionManager.apply_server_profile({"faction_id":permission_faction,"rank":permission_rank})
             _refresh_player_uniform()
         "v40_faction_profile":
             var v40_member := bool(payload.get("member", false))
@@ -1979,6 +1982,9 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
                 GameCore.profile.faction_on_leave = false
                 GameCore.profile.police_on_duty = false
                 GameCore.profile.police_on_leave = false
+            var permission_faction_v40 := str(payload.get("faction_id", "")).to_lower() if v40_member else "civilian"
+            var permission_rank_v40 := int(payload.get("rank", 1)) if v40_member else 1
+            PermissionManager.apply_server_profile({"faction_id":permission_faction_v40,"rank":permission_rank_v40})
             _refresh_player_uniform()
         "faction_leave_request": _online_feedback("تم إرسال طلب الإجازة إلى قيادة الفصيل.")
         "faction_leave_status":
