@@ -175,12 +175,17 @@ func _build_vitals_tab() -> void:
     var state: Dictionary = VitalsVehicleSystem.vehicle_states.get(str(vehicle_id), {})
     _add_label("رقم المركبة: %d\nالوقود: %.0f%% | السلامة: %.0f%%\nالقفل: %s" % [
         vehicle_id, float(state.get("fuel", 0.0)), float(state.get("health", 0.0)),
+        "يعمل" if bool(state.get("engine_on", false)) else "متوقف",
         "مغلق" if bool(state.get("locked", true)) else "مفتوح"
     ])
     var vehicle_row := HBoxContainer.new()
     _body.add_child(vehicle_row)
     _add_action_button(vehicle_row, "قفل", func(): _request_vehicle(vehicle_id, "lock"))
     _add_action_button(vehicle_row, "فتح", func(): _request_vehicle(vehicle_id, "unlock"))
+    var engine_row := HBoxContainer.new()
+    _body.add_child(engine_row)
+    _add_action_button(engine_row, "تشغيل المحرك", func(): _request_vehicle(vehicle_id, "engine_start"))
+    _add_action_button(engine_row, "إطفاء المحرك", func(): _request_vehicle(vehicle_id, "engine_stop"))
     var service_row := HBoxContainer.new()
     _body.add_child(service_row)
     _add_action_button(service_row, "إصلاح", func(): _request_vehicle(vehicle_id, "repair"))
