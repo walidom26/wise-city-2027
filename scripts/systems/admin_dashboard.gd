@@ -147,6 +147,7 @@ func _build() -> void:
     supervision_content.add_child(supervision_reason_input)
     supervisor_assignment_button = _button("تعيين كمشرف للفصيل المحدد", func(): _assign_supervisor(), true)
     supervision_content.add_child(supervisor_assignment_button)
+    supervision_content.add_child(_button("عزل المشرف وإرجاع رتبته السابقة", func(): _remove_supervisor()))
     var leader_row := HBoxContainer.new()
     leader_management_row = leader_row
     supervision_content.add_child(leader_row)
@@ -441,6 +442,16 @@ func _assign_supervisor() -> void:
     var faction := str(faction_select.get_item_metadata(faction_select.selected))
     var err := V25AdminService.assign_faction_supervisor(aid, faction, reason)
     if err != OK: _set_status("تعذر تعيين مشرف الفصيل: " + str(err), true)
+
+
+func _remove_supervisor() -> void:
+    var aid := int(supervisor_id_input.text.strip_edges())
+    var reason := _supervision_reason()
+    if aid <= 0 or reason.length() < 5:
+        _set_status("أدخل معرّف المشرف وسبب العزل", true)
+        return
+    var err := V25AdminService.remove_faction_supervisor(aid, reason)
+    if err != OK: _set_status("تعذر عزل مشرف الفصيل: " + str(err), true)
 
 func _appoint_leader() -> void:
     var aid := int(leader_id_input.text.strip_edges())
