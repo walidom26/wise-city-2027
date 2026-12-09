@@ -3032,6 +3032,36 @@ func _landmark_access(role: String) -> Dictionary:
         "Gang HQ": return {"faction_id":"gang", "room_id":"crew_room"}
     return {}
 
+func _add_interview_room_marker(local_position: Vector3, marker_color: Color) -> void:
+    if not is_instance_valid(interior_root):
+        return
+    var marker := Node3D.new()
+    marker.name = "FactionVoiceInterviewRoomMarker"
+    marker.position = local_position
+    interior_root.add_child(marker)
+    var ring_mesh := TorusMesh.new()
+    ring_mesh.inner_radius = 0.48
+    ring_mesh.outer_radius = 0.62
+    ring_mesh.rings = 20
+    ring_mesh.ring_segments = 10
+    var ring := MeshInstance3D.new()
+    ring.mesh = ring_mesh
+    var material := StandardMaterial3D.new()
+    material.albedo_color = marker_color
+    material.emission_enabled = true
+    material.emission = marker_color
+    material.emission_energy_multiplier = 1.5
+    ring.material_override = material
+    marker.add_child(ring)
+    var label := Label3D.new()
+    label.text = "غرفة المقابلات الصوتية"
+    label.position.y = 1.8
+    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    label.font_size = 28
+    label.outline_size = 6
+    label.modulate = marker_color.lightened(0.45)
+    marker.add_child(label)
+
 func _interior_offset_for_role(role: String) -> Vector3:
     var offset_y := -3000.0
     match role:
@@ -3107,6 +3137,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         police_hq_floor = 0
         police_hq_points = POLICE_HEADQUARTERS.build(interior_root, offset)
         _add_recruitment_marker("police", offset + Vector3(0, 4.28, 8.5), Color("#0088FF"))
+        _add_interview_room_marker(offset + Vector3(-10.5, 4.3, -7.0), Color("#0088FF"))
         player.global_position = offset + Vector3(0, 0.25, 5.5)
         _set_status("مركز الشرطة الرئيسي — أربعة طوابق. اقترب من دائرة زرقاء واضغط تفاعل.")
         return
@@ -3115,6 +3146,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         army_hq_floor = 0
         army_hq_points = ARMY_HEADQUARTERS.build(interior_root, offset)
         _add_recruitment_marker("army", offset + Vector3(0, 0.12, -8.0), Color("#00C853"))
+        _add_interview_room_marker(offset + Vector3(-10.0, 4.1, -6.0), Color("#00C853"))
         active_interior_name = "القاعدة العسكرية الرئيسية"
         player.global_position = offset + Vector3(0, 0.25, 5.5)
         _set_status("القاعدة العسكرية الرئيسية — استخدم الدوائر الذهبية للدوام والمهام والتجهيزات.")
@@ -3125,6 +3157,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         active_guard_site = "hq"
         guard_points = GUARD_FACILITIES.build_headquarters(interior_root, offset)
         _add_recruitment_marker("republican_guard", offset + Vector3(-10, 0.12, 4.6), Color("#2B303A"))
+        _add_interview_room_marker(offset + Vector3(0.0, 4.1, -5.0), Color("#2B303A"))
         active_interior_name = "مقر الحرس الجمهوري"
         player.global_position = offset + Vector3(0, 0.25, 5.5)
         _set_status("مقر الحرس الجمهوري — دخول الغرف والمهام والتصاريح يتحقق من الخادم.")
@@ -3143,6 +3176,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         active_interior_name = "مستشفى وايز سيتي العام"
         _build_hospital_interior(offset)
         _add_recruitment_marker("ems", offset + Vector3(0, 0.12, -5.0), Color("#FF1744"))
+        _add_interview_room_marker(offset + Vector3(14.0, 4.95, 48.0), Color("#FF1744"))
         player.global_position = offset + Vector3(0,0.25,9.5)
         _set_status("المستشفى العام — اقترب من لوحة القسم واضغط تفاعل.")
         return
