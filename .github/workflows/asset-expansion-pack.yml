@@ -8,7 +8,8 @@ on:
       - "tools/fetch_cc0_role_npc_batch.py"
       - "tools/assets/download_polyhaven_textures.py"
       - "tools/assets/download_mint_cc0_interiors.py"
-      - "tools/assets/download_mint_vehicle_towers.py"\n      - "tools/assets/download_mint_world_detail.py"
+      - "tools/assets/download_mint_vehicle_towers.py"
+      - "tools/assets/download_mint_world_detail.py"
       - "assets/catalogs/weapon_gameplay_catalog.json"
       - ".github/workflows/asset-expansion-pack.yml"
   workflow_dispatch:
