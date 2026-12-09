@@ -14,7 +14,8 @@ from sqlalchemy import text, inspect
 FACTIONS = {"police", "army", "republican_guard", "ems"}
 ADMIN_LEVEL = {"helper": 1, "moderator": 2, "administrator": 3,
                "faction_supervisor": 4, "senior_admin": 4, "owner": 5}
-SUPERVISOR_APPOINTING_ROLES = {"moderator", "administrator", "senior_admin", "owner"}
+SUPERVISOR_APPOINTING_ROLES = {"administrator", "senior_admin", "owner"}
+SUPERVISOR_READING_ROLES = {"moderator", "administrator", "senior_admin", "owner"}
 
 def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembership,
         CharacterAppearance, FactionMemberUnit, current_account, db_dep,
@@ -68,13 +69,15 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
     def assign_supervisor(data: SupervisorAssignment, actor=Depends(current_account), db=Depends(db_dep)):
         actor_role = role(db, actor.id) or actor.role
         if actor_role not in SUPERVISOR_APPOINTING_ROLES:
-            raise HTTPException(403, "Only MODERATOR, ADMINISTRATOR, SENIOR ADMIN or OWNER can appoint a faction supervisor")
+            raise HTTPException(403, "Only ADMINISTRATOR, SENIOR ADMIN or OWNER can appoint a faction supervisor")
         target = db.get(Account, data.account_id)
         if not target: raise HTTPException(404, "Account not found")
         target_role = role(db, target.id) or target.role
         current_assignment = db.execute(text("SELECT previous_role FROM v28_faction_supervisors WHERE account_id=:a AND active=1"), {"a":target.id}).mappings().first()
         if target_role not in ("moderator", "administrator") and not (target_role == "faction_supervisor" and current_assignment):
             raise HTTPException(400, "Supervisor must be selected from MODERATOR or ADMINISTRATOR")
+        if not current_assignment and ADMIN_LEVEL.get(actor_role, 0) <= ADMIN_LEVEL.get(target_role, 0):
+            raise HTTPException(403, "A supervisor must be appointed by an administrator of a higher rank")
         original_role = current_assignment["previous_role"] if current_assignment else target_role
         # A supervisor receives only the isolated leader-appointment permission;
         # converting an administrator into this scoped role does not grant admin powers.
@@ -100,10 +103,12 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
     def remove_supervisor(data: LeaderChange, actor=Depends(current_account), db=Depends(db_dep)):
         actor_role = role(db, actor.id) or actor.role
         if actor_role not in SUPERVISOR_APPOINTING_ROLES:
-            raise HTTPException(403, "Only MODERATOR, ADMINISTRATOR, SENIOR ADMIN or OWNER can remove a faction supervisor")
+            raise HTTPException(403, "Only ADMINISTRATOR, SENIOR ADMIN or OWNER can remove a faction supervisor")
         assignment = db.execute(text("SELECT previous_role,faction_id FROM v28_faction_supervisors WHERE account_id=:a AND active=1"), {"a":data.account_id}).mappings().first()
         if not assignment:
             raise HTTPException(404, "No active supervisor assignment for this account")
+        if ADMIN_LEVEL.get(actor_role, 0) <= ADMIN_LEVEL.get(assignment["previous_role"], 0):
+            raise HTTPException(403, "Only a higher-ranking administrator can remove this supervisor")
         db.execute(text("UPDATE v25_admin_roles SET level=:l,assigned_by=:by,reason=:r,active=1,updated_at=:t WHERE account_id=:a"),
                    {"l":assignment["previous_role"],"by":actor.id,"r":data.reason,"t":int(time.time()),"a":data.account_id})
         prior_leader = db.execute(text("SELECT faction_id,previous_rank FROM v28_faction_leaders WHERE account_id=:a"), {"a":data.account_id}).mappings().first()
