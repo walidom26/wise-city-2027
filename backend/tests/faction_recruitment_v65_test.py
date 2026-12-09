@@ -95,6 +95,7 @@ def run_faction_lifecycle(faction_id: str):
 
     interview_point = TOURS[faction_id].get("interview",
         TOURS[faction_id].get("operations", TOURS[faction_id][reception_id]))
+    set_position(candidate_id, interview_point)
     set_position(interviewer_id, interview_point)
     started = client.post("/factions/recruitment/interview/start",
         headers=auth(interviewer_token), json={"recruitment_id": recruitment_id})
