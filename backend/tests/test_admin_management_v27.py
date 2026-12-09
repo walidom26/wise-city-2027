@@ -70,6 +70,7 @@ def test_owner_is_the_only_rank_allowed_to_archive_months():
 
 from app.admin_management_v27 import can_discipline_staff
 from app.admin_management_v27 import can_review_discipline_appeal
+from app.admin_management_v27 import can_submit_discipline_appeal
 
 
 def test_senior_admin_can_discipline_only_lower_staff_ranks():
@@ -104,3 +105,13 @@ def test_discipline_appeals_require_an_uninvolved_owner():
     assert not can_review_discipline_appeal("owner", 20, 20, 30)
     assert not can_review_discipline_appeal("owner", 30, 20, 30)
     assert not can_review_discipline_appeal("senior_admin", 10, 20, 30)
+
+
+def test_discipline_appeal_requires_own_active_case_within_seven_days():
+    now = 2_000_000
+    assert can_submit_discipline_appeal("active", 7, 7, now - 100, now + 500, now)
+    assert not can_submit_discipline_appeal("active", 8, 7, now - 100, now + 500, now)
+    assert not can_submit_discipline_appeal("revoked", 7, 7, now - 100, None, now)
+    assert not can_submit_discipline_appeal("active", 7, 7, now - 8 * 86400, None, now)
+    assert not can_submit_discipline_appeal("active", 7, 7, now - 100, now, now)
+    assert not can_submit_discipline_appeal("active", 7, 7, now + 100, None, now)
