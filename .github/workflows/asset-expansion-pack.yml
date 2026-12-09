@@ -11,6 +11,7 @@ on:
       - "tools/assets/download_mint_vehicle_towers.py"
       - "tools/assets/download_mint_world_detail.py"
       - "tools/fetch_cc0_animations.py"
+      - "tools/assets/download_world_environment.py"
       - "assets/catalogs/weapon_gameplay_catalog.json"
       - ".github/workflows/asset-expansion-pack.yml"
   workflow_dispatch:
@@ -53,6 +54,9 @@ jobs:
       - name: Download 200 curated CC0 PBR texture sets
         run: python tools/assets/download_polyhaven_textures.py --limit 200 --min-score 5
 
+      - name: Download CC0 road, sidewalk, terrain, sea and sky environment maps
+        run: python tools/assets/download_world_environment.py
+
       - name: Fetch verified CC0 role NPC batch
         run: python tools/fetch_cc0_role_npc_batch.py
 
@@ -79,6 +83,8 @@ jobs:
           animation_manifest_path = root / "assets/animations/kinemiq_cc0/manifest.json"
           animation_manifest = json.loads(animation_manifest_path.read_text()) if animation_manifest_path.exists() else {"assets": []}
           animation_models = [p for p in (root / "assets/animations/kinemiq_cc0").rglob("*.glb") if p.is_file()]
+          environment_manifest_path = root / "assets/environment/polyhaven/environment_manifest.json"
+          environment_manifest = json.loads(environment_manifest_path.read_text()) if environment_manifest_path.exists() else {}
           category_paths = {
               "rigged_character_base_and_hair": root / "assets/models/characters/charactercreator_cc0",
               "clothing_meshes": root / "assets/models/clothing/charactercreator_cc0",
@@ -104,6 +110,8 @@ jobs:
               "verified_static_role_npc_models": len(role_models),
               "cc0_animation_glb_files": len(animation_models),
               "cc0_animation_manifest_entries": len(animation_manifest.get("assets", [])),
+              "environment_surface_map_files": environment_manifest.get("surface_map_files", 0),
+              "environment_sky_hdri_files": environment_manifest.get("sky_hdri_files", 0),
               "existing_project_asset_counts": counts,
               "license": "Mint catalog and Poly Haven assets are CC0-1.0/CC0; role NPC batch is CC0. Existing packs retain their included licenses.",
               "limitations": [
@@ -133,6 +141,10 @@ jobs:
               raise SystemExit(f"Only {len(role_models)} role NPCs validated; expected at least 8.")
           if len(animation_models) < 30 or len(animation_manifest.get("assets", [])) < 30:
               raise SystemExit(f"Only {len(animation_models)} CC0 animations found; expected at least 30.")
+          if environment_manifest.get("surface_map_files", 0) < 100:
+              raise SystemExit("Environment intake has fewer than 100 road/terrain/water PBR maps.")
+          if environment_manifest.get("sky_hdri_files", 0) < 6:
+              raise SystemExit("Environment intake has fewer than 6 sky HDRIs.")
           PY
 
       - name: Package new CC0 models and existing character, vehicle, furniture and audio assets
@@ -148,6 +160,7 @@ jobs:
           cp -a assets/textures/external/polyhaven build/wise-city-asset-expansion/
           cp -a assets/models/role_npcs build/wise-city-asset-expansion/
           cp -a assets/animations/kinemiq_cc0 build/wise-city-asset-expansion/
+          cp -a assets/environment/polyhaven build/wise-city-asset-expansion/
           cp -a assets/models/characters/charactercreator_cc0 build/wise-city-asset-expansion/
           cp -a assets/models/clothing/charactercreator_cc0 build/wise-city-asset-expansion/
           cp -a assets/models/vehicles build/wise-city-asset-expansion/
