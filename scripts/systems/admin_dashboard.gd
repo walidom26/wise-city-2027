@@ -655,7 +655,12 @@ func _perform_action() -> void:
 func _on_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
     if not visible: return
     if not success:
-        _set_status("رفض/خطأ الخادم في " + operation + ": " + str(payload.get("detail", payload)), true)
+        if operation == "v27_duty_heartbeat":
+            _duty_active = false
+            _heartbeat_elapsed = 0.0
+            _set_status("انتهت المناوبة أو انقطع الاتصال؛ أُوقف احتساب الوقت حتى تبدأ مناوبة جديدة.", true)
+        else:
+            _set_status("رفض/خطأ الخادم في " + operation + ": " + str(payload.get("detail", payload)), true)
         _show("تفاصيل الرفض", payload)
         return
     if operation == "v25_permissions":
