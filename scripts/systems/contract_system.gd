@@ -84,7 +84,7 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             _awaiting_acceptance = false
             contract_failed.emit(failed_id, str(payload.get("detail", "رفض الخادم قبول المهمة.")))
             return
-        var start_error: Error = ApiClient.start_job()
+        var start_error: Error = ApiClient.start_job(str(active_contract.get("job_id", "")))
         if start_error != OK:
             var failed_start_id := str(active_contract.get("id", ""))
             active_contract.clear()
