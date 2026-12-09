@@ -39,6 +39,15 @@ func _run() -> void:
         "الانتقال إلى المطار يحمّل قطاعه ويفرّغ القطاعات البعيدة")
     _check(get_nodes_in_group("gang_territory").size() == 5,
         "بقاء مناطق السيطرة الخمس قابلة للاستعلام بعد تفريغ الرسوم البعيدة")
+    var capture_boundaries := get_nodes_in_group("capture_territory_boundary")
+    _check(capture_boundaries.size() == 5,
+        "إظهار حدود مربعة مرئية لمناطق السيطرة الخمس (%d)" % capture_boundaries.size())
+    var invalid_boundary_count := 0
+    for capture_boundary in capture_boundaries:
+        if capture_boundary.get_child_count() != 4 or str(capture_boundary.get_meta("boundary_shape", "")) != "square":
+            invalid_boundary_count += 1
+    _check(invalid_boundary_count == 0,
+        "كل منطقة سيطرة لها أربعة أضلاع مرئية (%d حدود غير مكتملة)" % invalid_boundary_count)
     expansion.call("debug_focus_at", Vector3.ZERO)
     await process_frame
     await process_frame
