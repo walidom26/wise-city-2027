@@ -366,7 +366,7 @@
     },
     {
       "id": "gang_harbor_yard",
-      "name_ar": "ساحة الحاويات (استيلاء عصابات)",
+      "name_ar": "ساحة استيلاء الميناء",
       "type": "gang_territory",
       "zone_id": "harbor_yard",
       "position": [
@@ -377,24 +377,24 @@
     },
     {
       "id": "gang_desert_relay",
-      "name_ar": "محطة الإرسال الصحراوية (استيلاء عصابات)",
+      "name_ar": "ساحة استيلاء الجبل",
       "type": "gang_territory",
       "zone_id": "desert_relay",
       "position": [
-        322,
+        340,
         0,
-        229
+        -425
       ]
     },
     {
       "id": "gang_north_market",
-      "name_ar": "السوق الشمالي (استيلاء عصابات)",
+      "name_ar": "ساحة استيلاء المدينة",
       "type": "gang_territory",
       "zone_id": "north_market",
       "position": [
-        -34,
+        92,
         0,
-        -375
+        -78
       ]
     }
   ],
