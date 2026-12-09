@@ -141,7 +141,7 @@ func _build_sector(sector_id: String) -> void:
 	match sector_id:
 		"downtown":
 			_create_downtown_landmarks()
-			_create_capture_arena("استيلاء المدينة", "north_market", Vector3(92, 0, -78), Vector2(108, 108), Color("#D94A42"))
+			_create_capture_arena("استيلاء المدينة", "north_market", Vector3(92, 0, -78), Vector2(110, 110), Color("#D94A42"))
 			_create_city_edges()
 		"rich_quarter":
 			_ground_patch("RichQuarterPark", Vector3(174, -0.02, 115), Vector2(84, 88), GRASS)
@@ -1765,7 +1765,7 @@ func _register_region_catalog() -> void:
 		["قصر الشمال الثلجي", "منطقة عامة", "public", Vector3(4,0,-449), Vector3(88,22,74), Color(0.55,0.78,0.93), ""],
 		["ساحة مهرجانات الشمال", "منطقة عامة", "public", Vector3(10,0,-411), Vector3(110,13,81), Color(0.45,0.75,0.92), ""],
 		["الطريق الجليدي", "منطقة زلقة", "slippery", Vector3(5,0,-343), Vector3(30,7,214), Color(0.60,0.83,0.95), ""],
-		["استيلاء المدينة", "ساحة حرب مربعة", "gang", Vector3(92,0,-78), Vector3(108,10,108), Color(0.90,0.25,0.23), "north_market"],
+		["استيلاء المدينة", "ساحة حرب مربعة", "gang", Vector3(92,0,-78), Vector3(110,10,110), Color(0.90,0.25,0.23), "north_market"],
 	]
 	for entry in entries:
 		_ensure_region_area(str(entry[0]), str(entry[1]), str(entry[2]), entry[3], entry[4], str(entry[6]))
