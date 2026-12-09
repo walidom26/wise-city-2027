@@ -59,6 +59,9 @@ func ticket_claim(ticket_id: int) -> Error: return ApiClient._send("v25_ticket_c
 func faction_supervisors() -> Error: return ApiClient._send("v28_supervisor_roster", "/v28/faction-supervision/supervisors", HTTPClient.METHOD_GET, {}, true)
 
 # V29: player punishment appeals and staff review queue.
+func my_punishments() -> Error:
+    return ApiClient._send("v29_my_punishments", "/v25/my/punishments", HTTPClient.METHOD_GET, {}, true)
+
 func create_appeal(punishment_id: int, reason: String) -> Error:
     return ApiClient._send("v29_appeal_create", "/v25/appeals", HTTPClient.METHOD_POST, {"punishment_id":punishment_id,"reason":reason}, true)
 func appeals() -> Error:
