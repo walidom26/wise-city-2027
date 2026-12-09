@@ -45,6 +45,7 @@ ProfileAchievementsSystem="*res://scripts/systems/profile_and_achievements_syste
 FactionRecruitmentSystem="*res://scripts/systems/faction_recruitment_system.gd"
 VoiceInterviewSystem="*res://scripts/systems/voice_interview_system.gd"
 FactionRadioSystem="*res://scripts/systems/faction_radio_system.gd"
+VoiceChatSystem="*res://scripts/systems/voice_chat_system.gd"
 RPChatService="*res://scripts/systems/rp_chat_service.gd"
 RoleNpcAssetLibrary="*res://scripts/systems/role_npc_asset_library.gd"
 
