@@ -69,7 +69,7 @@ func _build_ui() -> void:
     faction_select = OptionButton.new()
     for item in [["الشرطة", "police"], ["الطب والإسعاف", "ems"], ["الجيش", "army"], ["الحرس الجمهوري", "republican_guard"]]:
         faction_select.add_item(item[0])
-        faction_select.set_item_metadata(faction_select.item_count - 1, item[1])
+        faction_select.set_item_metadata(faction_select.get_item_count() - 1, item[1])
     column.add_child(faction_select)
 
     _add_button(column, "تحديث حالة التوظيف", func(): FactionRecruitmentSystem.refresh())
