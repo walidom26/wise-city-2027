@@ -145,8 +145,6 @@ func _on_room_connected() -> void:
         return
     var participant: Object = _room.call("get_local_participant")
     participant.call("publish_track", _audio_track, {})
-    if _audio_track.has_method("unmute"):
-        _audio_track.call("unmute")
     if _audio_track.has_method("mute"):
         _audio_track.call("mute")
     connected = true
@@ -184,6 +182,8 @@ func set_microphone_open(enabled: bool) -> void:
     else:
         if is_instance_valid(_mic_player):
             _mic_player.stop()
+        if is_instance_valid(_mic_capture):
+            _mic_capture.clear_buffer()
         if _audio_track.has_method("mute"):
             _audio_track.call("mute")
         _set_speaking(false)
