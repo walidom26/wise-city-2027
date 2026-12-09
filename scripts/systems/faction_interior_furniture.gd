@@ -24,6 +24,13 @@ const LAYOUTS := {
 		{"model":"deck-chair","category":"chairs","position":Vector3(10.0,4.2,-3.2),"yaw":PI},
 		{"model":"chaise-longue","category":"sofas","position":Vector3(-9.0,8.4,-8.0),"yaw":PI},
 		{"model":"modular-sofa","category":"sofas","position":Vector3(9.0,8.4,-8.0),"yaw":PI}
+	],
+	"ems": [
+		{"model":"bentwood-chair","category":"chairs","position":Vector3(9.5,5.15,44.0),"yaw":PI},
+		{"model":"stacking-chair","category":"chairs","position":Vector3(13.5,5.15,44.0),"yaw":PI},
+		{"model":"wingback-chair","category":"chairs","position":Vector3(17.5,5.15,44.0),"yaw":PI},
+		{"model":"sofa-bed","category":"sofas","position":Vector3(10.0,5.15,52.0),"yaw":PI},
+		{"model":"tufted-leather-sofa","category":"sofas","position":Vector3(16.5,5.15,52.0),"yaw":PI}
 	]
 }
 
@@ -60,6 +67,35 @@ static func decorate_faction(root: Node3D, faction_id: String, offset: Vector3) 
 		added += 1
 	if added != layout.size():
 		push_warning("[FactionInteriorFurniture] %s: loaded %d/%d furniture models" % [faction_id, added, layout.size()])
+	return added
+
+
+## Uses the supplied, separately licensed hospital waiting-bench GLB.
+## The two benches replace the generic block-based waiting-seat visuals.
+static func decorate_hospital_waiting(root: Node3D, offset: Vector3) -> int:
+	if root == null:
+		push_error("[FactionInteriorFurniture] Hospital root is null")
+		return 0
+	var model_path := "res://assets/models/user_pack/hospital_interior/كراسي الانتضار/beam-waiting-chairs.glb"
+	var packed := load(model_path) as PackedScene
+	if packed == null:
+		push_error("[FactionInteriorFurniture] Missing or unimported hospital waiting-bench model: " + model_path)
+		return 0
+	var added := 0
+	for index in range(2):
+		var instance := packed.instantiate()
+		if not instance is Node3D:
+			instance.queue_free()
+			push_error("[FactionInteriorFurniture] Hospital bench root is not Node3D")
+			continue
+		var bench := instance as Node3D
+		bench.name = "HospitalWaitingBench_%d" % index
+		bench.position = offset + Vector3(-8.0 + float(index) * 16.0, 0.12, 5.0)
+		bench.set_meta("asset_provider", "WISE CITY user-supplied pack")
+		bench.set_meta("asset_license_file", "assets/models/user_pack/hospital_interior/كراسي الانتضار/رخصة")
+		bench.set_meta("asset_model_id", "beam-waiting-chairs")
+		root.add_child(bench)
+		added += 1
 	return added
 
 static func get_layout_count(faction_id: String) -> int:
