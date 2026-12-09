@@ -1,4 +1,4 @@
 Source mirror: https://github.com/GeorgeQLe/assets-sfx-ui
 Original creator: Kenney (kenney.nl)
-Source packs: Kenney Interface Sounds (100) and UI Audio (50/52 listed)
-License: CC0-1.0. Keep the upstream license files in LICENSES/.
+Source packs: Interface Sounds and UI Audio
+License: CC0-1.0
