@@ -149,7 +149,7 @@ func _build_sector(sector_id: String) -> void:
 		"old_town":
 			_ground_patch("OldQuarterPlaza", Vector3(-205, -0.02, 123), Vector2(76, 78), STONE)
 			_build_old_residential()
-			_add_region("المنطقة الحمراء للعصابات", "منطقة العصابات • خمسة مقرات مستقلة", "gang_district", Vector3(-280, 0, 205), Vector3(170, 12, 120), Color("#B8202E"))
+			_create_gang_district()
 		"port_industry":
 			_ground_patch("WestCoastLand", Vector3(-430, -0.10, -10), Vector2(300, 550), GRASS)
 			_ground_patch("PortWater", Vector3(-500, -0.02, -70), Vector2(125, 130), "water")
@@ -974,6 +974,37 @@ func _add_tower(center: Vector3, width: float, height: float, depth: float, vari
 func _create_residential_districts() -> void:
 	_build_rich_residential()
 	_build_old_residential()
+
+
+func _create_gang_district() -> void:
+	var center := Vector3(-280, 0.12, 205)
+	var span := Vector2(170, 120)
+	var overlay := MeshInstance3D.new()
+	overlay.name = "GangDistrictRedOverlay"
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = span
+	overlay.mesh = floor_mesh
+	overlay.position = center
+	var tint := StandardMaterial3D.new()
+	tint.albedo_color = Color(0.72, 0.035, 0.075, 0.24)
+	tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tint.no_depth_test = false
+	tint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	overlay.material_override = tint
+	overlay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(overlay)
+	var border_key := "gang_district_border"
+	if not _materials.has(border_key):
+		_materials[border_key] = _colored_material(Color("#A51F2D"), 0.12, 0.48)
+	var half_x := span.x * 0.5
+	var half_z := span.y * 0.5
+	_add_box(border_key, Vector3(center.x, 0.5, center.z - half_z), Vector3(span.x, 1.0, 1.0))
+	_add_box(border_key, Vector3(center.x, 0.5, center.z + half_z), Vector3(span.x, 1.0, 1.0))
+	_add_box(border_key, Vector3(center.x - half_x, 0.5, center.z), Vector3(1.0, 1.0, span.y))
+	_add_box(border_key, Vector3(center.x + half_x, 0.5, center.z), Vector3(1.0, 1.0, span.y))
+	_add_region("المنطقة الحمراء للعصابات", "منطقة العصابات • خمسة مقرات مستقلة",
+		"gang_district", Vector3(-280, 0, 205), Vector3(span.x, 12, span.y), Color("#B8202E"))
 
 
 func _build_rich_residential() -> void:
