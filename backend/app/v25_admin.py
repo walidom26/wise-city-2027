@@ -204,6 +204,11 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
     @router.post("/admin/roles")
     def set_role(data:RoleIn,account=Depends(current_account),db=Depends(db_dep)):
         require(db,account,"roles.manage"); target=account_or_404(db,data.account_id)
+        if data.level == "faction_supervisor":
+            raise HTTPException(400,"Faction supervisors must be appointed through the faction-scoped supervisor workflow")
+        active_supervision = one(db,"SELECT account_id FROM v28_faction_supervisors WHERE account_id=:a AND active=1",a=target.id)
+        if active_supervision:
+            raise HTTPException(409,"Remove the active faction supervisor assignment before changing this administrator role")
         if LEVELS[data.level]>=level(db,account) and target.id!=account.id: raise HTTPException(403,"Cannot grant an equal or higher level")
         db.execute(text("INSERT INTO v25_admin_roles(account_id,level,assigned_by,reason,updated_at) VALUES(:a,:l,:b,:r,:t) ON CONFLICT(account_id) DO UPDATE SET level=:l,assigned_by=:b,reason=:r,active=1,updated_at=:t"),{"a":target.id,"l":data.level,"b":account.id,"r":data.reason,"t":now()}); audit(db,account.id,target.id,"role.set",data.reason,"{}",data.level); db.commit(); return {"success":True,"account_id":target.id,"level":data.level}
     @router.get("/admin/audit")
