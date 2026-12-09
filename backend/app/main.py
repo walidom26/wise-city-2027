@@ -2004,6 +2004,11 @@ FACTION_CATALOG = {"police", "army", "republican_guard", "ems", "government", "m
 JOB_REWARDS = {"delivery_driver": (100, 180), "taxi_driver": (90, 160), "mechanic": (120, 220), "trucker": (180, 300), "farmer": (80, 140),
                "quick_delivery": (850, 850), "quick_mechanic": (1100, 1100), "quick_taxi": (700, 700)}
 JOB_XP_REWARDS = {"quick_delivery": 90, "quick_mechanic": 120, "quick_taxi": 75}
+JOB_DESTINATIONS = {
+    "quick_delivery": {"name": "مركز التداول", "x": 62.0, "z": -28.0, "radius": 18.0},
+    "quick_taxi": {"name": "مركز سيارات الأجرة", "x": -82.0, "z": -48.0, "radius": 18.0},
+    "quick_mechanic": {"name": "مركز صيانة الميكانيك", "x": 82.0, "z": -63.0, "radius": 18.0},
+}
 JOB_DEADLINES_SECONDS = {"quick_delivery": 900, "quick_mechanic": 1200, "quick_taxi": 720}
 
 @app.post("/jobs/start")
@@ -2042,6 +2047,20 @@ def complete_job(data: JobCompleteIn, account: Account = Depends(current_account
         run.status, run.completed_at = "expired", int(time.time())
         db.commit()
         raise HTTPException(409, "Quick contract deadline has expired")
+    destination = JOB_DESTINATIONS.get(run.job_id)
+    if destination:
+        session = live_world.by_account.get(account.id)
+        if not session:
+            raise HTTPException(409, "اتصل بعالم اللعب الجماعي للوصول إلى نقطة التسليم")
+        room, ws = session
+        entry = live_world.rooms.get(room, {}).get(account.id)
+        state = entry.get("state") if entry and entry.get("ws") is ws else None
+        if not state:
+            raise HTTPException(409, "تعذر التحقق من موقعك الحالي من خادم العالم")
+        dx = float(state.get("x", 0.0)) - float(destination["x"])
+        dz = float(state.get("z", 0.0)) - float(destination["z"])
+        if dx * dx + dz * dz > float(destination["radius"]) ** 2:
+            raise HTTPException(409, f"توجه إلى {destination['name']} لإتمام العقد")
     low, high = JOB_REWARDS.get(run.job_id, (50, 80))
     reward = low + (account.id * 17 + run.id * 13) % (high - low + 1)
     profile = db.scalar(select(Profile).where(Profile.account_id == account.id).with_for_update())
