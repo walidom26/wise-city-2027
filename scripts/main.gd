@@ -3315,7 +3315,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
             ApiClient.fetch_vehicle_sale_offers()
     elif role == "Gang HQ":
         # Each gang receives a visually distinct headquarters interior, not a copied identical shell.
-        var gang_variant := absi(display_name.hash()) % 5
+        var gang_variant := clampi(display_name.substr(display_name.length() - 2).to_int() - 1, 0, 4)
         var gang_accents: Array[Color] = [
             Color("#8B2635"), Color("#245A78"), Color("#78602A"),
             Color("#4A3D72"), Color("#397052")
