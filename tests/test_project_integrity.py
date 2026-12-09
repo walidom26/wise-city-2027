@@ -670,3 +670,10 @@ require('for key in ["display_name", "level", "xp", "cash", "bank", "faction", "
 require('ApiClient.abandon_job()' in contract_source and '_abandon_retry_elapsed >= 5.0' in contract_source, "expired contracts retry server closure without local false completion")
 require('_cancel_pending = true' in contract_source and 'if success or int(payload.get("http_status", 0)) == 409' in contract_source, "manual contract cancellation waits for server confirmation")
 require('WC$ %d | الخبرة: %d XP' in ui_source, "profile UI displays authoritative cash and XP")
+
+require('JOB_DESTINATIONS = {' in backend_source and '"quick_delivery": {"name": "مركز التداول", "x": 62.0, "z": -28.0' in backend_source, "quick delivery has a server-owned destination")
+require('session = live_world.by_account.get(account.id)' in backend_source and 'dx * dx + dz * dz > float(destination["radius"]) ** 2' in backend_source, "contract completion requires authoritative live-world proximity")
+require('"target_x":62.0' in contract_source and '"target_z":-28.0' in contract_source and '"destination":"مركز التداول"' in contract_source, "client contract board contains the matching navigation target")
+require('GlowingDestinationRing' in main_gd_source and 'DestinationBeacon' in main_gd_source and 'ContractSystem.contract_accepted.connect(_on_contract_accepted)' in main_gd_source, "accepted contracts create an in-world destination beacon")
+require('الوظائف المحلية متاحة دون اتصال فقط' in main_gd_source and 'ApiClient.access_token.is_empty()' in main_gd_source, "local-only job rewards cannot be claimed while authenticated online")
+require('وجهة التسليم: %s' in ui_source and 'الوجهة: %s' in ui_source, "contract UI displays destination for active and available jobs")
