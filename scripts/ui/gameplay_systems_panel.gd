@@ -115,7 +115,7 @@ func _build_contracts_tab() -> void:
     _add_heading("العقود والمهام السريعة")
     var active: Dictionary = ContractSystem.active_contract
     if not active.is_empty():
-        var seconds := int(ceil(float(active.get("duration", 0)) if ContractSystem._remaining < 0.0 else ContractSystem._remaining))
+        var seconds := ContractSystem.get_remaining_seconds()
         _contract_text = _add_label("العقد النشط: %s\nالوقت المتبقي: %s" % [str(active.get("title", "")), _format_time(seconds)])
         var finish := Button.new()
         finish.text = "تسليم المهمة"
@@ -126,7 +126,10 @@ func _build_contracts_tab() -> void:
         _body.add_child(finish)
         var cancel := Button.new()
         cancel.text = "إلغاء العقد"
-        cancel.pressed.connect(func(): ContractSystem.cancel_contract(); _refresh_all())
+        cancel.pressed.connect(func():
+            ContractSystem.cancel_contract()
+            _refresh_all()
+        )
         _body.add_child(cancel)
         return
     _add_label("اختر عقداً واحداً. تبدأ المهلة بعد اعتماد الخادم.")
