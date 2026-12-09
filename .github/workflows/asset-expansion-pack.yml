@@ -8,6 +8,7 @@ on:
       - "tools/fetch_cc0_role_npc_batch.py"
       - "tools/assets/download_polyhaven_textures.py"
       - "tools/assets/download_mint_cc0_interiors.py"
+      - "tools/assets/download_mint_vehicle_towers.py"
       - ".github/workflows/asset-expansion-pack.yml"
   workflow_dispatch:
 
@@ -37,6 +38,9 @@ jobs:
       - name: Download 1,000 curated CC0 building, interior and city GLB models
         run: python tools/assets/download_mint_cc0_interiors.py
 
+      - name: Download 50 vehicles and 100 premium glass-tower/building models
+        run: python tools/assets/download_mint_vehicle_towers.py
+
       - name: Download up to 250 curated Poly Haven models
         run: python tools/assets/download_polyhaven_batch.py --limit 250 --min-score 2
 
@@ -57,6 +61,8 @@ jobs:
           gltf_files = [p for p in poly.rglob("*") if p.is_file() and p.suffix.lower() in {".gltf", ".glb"}]
           mint_root = root / "assets/models/external/mint_cc0"
           mint_models = [p for p in mint_root.rglob("*.glb") if p.is_file()] if mint_root.exists() else []
+          vehicle_tower_root = root / "assets/models/external/mint_vehicle_towers"
+          vehicle_tower_models = [p for p in vehicle_tower_root.rglob("*.glb") if p.is_file()] if vehicle_tower_root.exists() else []
           texture_root = root / "assets/textures/external/polyhaven"
           texture_files = [p for p in texture_root.rglob("*") if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".tif", ".tiff"}] if texture_root.exists() else []
           model_payload_files = [p for p in poly.rglob("*") if p.is_file() and p.name != "intake_manifest.json"]
@@ -77,6 +83,7 @@ jobs:
           report = {
               "schema": "wise-city-cc0-expansion-pack-v1",
               "new_mint_cc0_glb_models": len(mint_models),
+              "new_vehicle_tower_glb_models": len(vehicle_tower_models),
               "new_polyhaven_model_folders": len(model_folders),
               "new_polyhaven_gltf_files": len(gltf_files),
               "new_polyhaven_model_payload_files": len(model_payload_files),
@@ -113,6 +120,7 @@ jobs:
           set -euo pipefail
           mkdir -p build/wise-city-asset-expansion
           cp -a assets/models/external/mint_cc0 build/wise-city-asset-expansion/
+          cp -a assets/models/external/mint_vehicle_towers build/wise-city-asset-expansion/
           cp -a assets/models/external/polyhaven build/wise-city-asset-expansion/
           cp -a assets/textures/external/polyhaven build/wise-city-asset-expansion/
           cp -a assets/models/role_npcs build/wise-city-asset-expansion/
