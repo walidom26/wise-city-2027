@@ -222,6 +222,8 @@ func _ready() -> void:
     personal_garage_dashboard.configure(self)
     personal_garage_dashboard.store_requested.connect(_on_personal_garage_store_requested)
     ApiClient.request_finished.connect(_on_api_request_finished)
+    if not FactionRecruitmentSystem.outfit_changed.is_connected(_on_recruitment_outfit_changed):
+        FactionRecruitmentSystem.outfit_changed.connect(_on_recruitment_outfit_changed)
     if not ContractSystem.contract_accepted.is_connected(_on_contract_accepted):
         ContractSystem.contract_accepted.connect(_on_contract_accepted)
     if not ContractSystem.contract_completed.is_connected(_on_contract_completed):
@@ -1897,6 +1899,9 @@ func _apply_saved_appearance(data: Dictionary) -> void:
     var visual := player.get_node_or_null("CharacterVisual")
     if visual and visual.has_method("apply_appearance"):
         visual.call("apply_appearance", data)
+    _refresh_player_uniform()
+
+func _on_recruitment_outfit_changed(_uniform: Dictionary) -> void:
     _refresh_player_uniform()
 
 func _refresh_player_uniform() -> void:
