@@ -5,23 +5,6 @@ import hashlib, json, pathlib, shutil, subprocess, urllib.request
 
 ROOT = pathlib.Path("assets/audio/library")
 AUDIO_EXTS = {".ogg", ".wav", ".mp3", ".flac", ".aiff", ".aif"}
-RACING = {
-    "countdown": "https://sfxmint.com/dl/ui-countdown-04.mp3",
-    "race-start": "https://sfxmint.com/dl/feedback-start-04.mp3",
-    "engine-ignition": "https://sfxmint.com/dl/car-engine-start-01.mp3",
-    "engine-rev": "https://sfxmint.com/dl/car-revving-01.mp3",
-    "full-throttle": "https://sfxmint.com/dl/race-car-01.mp3",
-    "acceleration": "https://sfxmint.com/dl/car-acceleration-01.mp3",
-    "turbo": "https://sfxmint.com/dl/turbo-blow-off-01.mp3",
-    "tire-drift": "https://sfxmint.com/dl/mechanical-tire-screech-02.mp3",
-    "car-pass-by": "https://sfxmint.com/dl/car-pass-by-01.mp3",
-    "hard-brake": "https://sfxmint.com/dl/car-slowing-to-a-stop-01.mp3",
-    "car-crash": "https://sfxmint.com/dl/car-crash-01.mp3",
-    "car-horn": "https://sfxmint.com/dl/mechanical-horn-04.mp3",
-    "police-siren": "https://sfxmint.com/dl/mechanical-siren-02.mp3",
-    "crowd-applause": "https://sfxmint.com/dl/crowd-applause-01.mp3",
-    "podium-fanfare": "https://sfxmint.com/dl/trumpet-fanfare-04.mp3",
-}
 
 def fetch(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "WISE-CITY-RP-Audio-Importer/1.0"})
@@ -70,19 +53,6 @@ if license_src.exists():
     "License: CC0-1.0. Keep the upstream license files in LICENSES/.\n",
     encoding="utf-8")
 
-race_dir = ROOT / "sfxmint" / "racing"
-race_dir.mkdir(parents=True, exist_ok=True)
-for name, url in RACING.items():
-    target = race_dir / (name + ".mp3")
-    target.write_bytes(fetch(url))
-    item = digest(target)
-    item.update({"source": "SFXMint", "source_pack": "racing-game", "source_url": url, "license": "CC0-1.0", "note": "AI-generated/procedurally synthesized; use as event cues layered with recorded vehicle loops."})
-    records.append(item)
-(race_dir / "LICENSE_CC0.txt").write_text(
-    "SFXMint Racing Game Sound Effects Pack\nLicense: CC0 1.0 Universal.\n"
-    "Source: https://sfxmint.com/sets/racing-game\n"
-    "The source states the selected sounds are AI-generated or procedurally synthesized.\n",
-    encoding="utf-8")
 
 manifest = {
     "schema": "wise-city-audio-library-v56",
@@ -91,7 +61,6 @@ manifest = {
     "source_packs": [
         {"name": "Kenney Interface Sounds", "source": "https://kenney.nl/assets/interface-sounds", "mirror": "https://github.com/GeorgeQLe/assets-sfx-ui", "license": "CC0-1.0"},
         {"name": "Kenney UI Audio", "source": "https://kenney.nl/assets/ui-audio", "mirror": "https://github.com/GeorgeQLe/assets-sfx-ui", "license": "CC0-1.0"},
-        {"name": "SFXMint Racing Game", "source": "https://sfxmint.com/sets/racing-game", "license": "CC0-1.0", "selected_files": len(RACING), "note": "AI-generated/procedurally synthesized"},
     ],
     "files": records,
 }
