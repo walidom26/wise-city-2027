@@ -8,11 +8,13 @@ signal custody_state_changed(until_unix: int, remaining_seconds: int)
 signal jurisdiction_denied(message: String)
 signal server_sync_required(operation: String, payload: Dictionary)
 
-const CUSTODY_MINUTES := [5, 10, 20]
+const POLICE_CUSTODY_MINUTES := [5, 10, 20]
+const GUARD_MINIMUM_CUSTODY_MINUTES := 120
 var wanted_level := 0
 var reputation := 0
 var offence_history: Array[Dictionary] = []
 var custody_until_unix := 0
+var _custody_tick := 0.0
 
 func record_offence(code: String, description: String, severity: int = 1) -> void:
     if code.strip_edges().is_empty() or description.strip_edges().is_empty():
@@ -45,18 +47,20 @@ func apply_server_status(snapshot: Dictionary) -> void:
     _emit_custody_remaining()
 
 func request_custody(minutes: int, reason: String, target_account_id: int, prison_type: String = "civilian") -> Error:
-    if not CUSTODY_MINUTES.has(minutes) or reason.strip_edges().length() < 5 or target_account_id <= 0 or not ["civilian","government"].has(prison_type):
+    if reason.strip_edges().length() < 5 or target_account_id <= 0 or not ["civilian","government"].has(prison_type):
         return ERR_INVALID_PARAMETER
     var faction := PermissionManager.profile.faction_id if PermissionManager.profile != null else "civilian"
     if not ["police","republican_guard"].has(faction):
         jurisdiction_denied.emit("لا تملك صلاحية تنفيذ الاحتجاز.")
         return ERR_UNAUTHORIZED
-    if faction == "police" and prison_type != "civilian":
-        jurisdiction_denied.emit("الشرطة تستخدم مركز الاحتجاز المدني.")
-        return ERR_UNAUTHORIZED
-    if faction == "republican_guard":
-        jurisdiction_denied.emit("احتجاز الحرس الجمهوري يخضع لمدة دنيا قدرها ساعتان؛ لا تستخدم مدد الشرطة القصيرة.")
-        return ERR_UNAVAILABLE
+    if faction == "police":
+        if not POLICE_CUSTODY_MINUTES.has(minutes) or prison_type != "civilian":
+            jurisdiction_denied.emit("الشرطة تستخدم مركز الاحتجاز المدني ومدد 5 أو 10 أو 20 دقيقة.")
+            return ERR_INVALID_PARAMETER
+    elif faction == "republican_guard":
+        if minutes < GUARD_MINIMUM_CUSTODY_MINUTES:
+            jurisdiction_denied.emit("الحد الأدنى لاحتجاز الحرس الجمهوري ساعتان.")
+            return ERR_INVALID_PARAMETER
     var err := ApiClient.police_transfer_to_custody(target_account_id, prison_type, reason.strip_edges(), minutes)
     if err != OK:
         return err
@@ -72,8 +76,12 @@ func request_wanted_update(target_account_id: int, level: int, reason: String) -
         server_sync_required.emit("wanted_update", {"target_account_id":target_account_id,"level":level,"reason":reason.strip_edges()})
     return err
 
-func _process(_delta: float) -> void:
-    if custody_until_unix > 0:
+func _process(delta: float) -> void:
+    if custody_until_unix <= 0:
+        return
+    _custody_tick += delta
+    if _custody_tick >= 1.0:
+        _custody_tick = 0.0
         _emit_custody_remaining()
 
 func _emit_custody_remaining() -> void:
