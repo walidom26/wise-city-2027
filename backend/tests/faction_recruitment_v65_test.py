@@ -14,6 +14,7 @@ from pathlib import Path
 
 _tmp = tempfile.TemporaryDirectory()
 os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(_tmp.name) / "faction_recruitment.db")
+os.environ["APP_ENV"] = "test"
 os.environ["JWT_SECRET"] = "test-only-faction-secret-000000000000000000"
 os.environ["LIVEKIT_PUBLIC_URL"] = "ws://127.0.0.1:7880"
 os.environ["LIVEKIT_API_KEY"] = "test_livekit_key"
