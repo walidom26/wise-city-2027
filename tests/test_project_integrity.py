@@ -561,3 +561,11 @@ registry_source = (ROOT / "scripts/systems/interaction_zone_registry.gd").read_t
 require("PermissionManager.profile_changed.connect(_on_permission_profile_changed)" in registry_source, "interaction HUD subscribes to server permission profile updates")
 require("func _on_permission_profile_changed(_profile: PlayerData)" in registry_source and "_refresh_hud()" in registry_source, "nearby interaction button refreshes after faction/rank updates")
 print("WISE CITY live permission HUD refresh integrity checks passed.")
+
+# Overlapping interaction zones always expose the nearest usable point, not the last entered Area3D.
+zone_registry = (ROOT / "scripts/systems/interaction_zone_registry.gd").read_text(encoding="utf-8")
+require("func _select_active_zone() -> void:" in zone_registry, "interaction registry selects an active nearby zone")
+require("distance_squared_to(player_node.global_position)" in zone_registry, "active interaction is selected by player distance")
+require("candidate.is_queued_for_deletion()" in zone_registry, "freed or queued interaction zones are pruned before selection")
+require("_selection_elapsed < 0.12" in zone_registry, "nearest interaction selection is throttled for mobile performance")
+print("WISE CITY nearest-zone selection integrity checks passed.")
