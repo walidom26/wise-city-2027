@@ -196,7 +196,7 @@ func _input(event: InputEvent) -> void:
         _last_activity_msec = Time.get_ticks_msec()
 
 func _process(delta: float) -> void:
-    if not visible or not _duty_active:
+    if not _duty_active:
         _heartbeat_elapsed = 0.0
         return
     _heartbeat_elapsed += delta
