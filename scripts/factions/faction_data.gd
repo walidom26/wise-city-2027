@@ -5,7 +5,7 @@ class_name FactionData
 const FACTIONS := {
     "civilian": {"name":"مواطن","color":"#AAB2BD"},
     "police": {"name":"الشرطة","color":"#0088FF"},
-    "guard": {"name":"الحرس الجمهوري","color":"#2B303A"},
+    "republican_guard": {"name":"الحرس الجمهوري","color":"#2B303A"},
     "army": {"name":"الجيش","color":"#00C853"},
     "ems": {"name":"الطب والإسعاف","color":"#FF1744"},
     "gang": {"name":"العصابات","color":"#FF6D00"}
