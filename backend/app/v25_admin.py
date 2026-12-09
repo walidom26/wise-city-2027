@@ -15,7 +15,7 @@ PERMISSIONS = {
     "moderator": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam"},
     # ADMINISTRATOR: unrestricted ban duration and broader moderation.
     "administrator": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.manage", "economy.manage", "announcements.create", "events.manage"},
-    "faction_supervisor": {"players.read", "tickets.read", "tickets.reply", "factions.supervise"},
+    "faction_supervisor": {"factions.supervise"},
     "senior_admin": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.manage", "economy.manage", "announcements.create", "notifications.send", "events.manage", "roles.manage"},
     "owner": {"*"},
 }
@@ -131,24 +131,41 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         r=db.execute(text("INSERT INTO v25_tickets(requester_id,category,subject,created_at,updated_at) VALUES(:a,:c,:s,:t,:t) RETURNING id"),{"a":account.id,"c":data.category,"s":data.subject,"t":now()}).first(); tid=r[0] if r else 0; db.execute(text("INSERT INTO v25_ticket_messages(ticket_id,author_id,body,created_at) VALUES(:i,:a,:b,:t)"),{"i":tid,"a":account.id,"b":data.body,"t":now()}); audit(db,account.id,None,"ticket.create",data.subject); db.commit(); return {"ticket_id":tid,"status":"open"}
     @router.get("/tickets")
     def tickets(account=Depends(current_account),db=Depends(db_dep)):
-        admin=level(db,account)>=LEVELS["helper"]; q="SELECT * FROM v25_tickets WHERE 1=1" if admin else "SELECT * FROM v25_tickets WHERE requester_id=:a"; return [dict(x) for x in many(db,q,a=account.id)]
+        admin_role = role(db, account.id) or base_role(account)
+        if admin_role in LEVELS:
+            require(db, account, "tickets.read")
+            return [dict(x) for x in many(db,"SELECT * FROM v25_tickets ORDER BY updated_at DESC")]
+        return [dict(x) for x in many(db,"SELECT * FROM v25_tickets WHERE requester_id=:a ORDER BY updated_at DESC",a=account.id)]
     @router.get("/tickets/{ticket_id}")
     def ticket(ticket_id:int,account=Depends(current_account),db=Depends(db_dep)):
         row=one(db,"SELECT * FROM v25_tickets WHERE id=:i",i=ticket_id)
-        if not row or (row["requester_id"]!=account.id and level(db,account)<1): raise HTTPException(404,"Ticket not found")
+        if not row: raise HTTPException(404,"Ticket not found")
+        if row["requester_id"] != account.id:
+            require(db, account, "tickets.read")
         return {"ticket":dict(row),"messages":[dict(x) for x in many(db,"SELECT * FROM v25_ticket_messages WHERE ticket_id=:i ORDER BY id",i=ticket_id)]}
     @router.post("/tickets/{ticket_id}/messages")
     def ticket_message(ticket_id:int,data:MessageIn,account=Depends(current_account),db=Depends(db_dep)):
-        row=one(db,"SELECT * FROM v25_tickets WHERE id=:i",i=ticket_id); admin=level(db,account)>=1
-        if not row or (row["requester_id"]!=account.id and not admin): raise HTTPException(404,"Ticket not found")
-        db.execute(text("INSERT INTO v25_ticket_messages(ticket_id,author_id,body,created_at) VALUES(:i,:a,:b,:t)"),{"i":ticket_id,"a":account.id,"b":data.body,"t":now()}); db.execute(text("UPDATE v25_tickets SET updated_at=:t,status=CASE WHEN :ad=1 THEN 'waiting_player' ELSE 'open' END WHERE id=:i"),{"t":now(),"ad":1 if admin else 0,"i":ticket_id}); audit(db,account.id,row["requester_id"],"ticket.message",data.body); db.commit(); return {"success":True}
+        row=one(db,"SELECT * FROM v25_tickets WHERE id=:i",i=ticket_id)
+        if not row: raise HTTPException(404,"Ticket not found")
+        is_admin_reply = row["requester_id"] != account.id
+        if is_admin_reply:
+            require(db, account, "tickets.reply")
+        elif row["status"] == "closed":
+            raise HTTPException(409, "Closed tickets cannot receive new player messages")
+        db.execute(text("INSERT INTO v25_ticket_messages(ticket_id,author_id,body,created_at) VALUES(:i,:a,:b,:t)"),{"i":ticket_id,"a":account.id,"b":data.body,"t":now()})
+        db.execute(text("UPDATE v25_tickets SET updated_at=:t,status=CASE WHEN :ad=1 THEN 'waiting_player' ELSE 'open' END WHERE id=:i"),{"t":now(),"ad":1 if is_admin_reply else 0,"i":ticket_id})
+        audit(db,account.id,row["requester_id"],"ticket.message",data.body); db.commit(); return {"success":True}
     @router.patch("/tickets/{ticket_id}/assign")
     def assign(ticket_id:int,data:AssignIn,account=Depends(current_account),db=Depends(db_dep)):
         require(db,account,"tickets.assign"); one(db,"SELECT account_id FROM v25_admin_roles WHERE account_id=:a AND active=1",a=data.admin_id) or (_ for _ in ()).throw(HTTPException(400,"Target is not a V25 admin")); db.execute(text("UPDATE v25_tickets SET assigned_admin_id=:a,status='in_progress',updated_at=:t WHERE id=:i"),{"a":data.admin_id,"t":now(),"i":ticket_id}); audit(db,account.id,None,"ticket.assign",str(data.admin_id)); db.commit(); return {"success":True,"assigned_admin_id":data.admin_id}
     @router.patch("/tickets/{ticket_id}/status")
     def status(ticket_id:int,data:StatusIn,account=Depends(current_account),db=Depends(db_dep)):
-        require(db,account,"tickets.reply"); row=one(db,"SELECT * FROM v25_tickets WHERE id=:i",i=ticket_id)
-        if not row or (row["requester_id"]!=account.id and level(db,account)<1): raise HTTPException(404,"Ticket not found")
+        row=one(db,"SELECT * FROM v25_tickets WHERE id=:i",i=ticket_id)
+        if not row: raise HTTPException(404,"Ticket not found")
+        if row["requester_id"] != account.id:
+            require(db,account,"tickets.reply")
+        elif data.status != "closed":
+            raise HTTPException(403,"Players may only close their own ticket")
         db.execute(text("UPDATE v25_tickets SET status=:s,closed_by=:c,updated_at=:t WHERE id=:i"),{"s":data.status,"c":account.id if data.status=="closed" else None,"t":now(),"i":ticket_id}); audit(db,account.id,row["requester_id"],"ticket.status",data.status); db.commit(); return {"success":True,"status":data.status}
     @router.post("/tickets/{ticket_id}/rating")
     def rating(ticket_id:int,data:RatingIn,account=Depends(current_account),db=Depends(db_dep)):
