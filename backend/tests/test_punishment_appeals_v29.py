@@ -9,6 +9,7 @@ def test_only_staff_with_review_permission_can_review_appeals():
 
 def test_helper_can_read_player_support_but_cannot_review_appeals():
     assert "tickets.read" in PERMISSIONS["helper"]
+    assert "appeals.read" in PERMISSIONS["helper"]
     assert "appeals.review" not in PERMISSIONS["helper"]
 
 
