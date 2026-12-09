@@ -22,15 +22,14 @@ with SessionLocal() as db:
     db.add(FactionMemberUnit(account_id=a.id, unit_id='investigations'))
     db.add(FactionMembership(account_id=b.id, faction_id='police', rank=6, on_duty=True))
     db.add(FactionMemberUnit(account_id=b.id, unit_id='patrol'))
-    db.execute(text("INSERT INTO v24_gangs(name,tag,owner_account_id,created_at) VALUES ('Crew One','C1',:aid,0)"), {"aid": a.id})
-    db.execute(text("INSERT INTO v24_gangs(name,tag,owner_account_id,created_at) VALUES ('Crew Two','C2',:aid,0)"), {"aid": b.id})
+    db.execute(text("INSERT INTO v24_gangs(name,tag,owner_account_id,headquarters_key,created_at) VALUES ('Crew One','C1',:aid,'gang_hq_01',0)"), {"aid": a.id})
+    db.execute(text("INSERT INTO v24_gangs(name,tag,owner_account_id,headquarters_key,created_at) VALUES ('Crew Two','C2',:aid,'gang_hq_02',0)"), {"aid": b.id})
     gang_one = db.execute(text("SELECT id FROM v24_gangs WHERE name='Crew One'")).scalar_one()
     gang_two = db.execute(text("SELECT id FROM v24_gangs WHERE name='Crew Two'")).scalar_one()
     db.execute(text("INSERT INTO v24_gang_members(gang_id,account_id,rank,joined_at,active) VALUES (:gid,:aid,'leader',0,1)"), {"gid": gang_one, "aid": a.id})
     db.execute(text("INSERT INTO v24_gang_members(gang_id,account_id,rank,joined_at,active) VALUES (:gid,:aid,'leader',0,1)"), {"gid": gang_two, "aid": b.id})
-    slot_one = ((gang_one - 1) % 5) + 1
-    slot_two = ((gang_two - 1) % 5) + 1
-    assert slot_one != slot_two, (gang_one, gang_two, slot_one, slot_two)
+    slot_one = 1
+    slot_two = 2
     db.commit()
 ha = {'Authorization': 'Bearer ' + member_token}
 hb = {'Authorization': 'Bearer ' + wrong_unit_token}
