@@ -115,3 +115,19 @@ def test_discipline_appeal_requires_own_active_case_within_seven_days():
     assert not can_submit_discipline_appeal("active", 7, 7, now - 8 * 86400, None, now)
     assert not can_submit_discipline_appeal("active", 7, 7, now - 100, now, now)
     assert not can_submit_discipline_appeal("active", 7, 7, now + 100, None, now)
+
+
+from app.v25_admin import can_manage_assigned_ticket
+
+
+def test_ticket_assignment_is_exclusive_for_helpers_and_claimed_admins():
+    assert can_manage_assigned_ticket("helper", 10, None)
+    assert can_manage_assigned_ticket("helper", 10, 10)
+    assert not can_manage_assigned_ticket("helper", 10, 20)
+    assert can_manage_assigned_ticket("moderator", 10, 20)
+    assert can_manage_assigned_ticket("administrator", 10, 20)
+    assert can_manage_assigned_ticket("owner", 10, 20)
+
+
+def test_faction_supervisor_cannot_override_ticket_assignment():
+    assert not can_manage_assigned_ticket("faction_supervisor", 10, 20)
