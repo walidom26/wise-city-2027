@@ -21,6 +21,8 @@ func _ready() -> void:
     FactionRecruitmentSystem.outfit_changed.connect(_on_outfit_changed)
     VoiceInterviewSystem.voice_state_changed.connect(_on_voice_state_changed)
     _build_ui()
+    if not ApiClient.access_token.is_empty():
+        FactionRecruitmentSystem.refresh()
 
 func configure(root: Node3D) -> void:
     game_root = root
@@ -71,7 +73,6 @@ func _build_ui() -> void:
 
     interviewer_input = LineEdit.new()
     interviewer_input.placeholder_text = "رقم حساب العضو لتعيينه مقابِلاً"
-    interviewer_input.keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
     column.add_child(interviewer_input)
     _add_button(column, "تعيين عضو في لجنة المقابلات (القائد 14)", _assign_interviewer)
 
