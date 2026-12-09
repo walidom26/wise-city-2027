@@ -365,9 +365,7 @@ func _create_roads() -> void:
 	_add_route("مدرج المطار", "runway", 32.0, [Vector3(468, 0, -145), Vector3(468, 0, 65)])
 	# Local collector road serving the north-east edge of downtown: a connected T and bend.
 	_add_route("وصلة الأحياء الشمالية الشرقية", "local", 8.0, [Vector3(72, 0, 96), Vector3(104, 0, 96), Vector3(104, 0, 120)])
-	# Two narrow airport access ramps join the existing airport expressway at both ends.
-	_add_route("منحدر دخول الطريق السريع للمطار", "rural", 9.0, [Vector3(190, 0, 2), Vector3(216, 0, -22), Vector3(246, 0, -34), Vector3(278, 0, -14)])
-	_add_route("منحدر خروج الطريق السريع للمطار", "rural", 9.0, [Vector3(300, 0, -18), Vector3(325, 0, -48), Vector3(364, 0, -52), Vector3(402, 0, -40)])
+	# The airport is intentionally separated by water; its only road access is the elevated sea bridge.
 
 
 func _place_complete_road_asset_set() -> void:
@@ -382,15 +380,14 @@ func _place_complete_road_asset_set() -> void:
 	]
 	for entry in urban_assets:
 		_add_road_asset(str(entry[0]), entry[1], float(entry[2]), float(entry[3]))
-	# High-speed airport approach: surface pieces, two ramp branches, signs and lights.
+	# Mainland approach, elevated crossing signage and bridge lighting.
 	_add_road_asset("highway-straight-section.glb", Vector3(143, -0.30, 1.0), PI * 0.5, 0.64)
-	_add_road_asset("median-barrier-glare-screen.glb", Vector3(238, 0.79, -6.7), 0.0, 0.82)
-	_add_road_asset("twin-arm-highway-light.glb", Vector3(298, 3.60, -30.0), -0.20, 0.55)
-	_add_road_asset("highway-curve-section.glb", Vector3(250, -0.09, -9.0), -0.18, 0.34)
-	_add_road_asset("highway-on-ramp.glb", Vector3(262, -0.11, -24.0), -0.58, 0.36)
-	_add_road_asset("highway-off-ramp.glb", Vector3(350, -0.32, -47.0), -0.22, 0.34)
-	_add_road_asset("overhead-sign-gantry.glb", Vector3(320, 3.15, -22.0), -0.20, 0.75)
-	_add_road_asset("cantilever-sign-structure.glb", Vector3(343, 2.9, -38.0), -0.20, 0.67)
+	_add_road_asset("highway-curve-section.glb", Vector3(181, 1.05, -12.0), -0.18, 0.34)
+	_add_road_asset("overhead-sign-gantry.glb", Vector3(184, 4.65, -15.0), -0.20, 0.75)
+	_add_road_asset("cantilever-sign-structure.glb", Vector3(218, 3.8, -26.0), -0.20, 0.67)
+	for light_x in [280.0, 355.0]:
+		var light_z := -24.0 - (light_x - 198.0) * 0.0667
+		_add_road_asset("twin-arm-highway-light.glb", Vector3(light_x, 5.4, light_z), -0.20, 0.55)
 	# Marine bridge kit: elevated deck, support pier and continuous side guardrails.
 	_add_road_asset("elevated-highway-section.glb", Vector3(-466, -2.8, -70), 0.0, 0.55)
 	_add_road_asset("highway-bridge-pier.glb", Vector3(-466, -0.55, -70), 0.0, 0.8)
@@ -399,7 +396,9 @@ func _place_complete_road_asset_set() -> void:
 		for side in [-1.0, 1.0]:
 			_add_road_asset("w-beam-guardrail.glb", Vector3(x, bridge_y + 0.62, -70.0 + side * 7.2), 0.0, 1.0)
 	# Detached international airport: elevated sea bridge, support piers and continuous guardrails.
-	_add_road_asset("elevated-highway-section.glb", Vector3(300, -2.8, -32), 0.0, 0.55)
+	for deck_x in [245.0, 305.0, 365.0]:
+		var deck_z := -24.0 - (deck_x - 198.0) * 0.0667
+		_add_road_asset("elevated-highway-section.glb", Vector3(deck_x, -2.8, deck_z), 0.0, 0.55)
 	for x in [235.0, 285.0, 335.0, 385.0]:
 		_add_road_asset("highway-bridge-pier.glb", Vector3(x, -0.55, -32.0 - (x - 310.0) * 0.0667), 0.0, 0.8)
 	for x in [220.0, 250.0, 280.0, 310.0, 340.0, 370.0, 395.0]:
