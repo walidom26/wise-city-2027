@@ -9,6 +9,9 @@ func prepare_confirmation(action: String, target_id := 0) -> Error: return ApiCl
 func player_action(account_id: int, action: String, reason: String, token := "", duration_seconds := 0, position := Vector3.ZERO) -> Error:
     return ApiClient._send("v25_player_action", "/v25/admin/players/" + str(account_id) + "/action", HTTPClient.METHOD_POST, {"action":action,"reason":reason,"confirmation_token":token,"duration_seconds":duration_seconds,"x":position.x,"y":position.y,"z":position.z}, true)
 func player_history(account_id: int) -> Error: return ApiClient._send("v25_player_history", "/v25/admin/players/" + str(account_id) + "/history", HTTPClient.METHOD_GET, {}, true)
+func admin_roles() -> Error: return ApiClient._send("v29_admin_roles", "/v25/admin/roles", HTTPClient.METHOD_GET, {}, true)
+func set_admin_role(account_id: int, level: String, reason: String) -> Error:
+    return ApiClient._send("v29_set_admin_role", "/v25/admin/roles", HTTPClient.METHOD_POST, {"account_id":account_id,"level":level,"reason":reason}, true)
 func admin_audit(limit := 200) -> Error: return ApiClient._send("v25_admin_audit", "/v25/admin/audit?limit=" + str(clampi(limit, 1, 500)), HTTPClient.METHOD_GET, {}, true)
 func create_ticket(category: String, subject: String, body: String) -> Error: return ApiClient._send("v25_ticket_create", "/v25/tickets", HTTPClient.METHOD_POST, {"category":category,"subject":subject,"body":body}, true)
 func tickets() -> Error: return ApiClient._send("v25_tickets", "/v25/tickets", HTTPClient.METHOD_GET, {}, true)
