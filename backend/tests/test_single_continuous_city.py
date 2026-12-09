@@ -28,7 +28,9 @@ def test_airport_is_an_offshore_island_connected_by_long_sea_bridge():
     assert "airport_terminal_building.glb" in world
     assert "airport_control_tower.glb" in world
     assert "func _water_surface" in world
-    assert "ContinuousAirportBridgeGuardrails" in world
+    assert "func _airport_bridge_height" in world
+    assert "_airport_bridge_guardrail_segments" in world
+    assert "_airport_bridge_guardrail_posts" in world
 
 
 def test_port_is_on_the_opposite_western_coast_and_connected_to_city():
