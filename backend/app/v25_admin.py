@@ -7,12 +7,16 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
-LEVELS = {"helper": 1, "moderator": 2, "administrator": 3, "senior_admin": 4, "owner": 5}
+LEVELS = {"helper": 1, "moderator": 2, "administrator": 3, "faction_supervisor": 4, "senior_admin": 4, "owner": 5}
 PERMISSIONS = {
-    "helper": {"players.read", "tickets.read", "tickets.reply", "reports.read"},
-    "moderator": {"players.read", "tickets.read", "tickets.reply", "reports.read", "players.warn", "players.mute", "players.freeze", "players.spectate"},
-    "administrator": {"players.read", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "players.warn", "players.mute", "players.freeze", "players.spectate", "players.teleport", "players.bring", "players.kick", "factions.manage", "vehicles.manage", "properties.manage", "auctions.review", "announcements.create", "events.manage"},
-    "senior_admin": {"players.read", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "players.warn", "players.mute", "players.freeze", "players.spectate", "players.teleport", "players.bring", "players.kick", "players.jail", "players.ban", "players.pardon", "factions.manage", "economy.manage", "vehicles.manage", "properties.manage", "auctions.review", "announcements.create", "notifications.send", "events.manage", "roles.manage"},
+    # HELPER: support and basic moderation, deliberately no ban permission.
+    "helper": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "vehicles.repair", "tickets.read", "tickets.reply", "tickets.assign_self", "reports.read"},
+    # MODERATOR: helper plus temporary bans (duration capped in action handler), vehicle and freecam controls.
+    "moderator": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam"},
+    # ADMINISTRATOR: unrestricted ban duration and broader moderation.
+    "administrator": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.manage", "economy.manage", "announcements.create", "events.manage"},
+    "faction_supervisor": {"players.read", "tickets.read", "tickets.reply", "factions.supervise"},
+    "senior_admin": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.manage", "economy.manage", "announcements.create", "notifications.send", "events.manage", "roles.manage"},
     "owner": {"*"},
 }
 SENSITIVE = {"players.teleport", "players.bring", "players.kick", "players.jail", "players.ban", "players.pardon", "roles.manage", "economy.manage"}
@@ -60,7 +64,7 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         row=one(db,"SELECT * FROM v25_confirmations WHERE token=:k AND admin_id=:a AND action=:o AND (target_id=:t OR target_id IS NULL) AND used=0 AND expires_at>:x",k=token or "",a=account.id,o=action,t=target,x=now())
         if not row: raise HTTPException(409,"Confirmation token required or expired")
         db.execute(text("UPDATE v25_confirmations SET used=1 WHERE token=:k"), {"k":token})
-    class RoleIn(BaseModel): account_id:int=Field(gt=0); level:str=Field(pattern="^(helper|moderator|administrator|senior_admin|owner)$"); reason:str=Field(min_length=5,max_length=300)
+    class RoleIn(BaseModel): account_id:int=Field(gt=0); level:str=Field(pattern="^(helper|moderator|administrator|faction_supervisor|senior_admin|owner)$"); reason:str=Field(min_length=5,max_length=300)
     class ConfirmIn(BaseModel): action:str=Field(min_length=3,max_length=64); target_id:int=Field(default=0,ge=0)
     class ActionIn(BaseModel): action:str=Field(pattern="^(warn|mute|unmute|freeze|unfreeze|spectate|unspectate|teleport|bring|eject_vehicle|jail|kick|ban|pardon)$"); reason:str=Field(min_length=5,max_length=500); duration_seconds:int=Field(default=0,ge=0,le=31536000); confirmation_token:str=Field(default="",max_length=96); x:float=Field(default=0,ge=-10000,le=10000); y:float=Field(default=0,ge=-1000,le=10000); z:float=Field(default=0,ge=-10000,le=10000)
     class TicketIn(BaseModel): category:str=Field(pattern="^(technical|gameplay|report|billing|appeal|other)$"); subject:str=Field(min_length=3,max_length=120); body:str=Field(min_length=5,max_length=2000)
@@ -91,7 +95,11 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         return {"account":{"id":target.id,"email":target.email,"role":target.role},"profile": {"display_name":profile.display_name,"level":profile.level,"cash":profile.cash,"bank":profile.bank,"faction":profile.faction,"job":profile.job,"wanted":profile.wanted,"jail_until":profile.jail_until} if profile else None,"state":{"x":state.x,"y":state.y,"z":state.z,"heading":state.heading} if state else None,"online":live_world.is_online(target_id),"v25_state":dict(admin_state) if admin_state else None,"punishments":[dict(x) for x in punish]}
     @router.post("/admin/players/{target_id}/action")
     def action(target_id:int,data:ActionIn,account=Depends(current_account),db=Depends(db_dep)):
-        perm={"warn":"players.warn","mute":"players.mute","unmute":"players.mute","freeze":"players.freeze","unfreeze":"players.freeze","spectate":"players.spectate","unspectate":"players.spectate","teleport":"players.teleport","bring":"players.bring","eject_vehicle":"vehicles.manage","jail":"players.jail","kick":"players.kick","ban":"players.ban","pardon":"players.pardon"}[data.action]; require(db,account,perm); target=account_or_404(db,target_id)
+        perm={"warn":"players.warn","mute":"players.mute","unmute":"players.mute","freeze":"players.freeze","unfreeze":"players.freeze","spectate":"players.spectate","unspectate":"players.spectate","teleport":"players.teleport","bring":"players.bring","eject_vehicle":"vehicles.manage","jail":"players.jail","kick":"players.kick","ban":"players.ban","pardon":"players.pardon"}[data.action]; admin_level = require(db,account,perm); target=account_or_404(db,target_id)
+        if data.action == "ban" and admin_level == "moderator" and (data.duration_seconds <= 0 or data.duration_seconds > 7 * 86400):
+            raise HTTPException(403, "MODERATOR ban limit is 7 days; permanent or longer bans require ADMINISTRATOR")
+        if data.action == "ban" and admin_level in ("administrator", "senior_admin", "owner") and data.duration_seconds > 31536000:
+            raise HTTPException(422, "Ban duration exceeds the supported maximum")
         if target_id==account.id and data.action not in ("spectate","unspectate"): raise HTTPException(400,"Cannot target yourself")
         confirm(db,account,perm,target_id,data.confirmation_token); before={}
         if data.action in ("freeze","unfreeze","spectate","unspectate"):
