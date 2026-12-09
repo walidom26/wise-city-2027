@@ -458,9 +458,12 @@ func fetch_vehicle_catalog() -> Error:
     return _send("vehicle_catalog", "/vehicles/catalog", HTTPClient.METHOD_GET, {}, false)
 func fetch_my_vehicles() -> Error:
     return _send("vehicle_mine", "/vehicles/mine", HTTPClient.METHOD_GET, {}, true)
-func spawn_owned_vehicle(vehicle_id: int) -> Error:
+func spawn_owned_vehicle(vehicle_id: int, spawn_position: Vector3 = Vector3.ZERO) -> Error:
     if vehicle_id <= 0: return ERR_INVALID_PARAMETER
-    return _send("vehicle_spawn", "/vehicles/%d/spawn" % vehicle_id, HTTPClient.METHOD_POST, {}, true)
+    var body: Dictionary = {}
+    if spawn_position != Vector3.ZERO:
+        body = {"x":spawn_position.x,"y":spawn_position.y,"z":spawn_position.z}
+    return _send("vehicle_spawn", "/vehicles/%d/spawn" % vehicle_id, HTTPClient.METHOD_POST, body, true)
 func save_owned_vehicle_state(vehicle_id: int, lease_token: String, position: Vector3, heading: float, speed_mps: float) -> Error:
     if vehicle_id <= 0 or lease_token.length() < 32: return ERR_INVALID_PARAMETER
     return _send("vehicle_state", "/vehicles/%d/state" % vehicle_id, HTTPClient.METHOD_POST, {"lease_token":lease_token,"x":position.x,"y":position.y,"z":position.z,"heading":heading,"speed":speed_mps}, true)
