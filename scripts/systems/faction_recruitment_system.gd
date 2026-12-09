@@ -131,15 +131,21 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             var current_application: Variant = payload.get("application", {})
             application = current_application if current_application is Dictionary else {}
             recruitment_updated.emit(application)
-        "faction_recruitment_sign", "faction_recruitment_tour", "faction_interview_start", "faction_interview_result":
+        "faction_recruitment_sign", "faction_recruitment_tour":
             application = payload
             _checkpoint_pending = ""
             if payload.has("uniform"):
                 _apply_local_faction_state(payload)
                 outfit_changed.emit(payload.uniform)
             recruitment_updated.emit(application)
-            if operation == "faction_interview_start":
-                VoiceInterviewSystem.join_interview(int(payload.get("id", selected_recruitment_id)))
+        "faction_interview_start":
+            selected_recruitment_id = int(payload.get("id", selected_recruitment_id))
+            refresh_board()
+            VoiceInterviewSystem.join_interview(selected_recruitment_id)
+        "faction_interview_result":
+            refresh_board()
+            VoiceInterviewSystem.leave_interview()
+            status_changed.emit("تم حفظ نتيجة المقابلة وملاحظتها في سجل القيادة.", false)
         "faction_recruitment_accept":
             application = {"status": "joined", "faction_id": payload.get("faction_id", ""), "rank": 1}
             if payload.has("uniform"):
