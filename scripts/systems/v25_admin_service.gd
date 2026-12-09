@@ -38,6 +38,12 @@ func notifications() -> Error: return ApiClient._send("v25_notifications", "/v25
 func staff_discipline(target_account_id: int, action: String, reason: String, duration_seconds: int = 0) -> Error:
     return ApiClient._send("v27_staff_discipline", "/v27/admin/discipline", HTTPClient.METHOD_POST, {"target_account_id":target_account_id,"action":action,"reason":reason,"duration_seconds":duration_seconds}, true)
 func staff_discipline_cases(target_account_id: int = 0) -> Error:
+func create_staff_discipline_appeal(case_id: int, reason: String) -> Error:
+    return ApiClient._send("v27_staff_discipline_appeal", "/v27/admin/discipline/appeals", HTTPClient.METHOD_POST, {"case_id":case_id,"reason":reason}, true)
+func staff_discipline_appeals() -> Error:
+    return ApiClient._send("v27_staff_discipline_appeals", "/v27/admin/discipline/appeals", HTTPClient.METHOD_GET, {}, true)
+func review_staff_discipline_appeal(appeal_id: int, status: String, reason: String) -> Error:
+    return ApiClient._send("v27_staff_discipline_appeal_review", "/v27/admin/discipline/appeals/" + str(appeal_id), HTTPClient.METHOD_PATCH, {"status":status,"reason":reason}, true)
     return ApiClient._send("v27_staff_discipline_list", "/v27/admin/discipline" + ("?target_account_id=" + str(target_account_id) if target_account_id > 0 else ""), HTTPClient.METHOD_GET, {}, true)
 func duty_start() -> Error: return ApiClient._send("v27_duty_start", "/v27/admin/duty/start", HTTPClient.METHOD_POST, {}, true)
 func duty_heartbeat() -> Error: return ApiClient._send("v27_duty_heartbeat", "/v27/admin/duty/heartbeat", HTTPClient.METHOD_POST, {}, true)
