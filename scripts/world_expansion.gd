@@ -1204,6 +1204,67 @@ func _create_desert_race_hub() -> void:
 
 
 
+
+func _create_entertainment_district() -> void:
+	var center := Vector3(390, 0, 145)
+	_add_region("منطقة الترفيه", "سينما وفنادق ومطاعم وملاهي", "public",
+		center, Vector3(160, 12, 150), Color("#E5A83B"))
+	_add_box("concrete", Vector3(390, 0.12, 145), Vector3(150, 0.24, 138))
+	_add_box("stone", Vector3(390, 0.28, 145), Vector3(142, 0.12, 130))
+	# Ferris wheel landmark with a vertical ring, support frame and suspended cabins.
+	var wheel := MeshInstance3D.new()
+	wheel.name = "EntertainmentFerrisWheel"
+	var ring := TorusMesh.new()
+	ring.inner_radius = 17.0
+	ring.outer_radius = 18.0
+	ring.rings = 16
+	ring.ring_segments = 40
+	wheel.mesh = ring
+	wheel.position = Vector3(445, 22, 188)
+	wheel.rotation.x = PI * 0.5
+	wheel.material_override = _colored_material(Color("#D5A84A"), 0.68, 0.32)
+	add_child(wheel)
+	for side in [-1.0, 1.0]:
+		_add_box("metal", Vector3(445 + side * 8.0, 10.0, 188), Vector3(1.4, 20.0, 1.4))
+	_add_box("metal", Vector3(445, 1.2, 188), Vector3(24.0, 2.4, 8.0))
+	for i in range(10):
+		var angle := TAU * float(i) / 10.0
+		var cabin := MeshInstance3D.new()
+		cabin.name = "FerrisCabin_%02d" % i
+		var cabin_mesh := BoxMesh.new()
+		cabin_mesh.size = Vector3(3.0, 3.6, 2.6)
+		cabin.mesh = cabin_mesh
+		cabin.position = Vector3(445 + cos(angle) * 17.0, 22 + sin(angle) * 17.0, 188)
+		cabin.material_override = _colored_material(Color("#E8D7B0") if i % 2 == 0 else Color("#4B7890"), 0.22, 0.5)
+		add_child(cabin)
+
+
+func _create_training_grounds() -> void:
+	var grounds := [
+		{"id":"army_training_ground","title":"ميدان تدريب الجيش","center":Vector3(285,0,-300),"size":Vector2(96,76),"accent":Color("#4B8061")},
+		{"id":"guard_training_ground","title":"ميدان تدريب الحرس الجمهوري","center":Vector3(395,0,-300),"size":Vector2(96,76),"accent":Color("#8B7650")}
+	]
+	for ground in grounds:
+		var center: Vector3 = ground.center
+		var span: Vector2 = ground.size
+		_add_region(str(ground.title), "ساحة تدريب ميداني", "training",
+			center, Vector3(span.x, 10, span.y), ground.accent)
+		_add_box("concrete", center + Vector3(0,0.12,0), Vector3(span.x,0.24,span.y))
+		for lane in range(5):
+			var x := center.x - 36.0 + float(lane) * 18.0
+			_add_box("paint", Vector3(x,0.28,center.z), Vector3(0.22,0.08,span.y - 12.0))
+			_add_box("metal", Vector3(x,1.2,center.z - 25.0), Vector3(0.55,2.4,0.55))
+			_add_box("metal", Vector3(x,1.2,center.z + 25.0), Vector3(0.55,2.4,0.55))
+		for obstacle in range(4):
+			var ox := center.x - 28.0 + float(obstacle) * 18.0
+			_add_box("metal", Vector3(ox,0.75,center.z + 8.0), Vector3(5.0,1.5,0.35))
+			_add_box("paint", Vector3(ox,1.6,center.z + 8.0), Vector3(5.4,0.22,0.5))
+		for target_index in range(5):
+			var tx := center.x - 32.0 + float(target_index) * 16.0
+			_add_box("metal", Vector3(tx,2.0,center.z - 31.0), Vector3(0.55,4.0,0.55))
+			_add_box("paint", Vector3(tx,4.2,center.z - 31.0), Vector3(2.2,2.0,0.25))
+
+
 ## Three bounded capture-war arenas. The visual perimeter and Area3D use the same dimensions.
 func _create_capture_arena(title: String, territory_key: String, center: Vector3,
 		span: Vector2, accent: Color) -> void:
