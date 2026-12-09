@@ -590,7 +590,7 @@ require("ApiClient.accept_job" in contract_source and "ApiClient.complete_job" i
 require("contract_completed.emit" in contract_source and "contract_failed.emit" in contract_source, "contract lifecycle emits completion and expiry signals")
 vitals_source = (ROOT / gameplay_services["VitalsVehicleSystem"]).read_text(encoding="utf-8")
 require("server_sync_required.emit" in vitals_source, "vitals and vehicle actions explicitly request authoritative server sync")
-require("Do not grant local inventory or vitals until server responds." in vitals_source, "consumables cannot be granted optimistically on client")
+require("ApiClient.use_inventory_item(item_id)" in vitals_source and "apply_server_vitals(payload)" in vitals_source, "consumables reconcile only after backend confirmation")
 wanted_source = (ROOT / gameplay_services["WantedReputationSystem"]).read_text(encoding="utf-8")
 require("POLICE_CUSTODY_MINUTES := [5, 10, 20]" in wanted_source and "GUARD_MINIMUM_CUSTODY_MINUTES := 120" in wanted_source, "police custody presets and separate two-hour Guard minimum are enforced")
 require("server_sync_required.emit(\"custody\"" in wanted_source, "custody requests are routed for server validation")
@@ -605,8 +605,8 @@ for method in ["fetch_needs", "use_inventory_item", "set_owned_vehicle_lock", "s
     require(f"func {method}(" in api_source, f"ApiClient exposes {method}")
 for route in ['@app.get("/needs")', '@app.post("/inventory/use")', '@app.patch("/vehicles/{vehicle_id}/lock")', '@app.post("/vehicles/{vehicle_id}/service")']:
     require(route in backend_source, f"backend confirms route: {route}")
-require('"job_id":"delivery_driver"' in contract_source and '"job_id":"taxi_driver"' in contract_source, "quick contracts use backend-supported job identifiers")
-require("ApiClient.start_job()" in contract_source and 'operation == "start_job"' in contract_source, "contract starts a server-issued job run before countdown")
+require('"job_id":"quick_delivery"' in contract_source and '"job_id":"quick_taxi"' in contract_source and '"job_id":"quick_mechanic"' in contract_source, "quick contracts use dedicated backend-supported job identifiers")
+require("ApiClient.start_job(str(active_contract.get" in contract_source and 'operation == "start_job"' in contract_source, "contract starts a server-issued run for the accepted contract type")
 require('operation == "vehicle_lock"' in vitals_source and 'operation == "vehicle_service"' in vitals_source, "vehicle UI state reconciles successful server responses")
 print("V64 API route compatibility checks passed.")
 
@@ -636,3 +636,13 @@ require('func set_progression_title(' in api_source and '"/me/progression/title"
 require('func apply_server_progression(' in achievement_source, "profile UI hydrates stats and achievements from server snapshot")
 require('_evaluate_achievements(_changed_stat: String)' in achievement_source, "client does not award achievements optimistically")
 print("V64 persistent progression integrity checks passed.")
+
+require('quick_delivery' in backend_source and 'quick_mechanic' in backend_source and 'quick_taxi' in backend_source, "backend defines exact quick-contract cash and XP rewards")
+require('allowed_by_profile' in backend_source and 'Requested job run does not match your accepted job' in backend_source, "server binds job run creation to the accepted job")
+require((ROOT / "scripts/ui/gameplay_systems_panel.gd").is_file(), "mobile gameplay panel exists")
+ui_source = (ROOT / "scripts/ui/gameplay_systems_panel.gd").read_text(encoding="utf-8")
+require('ContractSystem.accept_contract' in ui_source and 'ContractSystem.request_completion' in ui_source, "contract UI buttons invoke real contract actions")
+require('VitalsVehicleSystem.use_consumable' in ui_source and 'VitalsVehicleSystem.request_vehicle_action' in ui_source, "status UI invokes inventory and vehicle actions")
+require('ProfileAchievementsSystem.set_title' in ui_source, "profile UI supports server-validated title selection")
+main_gd_source = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
+require('GAMEPLAY_SYSTEMS_PANEL' in main_gd_source and 'gameplay_panel.call("configure", self)' in main_gd_source, "gameplay panel is mounted in the live HUD")
