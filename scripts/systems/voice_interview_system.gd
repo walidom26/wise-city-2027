@@ -160,7 +160,10 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         active_recruitment_id = 0
         world_voice_state_changed.emit("connecting", "تم إصدار رمز صوت المدينة؛ جارٍ فتح القناة...")
     if not ClassDB.class_exists("LiveKitRoom"):
-        voice_state_changed.emit("unavailable", "إضافة Godot LiveKit غير محملة؛ لم يتم الادعاء بوجود اتصال صوتي.")
+        if world_voice_mode:
+            world_voice_state_changed.emit("unavailable", "إضافة Godot LiveKit غير محملة؛ صوت المدينة غير متاح في هذه النسخة.")
+        else:
+            voice_state_changed.emit("unavailable", "إضافة Godot LiveKit غير محملة؛ لم يتم الادعاء بوجود اتصال صوتي.")
         return
     active_room = str(payload.get("room", ""))
     _room = ClassDB.instantiate("LiveKitRoom")
@@ -186,14 +189,20 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
 func _on_room_connected() -> void:
     _audio_source = ClassDB.class_call_static("LiveKitAudioSource", "create", SAMPLE_RATE, 1, 200)
     if _audio_source == null:
-        voice_state_changed.emit("error", "تعذر إنشاء مصدر الميكروفون.")
+        if world_voice_mode:
+            world_voice_state_changed.emit("error", "تعذر إنشاء مصدر ميكروفون صوت المدينة.")
+        else:
+            voice_state_changed.emit("error", "تعذر إنشاء مصدر الميكروفون.")
         _room.call("disconnect_from_room")
         return
     var microphone_track_name := "world_microphone" if world_voice_mode else "interview_microphone"
     _audio_track = ClassDB.class_call_static("LiveKitLocalAudioTrack", "create", microphone_track_name, _audio_source)
     if _audio_track == null or not _setup_microphone_capture():
         voice_connected = false
-        voice_state_changed.emit("error", "تعذر تجهيز التقاط الميكروفون؛ لن تُعتمد المقابلة.")
+        if world_voice_mode:
+            world_voice_state_changed.emit("error", "تعذر تجهيز التقاط ميكروفون صوت المدينة.")
+        else:
+            voice_state_changed.emit("error", "تعذر تجهيز التقاط الميكروفون؛ لن تُعتمد المقابلة.")
         _room.call("disconnect_from_room")
         return
     if _audio_track.has_method("mute"):
