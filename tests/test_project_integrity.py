@@ -512,3 +512,9 @@ require("RPChatService.submit_message(channel" in main_gd and '"nearby"' in main
 require("OS.is_debug_build()" in qa_panel and "set_debug_faction_rank" in qa_panel, "faction/rank switcher is restricted to debug builds")
 require('"republican_guard"' in faction_data and '"republican_guard"' in zone_catalog, "Republican Guard uses backend faction identifier")
 print("WISE CITY RP chat and faction QA integrity checks passed.")
+
+
+# Local chat is server-position filtered rather than a global public channel.
+require('data.channel == "nearby" and not db.get(PlayerState, account.id)' in backend_source, "local chat requires a saved world position")
+require('elif channel == "nearby":' in backend_source and 'PlayerState.x.between(own_position.x - 35.0' in backend_source and 'ChatMessage.created_at >= recent_cutoff' in backend_source, "local chat history is limited to recent nearby senders")
+print("WISE CITY nearby chat server filter integrity checks passed.")
