@@ -7,6 +7,8 @@ var output: RichTextLabel
 var target_input: LineEdit
 var player_search_input: LineEdit
 var reason_input: LineEdit
+var duration_input: LineEdit
+var pending_duration_seconds := 0
 var action_select: OptionButton
 var ticket_input: LineEdit
 var ticket_reply_input: LineEdit
@@ -128,8 +130,11 @@ func _build() -> void:
     reason_input = _line("السبب الإجباري — 5 أحرف على الأقل")
     reason_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     fields.add_child(reason_input)
+    duration_input = _line("المدة بالثواني (0 = دائم للإداري)")
+    duration_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    fields.add_child(duration_input)
     action_select = OptionButton.new()
-    for item in [["تحذير","warn"],["كتم","mute"],["رفع الكتم","unmute"],["تجميد","freeze"],["رفع التجميد","unfreeze"],["مراقبة","spectate"],["نقل","teleport"],["إحضار","bring"],["إخراج من المركبة","eject_vehicle"],["سجن","jail"],["طرد","kick"],["حظر","ban"],["رفع الحظر","pardon"]]:
+    for item in [["تحذير","warn"],["كتم","mute"],["رفع الكتم","unmute"],["إصلاح مركبة","repair_vehicle"],["تجميد","freeze"],["رفع التجميد","unfreeze"],["مراقبة","spectate"],["نقل","teleport"],["إحضار","bring"],["إخراج من المركبة","eject_vehicle"],["سجن","jail"],["طرد","kick"],["حظر","ban"],["رفع الحظر","pardon"]]:
         action_select.add_item(item[0])
         action_select.set_item_metadata(action_select.item_count - 1, item[1])
     action_box.add_child(action_select)
@@ -296,6 +301,11 @@ func _perform_action() -> void:
         _set_status("أدخل رقم الحساب وسبباً من 5 أحرف على الأقل", true); return
     var action := str(action_select.get_item_metadata(action_select.selected))
     var position := Vector3.ZERO
+    var raw_duration := duration_input.text.strip_edges()
+    pending_duration_seconds = int(raw_duration) if not raw_duration.is_empty() else (86400 if action == "ban" else 300 if action == "jail" else 0)
+    if pending_duration_seconds < 0:
+        _set_status("المدة لا يمكن أن تكون سالبة", true)
+        return
     if action == "teleport" or action == "bring": position = Vector3(0, 0.15, 8)
     pending_sensitive_action = action
     pending_sensitive_target = id
@@ -305,7 +315,7 @@ func _perform_action() -> void:
         if confirm_err != OK: _set_status("رفض طلب التأكيد: " + str(confirm_err), true)
         else: _set_status("تم طلب رمز تأكيد آمن من الخادم…", false)
     else:
-        var err := V25AdminService.player_action(id, action, reason, "", 0, position)
+        var err := V25AdminService.player_action(id, action, reason, "", pending_duration_seconds, position)
         if err != OK: _set_status("تعذر إرسال الإجراء: " + str(err), true)
 
 func _on_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
@@ -331,7 +341,7 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
     if operation == "v25_confirm":
         confirmation_token = str(payload.get("confirmation_token", ""))
         if confirmation_token.is_empty(): _set_status("لم يعط الخادم رمز تأكيد", true); return
-        var err := V25AdminService.player_action(pending_sensitive_target, pending_sensitive_action, reason_input.text.strip_edges(), confirmation_token, 0, pending_sensitive_position)
+        var err := V25AdminService.player_action(pending_sensitive_target, pending_sensitive_action, reason_input.text.strip_edges(), confirmation_token, pending_duration_seconds, pending_sensitive_position)
         if err != OK: _set_status("تعذر تنفيذ الإجراء المؤكد: " + str(err), true)
         return
     if operation.begins_with("v25_") or operation in ["admin_dashboard", "admin_players", "admin_player_detail", "admin_player_history"]:
