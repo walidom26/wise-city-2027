@@ -498,3 +498,17 @@ require("can_spawn_personal_vehicle" in main_gd and "intersect_shape" in main_gd
 require("get_personal_parking_spawn_position" in main_gd and "spawn_owned_vehicle(_selected_vehicle_id, spawn_position)" in garage_dashboard, "personal garage requests the marked parking spawn position")
 require("class VehicleSpawnIn" in backend_source and "spawn_distance > 12.0" in backend_source, "server validates client parking coordinates against saved player position")
 print("WISE CITY interaction zones, faction permissions and personal parking integrity checks passed.")
+
+
+# RP chat command integration and QA faction switching.
+rp_chat = (ROOT / "scripts/systems/rp_chat_service.gd").read_text(encoding="utf-8")
+qa_panel = (ROOT / "scripts/ui/faction_test_panel.gd").read_text(encoding="utf-8")
+require('RPChatService="*res://scripts/systems/rp_chat_service.gd"' in project_config, "RP chat adapter is registered")
+for command in ["/me", "/do", "/try"]:
+    require(command in rp_chat, f"RP chat parser supports {command}")
+require('"[RP:ME] " + body' in rp_chat and '"[RP:DO] " + body' in rp_chat and '"[RP:TRY] " + body' in rp_chat, "RP actions are encoded for server persistence")
+require("func show_overhead(target: Node3D" in rp_chat and "Label3D.new()" in rp_chat, "RP actions can display above a character")
+require("RPChatService.submit_message(channel" in main_gd and '"nearby"' in main_gd, "mobile chat sends local and RP commands through server adapter")
+require("OS.is_debug_build()" in qa_panel and "set_debug_faction_rank" in qa_panel, "faction/rank switcher is restricted to debug builds")
+require('"republican_guard"' in faction_data and '"republican_guard"' in zone_catalog, "Republican Guard uses backend faction identifier")
+print("WISE CITY RP chat and faction QA integrity checks passed.")
