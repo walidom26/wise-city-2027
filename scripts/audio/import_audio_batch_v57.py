@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Import selected, CC0-verified OpenGameArt packs; deduplicate by SHA-256."""
+# V57 is intentionally restricted to non-retro, CC0-audited packs.
 from __future__ import annotations
 import hashlib, json, pathlib, shutil, subprocess
 
