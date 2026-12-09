@@ -1,4 +1,4 @@
-from app.v25_admin import LEVELS, PERMISSIONS, can_manage_admin_role
+from app.v25_admin import LEVELS, PERMISSIONS, can_manage_admin_role, can_target_admin_account
 
 
 def test_staff_cannot_change_their_own_role():
@@ -55,3 +55,18 @@ def test_higher_rank_can_remove_lower_rank_staff_access():
     assert can_manage_admin_role(LEVELS["owner"], LEVELS["senior_admin"], 0)
     assert can_manage_admin_role(LEVELS["senior_admin"], LEVELS["moderator"], 0)
     assert not can_manage_admin_role(LEVELS["moderator"], LEVELS["administrator"], 0)
+
+
+def test_moderation_of_staff_requires_strictly_higher_rank_and_protects_owner():
+    assert can_target_admin_account("administrator", "moderator")
+    assert not can_target_admin_account("administrator", "administrator")
+    assert not can_target_admin_account("moderator", "senior_admin")
+    assert can_target_admin_account("owner", "senior_admin")
+    assert not can_target_admin_account("owner", "owner")
+    assert not can_target_admin_account("senior_admin", "owner")
+
+
+def test_staff_rank_does_not_block_moderation_of_regular_players():
+    assert can_target_admin_account("helper", "player")
+    assert can_target_admin_account("moderator", "civilian")
+    assert not can_target_admin_account("player", "civilian")
