@@ -3186,8 +3186,8 @@ def list_territories(db:Session=Depends(db_dep)):
     defaults = [
         ("market_district","الحي التجاري"),("industrial_zone","المنطقة الصناعية"),
         ("old_town","المدينة القديمة"),("harbor","الميناء"),
-        ("harbor_yard","ساحة الحاويات"),("desert_relay","محطة الإرسال القديمة"),
-        ("north_market","الحي الشمالي")
+        ("harbor_yard","ساحة استيلاء الميناء"),("desert_relay","ساحة استيلاء الجبل"),
+        ("north_market","ساحة استيلاء المدينة")
     ]
     rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
     existing={row.territory_key for row in rows}
@@ -3207,9 +3207,9 @@ def update_territory(territory_id:int,data:TerritoryUpdateIn,actor:Account=Depen
     return {"success":True,"key":row.territory_key,"gang":row.controlling_gang,"influence":row.influence}
 
 GANG_TERRITORY_CAPTURE_POINTS = {
-    "harbor_yard": (-380.0, -28.0, 50.0),
-    "desert_relay": (322.0, 229.0, 42.0),
-    "north_market": (-34.0, -375.0, 35.0),
+    "harbor_yard": (-380.0, -28.0, 55.0),
+    "desert_relay": (340.0, -425.0, 55.0),
+    "north_market": (92.0, -78.0, 54.0),
 }
 
 @app.post("/gangs/territories/{territory_key}/capture")
