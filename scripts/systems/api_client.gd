@@ -94,6 +94,13 @@ func abandon_job() -> Error:
 func fetch_needs() -> Error:
     return _send("needs", "/needs", HTTPClient.METHOD_GET, {}, true)
 
+func fetch_progression() -> Error:
+    return _send("progression", "/me/progression", HTTPClient.METHOD_GET, {}, true)
+
+func set_progression_title(achievement_id: String) -> Error:
+    if achievement_id.strip_edges().is_empty(): return ERR_INVALID_PARAMETER
+    return _send("progression_title", "/me/progression/title", HTTPClient.METHOD_PATCH, {"achievement_id":achievement_id}, true)
+
 func use_inventory_item(item_id: String) -> Error:
     if item_id.strip_edges().is_empty(): return ERR_INVALID_PARAMETER
     return _send("use_item", "/inventory/use", HTTPClient.METHOD_POST, {"item_id":item_id.strip_edges()}, true)
