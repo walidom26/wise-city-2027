@@ -12,9 +12,9 @@ PERMISSIONS = {
     # HELPER: support and basic moderation, deliberately no ban permission.
     "helper": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "vehicles.repair", "tickets.read", "tickets.reply", "tickets.assign_self", "reports.read"},
     # MODERATOR: helper plus temporary bans (duration capped in action handler), vehicle and freecam controls.
-    "moderator": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam"},
+    "moderator": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.freeze", "players.spectate", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam"},
     # ADMINISTRATOR: unrestricted ban duration and broader moderation.
-    "administrator": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.manage", "economy.manage", "announcements.create", "events.manage"},
+    "administrator": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.freeze", "players.spectate", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.manage", "economy.manage", "announcements.create", "events.manage"},
     "faction_supervisor": {"factions.supervise"},
     "senior_admin": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.manage", "economy.manage", "announcements.create", "notifications.send", "events.manage", "roles.manage"},
     "owner": {"*"},
@@ -169,7 +169,8 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         if not ticket_row: raise HTTPException(404,"Ticket not found")
         target_admin_id = data.admin_id or account.id
         if target_admin_id == account.id:
-            require(db,account,"tickets.assign_self")
+            if not ({"tickets.assign_self", "tickets.assign"} & PERMISSIONS.get(role(db,account.id) or base_role(account), set()) or "*" in PERMISSIONS.get(role(db,account.id) or base_role(account), set())):
+                raise HTTPException(403,"Insufficient V25 permission: tickets.assign_self")
             if ticket_row["assigned_admin_id"] not in (None, account.id):
                 raise HTTPException(409,"Ticket is already assigned to another administrator")
         else:
