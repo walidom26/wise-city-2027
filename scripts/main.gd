@@ -187,6 +187,8 @@ func _ready() -> void:
     add_child(weather_visuals)
     weather_visuals.configure(player, world_environment)
     _load_touch_settings()
+    if not VoiceInterviewSystem.world_voice_state_changed.is_connected(_on_world_voice_state_changed):
+        VoiceInterviewSystem.world_voice_state_changed.connect(_on_world_voice_state_changed)
     _build_vehicle()
     vehicle.collision_damage.connect(_on_vehicle_collision_damage)
     challenge_course = CHALLENGE_COURSE_SCRIPT.new()
@@ -2856,6 +2858,18 @@ func _action(action: String, pressed: bool) -> void:
             var voice_button: Button = touch_buttons.get("voice")
             if is_instance_valid(voice_button):
                 voice_button.text = "🎙 تتحدث الآن" if pressed else "🎙 اضغط للتحدث"
+
+func _on_world_voice_state_changed(state: String, message: String) -> void:
+    var voice_button: Button = touch_buttons.get("voice")
+    if not is_instance_valid(voice_button):
+        return
+    match state:
+        "connecting": voice_button.text = "🎙 جار الاتصال..."
+        "connected": voice_button.text = "🎙 اضغط للتحدث"
+        "talking": voice_button.text = "🎙 تتحدث الآن"
+        "permission": voice_button.text = "🎙 اسمح بالميكروفون"
+        "error", "unavailable": voice_button.text = "🎙 الصوت غير متاح"
+        "disconnected": voice_button.text = "🎙 إعادة الاتصال"
 
 func _toggle_headlights() -> void:
     var new_state := false
