@@ -4,6 +4,7 @@ var game_root: Node3D
 var panel: PanelContainer
 var status_label: Label
 var application_label: Label
+var interviewers_label: Label
 var faction_select: OptionButton
 var interviewer_input: LineEdit
 var candidate_select: OptionButton
@@ -18,6 +19,7 @@ func _ready() -> void:
     layer = 44
     FactionRecruitmentSystem.recruitment_updated.connect(_on_recruitment_updated)
     FactionRecruitmentSystem.board_updated.connect(_on_board_updated)
+    FactionRecruitmentSystem.interviewers_updated.connect(_on_interviewers_updated)
     FactionRecruitmentSystem.status_changed.connect(_on_status_changed)
     FactionRecruitmentSystem.outfit_changed.connect(_on_outfit_changed)
     VoiceInterviewSystem.voice_state_changed.connect(_on_voice_state_changed)
@@ -77,6 +79,11 @@ func _build_ui() -> void:
     interviewer_input.placeholder_text = "رقم حساب العضو لتعيينه مقابِلاً"
     column.add_child(interviewer_input)
     _add_button(column, "تعيين عضو في لجنة المقابلات (القائد 14)", _assign_interviewer)
+    interviewers_label = Label.new()
+    interviewers_label.text = "لجنة المقابلات: لم يتم تحميلها."
+    interviewers_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(interviewers_label)
+    _add_button(column, "عرض لجنة المقابلات", func(): ApiClient.fetch_faction_interviewers())
 
     candidate_select = OptionButton.new()
     candidate_select.add_item("اختر متقدماً من القائمة")
@@ -182,6 +189,12 @@ func _on_recruitment_updated(snapshot: Dictionary) -> void:
         str(snapshot.get("faction_name", snapshot.get("faction_id", ""))),
         _status_ar(status), progress.size(), required.size(), str(snapshot.get("outfit_key", "مدني"))
     ]
+
+func _on_interviewers_updated(items: Array) -> void:
+    var names: Array[String] = []
+    for item in items:
+        names.append("%d" % int(item.get("account_id", 0)))
+    interviewers_label.text = "لجنة المقابلات المعيّنة: " + (", ".join(names) if not names.is_empty() else "لا يوجد أعضاء معيّنون.")
 
 func _on_board_updated(items: Array) -> void:
     candidate_select.clear()
