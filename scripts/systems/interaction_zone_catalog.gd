@@ -10,7 +10,7 @@ const CATEGORIES := {
         {"id":"police_armory","title":"تجهيز الشرطة","action":"police_armory","permission":"police_armory","rank":3},
         {"id":"police_custody","title":"مكتب الاحتجاز","action":"police_custody","permission":"police_custody","rank":4}
     ]},
-    "guard": {"color":"#2B303A","faction":"guard","actions":[
+    "guard": {"color":"#2B303A","faction":"republican_guard","actions":[
         {"id":"guard_gate","title":"بوابة الحرس الجمهوري","action":"guard_gate","permission":"guard_site","rank":1},
         {"id":"guard_vehicle","title":"مرآب الحرس","action":"guard_vehicle","permission":"guard_vehicle","rank":3},
         {"id":"guard_armory","title":"مستودع الحرس","action":"guard_armory","permission":"guard_armory","rank":4},
