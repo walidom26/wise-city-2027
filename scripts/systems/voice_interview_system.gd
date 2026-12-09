@@ -247,3 +247,7 @@ func _on_room_connection_failed(error: String) -> void:
     _set_speaking(false)
     voice_state_changed.emit("error", "فشل اتصال LiveKit: " + error)
 
+
+func _notification(what: int) -> void:
+    if (what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST) and microphone_enabled and voice_connected:
+        set_microphone_enabled(false)
