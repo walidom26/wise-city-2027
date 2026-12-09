@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-import io
+import tempfile
 from pathlib import Path
 import urllib.request
 import zipfile
@@ -24,15 +24,25 @@ REQUIRED = (
 def main() -> int:
     print("Downloading pinned Godot-LiveKit v0.4.0 (Android arm64)...", flush=True)
     request = urllib.request.Request(URL, headers={"User-Agent": "WISE-CITY-RP-build"})
-    with urllib.request.urlopen(request, timeout=180) as response:
-        archive_bytes = response.read()
-    actual = hashlib.sha256(archive_bytes).hexdigest()
+    with tempfile.NamedTemporaryFile(prefix="wise-city-livekit-", suffix=".zip", delete=False) as temporary:
+        archive_path = Path(temporary.name)
+        digest = hashlib.sha256()
+        with urllib.request.urlopen(request, timeout=180) as response:
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                temporary.write(chunk)
+                digest.update(chunk)
+    actual = digest.hexdigest()
     if actual != EXPECTED_SHA256:
+        archive_path.unlink(missing_ok=True)
         raise SystemExit(f"LiveKit release checksum mismatch: {actual}")
 
     target = ROOT / "addons" / "godot-livekit"
     target.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
+    try:
+        archive = zipfile.ZipFile(archive_path)
         names = set(archive.namelist())
         for relative in REQUIRED:
             if PREFIX + relative not in names:
@@ -46,6 +56,9 @@ def main() -> int:
                 raise SystemExit("Unsafe path in LiveKit release archive")
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(archive.read(info))
+        archive.close()
+    finally:
+        archive_path.unlink(missing_ok=True)
 
     for relative in REQUIRED:
         if not (target / relative).is_file() or (target / relative).stat().st_size == 0:
