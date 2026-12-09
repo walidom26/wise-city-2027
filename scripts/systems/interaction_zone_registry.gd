@@ -76,7 +76,8 @@ func activate_zone(zone: Area3D) -> void:
     if not PermissionManager.can_access_zone(required, min_rank, key):
         PermissionManager.notify_denied(required, min_rank, key)
         return
-    zone_activated.emit(StringName(str(zone.get("zone_id"))), StringName(str(zone.get("action_key"))), zone.get("activation_payload").duplicate(true))
+    var payload: Dictionary = zone.get("activation_payload")
+    zone_activated.emit(StringName(str(zone.get("zone_id"))), StringName(str(zone.get("action_key"))), payload.duplicate(true))
 
 func show_denied(message: String) -> void:
     zone_denied.emit(message)
