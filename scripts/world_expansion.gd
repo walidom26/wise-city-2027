@@ -20,14 +20,31 @@ const STREAM_LOAD_RADIUS := 275.0
 const STREAM_UNLOAD_RADIUS := 345.0
 const STREAM_UPDATE_INTERVAL := 0.35
 const SECTOR_CENTERS := {
-	"downtown": Vector3(35, 0, -22),
-	"rich_quarter": Vector3(180, 0, 117),
-	"old_town": Vector3(-202, 0, 116),
-	"port_industry": Vector3(-410, 0, -74),
-	"airport": Vector3(438, 0, -42),
-	"desert": Vector3(390, 0, 285),
-	"winter": Vector3(5, 0, -425),
-	"mountain_base": Vector3(365, 0, -425),
+	"harbor_north": Vector3(-480, 0, -480),
+	"metro_0_1": Vector3(-240, 0, -480),
+	"metro_0_2": Vector3(0, 0, -480),
+	"metro_0_3": Vector3(240, 0, -480),
+	"metro_0_4": Vector3(480, 0, -480),
+	"metro_1_0": Vector3(-480, 0, -240),
+	"metro_1_1": Vector3(-240, 0, -240),
+	"metro_1_2": Vector3(0, 0, -240),
+	"metro_1_3": Vector3(240, 0, -240),
+	"metro_1_4": Vector3(480, 0, -240),
+	"metro_2_0": Vector3(-480, 0, 0),
+	"metro_2_1": Vector3(-240, 0, 0),
+	"metro_2_2": Vector3(0, 0, 0),
+	"metro_2_3": Vector3(240, 0, 0),
+	"metro_2_4": Vector3(480, 0, 0),
+	"metro_3_0": Vector3(-480, 0, 240),
+	"metro_3_1": Vector3(-240, 0, 240),
+	"metro_3_2": Vector3(0, 0, 240),
+	"metro_3_3": Vector3(240, 0, 240),
+	"metro_3_4": Vector3(480, 0, 240),
+	"metro_4_0": Vector3(-480, 0, 480),
+	"metro_4_1": Vector3(-240, 0, 480),
+	"metro_4_2": Vector3(0, 0, 480),
+	"metro_4_3": Vector3(240, 0, 480),
+	"metro_4_4": Vector3(480, 0, 480),
 }
 
 var _materials: Dictionary = {}
@@ -128,7 +145,7 @@ func _build_sector(sector_id: String) -> void:
 	if _sector_roots.has(sector_id) or not SECTOR_CENTERS.has(sector_id):
 		return
 	var root := Node3D.new()
-	root.name = "Sector_%s" % sector_id
+	root.name = "MetroBlock_%s" % sector_id
 	root.set_meta("stream_sector_id", sector_id)
 	add_child(root)
 	var first_generated_child := get_child_count()
@@ -138,54 +155,14 @@ func _build_sector(sector_id: String) -> void:
 	_tree_crowns.clear()
 	_lamp_posts.clear()
 	_lamp_heads.clear()
-	match sector_id:
-		"downtown":
-			_create_downtown_landmarks()
-			_create_city_edges()
-		"rich_quarter":
-			_ground_patch("RichQuarterPark", Vector3(174, -0.02, 115), Vector2(84, 88), GRASS)
-			_build_rich_residential()
-		"old_town":
-			_ground_patch("OldQuarterPlaza", Vector3(-205, -0.02, 123), Vector2(76, 78), STONE)
-			_build_old_residential()
-		"port_industry":
-			_ground_patch("WestCoastLand", Vector3(-430, -0.10, -10), Vector2(300, 550), GRASS)
-			_ground_patch("PortWater", Vector3(-500, -0.02, -70), Vector2(125, 130), "water")
-			_ground_patch("IndustrialYard", Vector3(-284, -0.02, -65), Vector2(106, 98), CONCRETE)
-			_create_industrial_port()
-		"airport":
-			_ground_patch("EastAirportLand", Vector3(430, -0.10, -10), Vector2(300, 550), GRASS)
-			_ground_patch("AirportApron", Vector3(446, -0.02, -40), Vector2(126, 180), CONCRETE)
-			_create_airport()
-		"desert":
-			_ground_patch("SouthDesertLand", Vector3(0, -0.10, 425), Vector2(570, 300), GRASS)
-			_ground_patch("RacePaddock", Vector3(392, -0.02, 294), Vector2(148, 124), SAND)
-			_create_desert_race_hub()
-		"winter":
-			_ground_patch("NorthWinterLand", Vector3(0, -0.10, -425), Vector2(570, 300), GRASS)
-			_ground_patch("WinterPlaza", Vector3(11, -0.02, -427), Vector2(108, 100), SNOW)
-			_create_winter_city()
-		"mountain_base":
-			_ground_patch("MilitaryPlateau", Vector3(366, -0.02, -425), Vector2(160, 170), "rock")
-			_create_mountain_base()
-		_:
-			pass
-	_create_city_asset_pack(sector_id)
-	_create_user_asset_landmarks(sector_id)
-	_create_new_material_landmarks(sector_id)
-	_create_commercial_venues(sector_id)
-	_add_sector_safety_markers(sector_id)
-	_create_wayfinding_signs()
-	_create_lighting_and_street_furniture()
-	_create_costa_vista_foliage(sector_id)
-	_create_costa_vista_street_furniture(sector_id)
-	_flush_geometry(false)
+	_create_metro_neighborhood(sector_id)
 	_create_instanced_props()
+	_flush_geometry(false)
 	var generated: Array[Node] = []
 	for i in range(first_generated_child, get_child_count()):
 		var child := get_child(i)
 		if child is Area3D:
-			continue # Zone volumes stay loaded so existing RP/territory checks keep working.
+			continue
 		generated.append(child)
 	for child in generated:
 		remove_child(child)
@@ -194,7 +171,80 @@ func _build_sector(sector_id: String) -> void:
 	_active_sector_id = ""
 	_building_count = _building_catalog.size()
 	_stream_load_count += 1
-	print("[WorldExpansion] loaded sector=%s nodes=%d buildings=%d" % [sector_id, root.get_child_count(), _building_count])
+	print("[WISE METRO] loaded block=%s nodes=%d buildings=%d" % [sector_id, root.get_child_count(), _building_count])
+
+
+func _create_metro_neighborhood(sector_id: String) -> void:
+	var center: Vector3 = SECTOR_CENTERS[sector_id]
+	var seed_value := absi(hash(sector_id))
+	var tower_assets := [
+		"external/cc0_buildings/glass_skyscraper_tower.glb",
+		"external/cc0_buildings/art_deco_skyscraper.glb",
+		"external/cc0_buildings/modern_office_skyscraper.glb",
+		"external/cc0_buildings/mid_rise_office_building.glb",
+		"external/cc0_buildings/apartment_tower_block.glb",
+		"external/cc0_buildings/hotel_building.glb",
+		"external/cc0_buildings/city_block_corner_building.glb",
+		"external/cc0_buildings/downtown_storefront_row.glb",
+		"external/cc0_buildings/corner_cafe_building.glb",
+		"external/cc0_buildings/corner_grocery_store.glb",
+		"external/cc0_buildings/restaurant_building.glb",
+		"external/cc0_buildings/public_library_building.glb",
+		"external/cc0_buildings/movie_theater_building.glb",
+		"external/cc0_buildings/modern_school_building.glb",
+		"external/cc0_buildings/supermarket_building.glb",
+		"external/cc0_buildings/shopping_mall_building.glb",
+		"external/cc0_buildings/concrete_parking_garage.glb",
+		"external/cc0_buildings/industrial_factory_building.glb",
+		"external/cc0_buildings/industrial_metal_warehouse.glb",
+		"external/cc0_buildings/baseball_stadium.glb"
+	]
+	var is_core := absf(center.x) < 1.0 and absf(center.z) < 1.0
+	var is_waterfront := sector_id.begins_with("metro_0_") or sector_id == "harbor_north"
+	# Every block has the same continuous city fabric; only land use and skyline density vary.
+	for row in range(4):
+		for col in range(4):
+			var lot := Vector3(center.x - 82.0 + float(col) * 54.0, 0.0,
+				center.z - 82.0 + float(row) * 54.0)
+			var pick := (seed_value + row * 7 + col * 11) % tower_assets.size()
+			var asset := str(tower_assets[pick])
+			var scale_value := 0.58
+			if is_core:
+				scale_value = 0.78 if (row + col) % 3 == 0 else 0.64
+			elif (seed_value + row + col) % 4 == 0:
+				scale_value = 0.68
+			elif (seed_value + row + col) % 4 == 1:
+				scale_value = 0.52
+			var yaw := float(((seed_value + row * 3 + col) % 4)) * PI * 0.5
+			var building := _add_city_asset(asset, lot, yaw, scale_value)
+			if building != null:
+				building.add_to_group("wise_metro_buildings")
+				building.set_meta("land_use", "central_business" if is_core else ("waterfront" if is_waterfront else "mixed_urban"))
+				building.set_meta("metro_block", sector_id)
+			# Mid-block service lanes and paved courtyards keep the grid walkable.
+			if col < 3:
+				_add_box(CONCRETE, Vector3(lot.x + 27.0, -0.02, lot.z + 25.0), Vector3(3.0, 0.12, 42.0))
+	# Green plazas are integrated into the urban grid, not separate biome islands.
+	if (seed_value % 3) == 0:
+		_ground_patch("MetroPocketPark_%s" % sector_id, center + Vector3(0, -0.03, 0), Vector2(30, 30), GRASS)
+		for offset in [Vector3(-9,0,-8), Vector3(9,0,-8), Vector3(-9,0,8), Vector3(9,0,8)]:
+			_add_tree(center + offset, 0.78)
+	# Street furniture, bus stops and street lighting at block edges.
+	for offset in [Vector3(-105,0,-96), Vector3(105,0,-96), Vector3(-105,0,96), Vector3(105,0,96)]:
+		_add_lamp(center + offset)
+	for offset in [Vector3(-104,0,0), Vector3(104,0,0)]:
+		_add_city_asset("props/city_furniture/transit/bus-stop.glb", center + offset, PI * 0.5, 0.9)
+	# One named urban landmark per neighborhood, never a desert, snow or mountain outpost.
+	if sector_id == "metro_2_2":
+		_add_city_asset("external/cc0_buildings/domed_government_capitol.glb", center + Vector3(0,0,-112), 0.0, 0.78)
+	elif sector_id == "metro_2_3":
+		_add_city_asset("external/cc0_buildings/neoclassical_bank_building.glb", center + Vector3(0,0,-112), 0.0, 0.72)
+	elif sector_id == "metro_1_2":
+		_add_city_asset("external/cc0_buildings/hospital_building.glb", center + Vector3(0,0,-112), 0.0, 0.76)
+	elif sector_id == "metro_3_2":
+		_add_city_asset("external/cc0_buildings/brick_train_station.glb", center + Vector3(0,0,-112), 0.0, 0.72)
+	elif sector_id == "metro_4_2":
+		_add_city_asset("external/cc0_buildings/airport_terminal_building.glb", center + Vector3(0,0,-112), 0.0, 0.72)
 
 
 func _add_sector_safety_markers(sector_id: String) -> void:
@@ -347,26 +397,29 @@ func _get_material(key: String) -> Material:
 
 
 func _create_roads() -> void:
-	_add_route("الطريق الساحلي الغربي", "highway", 17.0, [Vector3(-90, 0, -4), Vector3(-185, 0, -12), Vector3(-290, 0, -46), Vector3(-370, 0, -70)])
-	_add_route("طريق المنطقة الصناعية", "arterial", 13.5, [Vector3(-106, 0, -24), Vector3(-170, 0, -48), Vector3(-245, 0, -62), Vector3(-310, 0, -66)])
-	_add_route("طريق الميناء والجسر البحري", "bridge", 13.5, [Vector3(-350, 0, -70), Vector3(-385, 1.3, -70), Vector3(-418, 2.8, -70), Vector3(-487, 2.8, -70), Vector3(-519, 1.4, -70), Vector3(-545, 0, -70)])
-	_add_route("الطريق السريع إلى المطار", "highway", 17.0, [Vector3(92, 0, 1), Vector3(190, 0, 2), Vector3(300, 0, -18), Vector3(402, 0, -40)])
-	_add_route("طريق المطار الداخلي", "arterial", 13.5, [Vector3(402, 0, -40), Vector3(448, 0, -40), Vector3(472, 0, -10)])
-	_add_route("الممر الشمالي الثلجي", "snow", 11.0, [Vector3(0, 0, -116), Vector3(-2, 0, -220), Vector3(6, 0, -300), Vector3(7, 0, -375), Vector3(5, 0, -474)])
-	_add_route("ممر النفق الجبلي", "tunnel", 12.0, [Vector3(60, 0, -105), Vector3(60, 0, -175), Vector3(66, 0, -247)])
-	_add_route("طريق القاعدة الجبلية", "rural", 9.0, [Vector3(108, 0, -145), Vector3(155, 0, -150), Vector3(198, 0, -226), Vector3(264, 0, -283), Vector3(300, 0, -327), Vector3(300, 0, -375), Vector3(300, 0, -430), Vector3(335, 0, -424), Vector3(350, 0, -424)])
-	_add_route("طريق الصحراء والسباقات", "rural", 10.0, [Vector3(105, 0, 106), Vector3(105, 0, 162), Vector3(192, 0, 182), Vector3(270, 0, 223), Vector3(335, 0, 270), Vector3(390, 0, 292)])
-	_add_route("طريق الأحياء الشعبية", "local", 8.0, [Vector3(-70, 0, 84), Vector3(-128, 0, 111), Vector3(-182, 0, 127), Vector3(-254, 0, 151)])
-	_add_route("طريق الحي الراقي", "local", 8.0, [Vector3(70, 0, 48), Vector3(122, 0, 55), Vector3(180, 0, 62), Vector3(247, 0, 70)])
-	_add_route("طريق المزارع الريفي", "rural", 8.0, [Vector3(250, 0, 123), Vector3(320, 0, 152), Vector3(390, 0, 196), Vector3(463, 0, 228)])
-	# A closed, broad, bank-free race circuit gives vehicles a continuous test loop.
-	_add_route("حلبة WISE الصحراوية", "race", 12.0, [Vector3(335, 0, 270), Vector3(374, 0, 225), Vector3(424, 0, 218), Vector3(463, 0, 246), Vector3(470, 0, 300), Vector3(448, 0, 344), Vector3(393, 0, 354), Vector3(350, 0, 325), Vector3(335, 0, 270)])
-	_add_route("مدرج المطار", "runway", 32.0, [Vector3(468, 0, -145), Vector3(468, 0, 65)])
-	# Local collector road serving the north-east edge of downtown: a connected T and bend.
-	_add_route("وصلة الأحياء الشمالية الشرقية", "local", 8.0, [Vector3(72, 0, 96), Vector3(104, 0, 96), Vector3(104, 0, 120)])
-	# Two narrow airport access ramps join the existing airport expressway at both ends.
-	_add_route("منحدر دخول الطريق السريع للمطار", "rural", 9.0, [Vector3(190, 0, 2), Vector3(216, 0, -22), Vector3(246, 0, -34), Vector3(278, 0, -14)])
-	_add_route("منحدر خروج الطريق السريع للمطار", "rural", 9.0, [Vector3(300, 0, -18), Vector3(325, 0, -48), Vector3(364, 0, -52), Vector3(402, 0, -40)])
+	# Continuous 5 x 5 metropolitan street grid: avenues run through every block.
+	for lane in range(-10, 11):
+		var coordinate := float(lane) * 60.0
+		var road_type := "arterial" if lane % 3 == 0 else "local"
+		var width := 17.0 if road_type == "arterial" else 10.0
+		_add_route("محور حضري شرقي-غربي %d" % lane, road_type, width,
+			[Vector3(-620,0,coordinate), Vector3(-360,0,coordinate), Vector3(-120,0,coordinate), Vector3(120,0,coordinate), Vector3(360,0,coordinate), Vector3(620,0,coordinate)])
+		_add_route("شارع حضري شمالي-جنوبي %d" % lane, road_type, width,
+			[Vector3(coordinate,0,-620), Vector3(coordinate,0,-360), Vector3(coordinate,0,-120), Vector3(coordinate,0,120), Vector3(coordinate,0,360), Vector3(coordinate,0,620)])
+	# Outer expressway connects the waterfront, airport and all residential neighborhoods.
+	_add_route("الحزام السريع للمدينة", "highway", 23.0, [
+		Vector3(-540,0,-540), Vector3(0,0,-540), Vector3(540,0,-540),
+		Vector3(540,0,0), Vector3(540,0,540), Vector3(0,0,540),
+		Vector3(-540,0,540), Vector3(-540,0,0), Vector3(-540,0,-540)])
+	_add_route("الواجهة البحرية", "arterial", 19.0, [
+		Vector3(-600,0,-470), Vector3(-360,0,-470), Vector3(-120,0,-470),
+		Vector3(120,0,-470), Vector3(360,0,-470), Vector3(600,0,-470)])
+	_add_route("محور وسط الأعمال", "arterial", 21.0, [
+		Vector3(0,0,-600), Vector3(0,0,-360), Vector3(0,0,-120),
+		Vector3(0,0,120), Vector3(0,0,360), Vector3(0,0,600)])
+	# Connected east-west river crossings and coastal bridge approaches.
+	_add_route("جسر النهر الشمالي", "bridge", 18.0, [Vector3(-300,0,-180), Vector3(-180,1.2,-180), Vector3(0,1.2,-180), Vector3(180,1.2,-180), Vector3(300,0,-180)])
+	_add_route("جسر الميناء الجنوبي", "bridge", 18.0, [Vector3(-360,0,300), Vector3(-180,1.2,300), Vector3(0,1.2,300), Vector3(180,1.2,300), Vector3(360,0,300)])
 
 
 func _place_complete_road_asset_set() -> void:
@@ -1686,25 +1739,16 @@ func _register_safety_zones() -> void:
 
 
 func _register_region_catalog() -> void:
-	# Gameplay/territory volumes remain active even when a sector's visuals are streamed out.
+	# Functional zones now sit inside one continuous metropolitan city.
 	var entries: Array = [
-		["ساحة البلدية ومركز الشرطة", "منطقة آمنة", "safe", Vector3(6,0,16), Vector3(92,8,84), Color(0.26,0.84,0.55), ""],
-		["الساحة التجارية", "منطقة عامة", "public", Vector3(52,0,-21), Vector3(110,9,72), Color(0.14,0.78,0.79), ""],
-		["ممر الميناء الصناعي", "منطقة خطرة", "danger", Vector3(-298,0,-82), Vector3(112,10,76), Color(0.93,0.46,0.24), ""],
-		["الحي الشعبي الغربي", "منطقة عامة", "public", Vector3(-202,0,116), Vector3(120,9,88), Color(0.86,0.65,0.37), ""],
-		["أحياء الواحة الراقية", "منطقة آمنة", "safe", Vector3(180,0,117), Vector3(115,9,88), Color(0.26,0.84,0.55), ""],
-		["وسط المدينة", "منطقة عامة", "public", Vector3(0,0,-42), Vector3(206,12,156), Color(0.12,0.74,0.75), ""],
-		["ميناء WISE", "منطقة خطرة", "danger", Vector3(-440,0,-70), Vector3(150,14,120), Color(0.92,0.36,0.20), ""],
-		["ساحة الحاويات", "منطقة استيلاء العصابات ١", "gang", Vector3(-380,0,-28), Vector3(90,9,70), Color(0.92,0.29,0.25), "harbor_yard"],
-		["مطار وايز الدولي", "منطقة عامة", "public", Vector3(449,0,-39), Vector3(118,18,152), Color(0.32,0.77,0.88), ""],
-		["ساحة سباقات الصحراء", "منطقة عامة", "public", Vector3(406,0,295), Vector3(150,16,126), Color(0.94,0.63,0.22), ""],
-		["محطة الإرسال القديمة", "منطقة استيلاء العصابات ٢", "gang", Vector3(322,0,229), Vector3(58,8,58), Color(0.88,0.28,0.22), "desert_relay"],
-		["القطاع العسكري الجبلي", "منطقة خطرة", "danger", Vector3(376,0,-430), Vector3(160,18,156), Color(0.77,0.65,0.34), ""],
-		["مركز القيادة العسكري", "منطقة آمنة", "safe", Vector3(375,0,-448), Vector3(49,10,35), Color(0.40,0.75,0.50), ""],
-		["قصر الشمال الثلجي", "منطقة عامة", "public", Vector3(4,0,-449), Vector3(88,22,74), Color(0.55,0.78,0.93), ""],
-		["ساحة مهرجانات الشمال", "منطقة عامة", "public", Vector3(10,0,-411), Vector3(110,13,81), Color(0.45,0.75,0.92), ""],
-		["الطريق الجليدي", "منطقة زلقة", "slippery", Vector3(5,0,-343), Vector3(30,7,214), Color(0.60,0.83,0.95), ""],
-		["الحي الشمالي", "منطقة استيلاء العصابات ٣", "gang", Vector3(-34,0,-375), Vector3(50,8,48), Color(0.90,0.25,0.23), "north_market"],
+		["مركز المدينة المالي", "منطقة عامة", "public", Vector3(0,0,0), Vector3(190,14,190), Color(0.12,0.74,0.75), ""],
+		["مقر البلدية", "منطقة آمنة", "safe", Vector3(0,0,90), Vector3(70,10,55), Color(0.26,0.84,0.55), ""],
+		["المستشفى المركزي", "منطقة آمنة", "safe", Vector3(0,0,-112), Vector3(65,12,55), Color(0.26,0.84,0.55), ""],
+		["منطقة الميناء", "منطقة خطرة", "danger", Vector3(-480,0,-470), Vector3(150,14,100), Color(0.93,0.46,0.24), ""],
+		["المطار الدولي", "منطقة عامة", "public", Vector3(480,0,480), Vector3(150,14,100), Color(0.32,0.77,0.88), ""],
+		["منطقة السيطرة الغربية", "منطقة استيلاء العصابات ١", "gang", Vector3(-380,0,0), Vector3(80,9,80), Color(0.92,0.29,0.25), "harbor_yard"],
+		["منطقة السيطرة الشرقية", "منطقة استيلاء العصابات ٢", "gang", Vector3(380,0,0), Vector3(80,9,80), Color(0.88,0.28,0.22), "desert_relay"],
+		["منطقة السيطرة الجنوبية", "منطقة استيلاء العصابات ٣", "gang", Vector3(0,0,380), Vector3(80,9,80), Color(0.90,0.25,0.23), "north_market"]
 	]
 	for entry in entries:
 		_ensure_region_area(str(entry[0]), str(entry[1]), str(entry[2]), entry[3], entry[4], str(entry[6]))
