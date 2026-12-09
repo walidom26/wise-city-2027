@@ -92,7 +92,8 @@ def test_lower_staff_and_faction_supervisors_cannot_discipline_staff():
 
 
 def test_staff_complaints_are_decided_only_by_a_different_owner():
-    assert can_review_staff_complaint("owner", 1, 2)
-    assert not can_review_staff_complaint("owner", 2, 2)
+    assert can_review_staff_complaint("owner", 1, 2, 3)
+    assert not can_review_staff_complaint("owner", 2, 2, 3)
+    assert not can_review_staff_complaint("owner", 3, 2, 3)
     assert not can_review_staff_complaint("senior_admin", 1, 2)
     assert not can_review_staff_complaint("moderator", 1, 2)
