@@ -106,6 +106,14 @@ func service_owned_vehicle(vehicle_id: int, action: String) -> Error:
     if vehicle_id <= 0 or not action in ["repair","refuel"]: return ERR_INVALID_PARAMETER
     return _send("vehicle_service", "/vehicles/" + str(vehicle_id) + "/service", HTTPClient.METHOD_POST, {"action":action}, true)
 
+func police_update_wanted(target_account_id: int, level: int, reason: String) -> Error:
+    if target_account_id <= 0 or level < 0 or level > 5 or reason.strip_edges().length() < 5: return ERR_INVALID_PARAMETER
+    return _send("police_wanted", "/police/wanted", HTTPClient.METHOD_POST, {"target_account_id":target_account_id,"level":level,"reason":reason.strip_edges()}, true)
+
+func police_transfer_to_custody(target_account_id: int, prison_type: String, reason: String, duration_minutes: int) -> Error:
+    if target_account_id <= 0 or not prison_type in ["civilian","government"] or reason.strip_edges().length() < 5 or duration_minutes < 1: return ERR_INVALID_PARAMETER
+    return _send("police_custody", "/police/custody", HTTPClient.METHOD_POST, {"target_account_id":target_account_id,"prison_type":prison_type,"reason":reason.strip_edges(),"duration_minutes":duration_minutes}, true)
+
 func apply_to_faction(faction_id: String, note: String = "") -> Error:
     return _send("faction_apply", "/factions/apply", HTTPClient.METHOD_POST, {"faction_id":faction_id,"note":note}, true)
 
