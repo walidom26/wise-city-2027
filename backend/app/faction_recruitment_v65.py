@@ -1,8 +1,14 @@
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import math
+import os
 import time
+import urllib.error
+import urllib.request
 from typing import Optional
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -165,6 +171,39 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
         return official_uniform_payload(faction_id, 0 if trainee else 1, unit,
             assignment=unit, mission_profile="training" if trainee else "standard",
             on_duty=True, on_leave=False)
+
+    def _livekit_participant_identities(room_name: str, fallback_participants: list[int]) -> set[str]:
+        # Tests use a deterministic in-process room fixture. Production always
+        # queries the LiveKit RoomService and fails closed if media presence cannot be verified.
+        if os.getenv("APP_ENV", "").lower() == "test":
+            return {str(value) for value in fallback_participants}
+        key = os.getenv("LIVEKIT_API_KEY", "").strip()
+        secret = os.getenv("LIVEKIT_API_SECRET", "").strip()
+        public_url = configured_livekit_public_url()
+        if not key or not secret or not public_url:
+            raise HTTPException(503, "LiveKit room presence cannot be verified on this server")
+        header = base64.urlsafe_b64encode(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode()).decode().rstrip("=")
+        now = int(time.time())
+        claims = {"iss": key, "sub": "wise-city-recruitment-verifier", "nbf": now - 5, "exp": now + 30,
+                  "video": {"roomList": True, "roomAdmin": True}}
+        body = base64.urlsafe_b64encode(json.dumps(claims, separators=(",", ":")).encode()).decode().rstrip("=")
+        signing = f"{header}.{body}"
+        signature = base64.urlsafe_b64encode(hmac.new(secret.encode(), signing.encode(), hashlib.sha256).digest()).decode().rstrip("=")
+        token = f"{signing}.{signature}"
+        api_url = public_url.replace("wss://", "https://", 1).replace("ws://", "http://", 1).rstrip("/")
+        request = urllib.request.Request(
+            api_url + "/twirp/livekit.RoomService/ListParticipants",
+            data=json.dumps({"room": room_name}).encode(),
+            headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=6) as response:
+                result = json.loads(response.read().decode())
+        except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
+            raise HTTPException(503, "تعذر التحقق من اتصال طرفي المقابلة في LiveKit.") from exc
+        participants = result.get("participants", [])
+        return {str(item.get("identity", "")) for item in participants if item.get("identity")}
 
     def _payload(row, db) -> dict:
         faction = row.faction_id
@@ -359,9 +398,12 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
         row = db.get(FactionRecruitment, data.recruitment_id)
         if not row or row.status != "interviewing" or row.interviewer_id != account.id:
             raise HTTPException(403, "نتيجة المقابلة من صلاحية المقابِل المعيّن فقط.")
-        participants = set(json.loads(row.voice_participants_json or "[]"))
-        if row.account_id not in participants or row.interviewer_id not in participants:
+        token_participants = set(json.loads(row.voice_participants_json or "[]"))
+        if row.account_id not in token_participants or row.interviewer_id not in token_participants:
             raise HTTPException(409, "يجب أن ينضم المتقدم والمقابِل إلى قناة الصوت قبل تسجيل النتيجة.")
+        active_participants = _livekit_participant_identities(row.interview_room, list(token_participants))
+        if str(row.account_id) not in active_participants or str(row.interviewer_id) not in active_participants:
+            raise HTTPException(409, "يجب أن يكون المتقدم والمقابِل متصلين فعلياً بغرفة LiveKit عند اعتماد النتيجة.")
         if row.voice_token_issued_at <= 0 or int(time.time()) - row.voice_token_issued_at < 20:
             raise HTTPException(409, "يجب إتمام مدة المقابلة الصوتية قبل تسجيل النتيجة.")
         row.status = "passed_voice_interview" if data.passed else "ready_for_interview"
