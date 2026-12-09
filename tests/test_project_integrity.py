@@ -720,16 +720,17 @@ require('VoiceInterviewSystem.speaking_changed.connect(_on_speaking_changed)' in
 require('FactionRecruitmentSystem="*res://scripts/systems/faction_recruitment_system.gd"' in project and 'VoiceInterviewSystem="*res://scripts/systems/voice_interview_system.gd"' in project, "V65 recruitment and voice services are registered as autoloads")
 print("V65 faction recruitment integrity checks passed; native LiveKit media and Android runtime still require device verification.")
 
-# V67: authenticated faction, gang and joint operations radio.
+# V67: private radio rooms isolated by faction or gang membership.
 radio_backend = (ROOT / "backend/app/faction_radio_v67.py").read_text(encoding="utf-8")
 radio_client = (ROOT / "scripts/systems/voice_interview_system.gd").read_text(encoding="utf-8")
 radio_api = (ROOT / "scripts/systems/api_client.gd").read_text(encoding="utf-8")
 radio_ui = (ROOT / "scripts/systems/radio_dashboard_v67.gd").read_text(encoding="utf-8")
 radio_main = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
 require('FactionMembership' in radio_backend and 'member.faction_id != faction_id' in radio_backend, "V67 faction radio tokens are restricted to the authenticated member's own faction")
-require('not bool(member.on_duty)' in radio_backend and 'فعّل حالة العمل' in radio_backend, "V67 faction radio requires on-duty status")
+require('"available": True' in radio_backend and '"on_duty": bool(member.on_duty)' in radio_backend, "V67 faction radio unlocks immediately on membership, including off-duty members")
 require('v24_gang_members' in radio_backend and 'm.active=1' in radio_backend and 'int(gang["gang_id"]) != gang_id' in radio_backend, "V67 gang radio verifies active membership and exact gang identity")
-require('joint:operations' in radio_backend and 'wise-joint-operations' in radio_backend, "V67 exposes a server-authorized joint operations frequency for faction and gang members")
+require('joint:operations' not in radio_backend and 'wise-joint-operations' not in radio_backend, "V67 exposes no cross-faction or cross-gang radio frequency")
+require('"wise-faction-" + faction_id' in radio_backend and '"wise-gang-" + str(gang_id)' in radio_backend, "V67 assigns isolated room identities to the exact faction or gang")
 require('livekit_access_token(account.id, room_name)' in radio_backend and '/v67/radio/token' in radio_backend, "V67 radio credentials are issued server-side and scoped to the authorized room")
 require('func fetch_radio_channels()' in radio_api and 'func fetch_radio_token(channel_id: String)' in radio_api, "V67 Godot API client fetches allowed channels and scoped tokens")
 require('func set_radio_push_to_talk(pressed: bool)' in radio_client and 'radio_microphone' in radio_client and 'button_down.connect(_on_talk_pressed)' in radio_ui and 'button_up.connect(_on_talk_released)' in radio_ui, "V67 radio uses the real LiveKit microphone track with press-and-release transmit")
