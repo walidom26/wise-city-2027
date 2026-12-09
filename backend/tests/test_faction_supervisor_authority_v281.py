@@ -9,6 +9,7 @@ def test_moderator_and_above_can_manage_faction_supervisor_assignments():
 
 
 def test_helper_and_supervisor_cannot_manage_supervisor_assignments():
+    assert "moderator" not in SUPERVISOR_APPOINTING_ROLES
     assert "helper" not in SUPERVISOR_APPOINTING_ROLES
     assert "faction_supervisor" not in SUPERVISOR_APPOINTING_ROLES
 
@@ -23,3 +24,9 @@ def test_only_authorized_admin_ranks_get_supervisor_management_ui_permission():
         assert permission in PERMISSIONS[role]
     for role in ("helper", "faction_supervisor"):
         assert permission not in PERMISSIONS[role]
+
+
+def test_moderator_can_read_roster_but_cannot_appoint_supervisors():
+    from app.faction_supervision_v28 import SUPERVISOR_READING_ROLES
+    assert "moderator" in SUPERVISOR_READING_ROLES
+    assert "moderator" not in SUPERVISOR_APPOINTING_ROLES
