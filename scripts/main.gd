@@ -29,6 +29,7 @@ const VEHICLE_DEALERSHIP_DASHBOARD = preload("res://scripts/systems/vehicle_deal
 const PERSONAL_GARAGE_DASHBOARD = preload("res://scripts/systems/personal_garage_dashboard.gd")
 const LAW_ENFORCEMENT_DASHBOARD = preload("res://scripts/systems/law_enforcement_dashboard.gd")
 const INTERACTION_ZONE_SCENE = preload("res://scenes/zones/InteractionZone.tscn")
+const FACTION_TEST_PANEL = preload("res://scripts/ui/faction_test_panel.gd")
 
 var player: CharacterBody3D
 var vehicle: CharacterBody3D
@@ -160,6 +161,7 @@ var challenge_status_label: Label
 var active_challenge_event_id := ""
 var pending_challenge_checkpoint := 0
 var personal_parking_zone: Area3D
+var faction_test_panel: CanvasLayer
 
 func _ready() -> void:
     world_audio = WORLD_AUDIO_SCRIPT.new()
@@ -230,6 +232,9 @@ func _ready() -> void:
     law_enforcement_dashboard = LAW_ENFORCEMENT_DASHBOARD.new()
     law_enforcement_dashboard.name = "LawEnforcementDashboard"
     add_child(law_enforcement_dashboard)
+    faction_test_panel = FACTION_TEST_PANEL.new()
+    faction_test_panel.name = "FactionTestPanel"
+    add_child(faction_test_panel)
     player.add_to_group("player")
     _refresh_player_uniform()
     # Applied after the HUD exists so every overlay layer is included.
