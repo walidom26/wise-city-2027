@@ -2175,9 +2175,8 @@ def get_chat_messages(channel: str = "general", account: Account = Depends(curre
         recent_cutoff = datetime.fromtimestamp(time.time() - 60, timezone.utc)
         rows = db.scalars(select(ChatMessage).join(PlayerState, PlayerState.account_id == ChatMessage.sender_account_id).where(
             ChatMessage.channel == "nearby", ChatMessage.created_at >= recent_cutoff,
-            PlayerState.x.between(own_position.x - 35.0, own_position.x + 35.0),
-            PlayerState.y.between(own_position.y - 12.0, own_position.y + 12.0),
-            PlayerState.z.between(own_position.z - 35.0, own_position.z + 35.0)
+            ((PlayerState.x - own_position.x) * (PlayerState.x - own_position.x) + (PlayerState.z - own_position.z) * (PlayerState.z - own_position.z)) <= 1225.0,
+            PlayerState.y.between(own_position.y - 12.0, own_position.y + 12.0)
         ).order_by(ChatMessage.id.desc()).limit(50)).all()
     else:
         rows = db.scalars(select(ChatMessage).where(ChatMessage.channel == channel).order_by(ChatMessage.id.desc()).limit(50)).all()
