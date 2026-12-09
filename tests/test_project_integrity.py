@@ -695,7 +695,7 @@ require('row.status = "ready_for_interview"' in recruitment_backend and '"passed
 require('int(leader.rank) != 14' in recruitment_backend, "only rank 14 faction leader can appoint interviewers")
 require('int(leader.rank) in (12, 13, 14)' in recruitment_backend, "only ranks 12, 13 and 14 can send official faction invites")
 require('row.account_id not in participants or row.interviewer_id not in participants' in recruitment_backend, "both applicant and interviewer must request the private interview voice room")
-require('LiveKit.RoomService/ListParticipants' in recruitment_backend and '"roomAdmin": True' in recruitment_backend, "server confirms both participants are actually connected before accepting interview result")
+require('livekit.RoomService/ListParticipants' in recruitment_backend and '"roomAdmin": True' in recruitment_backend, "server confirms both participants are actually connected before accepting interview result")
 require('livekit_access_token(account.id, row.interview_room)' in recruitment_backend, "interview voice tokens are scoped to a private LiveKit room")
 require('FactionMembership(account_id=account.id, faction_id=row.faction_id, rank=1, on_duty=True)' in recruitment_backend, "accepted invitations create an active rank-one faction membership")
 require('func sign_faction_recruitment(' in api_source and 'func accept_faction_recruitment_invite(' in api_source, "Godot API client exposes recruitment sign and invite acceptance")
