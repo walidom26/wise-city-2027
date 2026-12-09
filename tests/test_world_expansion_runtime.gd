@@ -114,6 +114,20 @@ func _run() -> void:
     var summary: Dictionary = expansion.call("get_world_summary")
     var routes: Array = summary.get("roads", [])
     _check(routes.size() >= 60, "وجود شبكة طرق مترابطة ممتدة إلى المناطق الجديدة (%d)" % routes.size())
+    var required_world_links := [
+        "الطريق الساحلي الرابط بالبلدة القديمة",
+        "طريق الوادي الرابط بالمنطقة الجبلية",
+        "الطريق الدائري الجنوبي الشرقي"
+    ]
+    var route_names: Array[String] = []
+    for route in routes:
+        route_names.append(str(route.get("name", "")))
+    var missing_world_links: Array[String] = []
+    for link_name in required_world_links:
+        if link_name not in route_names:
+            missing_world_links.append(link_name)
+    _check(missing_world_links.is_empty(),
+        "ربط الساحل بالبلدة القديمة والثلوج بالجبال والضواحي بالمركز المالي (%d وصلات مفقودة)" % missing_world_links.size())
     _check(int(summary.get("road_triangles", 0)) >= 80, "سطح طريق قابل للتصادم مولّد كشبكة مثلثات")
     var road_asset_summary: Dictionary = expansion.call("get_road_asset_usage_summary")
     _check(int(road_asset_summary.get("unique_model_count", 0)) >= 17,
