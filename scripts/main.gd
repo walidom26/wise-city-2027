@@ -2978,15 +2978,17 @@ func _nearest_gang_territory_key() -> String:
     if not is_instance_valid(player):
         return ""
     var territories := [
-        {"key":"harbor_yard","position":Vector3(-380,0,-28),"radius":55.0},
-        {"key":"desert_relay","position":Vector3(340,0,-425),"radius":55.0},
-        {"key":"north_market","position":Vector3(92,0,-78),"radius":54.0}
+        {"key":"harbor_yard","position":Vector3(-380,0,-28),"half_width":55.0,"half_depth":55.0},
+        {"key":"desert_relay","position":Vector3(340,0,-425),"half_width":55.0,"half_depth":55.0},
+        {"key":"north_market","position":Vector3(92,0,-78),"half_width":54.0,"half_depth":54.0}
     ]
     var best_key := ""
     var best_distance := 999999.0
     for territory in territories:
-        var distance := player.global_position.distance_to(territory.position)
-        if distance <= float(territory.radius) and distance < best_distance:
+        var delta := player.global_position - territory.position
+        var inside_square := absf(delta.x) <= float(territory.half_width) and absf(delta.z) <= float(territory.half_depth)
+        var distance := Vector2(delta.x, delta.z).length()
+        if inside_square and distance < best_distance:
             best_distance = distance
             best_key = str(territory.key)
     return best_key
