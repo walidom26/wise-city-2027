@@ -15,3 +15,11 @@ def test_helper_and_supervisor_cannot_manage_supervisor_assignments():
 
 def test_faction_supervisor_has_only_leader_appointment_permission():
     assert PERMISSIONS["faction_supervisor"] == {"factions.supervise"}
+
+
+def test_only_authorized_admin_ranks_get_supervisor_management_ui_permission():
+    permission = "factions.supervisors.manage"
+    for role in ("moderator", "administrator", "senior_admin", "owner"):
+        assert permission in PERMISSIONS[role]
+    for role in ("helper", "faction_supervisor"):
+        assert permission not in PERMISSIONS[role]
