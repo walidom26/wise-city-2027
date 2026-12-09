@@ -1193,7 +1193,9 @@ func _show_emote_window() -> void:
         ["رفع اليدين", "hands_up", 5.0],
         ["الإشارة إلى الأمام", "point", 3.0],
         ["استخدام الهاتف", "phone", 5.0],
-        ["الجلوس", "sit", 8.0]
+        ["الجلوس", "sit", 8.0],
+        ["الضحك", "laugh", 4.0],
+        ["الركوع", "kneel", 6.0]
     ]
     for item in actions:
         var action_button := Button.new()
@@ -1219,7 +1221,7 @@ func _play_emote(state: String, duration: float) -> void:
     if move_input.length() > 0.05 or Vector2(player.velocity.x, player.velocity.z).length() > 0.65:
         _set_status("توقف عن الحركة أولاً لتنفيذ التحية.")
         return
-    var allowed := ["greet", "wave", "salute", "dance", "clap", "hands_up", "point", "phone", "sit"]
+    var allowed := ["greet", "wave", "salute", "dance", "clap", "hands_up", "point", "phone", "sit", "laugh", "kneel"]
     if not state in allowed:
         return
     active_emote_state = state
