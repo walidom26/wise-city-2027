@@ -653,9 +653,9 @@
       "role": "Stadium",
       "district": "منطقة الترفيه والرياضة",
       "position": [
-        235,
+        220,
         0,
-        250
+        335
       ],
       "category": "sports",
       "models": [],
@@ -666,14 +666,14 @@
         "مرافق اللاعبين"
       ],
       "building_position": [
-        235,
+        220,
         0,
-        250
+        335
       ],
       "entry_position": [
-        235,
+        220,
         0,
-        205
+        290
       ]
     }
   ]
