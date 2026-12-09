@@ -87,6 +87,21 @@ func complete_job() -> Error:
     if active_job_run_id <= 0: return ERR_DOES_NOT_EXIST
     return _send("complete_job", "/jobs/complete", HTTPClient.METHOD_POST, {"run_id":active_job_run_id}, true)
 
+func fetch_needs() -> Error:
+    return _send("needs", "/needs", HTTPClient.METHOD_GET, {}, true)
+
+func use_inventory_item(item_id: String) -> Error:
+    if item_id.strip_edges().is_empty(): return ERR_INVALID_PARAMETER
+    return _send("use_item", "/inventory/use", HTTPClient.METHOD_POST, {"item_id":item_id.strip_edges()}, true)
+
+func set_owned_vehicle_lock(vehicle_id: int, locked: bool) -> Error:
+    if vehicle_id <= 0: return ERR_INVALID_PARAMETER
+    return _send("vehicle_lock", "/vehicles/" + str(vehicle_id) + "/lock", HTTPClient.METHOD_PATCH, {"locked":locked}, true)
+
+func service_owned_vehicle(vehicle_id: int, action: String) -> Error:
+    if vehicle_id <= 0 or not action in ["repair","refuel"]: return ERR_INVALID_PARAMETER
+    return _send("vehicle_service", "/vehicles/" + str(vehicle_id) + "/service", HTTPClient.METHOD_POST, {"action":action}, true)
+
 func apply_to_faction(faction_id: String, note: String = "") -> Error:
     return _send("faction_apply", "/factions/apply", HTTPClient.METHOD_POST, {"faction_id":faction_id,"note":note}, true)
 
