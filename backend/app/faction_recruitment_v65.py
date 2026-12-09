@@ -314,7 +314,12 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
             raise HTTPException(409, "المتقدم غير جاهز للمقابلة.")
         if not _can_interview(db, interviewer, row.faction_id):
             raise HTTPException(403, "ليس لديك صلاحية إجراء المقابلة.")
-        if not _near(account.id, TOURS[row.faction_id].get("interview", TOURS[row.faction_id].get("operations", TOURS[row.faction_id]["reception"]))):
+        interview_point = TOURS[row.faction_id].get("interview")
+        if interview_point is None:
+            interview_point = TOURS[row.faction_id].get("operations")
+        if interview_point is None:
+            interview_point = TOURS[row.faction_id].get("reception", TOURS[row.faction_id].get("gate"))
+        if not interview_point or not _near(account.id, interview_point):
             raise HTTPException(409, "انتقل إلى غرفة المقابلات داخل المقر.")
         row.status = "interviewing"
         row.interviewer_id = account.id
