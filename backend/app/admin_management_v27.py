@@ -1,7 +1,7 @@
 """V27 monthly administrator duty time and service ratings."""
 import calendar
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import text
@@ -62,7 +62,7 @@ def register_admin_v27(app, engine, current_account, db_dep):
             raise HTTPException(422, "Month must use YYYY-MM")
     def previous_month_key():
         current = datetime.strptime(month_key(), "%Y-%m")
-        previous = current.replace(day=1) - __import__("datetime").timedelta(days=1)
+        previous = current.replace(day=1) - timedelta(days=1)
         return previous.strftime("%Y-%m")
     def role_for(db, account):
         row = db.execute(text("SELECT level FROM v25_admin_roles WHERE account_id=:id AND active=1"), {"id": account.id}).mappings().first()
