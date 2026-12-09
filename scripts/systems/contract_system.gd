@@ -21,7 +21,7 @@ var _abandon_retry_elapsed := 0.0
 var _cancel_pending := false
 
 func _process(delta: float) -> void:
-    if active_contract.is_empty() or _awaiting_acceptance:
+    if active_contract.is_empty() or _awaiting_acceptance or _cancel_pending:
         return
     _remaining = maxf(0.0, _remaining - delta)
     _tick_accumulator += delta
@@ -111,13 +111,18 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
     elif operation == "abandon_job" and not active_contract.is_empty():
         if success or int(payload.get("http_status", 0)) == 409:
             var expired_id := str(active_contract.get("id", ""))
+            var was_manual_cancel := _cancel_pending
             active_contract.clear()
             _remaining = 0.0
             _deadline_reached = false
-            contract_failed.emit(expired_id, "انتهى الوقت أو تم إلغاء العقد.")
+            _abandon_retry_elapsed = 0.0
+            _cancel_pending = false
+            contract_failed.emit(expired_id, "أُلغي العقد بتأكيد الخادم." if was_manual_cancel else "انتهت مهلة العقد على الخادم.")
             contracts_updated.emit(get_board())
         else:
-            contract_error.emit(str(payload.get("detail", "تعذر إلغاء العقد على الخادم.")))
+            _cancel_pending = false
+            _abandon_retry_elapsed = 0.0
+            contract_error.emit(str(payload.get("detail", "تعذر إلغاء العقد على الخادم؛ ستتم إعادة المحاولة.")))
     elif operation == "complete_job" and not active_contract.is_empty():
         if success:
             var done := active_contract.duplicate(true)
