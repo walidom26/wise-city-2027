@@ -518,3 +518,16 @@ print("WISE CITY RP chat and faction QA integrity checks passed.")
 require('data.channel == "nearby" and not db.get(PlayerState, account.id)' in backend_source, "local chat requires a saved world position")
 require('elif channel == "nearby":' in backend_source and 'PlayerState.x.between(own_position.x - 35.0' in backend_source and 'ChatMessage.created_at >= recent_cutoff' in backend_source, "local chat history is limited to recent nearby senders")
 print("WISE CITY nearby chat server filter integrity checks passed.")
+
+
+# Existing faction headquarters now use the reusable Area3D zone scene and dispatch into real handlers.
+police_hq_source = (ROOT / "scripts/police_headquarters.gd").read_text(encoding="utf-8")
+army_hq_source = (ROOT / "scripts/army_headquarters.gd").read_text(encoding="utf-8")
+guard_facilities_source = (ROOT / "scripts/republican_guard_facilities.gd").read_text(encoding="utf-8")
+require("INTERACTION_ZONE_CATALOG.make_custom_zone" in police_hq_source and 'Color("#0088FF")' in police_hq_source, "police HQ uses blue reusable zones")
+require("INTERACTION_ZONE_CATALOG.make_custom_zone" in army_hq_source and 'Color("#00C853")' in army_hq_source, "army HQ uses green reusable zones")
+require("INTERACTION_ZONE_CATALOG.make_custom_zone" in guard_facilities_source and 'Color("#2B303A")' in guard_facilities_source, "Republican Guard facilities use dark reusable zones")
+require("INTERACTION_ZONE_CATALOG.make_custom_zone" in main_gd and 'Color("#FF1744")' in main_gd, "hospital points use red reusable zones")
+require('_interact_police_hq()' in main_gd and '_interact_army_hq()' in main_gd and '_interact_guard_site()' in main_gd and '_interact_hospital()' in main_gd, "zone events dispatch to existing live faction service handlers")
+require("debug_override_active" in permission_manager and "apply_server_profile" in main_gd, "server membership updates permission cache outside debug QA mode")
+print("WISE CITY faction headquarters zone dispatch integrity checks passed.")
