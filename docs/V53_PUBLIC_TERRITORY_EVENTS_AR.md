@@ -1,42 +1,33 @@
-# V53 — Public Territory Events and Visible Capture Zones
+# V53 — Gang-Owned PvP Territories
 
-**Purpose:** implement the approved WISE CITY RP rule that capture events are open to civilians and every registered faction, rather than being gang-only.
-**Scope:** Godot world registration and eligibility contract. Server-side scoring, event scheduling, rewards, and persistent ownership remain separate acceptance gates and must not be represented as complete by this document.
+**Design rule:** these five marked areas are gang territories, not public faction capture events.
 
-## Participation policy
+## Gameplay
 
-Eligible participant identities currently defined in the client policy:
-- civilian
-- police
-- army
-- republican_guard
-- ems
-- mechanic
-- taxi
-- media
-- government
-- gang
+- Any player may enter the territory, including civilians and members of Police, Army, Republican Guard, EMS, and other factions.
+- Combat and player-versus-player damage are allowed inside the territory, subject to the game's normal anti-cheat and server validation.
+- Only authenticated members of a registered gang may capture the territory.
+- Each gang is a separate ownership team. The server must verify the player's current gang membership and rank/permissions before capture.
+- The gang that owns a territory receives recurring cash income and a recurring gift/supply reward while ownership remains valid.
+- When another gang captures it, future owner payouts transfer to the new owner. Previous owners cannot claim new payouts.
+- Territory ownership, capture progress, reward schedules, payout ledgers, and gift inventory must be stored server-side and survive reconnects/restarts.
+- Payout processing must be idempotent: retries or duplicated requests must never pay twice for the same territory and interval.
 
-Every eligible identity has the same base contribution weight. Rank does not increase capture contribution. Gang teams must be distinguished by their actual gang identifier; an unspecified gang identifier is invalid. The public event's team and scoring rules must be reconciled with the server before awarding territory.
+## Current client-side implementation contract
 
-## In-world territory presentation
+- Five territories are registered with square visible boundaries.
+- Territory volumes carry gang ownership mode, open-entry/PvP metadata, and an owner payout policy.
+- The current default policy is one payout interval per hour, $25,000 cash, and one `territory_supply_crate` gift per owned territory per interval. These values are balance configuration, not proof that the server economy payout is wired.
+- Client-side rules explicitly distinguish entering/fighting from capturing/owning.
 
-Five capture locations are registered in the world catalog. Each is represented by a square perimeter made of four visible red boundary edges and an Area3D volume used for spatial queries. Territory volumes remain registered while district visuals stream in and out. The public labels must not describe these events as gang-exclusive.
+## Required server completion gates
 
-## Files changed
+1. Implement the authoritative gang capture lifecycle and contest rules in the backend.
+2. Validate player identity, gang membership, territory presence, combat state, cooldown, and capture eligibility on the server.
+3. Persist owner, capture history, and per-player contribution records.
+4. Pay the current owner gang exactly once per interval, and deposit cash and gift items into the gang treasury/inventory.
+5. Transfer payout eligibility atomically when territory ownership changes.
+6. Add multiplayer tests for civilian/faction entry, PvP, gang-vs-gang capture, owner transfer, reconnect, server restart, and duplicate payout attempts.
+7. Run Godot runtime tests, backend tests, Android export, and physical-device verification.
 
-- `scripts/systems/territory_participation_rules.gd`: shared eligibility and team-key rules.
-- `scripts/world_expansion.gd`: marks all five capture zones as public events and renders square boundaries.
-- `data/world_catalog.json`: registers the five territory locations.
-- `tests/test_territory_participation_rules.gd`: policy checks.
-- `tests/test_world_expansion_runtime.gd`: verifies five persistent zones and four-sided boundaries.
-
-## Required completion gates still outstanding
-
-1. Wire eligibility to authenticated server-side faction/gang membership; never trust a client-supplied faction.
-2. Implement server-owned event lifecycle, registration, presence validation, scoring, anti-abuse checks, cooldowns, and idempotent rewards.
-3. Persist territory owner, event history, contribution ledger, and payout records in the production database.
-4. Add multiplayer integration tests for civilians, all factions, gang-vs-gang, disconnect/reconnect, simultaneous joins, and replayed requests.
-5. Run Godot headless runtime tests and the Android export workflow; inspect the APK artifact and install/test on a physical Android device.
-
-A client-side participation rule or visible boundary alone is not a functioning territory-control system.
+Do not describe the territory system as production-complete until these server and runtime gates pass.
