@@ -367,6 +367,15 @@ func _create_roads() -> void:
 	# Two narrow airport access ramps join the existing airport expressway at both ends.
 	_add_route("منحدر دخول الطريق السريع للمطار", "rural", 9.0, [Vector3(190, 0, 2), Vector3(216, 0, -22), Vector3(246, 0, -34), Vector3(278, 0, -14)])
 	_add_route("منحدر خروج الطريق السريع للمطار", "rural", 9.0, [Vector3(300, 0, -18), Vector3(325, 0, -48), Vector3(364, 0, -52), Vector3(402, 0, -40)])
+	# WISE METRO MASTERPLAN: continuous city arterials. These corridors physically
+	# connect the districts; the streaming sectors are an internal performance detail,
+	# not separate islands or separate maps.
+	_add_route("محور المحيط الغربي — الميناء إلى وسط المدينة", "arterial", 18.0, [Vector3(-545, 0, -70), Vector3(-500, 0, -70), Vector3(-450, 0, -70), Vector3(-410, 0, -74), Vector3(-370, 0, -70), Vector3(-310, 0, -66), Vector3(-245, 0, -62), Vector3(-185, 0, -12), Vector3(-90, 0, -4), Vector3(0, 0, 0), Vector3(92, 0, 1), Vector3(190, 0, 2), Vector3(300, 0, -18), Vector3(402, 0, -40), Vector3(472, 0, -40)])
+	_add_route("محور وسط المدينة — الحي القديم", "arterial", 15.0, [Vector3(0, 0, 0), Vector3(-38, 0, 32), Vector3(-70, 0, 84), Vector3(-128, 0, 111), Vector3(-182, 0, 127), Vector3(-254, 0, 151)])
+	_add_route("محور وسط المدينة — الحي الراقي", "arterial", 15.0, [Vector3(0, 0, 0), Vector3(42, 0, 30), Vector3(70, 0, 48), Vector3(122, 0, 55), Vector3(180, 0, 62), Vector3(247, 0, 70)])
+	_add_route("محور الشمال الحضري", "arterial", 15.0, [Vector3(0, 0, 0), Vector3(0, 0, -80), Vector3(0, 0, -150), Vector3(2, 0, -220), Vector3(6, 0, -300), Vector3(7, 0, -375), Vector3(5, 0, -474)])
+	_add_route("محور الجنوب الشرقي — منطقة الفعاليات", "arterial", 15.0, [Vector3(0, 0, 0), Vector3(42, 0, 45), Vector3(105, 0, 106), Vector3(105, 0, 162), Vector3(192, 0, 182), Vector3(270, 0, 223), Vector3(335, 0, 270), Vector3(390, 0, 292)])
+	_add_route("الحزام الحضري الشرقي", "highway", 17.0, [Vector3(180, 0, 62), Vector3(235, 0, 80), Vector3(300, 0, 118), Vector3(365, 0, 170), Vector3(430, 0, 220), Vector3(463, 0, 228)])
 
 
 func _place_complete_road_asset_set() -> void:
