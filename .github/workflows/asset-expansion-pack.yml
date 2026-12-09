@@ -15,8 +15,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: wise-city-cc0-asset-pack-${{ github.run_id }}
-  cancel-in-progress: false
+  group: wise-city-cc0-asset-pack
+  cancel-in-progress: true
 
 jobs:
   collect:
