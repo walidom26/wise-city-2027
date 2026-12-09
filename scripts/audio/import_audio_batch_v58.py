@@ -78,3 +78,5 @@ if len(records)<20: raise SystemExit("Too few valid downloads; refusing success.
 # Trigger download from the repository's enabled workflow.
 
 # V58 checkout optimization: audio import only.
+
+# Sparse checkout keeps the audio import independent of the full world asset tree.
