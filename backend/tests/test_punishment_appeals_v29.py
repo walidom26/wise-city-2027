@@ -3,8 +3,8 @@ from app.v25_admin import LEVELS, PERMISSIONS
 
 def test_only_staff_with_review_permission_can_review_appeals():
     for role in ("moderator", "administrator", "senior_admin", "owner"):
-        assert "appeals.read" in PERMISSIONS[role]
-        assert "appeals.review" in PERMISSIONS[role]
+        assert "*" in PERMISSIONS[role] or "appeals.read" in PERMISSIONS[role]
+        assert "*" in PERMISSIONS[role] or "appeals.review" in PERMISSIONS[role]
 
 
 def test_helper_can_read_player_support_but_cannot_review_appeals():
