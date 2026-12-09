@@ -36,5 +36,5 @@ jobs:
             echo "No new audio files."
           else
             git commit -m "Add verified CC0 vehicle racing and emergency audio V59"
-            git push origin HEAD:${{ github.ref_name }}
+            git push origin HEAD:${{ github.head_ref || github.ref_name }}
           fi
