@@ -16,7 +16,7 @@ PERMISSIONS = {
     # ADMINISTRATOR: unrestricted ban duration and broader moderation.
     "administrator": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.freeze", "players.spectate", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.manage", "economy.manage", "announcements.create", "events.manage"},
     "faction_supervisor": {"factions.supervise"},
-    "senior_admin": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.manage", "economy.manage", "announcements.create", "notifications.send", "events.manage", "roles.manage"},
+    "senior_admin": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.freeze", "players.spectate", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.manage", "economy.manage", "announcements.create", "notifications.send", "events.manage", "roles.manage"},
     "owner": {"*"},
 }
 SENSITIVE = {"players.teleport", "players.bring", "players.kick", "players.jail", "players.ban", "players.pardon", "roles.manage", "economy.manage"}
