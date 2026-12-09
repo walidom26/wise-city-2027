@@ -214,6 +214,16 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         ticket_row = one(db,"SELECT * FROM v25_tickets WHERE id=:i",i=ticket_id)
         if not ticket_row: raise HTTPException(404,"Ticket not found")
         target_admin_id = data.admin_id or account.id
+        if not can_assign_ticket(ticket_row["status"], role(db, target_admin_id) is not None):
+            if ticket_row["status"] == "closed":
+                raise HTTPException(409, "Closed tickets cannot be claimed or reassigned")
+            raise HTTPException(400, "Target is not an active administrator")
+        target_suspension = db.execute(text("""SELECT id FROM v27_admin_discipline
+            WHERE target_account_id=:a AND action='suspension' AND status='active'
+            AND (ends_at IS NULL OR ends_at>:t) LIMIT 1"""),
+            {"a":target_admin_id,"t":now()}).first()
+        if target_suspension:
+            raise HTTPException(409, "Suspended administrators cannot receive support tickets")
         if target_admin_id == account.id:
             if not ({"tickets.assign_self", "tickets.assign"} & PERMISSIONS.get(role(db,account.id) or base_role(account), set()) or "*" in PERMISSIONS.get(role(db,account.id) or base_role(account), set())):
                 raise HTTPException(403,"Insufficient V25 permission: tickets.assign_self")
