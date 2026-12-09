@@ -88,7 +88,7 @@ jobs:
               "new_polyhaven_gltf_files": len(gltf_files),
               "new_polyhaven_model_payload_files": len(model_payload_files),
               "new_polyhaven_pbr_texture_map_files": len(texture_files),
-              "new_total_downloaded_asset_files": len(mint_models) + len(model_payload_files) + len(texture_files),
+              "new_total_downloaded_asset_files": len(mint_models) + len(vehicle_tower_models) + len(model_payload_files) + len(texture_files),
               "verified_static_role_npc_models": len(role_models),
               "existing_project_asset_counts": counts,
               "license": "Mint catalog and Poly Haven assets are CC0-1.0/CC0; role NPC batch is CC0. Existing packs retain their included licenses.",
@@ -104,9 +104,11 @@ jobs:
           print(json.dumps(report, indent=2))
           if len(mint_models) < 900:
               raise SystemExit(f"Only {len(mint_models)} Mint CC0 GLB models downloaded; expected at least 900.")
+          if len(vehicle_tower_models) < 125:
+              raise SystemExit(f"Only {len(vehicle_tower_models)} vehicle/tower GLBs downloaded; expected at least 125.")
           if len(texture_files) < 400:
               raise SystemExit(f"Only {len(texture_files)} PBR texture maps downloaded; expected at least 400.")
-          total_payload_files = len(mint_models) + len(model_payload_files) + len(texture_files)
+          total_payload_files = len(mint_models) + len(vehicle_tower_models) + len(model_payload_files) + len(texture_files)
           if total_payload_files < 1000:
               raise SystemExit(f"Only {total_payload_files} actual asset payload files downloaded; expected at least 1000.")
           if len(gltf_files) < 50:
