@@ -224,14 +224,14 @@ func _on_outfit_changed(uniform: Dictionary) -> void:
     status_label.text = "تم تحديث الزي الخادمي: %s" % str(uniform.get("id", "uniform"))
 
 func _fail_interview() -> void:
-    if not VoiceInterviewSystem.voice_connected:
-        _on_status_changed("لا يمكن تسجيل نتيجة مقابلة دون اتصال صوتي فعلي.", true)
+    if not VoiceInterviewSystem.voice_connected or not VoiceInterviewSystem.microphone_enabled:
+        _on_status_changed("لا يمكن تسجيل نتيجة مقابلة دون اتصال صوتي وميكروفون مفتوح.", true)
         return
     FactionRecruitmentSystem.submit_interview_result(false, interview_note.text)
 
 func _pass_interview() -> void:
-    if not VoiceInterviewSystem.voice_connected:
-        _on_status_changed("لا يمكن اعتماد المقابلة دون اتصال صوتي فعلي.", true)
+    if not VoiceInterviewSystem.voice_connected or not VoiceInterviewSystem.microphone_enabled:
+        _on_status_changed("لا يمكن اعتماد المقابلة دون اتصال صوتي وميكروفون مفتوح.", true)
         return
     FactionRecruitmentSystem.submit_interview_result(true, interview_note.text)
 
