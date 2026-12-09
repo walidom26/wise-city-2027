@@ -614,3 +614,8 @@ require('@app.post("/jobs/abandon")' in backend_source, "timed contract expiry h
 require("func abandon_job()" in api_source and '"/jobs/abandon"' in api_source, "ApiClient can cancel expired job runs")
 require('operation == "abandon_job"' in contract_source, "contract expiry waits for backend cancellation confirmation")
 require("active_contract.is_empty() or _awaiting_acceptance" in contract_source, "contract timer starts only after server run acceptance")
+require("func police_transfer_to_custody(" in api_source and '"/police/custody"' in api_source, "custody requests use the real law-enforcement endpoint")
+require("func police_update_wanted(" in api_source and '"/police/wanted"' in api_source, "wanted updates use the real law-enforcement endpoint")
+require("ApiClient.police_transfer_to_custody" in wanted_source, "custody UI action reaches server validation")
+require("ApiClient.police_update_wanted" in wanted_source, "wanted UI action reaches server validation")
+require("duration_minutes" in backend_source and "Target must be handcuffed" in backend_source, "server custody enforces duration and handcuff prerequisites")
