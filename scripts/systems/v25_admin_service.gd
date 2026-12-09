@@ -37,3 +37,13 @@ func duty_heartbeat() -> Error: return ApiClient._send("v27_duty_heartbeat", "/v
 func duty_stop() -> Error: return ApiClient._send("v27_duty_stop", "/v27/admin/duty/stop", HTTPClient.METHOD_POST, {}, true)
 func monthly_metrics(month := "") -> Error: return ApiClient._send("v27_admin_monthly", "/v27/admin/monthly" + ("?month=" + month.uri_encode() if not month.is_empty() else ""), HTTPClient.METHOD_GET, {}, true)
 func archive_month(month := "") -> Error: return ApiClient._send("v27_admin_archive", "/v27/admin/archive-month" + ("?month=" + month.uri_encode() if not month.is_empty() else ""), HTTPClient.METHOD_POST, {}, true)
+
+# V28: faction supervisor and commander management (server-scoped).
+func assign_faction_supervisor(account_id: int, faction_id: String, reason: String) -> Error:
+    return ApiClient._send("v28_assign_supervisor", "/v28/faction-supervision/assign-supervisor", HTTPClient.METHOD_POST, {"account_id":account_id,"faction_id":faction_id,"reason":reason}, true)
+func appoint_faction_leader(account_id: int, reason: String) -> Error:
+    return ApiClient._send("v28_appoint_faction_leader", "/v28/faction-supervision/leader", HTTPClient.METHOD_POST, {"account_id":account_id,"reason":reason}, true)
+func remove_faction_leader(account_id: int, reason: String) -> Error:
+    return ApiClient._send("v28_remove_faction_leader", "/v28/faction-supervision/leader", HTTPClient.METHOD_DELETE, {"account_id":account_id,"reason":reason}, true)
+func faction_supervision_scope() -> Error:
+    return ApiClient._send("v28_faction_scope", "/v28/faction-supervision/my-faction", HTTPClient.METHOD_GET, {}, true)
