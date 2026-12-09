@@ -19,6 +19,8 @@ func _ready() -> void:
     _load_local()
     if not ApiClient.request_finished.is_connected(_on_api_request_finished):
         ApiClient.request_finished.connect(_on_api_request_finished)
+    if not ApiClient.access_token.is_empty():
+        ApiClient.fetch_needs()
 
 func _process(delta: float) -> void:
     _elapsed += delta
@@ -97,6 +99,9 @@ func apply_server_vehicle_state(vehicle_id: String, snapshot: Dictionary) -> voi
     set_vehicle_snapshot(vehicle_id, snapshot)
 
 func _on_api_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
+    if success and operation in ["login", "register"]:
+        ApiClient.fetch_needs()
+        return
     if not success:
         return
     if operation in ["needs", "use_item"]:
