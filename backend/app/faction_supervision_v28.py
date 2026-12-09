@@ -88,7 +88,7 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
             ON CONFLICT(account_id) DO UPDATE SET level='faction_supervisor',assigned_by=:by,reason=:r,active=1,updated_at=:t"""),
             {"a":target.id,"by":actor.id,"r":data.reason,"t":int(time.time())})
         db.execute(text("""INSERT INTO v28_faction_supervisors(account_id,faction_id,assigned_by,assigned_at,active,previous_role)
-            VALUES(:a,:f,:by,:t,1,:pr) ON CONFLICT(account_id) DO UPDATE SET faction_id=:f,assigned_by=:by,assigned_at=:t,active=1"""),
+            VALUES(:a,:f,:by,:t,1,:pr) ON CONFLICT(account_id) DO UPDATE SET faction_id=:f,assigned_by=:by,assigned_at=:t,active=1,previous_role=:pr"""),
             {"a":target.id,"f":data.faction_id,"by":actor.id,"t":int(time.time()),"pr":original_role})
         db.execute(text("INSERT INTO v25_audit(admin_id,target_id,action,reason,before_json,after_json,created_at) VALUES(:a,:t,'faction.supervisor.assign',:r,'{}',:f,:x)"),
                    {"a":actor.id,"t":target.id,"r":data.reason,"f":data.faction_id,"x":int(time.time())})
