@@ -39,8 +39,9 @@ def install(engine):
     "CREATE TABLE IF NOT EXISTS v25_events (id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER NOT NULL, title VARCHAR(120) NOT NULL, details VARCHAR(1000) NOT NULL, starts_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'scheduled', created_at INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS v25_economy_actions (id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER NOT NULL, target_id INTEGER, action VARCHAR(32) NOT NULL, amount INTEGER NOT NULL DEFAULT 0, reason VARCHAR(300) NOT NULL, created_at INTEGER NOT NULL)",
     ]
+    auto_id = "INTEGER PRIMARY KEY AUTOINCREMENT" if engine.dialect.name == "sqlite" else "BIGSERIAL PRIMARY KEY"
     with engine.begin() as c:
-        for q in ddl: c.execute(text(q))
+        for q in ddl: c.execute(text(q.replace("INTEGER PRIMARY KEY AUTOINCREMENT", auto_id)))
 
 def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, PlayerState, OwnedVehicle, OwnedProperty, FactionMembership, FactionApplication, AuctionListing, current_account, db_dep, live_world):
     install(engine)
