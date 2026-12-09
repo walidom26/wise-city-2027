@@ -59,6 +59,14 @@ def fetch_one(item):
 
 def main():
     cars=parse("cars")
+    base_manifest=ROOT/"assets/models/external/mint_cc0/intake_manifest.json"
+    already=set()
+    if base_manifest.exists():
+        try:
+            base=json.loads(base_manifest.read_text(encoding="utf-8"))
+            already={x.get("glb_url") for x in base.get("models",[]) if x.get("glb_url")}
+        except Exception as exc: print(f"WARNING: could not read base manifest: {exc}",flush=True)
+    cars=[x for x in cars if x["glb_url"] not in already]
     # Avoid a single model family: reserve a broad spread of body styles and eras.
     car_terms=["sedan","suv","sports","supercar","coupe","hatchback","pickup","truck","van","taxi","police","racing","electric","luxury","limousine","convertible","wagon","compact","muscle","roadster","rally","off-road","patrol"]
     chosen=[];seen=set()
@@ -71,7 +79,7 @@ def main():
             chosen.append(x);seen.add(x["slug"])
         if len(chosen)>=50:break
     chosen=chosen[:50]
-    buildings=parse("buildings")
+    buildings=[x for x in parse("buildings") if x["glb_url"] not in already]
     premium=[x for x in buildings if TOWER.search(x["name"]) and not TOWER_EXCLUDE.search(x["name"])]
     # Prioritize explicitly glass high-rises, then premium office/hotel/apartment towers.
     premium.sort(key=lambda x:(0 if re.search(r"glass|skyscraper|high.?rise",x["name"],re.I) else 1, -x["triangles"], x["name"]))
