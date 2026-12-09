@@ -113,7 +113,7 @@ def main() -> None:
 
     # Removing active membership immediately removes gang radio authorization.
     with SessionLocal() as db:
-        db.execute(text("UPDATE v24_gang_members SET active=0 WHERE account_id=:aid"),
+        db.execute(text("UPDATE v24_gang_members SET active=FALSE WHERE account_id=:aid"),
                    {"aid": gang_member_id})
         db.commit()
     inactive_channels = client.get("/v67/radio/channels", headers=auth(gang_member_token))
