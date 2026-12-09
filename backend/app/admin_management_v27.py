@@ -32,9 +32,10 @@ def can_discipline_staff(actor_rank, target_rank):
     return actor_rank == "owner" or order[target_rank] < order["senior_admin"]
 
 
-def can_review_staff_complaint(reviewer_rank, reviewer_id, subject_id):
-    """Only an owner who is not the complaint subject may decide staff complaints."""
-    return reviewer_rank == "owner" and reviewer_id != subject_id
+def can_review_staff_complaint(reviewer_rank, reviewer_id, subject_id, reporter_id=None):
+    """Only an uninvolved owner may decide a staff complaint."""
+    return (reviewer_rank == "owner" and reviewer_id != subject_id
+            and (reporter_id is None or reviewer_id != reporter_id))
 
 
 
@@ -231,7 +232,9 @@ def register_admin_v27(app, engine, current_account, db_dep):
             {"id":complaint_id}).mappings().first()
         if not complaint:
             raise HTTPException(404, "Staff complaint not found")
-        if not can_review_staff_complaint(reviewer_rank, account.id, complaint["subject_id"]):
+        if not can_review_staff_complaint(
+            reviewer_rank, account.id, complaint["subject_id"], complaint["reporter_id"]
+        ):
             raise HTTPException(403, "Only OWNER, other than the complaint subject, may decide staff complaints")
         if complaint["status"] != "open":
             raise HTTPException(409, "This complaint has already been decided")
