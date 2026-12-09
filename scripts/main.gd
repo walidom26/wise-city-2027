@@ -187,6 +187,8 @@ func _ready() -> void:
     add_child(weather_visuals)
     weather_visuals.configure(player, world_environment)
     _load_touch_settings()
+    if not VoiceInterviewSystem.world_voice_state_changed.is_connected(_on_world_voice_state_changed):
+        VoiceInterviewSystem.world_voice_state_changed.connect(_on_world_voice_state_changed)
     _build_vehicle()
     vehicle.collision_damage.connect(_on_vehicle_collision_damage)
     challenge_course = CHALLENGE_COURSE_SCRIPT.new()
@@ -1149,6 +1151,7 @@ func _build_hud() -> void:
     _button(root, "فرامل", Vector2(-154, -150), Vector2(132, 58), "brake")
     _button(root, "فرملة يد", Vector2(-154, -218), Vector2(132, 58), "handbrake")
     _button(root, "أضواء", Vector2(-154, -286), Vector2(132, 58), "lights")
+    _button(root, "🎙 اضغط للتحدث", Vector2(-174, -360), Vector2(154, 58), "voice")
     _build_rp_menu(root)
     _build_vehicle_panel(root)
     _build_online_panel(root)
@@ -2850,6 +2853,23 @@ func _action(action: String, pressed: bool) -> void:
         "lights":
             if pressed:
                 _toggle_headlights()
+        "voice":
+            VoiceInterviewSystem.set_world_push_to_talk(pressed)
+            var voice_button: Button = touch_buttons.get("voice")
+            if is_instance_valid(voice_button):
+                voice_button.text = "🎙 تتحدث الآن" if pressed else "🎙 اضغط للتحدث"
+
+func _on_world_voice_state_changed(state: String, message: String) -> void:
+    var voice_button: Button = touch_buttons.get("voice")
+    if not is_instance_valid(voice_button):
+        return
+    match state:
+        "connecting": voice_button.text = "🎙 جار الاتصال..."
+        "connected": voice_button.text = "🎙 اضغط للتحدث"
+        "talking": voice_button.text = "🎙 تتحدث الآن"
+        "permission": voice_button.text = "🎙 اسمح بالميكروفون"
+        "error", "unavailable": voice_button.text = "🎙 الصوت غير متاح"
+        "disconnected": voice_button.text = "🎙 إعادة الاتصال"
 
 func _toggle_headlights() -> void:
     var new_state := false

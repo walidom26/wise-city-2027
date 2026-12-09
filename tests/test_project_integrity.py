@@ -679,6 +679,17 @@ require('GlowingDestinationRing' in main_gd_source and 'DestinationBeacon' in ma
 require('الوظائف المحلية متاحة دون اتصال فقط' in main_gd_source and 'ApiClient.access_token.is_empty()' in main_gd_source, "local-only job rewards cannot be claimed while authenticated online")
 require('وجهة التسليم: %s' in ui_source and 'الوجهة: %s' in ui_source, "contract UI displays destination for active and available jobs")
 
+# V66 city-wide push-to-talk voice checks
+world_voice_backend = (ROOT / "backend/app/world_voice_v66.py").read_text(encoding="utf-8")
+world_voice_client = (ROOT / "scripts/systems/voice_interview_system.gd").read_text(encoding="utf-8")
+world_voice_api = (ROOT / "scripts/systems/api_client.gd").read_text(encoding="utf-8")
+require('register_v66_voice(app' in backend_source and 'from app.world_voice_v66 import register_v66_voice' in backend_source, "V66 world voice token route is registered")
+require('"/v66/voice/world-token"' in world_voice_backend and 'Depends(current_account)' in world_voice_backend, "world voice room tokens require authenticated accounts")
+require('"wise-city-world-main"' in world_voice_backend and 'livekit_access_token(account.id, room)' in world_voice_backend, "all ordinary players receive tokens for the shared city voice room")
+require('func fetch_world_voice_token()' in world_voice_api and 'world_voice_token' in world_voice_api, "Godot requests the authenticated city-wide voice token")
+require('func set_world_push_to_talk(pressed: bool)' in world_voice_client and 'world_microphone' in world_voice_client, "world microphone is published muted and toggled by press-and-hold")
+require('"voice"' in main_gd_source and 'VoiceInterviewSystem.set_world_push_to_talk(pressed)' in main_gd_source and '🎙 اضغط للتحدث' in main_gd_source, "always-visible gameplay HUD has a functional push-to-talk microphone button")
+
 # V65 four-faction recruitment and voice-interview integrity checks
 recruitment_backend = (ROOT / "backend/app/faction_recruitment_v65.py").read_text(encoding="utf-8")
 recruitment_client = (ROOT / "scripts/systems/faction_recruitment_system.gd").read_text(encoding="utf-8")
