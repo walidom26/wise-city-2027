@@ -129,5 +129,5 @@ def register_radio_v1(app, deps: dict) -> None:
             "token": token,
             "transport": "LiveKit WebRTC",
             "expires_in": 180,
-            "microphone_mode": "open",
+            "microphone_mode": "push_to_talk",
         }
