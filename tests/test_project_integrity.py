@@ -646,3 +646,8 @@ require('VitalsVehicleSystem.use_consumable' in ui_source and 'VitalsVehicleSyst
 require('ProfileAchievementsSystem.set_title' in ui_source, "profile UI supports server-validated title selection")
 main_gd_source = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
 require('GAMEPLAY_SYSTEMS_PANEL' in main_gd_source and 'gameplay_panel.call("configure", self)' in main_gd_source, "gameplay panel is mounted in the live HUD")
+require("var _request_queue: Array[Dictionary]" in api_source and "func _start_next_queued_request()" in api_source, "REST requests are serialized through a bounded queue")
+require('fetch_progression()' in api_source and 'fetch_needs()' in vitals_source, "persistent profile and needs load from server after authentication")
+require('get_remaining_seconds()' in contract_source, "contract HUD uses a public countdown accessor")
+require('VitalsVehicleSystem.set_vehicle_snapshot' in main_gd_source, "vehicle spawn, telemetry and damage update the gameplay vehicle state")
+require('gameplay_panel.call("configure", self)' in main_gd_source, "mobile gameplay panel is configured against the live world")
