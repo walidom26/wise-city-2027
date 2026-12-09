@@ -2980,7 +2980,7 @@ func _nearest_gang_territory_key() -> String:
     var territories := [
         {"key":"harbor_yard","position":Vector3(-380,0,-28),"half_width":55.0,"half_depth":55.0},
         {"key":"desert_relay","position":Vector3(285,0,-425),"half_width":55.0,"half_depth":55.0},
-        {"key":"north_market","position":Vector3(92,0,-78),"half_width":54.0,"half_depth":54.0}
+        {"key":"north_market","position":Vector3(92,0,-78),"half_width":55.0,"half_depth":55.0}
     ]
     var best_key := ""
     var best_distance := 999999.0
