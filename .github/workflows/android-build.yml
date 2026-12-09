@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main, master, ai-development, fix/integrated-ci-repair, feat/faction-private-radio, feat/admin-management-suite]
+    branches: [main, master, ai-development, fix/integrated-ci-repair, feat/faction-private-radio, feat/admin-management-suite, feat/realistic-faction-interiors]
   pull_request:
     branches: [main, master]
   workflow_dispatch:
