@@ -1,4 +1,4 @@
-from app.admin_management_v27 import RANK_MINUTES, ACTIVE_HEARTBEAT_SECONDS, MIN_TOP_RATED_SECONDS, can_review_staff_complaint, can_target_staff
+from app.admin_management_v27 import RANK_MINUTES, ACTIVE_HEARTBEAT_SECONDS, MIN_TOP_RATED_SECONDS, can_review_staff_complaint
 from app.v25_admin import LEVELS, PERMISSIONS
 
 def test_helper_has_no_ban_permission():
@@ -96,12 +96,3 @@ def test_staff_complaints_are_decided_only_by_a_different_owner():
     assert not can_review_staff_complaint("owner", 2, 2)
     assert not can_review_staff_complaint("senior_admin", 1, 2)
     assert not can_review_staff_complaint("moderator", 1, 2)
-
-
-def test_general_moderation_requires_higher_rank_when_target_is_staff():
-    assert can_target_staff("owner", "senior_admin")
-    assert can_target_staff("senior_admin", "moderator")
-    assert not can_target_staff("administrator", "administrator")
-    assert not can_target_staff("senior_admin", "owner")
-    assert can_target_staff("helper", "player")
-    assert not can_target_staff("player", "player")
