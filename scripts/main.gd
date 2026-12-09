@@ -3312,9 +3312,33 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         if not ApiClient.access_token.is_empty():
             ApiClient.fetch_vehicle_sale_offers()
     elif role == "Gang HQ":
+        # Each gang receives a visually distinct headquarters interior, not a copied identical shell.
+        var gang_variant := absi(display_name.hash()) % 5
+        var gang_accents: Array[Color] = [
+            Color("#8B2635"), Color("#245A78"), Color("#78602A"),
+            Color("#4A3D72"), Color("#397052")
+        ]
+        var gang_accent: Color = gang_accents[gang_variant]
         _interior_box("GangOpsTable", offset + Vector3(0,0.6,0.0), Vector3(7.0,1.0,2.0), Color(0.15,0.17,0.18))
-        _interior_box("GangTerritoryBoard", offset + Vector3(0,2.1,-8.7), Vector3(7.0,2.2,0.14), Color(0.10,0.20,0.22))
+        _interior_box("GangTerritoryBoard", offset + Vector3(0,2.1,-8.7), Vector3(7.0,2.2,0.14), gang_accent.darkened(0.45))
+        _interior_box("GangIdentityWall", offset + Vector3(0,2.0,-8.45), Vector3(12.0,3.8,0.18), gang_accent.darkened(0.25))
         _interior_box("GangStorageDoor", offset + Vector3(-7.5,1.5,-2.0), Vector3(0.2,3.0,3.0), Color(0.18,0.20,0.21))
+        _interior_box("GangBriefingScreen", offset + Vector3(7.7,2.1,-2.0), Vector3(0.16,2.2,4.4), gang_accent)
+        _interior_box("GangPrivateLocker", offset + Vector3(-7.4,0.9,4.0), Vector3(1.1,1.8,2.4), Color(0.22,0.24,0.25))
+        match gang_variant:
+            0:
+                _add_vinish_furniture("sofas/curved-velvet-sofa", offset + Vector3(0,0,5.4), PI, Vector3(2.3,0.9,1.1))
+            1:
+                for x in [-5.0, 0.0, 5.0]:
+                    _interior_box("GangPlanningDesk", offset + Vector3(x,0.55,4.2), Vector3(2.4,1.1,1.2), gang_accent.darkened(0.55))
+            2:
+                for x in [-5.0, -2.0, 2.0, 5.0]:
+                    _interior_box("GangWorkshopBench", offset + Vector3(x,0.6,4.8), Vector3(1.8,1.2,2.0), Color(0.24,0.25,0.25))
+            3:
+                _interior_box("GangTrophyCabinet", offset + Vector3(0,1.1,5.2), Vector3(8.0,2.2,0.8), gang_accent.darkened(0.4))
+            _:
+                for x in [-4.0, 4.0]:
+                    _add_vinish_furniture("sofas/curved-velvet-sofa", offset + Vector3(x,0,4.8), PI, Vector3(1.5,0.8,0.9))
         for x in [-5.0,-2.5,2.5,5.0]:
             _add_vinish_furniture("chairs/wingback-chair", offset + Vector3(x,0,2.5), PI, Vector3(0.95,1.1,1.0))
         var territory_button := Button.new()
