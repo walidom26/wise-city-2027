@@ -22,7 +22,7 @@ os.environ["LIVEKIT_API_SECRET"] = "test_livekit_secret_000000000000000000000000
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
-from app.main import app, SessionLocal, FactionMembership, Profile, live_world
+from app.main import app, SessionLocal, Account, FactionMembership, Profile, live_world, hash_password, make_token
 from app.faction_recruitment_v65 import FACTIONS, TOURS
 
 client = TestClient(app)
@@ -30,12 +30,14 @@ client = TestClient(app)
 
 def register(label: str):
     email = f"{label}-{uuid.uuid4().hex[:10]}@test.invalid"
-    response = client.post("/auth/register", json={
-        "email": email, "password": "RecruitmentTest!123", "display_name": label[:24]
-    })
-    assert response.status_code == 200, response.text
-    data = response.json()
-    return int(data["account_id"]), data["access_token"]
+    with SessionLocal() as db:
+        account = Account(email=email, password_hash=hash_password("RecruitmentTest!123"))
+        db.add(account)
+        db.flush()
+        db.add(Profile(account_id=account.id, display_name=label[:24]))
+        db.commit()
+        account_id = int(account.id)
+    return account_id, make_token(account_id)
 
 
 def set_position(account_id: int, position: dict):
