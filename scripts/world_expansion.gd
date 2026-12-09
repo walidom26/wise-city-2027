@@ -89,10 +89,23 @@ func _water_surface(label: String, center: Vector3, span: Vector2) -> void:
 
 func _create_airport_access_and_runway() -> void:
 	# The island is physically separated from the mainland by open water.
-	# The 980 m elevated bridge is the only land access in this layout.
+	# The 990 m elevated bridge is the only land access in this layout.
 	var pier_path := "roads/highway-bridge-pier.glb"
 	for pier_x in [1600.0, 1760.0, 1920.0, 2080.0, 2240.0]:
 		_add_city_asset(pier_path, Vector3(pier_x, 0.0, 0.0), 0.0, 1.0)
+	# Continuous double-height metal guardrails and evenly spaced posts keep the full 990 m deck readable.
+	for side in [-1.0, 1.0]:
+		for segment_index in range(45):
+			var segment_start := 1450.0 + float(segment_index) * 22.0
+			var segment_end := segment_start + 22.0
+			var start_height := _airport_bridge_height(segment_start)
+			var end_height := _airport_bridge_height(segment_end)
+			var rail_center := Vector3((segment_start + segment_end) * 0.5,
+				(start_height + end_height) * 0.5 + 1.15, side * 15.6)
+			_add_box(METAL, rail_center, Vector3(22.2, 0.28, 0.32))
+			_add_box(METAL, rail_center - Vector3(0.0, 0.58, 0.0), Vector3(22.2, 0.18, 0.28))
+			_add_box(METAL, Vector3(segment_start, start_height + 0.72, side * 15.6), Vector3(0.34, 1.44, 0.34))
+		_add_box(METAL, Vector3(2440.0, _airport_bridge_height(2440.0) + 0.72, side * 15.6), Vector3(0.34, 1.44, 0.34))
 	_add_city_asset("external/cc0_buildings/airport_terminal_building.glb",
 		Vector3(2620.0, 0.0, -140.0), 0.0, 0.82)
 	_add_city_asset("external/cc0_buildings/airport_control_tower.glb",
@@ -102,6 +115,18 @@ func _create_airport_access_and_runway() -> void:
 	_add_city_asset("external/cc0_buildings/hotel_building.glb",
 		Vector3(2490.0, 0.0, -300.0), 0.0, 0.62)
 
+
+func _airport_bridge_height(x: float) -> float:
+	var profile: Array[Vector2] = [
+		Vector2(1450.0, 0.0), Vector2(1580.0, 5.0), Vector2(1760.0, 9.0),
+		Vector2(1960.0, 12.0), Vector2(2160.0, 12.0), Vector2(2320.0, 8.0), Vector2(2440.0, 0.0)
+	]
+	for index in range(profile.size() - 1):
+		var start_point := profile[index]
+		var end_point := profile[index + 1]
+		if x <= end_point.x:
+			return lerpf(start_point.y, end_point.y, clampf(inverse_lerp(start_point.x, end_point.x, x), 0.0, 1.0))
+	return 0.0
 
 func _create_opposite_coast_port() -> void:
 	# Industrial harbor district occupies the opposite (western) shoreline.
