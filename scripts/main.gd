@@ -75,6 +75,7 @@ var delivery_started_at := 0.0
 var active_local_job_id := ""
 var active_local_job_target := Vector3.ZERO
 var active_local_job_started_at := 0.0
+var contract_waypoint: Node3D
 var rp_panel: Control
 var player_name_label: Label
 var online_panel: PanelContainer
@@ -216,6 +217,12 @@ func _ready() -> void:
     personal_garage_dashboard.configure(self)
     personal_garage_dashboard.store_requested.connect(_on_personal_garage_store_requested)
     ApiClient.request_finished.connect(_on_api_request_finished)
+    if not ContractSystem.contract_accepted.is_connected(_on_contract_accepted):
+        ContractSystem.contract_accepted.connect(_on_contract_accepted)
+    if not ContractSystem.contract_completed.is_connected(_on_contract_completed):
+        ContractSystem.contract_completed.connect(_on_contract_completed)
+    if not ContractSystem.contract_failed.is_connected(_on_contract_failed):
+        ContractSystem.contract_failed.connect(_on_contract_failed)
     if not VitalsVehicleSystem.vehicle_action_requested.is_connected(_on_vitals_vehicle_action_requested):
         VitalsVehicleSystem.vehicle_action_requested.connect(_on_vitals_vehicle_action_requested)
     if not RPChatService.rp_action_accepted.is_connected(_on_rp_chat_action_accepted):
@@ -2564,6 +2571,65 @@ func _handle_menu(action: String) -> void:
         "close":
             if is_instance_valid(rp_panel):
                 rp_panel.visible = false
+
+func _on_contract_accepted(_contract_id: String) -> void:
+    var active: Dictionary = ContractSystem.active_contract
+    if active.is_empty():
+        return
+    _set_contract_waypoint(
+        Vector3(float(active.get("target_x", 0.0)), 0.0, float(active.get("target_z", 0.0))),
+        str(active.get("destination", "نقطة التسليم"))
+    )
+
+func _on_contract_completed(_contract_id: String, _reward_cash: int, _reward_xp: int) -> void:
+    _clear_contract_waypoint()
+
+func _on_contract_failed(_contract_id: String, _reason: String) -> void:
+    _clear_contract_waypoint()
+
+func _set_contract_waypoint(target: Vector3, caption: String) -> void:
+    _clear_contract_waypoint()
+    contract_waypoint = Node3D.new()
+    contract_waypoint.name = "ActiveContractWaypoint"
+    contract_waypoint.position = Vector3(target.x, 0.12, target.z)
+    add_child(contract_waypoint)
+    var ring_mesh := TorusMesh.new()
+    ring_mesh.inner_radius = 1.7
+    ring_mesh.outer_radius = 2.15
+    ring_mesh.rings = 32
+    ring_mesh.ring_segments = 12
+    var ring := MeshInstance3D.new()
+    ring.name = "GlowingDestinationRing"
+    ring.mesh = ring_mesh
+    var ring_material := StandardMaterial3D.new()
+    ring_material.albedo_color = Color(0.08, 0.72, 0.95, 0.9)
+    ring_material.emission_enabled = true
+    ring_material.emission = Color(0.04, 0.48, 0.9)
+    ring_material.emission_energy_multiplier = 2.2
+    ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    ring.material_override = ring_material
+    contract_waypoint.add_child(ring)
+    var beacon := OmniLight3D.new()
+    beacon.name = "DestinationBeacon"
+    beacon.position.y = 2.2
+    beacon.light_color = Color(0.12, 0.62, 0.95)
+    beacon.light_energy = 1.1
+    beacon.omni_range = 8.0
+    contract_waypoint.add_child(beacon)
+    var text_label := Label3D.new()
+    text_label.name = "DestinationLabel"
+    text_label.text = caption
+    text_label.position.y = 3.0
+    text_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    text_label.font_size = 48
+    text_label.outline_size = 8
+    text_label.modulate = Color(0.82, 0.95, 1.0)
+    contract_waypoint.add_child(text_label)
+
+func _clear_contract_waypoint() -> void:
+    if is_instance_valid(contract_waypoint):
+        contract_waypoint.queue_free()
+    contract_waypoint = null
 
 func _start_local_job(job_id: String, job_name: String, target: Vector3, target_name: String) -> void:
     if not JOBS_SYSTEM.JOBS.has(job_id):
