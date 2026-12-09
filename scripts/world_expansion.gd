@@ -392,9 +392,12 @@ func _create_roads() -> void:
 	_add_route("طريق الكورنيش والمنتجع الساحلي", "arterial", 11.0, [Vector3(-545, 0, -70), Vector3(-565, 0, -22), Vector3(-585, 0, 35), Vector3(-590, 0, 92), Vector3(-590, 0, 92)])
 	_add_route("طريق الضواحي الجنوبية", "arterial", 12.0, [Vector3(335, 0, 325), Vector3(280, 0, 390), Vector3(210, 0, 450), Vector3(130, 0, 500), Vector3(80, 0, 535)])
 	_add_route("طريق الأعمال الشرقي", "highway", 15.0, [Vector3(472, 0, -10), Vector3(520, 0, 5), Vector3(565, 0, 40), Vector3(610, 0, -20), Vector3(680, 0, -20), Vector3(720, 0, 20)])
-	_add_route("شارع الحرم الجامعي", "local", 8.0, [Vector3(-360, 0, -355), Vector3(-300, 0, -355), Vector3(-240, 0, -355)])
+	_add_route("شارع الحرم الجامعي", "local", 8.0, [Vector3(-360, 0, -355), Vector3(-360, 0, -235), Vector3(-300, 0, -235)])
+	_add_route("شارع المنتجع الساحلي", "local", 8.0, [Vector3(-590, 0, 92), Vector3(-555, 0, 92), Vector3(-520, 0, 92)])
 	_add_route("شارع المساكن الجنوبية", "local", 8.0, [Vector3(-40, 0, 640), Vector3(40, 0, 640), Vector3(120, 0, 640), Vector3(200, 0, 640)])
-	_add_route("شارع الأبراج الشرقية", "local", 8.0, [Vector3(720, 0, 20), Vector3(720, 0, 100), Vector3(720, 0, 180)])
+	_add_route("وصلة الضواحي الجنوبية", "local", 8.0, [Vector3(80, 0, 535), Vector3(80, 0, 590), Vector3(80, 0, 640)])
+	_add_route("شارع المركز المالي", "local", 8.0, [Vector3(520, 0, -20), Vector3(520, 0, 80), Vector3(520, 0, 200), Vector3(620, 0, 200), Vector3(720, 0, 200)])
+	_add_route("شارع الأبراج الشرقية", "local", 8.0, [Vector3(720, 0, 20), Vector3(720, 0, 100), Vector3(720, 0, 200)])
 
 
 func _place_complete_road_asset_set() -> void:
@@ -1184,8 +1187,8 @@ func _create_desert_race_hub() -> void:
 
 
 func _create_university_district() -> void:
-	_add_city_asset("external/cc0_buildings/modern_school_building.glb", Vector3(-342, 0, -300), 0.0, 0.88)
-	_register_building(Vector3(-342, 0, -300), Vector3(52, 18, 38))
+	_add_city_asset("external/cc0_buildings/modern_school_building.glb", Vector3(-395, 0, -300), 0.0, 0.88)
+	_register_building(Vector3(-395, 0, -300), Vector3(52, 18, 38))
 	_add_city_asset("external/cc0_buildings/public_library_building.glb", Vector3(-258, 0, -300), PI, 0.82)
 	_register_building(Vector3(-258, 0, -300), Vector3(42, 15, 34))
 	_add_city_asset("external/cc0_buildings/football_stadium.glb", Vector3(-220, 0, -190), PI * 0.5, 0.76)
