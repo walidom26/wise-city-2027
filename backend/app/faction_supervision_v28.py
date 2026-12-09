@@ -37,7 +37,15 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
     router = APIRouter(prefix="/v28/faction-supervision", tags=["Faction supervision"])
     def role(db, aid):
         row = db.execute(text("SELECT level FROM v25_admin_roles WHERE account_id=:a AND active=1"), {"a":aid}).mappings().first()
-        return row["level"] if row else None
+        if not row:
+            return None
+        suspended = db.execute(text("""SELECT id FROM v27_admin_discipline
+            WHERE target_account_id=:a AND action='suspension' AND status='active'
+            AND (ends_at IS NULL OR ends_at>:t) ORDER BY id DESC LIMIT 1"""),
+            {"a":aid,"t":int(time.time())}).first()
+        if suspended:
+            raise HTTPException(403, "Administrative access is temporarily suspended")
+        return row["level"]
     def supervisor_faction(db, account):
         if role(db, account.id) != "faction_supervisor":
             raise HTTPException(403, "Faction supervisor role required")
