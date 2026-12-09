@@ -28,6 +28,7 @@ const RACING_DASHBOARD = preload("res://scripts/systems/racing_dashboard.gd")
 const VEHICLE_DEALERSHIP_DASHBOARD = preload("res://scripts/systems/vehicle_dealership_dashboard.gd")
 const PERSONAL_GARAGE_DASHBOARD = preload("res://scripts/systems/personal_garage_dashboard.gd")
 const LAW_ENFORCEMENT_DASHBOARD = preload("res://scripts/systems/law_enforcement_dashboard.gd")
+const INTERACTION_ZONE_SCENE = preload("res://scenes/zones/InteractionZone.tscn")
 
 var player: CharacterBody3D
 var vehicle: CharacterBody3D
@@ -158,6 +159,7 @@ var challenge_event_select: OptionButton
 var challenge_status_label: Label
 var active_challenge_event_id := ""
 var pending_challenge_checkpoint := 0
+var personal_parking_zone: Area3D
 
 func _ready() -> void:
     world_audio = WORLD_AUDIO_SCRIPT.new()
@@ -170,6 +172,8 @@ func _ready() -> void:
     _build_city()
     _build_district()
     _build_player()
+    player.add_to_group("local_player")
+    _setup_interaction_zones()
     _build_pedestrians()
     weather_visuals = WEATHER_VISUALS.new()
     weather_visuals.name = "WorldWeatherVisuals"
@@ -232,6 +236,56 @@ func _ready() -> void:
     if capture_mode:
         _apply_capture_hide()
     _set_status("جاهز — أكمل إعداد الحساب للمتابعة إلى المدينة")
+
+func _setup_interaction_zones() -> void:
+    if not InteractionZones.zone_activated.is_connected(_on_interaction_zone_activated):
+        InteractionZones.zone_activated.connect(_on_interaction_zone_activated)
+    var parking := INTERACTION_ZONE_SCENE.instantiate() as Area3D
+    parking.name = "PersonalParkingBay_01"
+    parking.set("zone_id", &"personal_parking_01")
+    parking.set("zone_title", "موقف مركباتك")
+    parking.set("action_key", &"personal_garage")
+    parking.set("zone_color", Color("#FFFFFF"))
+    parking.set("icon_text", "P")
+    parking.set("parking_style", true)
+    parking.set("detection_radius", 3.6)
+    add_child(parking)
+    parking.global_position = player.global_position + Vector3(0.0, -0.12, 2.5)
+    personal_parking_zone = parking
+
+func _on_interaction_zone_activated(_zone_id: StringName, action_key: StringName, _payload: Dictionary) -> void:
+    match action_key:
+        &"personal_garage":
+            if is_instance_valid(personal_garage_dashboard):
+                personal_garage_dashboard.call("_toggle_panel")
+        _:
+            _set_status("هذه النقطة مسجلة؛ لم يتم ربط إجراءها بعد.")
+
+func get_personal_parking_spawn_position() -> Vector3:
+    if not is_instance_valid(personal_parking_zone):
+        return player.global_position + Vector3(3.0, 0.0, 0.0)
+    return personal_parking_zone.global_position + Vector3(3.0, 0.0, 0.0)
+
+func can_spawn_personal_vehicle() -> bool:
+    if not is_instance_valid(player) or not is_instance_valid(personal_parking_zone):
+        _set_status("موقف المركبات غير جاهز حالياً.")
+        return false
+    if player.global_position.distance_to(personal_parking_zone.global_position) > 5.0:
+        _set_status("اقترب من موقفك الأبيض لإخراج مركبتك الشخصية.")
+        return false
+    var spawn_position := get_personal_parking_spawn_position()
+    var clearance := BoxShape3D.new()
+    clearance.size = Vector3(2.5, 1.9, 5.0)
+    var query := PhysicsShapeQueryParameters3D.new()
+    query.shape = clearance
+    query.transform = Transform3D(Basis.IDENTITY, spawn_position + Vector3(0.0, 0.95, 0.0))
+    query.collision_mask = 1
+    query.exclude = [player.get_rid()]
+    var occupied := get_world_3d().direct_space_state.intersect_shape(query, 8)
+    if not occupied.is_empty():
+        _set_status("موقف الإخراج غير فارغ. أزل العوائق قبل إخراج السيارة.")
+        return false
+    return true
 
 func _build_environment() -> void:
     var world := WorldEnvironment.new()
