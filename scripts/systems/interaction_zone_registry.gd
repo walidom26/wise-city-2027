@@ -14,6 +14,8 @@ func _ready() -> void:
     _build_hud()
     if not PermissionManager.permission_denied.is_connected(_on_permission_denied):
         PermissionManager.permission_denied.connect(_on_permission_denied)
+    if not PermissionManager.profile_changed.is_connected(_on_permission_profile_changed):
+        PermissionManager.profile_changed.connect(_on_permission_profile_changed)
 
 func _build_hud() -> void:
     _layer = CanvasLayer.new()
@@ -106,6 +108,10 @@ func _refresh_hud() -> void:
     _button.visible = true
     _hint.text = "اقترب واضغط للتفاعل" if allowed else PermissionManager.explain_denial(faction, rank, key)
     _hint.visible = true
+
+
+func _on_permission_profile_changed(_profile: PlayerData) -> void:
+    _refresh_hud()
 
 func _on_permission_denied(message: String) -> void:
     show_denied(message)
