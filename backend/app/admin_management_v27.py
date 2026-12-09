@@ -32,6 +32,21 @@ def can_discipline_staff(actor_rank, target_rank):
     return actor_rank == "owner" or order[target_rank] < order["senior_admin"]
 
 
+def can_review_staff_complaint(reviewer_rank, reviewer_id, subject_id):
+    """Only an owner who is not the complaint subject may decide staff complaints."""
+    return reviewer_rank == "owner" and reviewer_id != subject_id
+
+
+def can_target_staff(actor_rank, target_rank):
+    """General admin actions against staff require strictly higher global authority."""
+    order = {"helper":1,"moderator":2,"administrator":3,"faction_supervisor":4,"senior_admin":5,"owner":6}
+    if target_rank not in order:
+        return actor_rank in order
+    if actor_rank not in order or target_rank == "owner":
+        return False
+    return order[actor_rank] > order[target_rank]
+
+
 def install(engine):
     ddl = [
         """CREATE TABLE IF NOT EXISTS v27_admin_duty (
@@ -57,6 +72,14 @@ def install(engine):
             created_at INTEGER NOT NULL)""",
         """CREATE INDEX IF NOT EXISTS ix_v27_discipline_target
             ON v27_admin_discipline(target_account_id, status, ends_at)""",
+        """CREATE TABLE IF NOT EXISTS v27_admin_complaints (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, reporter_id INTEGER NOT NULL,
+            subject_id INTEGER NOT NULL, category VARCHAR(32) NOT NULL,
+            description VARCHAR(1500) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'open',
+            reviewer_id INTEGER, decision_reason VARCHAR(1000) NOT NULL DEFAULT '',
+            created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)""",
+        """CREATE INDEX IF NOT EXISTS ix_v27_admin_complaints_status
+            ON v27_admin_complaints(status, subject_id, created_at)""",
         """CREATE TABLE IF NOT EXISTS v27_admin_discipline_appeals (
             id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL UNIQUE,
             requester_id INTEGER NOT NULL, reason VARCHAR(1000) NOT NULL,
@@ -125,6 +148,13 @@ def register_admin_v27(app, engine, current_account, db_dep):
                 if 0 <= gap <= ACTIVE_HEARTBEAT_SECONDS:
                     total += gap
         return total
+    class StaffComplaintIn(BaseModel):
+        subject_account_id: int = Field(gt=0)
+        category: str = Field(pattern="^(abuse|unprofessional|power_misuse|neglect|other)$")
+        description: str = Field(min_length=20, max_length=1500)
+    class StaffComplaintDecisionIn(BaseModel):
+        status: str = Field(pattern="^(upheld|dismissed)$")
+        reason: str = Field(min_length=10, max_length=1000)
     class DisciplineAppealIn(BaseModel):
         case_id: int = Field(gt=0)
         reason: str = Field(min_length=10, max_length=1000)
@@ -153,6 +183,66 @@ def register_admin_v27(app, engine, current_account, db_dep):
         discipline: int = Field(ge=1, le=5)
         ticket_id: int = Field(gt=0)
         note: str = Field(default="", max_length=500)
+    @router.post("/complaints")
+    def create_staff_complaint(data: StaffComplaintIn, account=Depends(current_account), db=Depends(db_dep)):
+        if data.subject_account_id == account.id:
+            raise HTTPException(400, "A staff complaint cannot target your own account")
+        subject = db.execute(text("""SELECT a.id,COALESCE(r.level,a.role) rank
+            FROM accounts a LEFT JOIN v25_admin_roles r ON r.account_id=a.id AND r.active=1
+            WHERE a.id=:id"""), {"id":data.subject_account_id}).mappings().first()
+        if not subject:
+            raise HTTPException(404, "Complaint subject not found")
+        if subject["rank"] not in RANK_MINUTES:
+            raise HTTPException(409, "Complaints in this workflow must target an active staff member")
+        stamp = now()
+        result = db.execute(text("""INSERT INTO v27_admin_complaints
+            (reporter_id,subject_id,category,description,status,created_at,updated_at)
+            VALUES(:reporter,:subject,:category,:description,'open',:stamp,:stamp) RETURNING id"""),
+            {"reporter":account.id,"subject":data.subject_account_id,"category":data.category,
+             "description":data.description.strip(),"stamp":stamp}).first()
+        db.commit()
+        return {"success":True,"complaint_id":result[0],"status":"open"}
+
+    @router.get("/complaints")
+    def list_staff_complaints(account=Depends(current_account), db=Depends(db_dep)):
+        rank = db.execute(text("SELECT level FROM v25_admin_roles WHERE account_id=:a AND active=1"),
+            {"a":account.id}).scalar() or account.role
+        if rank in ("senior_admin","owner"):
+            rows = db.execute(text("""SELECT c.id,c.reporter_id,c.subject_id,c.category,c.description,
+                c.status,c.reviewer_id,c.decision_reason,c.created_at,c.updated_at
+                FROM v27_admin_complaints c ORDER BY c.id DESC LIMIT 500""")).mappings().all()
+        else:
+            rows = db.execute(text("""SELECT id,reporter_id,subject_id,category,description,
+                status,reviewer_id,decision_reason,created_at,updated_at
+                FROM v27_admin_complaints WHERE reporter_id=:a ORDER BY id DESC LIMIT 200"""),
+                {"a":account.id}).mappings().all()
+        return {"complaints":[dict(row) for row in rows]}
+
+    @router.patch("/complaints/{complaint_id}")
+    def decide_staff_complaint(complaint_id: int, data: StaffComplaintDecisionIn,
+        account=Depends(current_account), db=Depends(db_dep)):
+        reviewer_rank = role_for(db, account)
+        complaint = db.execute(text("SELECT id,reporter_id,subject_id,status FROM v27_admin_complaints WHERE id=:id"),
+            {"id":complaint_id}).mappings().first()
+        if not complaint:
+            raise HTTPException(404, "Staff complaint not found")
+        if not can_review_staff_complaint(reviewer_rank, account.id, complaint["subject_id"]):
+            raise HTTPException(403, "Only OWNER, other than the complaint subject, may decide staff complaints")
+        if complaint["status"] != "open":
+            raise HTTPException(409, "This complaint has already been decided")
+        stamp = now()
+        db.execute(text("""UPDATE v27_admin_complaints SET status=:status,reviewer_id=:reviewer,
+            decision_reason=:reason,updated_at=:stamp WHERE id=:id"""),
+            {"status":data.status,"reviewer":account.id,"reason":data.reason.strip(),
+             "stamp":stamp,"id":complaint_id})
+        db.execute(text("""INSERT INTO v25_audit(admin_id,target_id,action,reason,before_json,after_json,created_at)
+            VALUES(:a,:t,'staff.complaint.'||:status,:reason,:before,:after,:stamp)"""),
+            {"a":account.id,"t":complaint["subject_id"],"status":data.status,
+             "reason":data.reason.strip()[:500],"before":'{"complaint_status":"open"}',
+             "after":'{"complaint_status":"'+data.status+'"}',"stamp":stamp})
+        db.commit()
+        return {"success":True,"complaint_id":complaint_id,"status":data.status}
+
     @router.post("/discipline")
     def issue_discipline(data: DisciplineIn, account=Depends(current_account), db=Depends(db_dep)):
         actor_rank = discipline_actor_rank(db, account)
