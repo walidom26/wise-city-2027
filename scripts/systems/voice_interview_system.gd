@@ -227,12 +227,17 @@ func _process(delta: float) -> void:
             if str(stream_data.get("room_kind", "main")) == "main" and world_voice_mode:
                 var participant_id := int(stream_data.get("participant_id", 0))
                 if _remote_positions.has(participant_id):
-                    var remote_position: Vector3 = _remote_positions[participant_id]
+                    var position_data: Dictionary = _remote_positions[participant_id]
+                    var position_age_ms := Time.get_ticks_msec() - int(position_data.get("received_at", 0))
+                    if position_age_ms > 1500:
+                        remote_player.volume_db = -80.0
+                        continue
+                    var remote_position: Vector3 = position_data.get("position", Vector3.ZERO)
                     var distance := local_voice_position.distance_to(remote_position)
                     var normalized := clampf(distance / 35.0, 0.0, 1.0)
                     remote_player.volume_db = -80.0 if distance >= 35.0 else lerpf(0.0, -36.0, normalized)
                 else:
-                    remote_player.volume_db = -12.0
+                    remote_player.volume_db = -80.0
             else:
                 remote_player.volume_db = 0.0
 
@@ -416,11 +421,14 @@ func _on_room_data_received(data: PackedByteArray, participant: Object, _kind: i
     if topic == "voice_activity":
         speaking_changed.emit(account_id, bool(parsed.get("speaking", false)))
     elif topic == "voice_position" and room_kind == "main":
-        _remote_positions[account_id] = Vector3(
-            float(parsed.get("x", 0.0)),
-            float(parsed.get("y", 0.0)),
-            float(parsed.get("z", 0.0))
-        )
+        _remote_positions[account_id] = {
+            "position": Vector3(
+                float(parsed.get("x", 0.0)),
+                float(parsed.get("y", 0.0)),
+                float(parsed.get("z", 0.0))
+            ),
+            "received_at": Time.get_ticks_msec(),
+        }
 
 func _on_track_subscribed(track: Object, _publication: Object, participant: Object, room_kind: String) -> void:
     if int(track.call("get_kind")) != 1 or not ClassDB.class_exists("LiveKitAudioStream"):
