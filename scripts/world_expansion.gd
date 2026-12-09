@@ -640,7 +640,7 @@ func _create_commercial_venues(sector_id: String) -> void:
 				{"id":"gang_hq_01","label":"مقر العصابة 01","asset":"buildings/workshop_building","position":Vector3(-330,0,175),"target":Vector3(30,15,23),"yaw":0.0},
 				{"id":"gang_hq_02","label":"مقر العصابة 02","asset":"buildings/corner_shop_block","position":Vector3(-280,0,175),"target":Vector3(28,14,22),"yaw":0.0},
 				{"id":"gang_hq_03","label":"مقر العصابة 03","asset":"buildings/apartment_block","position":Vector3(-230,0,175),"target":Vector3(30,18,24),"yaw":0.0},
-				{"id":"gang_hq_04","label":"مقر العصابة 04","asset":"buildings/hospital_building","position":Vector3(-330,0,235),"target":Vector3(32,16,25),"yaw":0.0},
+				{"id":"gang_hq_04","label":"مقر العصابة 04","asset":"external/cc0_buildings/industrial_factory_building","position":Vector3(-330,0,235),"target":Vector3(32,16,25),"yaw":0.0},
 				{"id":"gang_hq_05","label":"مقر العصابة 05","asset":"buildings/aircraft_hangar","position":Vector3(-280,0,235),"target":Vector3(34,15,26),"yaw":0.0}
 			]
 		"desert":
