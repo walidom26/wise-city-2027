@@ -21,6 +21,10 @@ PERMISSIONS = {
 }
 SENSITIVE = {"players.teleport", "players.bring", "players.kick", "players.jail", "players.ban", "players.pardon", "roles.manage", "economy.manage"}
 
+def normalize_admin_role(value):
+    """Return a recognized administrative role, never promote ordinary players to HELPER."""
+    return value if value in LEVELS else None
+
 def install(engine):
     ddl = [
     "CREATE TABLE IF NOT EXISTS v25_admin_roles (account_id INTEGER PRIMARY KEY, level VARCHAR(24) NOT NULL, assigned_by INTEGER, reason VARCHAR(300) NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, updated_at INTEGER NOT NULL)",
@@ -44,13 +48,15 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
     now = lambda: int(time.time())
     def one(db, sql, **p): return db.execute(text(sql), p).mappings().first()
     def many(db, sql, **p): return db.execute(text(sql), p).mappings().all()
-    def base_role(account): return account.role if account.role in LEVELS else "helper"
+    def base_role(account): return normalize_admin_role(account.role)
     def role(db, aid):
         r=one(db,"SELECT level FROM v25_admin_roles WHERE account_id=:a AND active=1",a=aid)
         return r["level"] if r and r["level"] in LEVELS else None
     def level(db, account): return LEVELS.get(role(db,account.id) or base_role(account), 0)
     def require(db, account, permission):
-        name=role(db,account.id) or base_role(account); allowed=PERMISSIONS.get(name,set())
+        name=role(db,account.id) or base_role(account)
+        if not name: raise HTTPException(403,"Administrative role required")
+        allowed=PERMISSIONS.get(name,set())
         if "*" not in allowed and permission not in allowed: raise HTTPException(403,"Insufficient V25 permission")
         return name
     def audit(db, admin_id, target_id, action, reason, before="{}", after="{}"):
@@ -80,7 +86,9 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
     class NoticeIn(BaseModel): target_id:Optional[int]=Field(default=None,gt=0); title:str=Field(min_length=3,max_length=120); body:str=Field(min_length=3,max_length=1000)
     @router.get("/admin/permissions")
     def permissions(account=Depends(current_account),db=Depends(db_dep)):
-        r=role(db,account.id) or base_role(account); return {"account_id":account.id,"level":r,"numeric_level":LEVELS[r],"permissions":sorted(PERMISSIONS[r]) if "*" not in PERMISSIONS[r] else ["*"]}
+        r=role(db,account.id) or base_role(account)
+        if not r: raise HTTPException(403,"Administrative role required")
+        return {"account_id":account.id,"level":r,"numeric_level":LEVELS[r],"permissions":sorted(PERMISSIONS[r]) if "*" not in PERMISSIONS[r] else ["*"]}
     @router.post("/admin/confirm")
     def prepare(data:ConfirmIn,account=Depends(current_account),db=Depends(db_dep)):
         require(db,account,data.action); token=secrets.token_urlsafe(48); db.execute(text("INSERT INTO v25_confirmations(token,admin_id,action,target_id,expires_at,created_at) VALUES(:k,:a,:o,:t,:e,:x)"),{"k":token,"a":account.id,"o":data.action,"t":data.target_id or None,"e":now()+120,"x":now()}); db.commit(); return {"confirmation_token":token,"expires_in":120,"action":data.action,"target_id":data.target_id}
