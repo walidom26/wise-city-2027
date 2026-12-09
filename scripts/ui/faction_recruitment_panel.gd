@@ -103,7 +103,8 @@ func _build_ui() -> void:
     mic_button = Button.new()
     mic_button.text = "فتح الميكروفون"
     mic_button.disabled = true
-    mic_button.pressed.connect(_toggle_microphone)
+    mic_button.button_down.connect(_start_interview_ptt)
+    mic_button.button_up.connect(_stop_interview_ptt)
     column.add_child(mic_button)
     voice_indicator = Label.new()
     voice_indicator.text = "الصوت: غير متصل"
@@ -129,14 +130,15 @@ func _build_ui() -> void:
     radio_connect_button.pressed.connect(func(): FactionRadioSystem.connect_radio())
     column.add_child(radio_connect_button)
     radio_mic_button = Button.new()
-    radio_mic_button.text = "كتم ميكروفون اللاسلكي"
+    radio_mic_button.text = "اضغط مطولاً للتحدث عبر اللاسلكي"
     radio_mic_button.custom_minimum_size.y = 40
     radio_mic_button.disabled = true
-    radio_mic_button.pressed.connect(_toggle_radio_microphone)
+    radio_mic_button.button_down.connect(_start_radio_ptt)
+    radio_mic_button.button_up.connect(_stop_radio_ptt)
     column.add_child(radio_mic_button)
     _add_button(column, "قطع اتصال اللاسلكي", func(): FactionRadioSystem.leave_radio())
     radio_status_label = Label.new()
-    radio_status_label.text = "اللاسلكي غير متصل. عند الاتصال يُفتح الميكروفون تلقائياً."
+    radio_status_label.text = "اللاسلكي غير متصل. بعد الاتصال اضغط مطولاً للتحدث."
     radio_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(radio_status_label)
 
@@ -205,10 +207,21 @@ func _join_active_interview() -> void:
     else:
         _on_status_changed("لا توجد مقابلة نشطة لهذا الطلب.", true)
 
-func _toggle_microphone() -> void:
-    _mic_enabled = not _mic_enabled
-    VoiceInterviewSystem.set_microphone_enabled(_mic_enabled)
-    mic_button.text = "كتم الميكروفون" if _mic_enabled else "فتح الميكروفون"
+func _start_interview_ptt() -> void:
+    if not VoiceInterviewSystem.voice_connected:
+        return
+    _mic_enabled = true
+    VoiceInterviewSystem.set_microphone_enabled(true)
+    mic_button.text = "● أنت تتحدث — ارفع إصبعك للإيقاف"
+    mic_button.modulate = Color(1.0, 0.82, 0.12)
+
+func _stop_interview_ptt() -> void:
+    _mic_enabled = false
+    if VoiceInterviewSystem.voice_connected:
+        VoiceInterviewSystem.set_microphone_enabled(false)
+    if is_instance_valid(mic_button):
+        mic_button.text = "اضغط مطولاً للتحدث"
+        mic_button.modulate = Color.WHITE
 
 func _invite_selected() -> void:
     var recruitment_id := _selected_id()
@@ -254,14 +267,14 @@ func _on_outfit_changed(uniform: Dictionary) -> void:
     status_label.text = "تم تحديث الزي الخادمي: %s" % str(uniform.get("id", "uniform"))
 
 func _fail_interview() -> void:
-    if not VoiceInterviewSystem.voice_connected or not VoiceInterviewSystem.microphone_enabled:
-        _on_status_changed("لا يمكن تسجيل نتيجة مقابلة دون اتصال صوتي وميكروفون مفتوح.", true)
+    if not VoiceInterviewSystem.voice_connected:
+        _on_status_changed("لا يمكن تسجيل نتيجة مقابلة دون اتصال صوتي.", true)
         return
     FactionRecruitmentSystem.submit_interview_result(false, interview_note.text)
 
 func _pass_interview() -> void:
-    if not VoiceInterviewSystem.voice_connected or not VoiceInterviewSystem.microphone_enabled:
-        _on_status_changed("لا يمكن اعتماد المقابلة دون اتصال صوتي وميكروفون مفتوح.", true)
+    if not VoiceInterviewSystem.voice_connected:
+        _on_status_changed("لا يمكن اعتماد المقابلة دون اتصال صوتي.", true)
         return
     FactionRecruitmentSystem.submit_interview_result(true, interview_note.text)
 
@@ -272,12 +285,13 @@ func _on_speaking_changed(account_id: int, speaking: bool) -> void:
         voice_indicator.text = "الصوت متصل — لا يوجد متحدث حالياً"
 
 func _on_voice_state_changed(state: String, message: String) -> void:
-    _voice_connected = state == "connected"
+    _voice_connected = state in ["connected", "muted"]
     if is_instance_valid(mic_button):
         mic_button.disabled = not _voice_connected
         if not _voice_connected:
             _mic_enabled = false
-            mic_button.text = "فتح الميكروفون"
+            mic_button.text = "اضغط مطولاً للتحدث"
+            mic_button.modulate = Color.WHITE
     if is_instance_valid(voice_indicator):
         voice_indicator.text = "الصوت: %s" % state
     _on_status_changed("الصوت: %s — %s" % [state, message], state in ["error", "unavailable"])
@@ -293,13 +307,24 @@ func _status_ar(status: String) -> String:
         "rejected": "مرفوض"
     }.get(status, status)
 
-func _toggle_radio_microphone() -> void:
-    FactionRadioSystem.set_microphone_open(not FactionRadioSystem.microphone_open)
-    radio_mic_button.text = "كتم ميكروفون اللاسلكي" if FactionRadioSystem.microphone_open else "فتح ميكروفون اللاسلكي"
+func _start_radio_ptt() -> void:
+    if not FactionRadioSystem.connected:
+        return
+    FactionRadioSystem.set_microphone_open(true)
+    radio_mic_button.text = "● أنت تتحدث عبر اللاسلكي — ارفع إصبعك"
+    radio_mic_button.modulate = Color(1.0, 0.82, 0.12)
+
+func _stop_radio_ptt() -> void:
+    if FactionRadioSystem.connected:
+        FactionRadioSystem.set_microphone_open(false)
+    if is_instance_valid(radio_mic_button):
+        radio_mic_button.text = "اضغط مطولاً للتحدث عبر اللاسلكي"
+        radio_mic_button.modulate = Color.WHITE
 
 func _on_radio_state_changed(state: String, message: String) -> void:
     if is_instance_valid(radio_status_label):
         radio_status_label.text = "اللاسلكي: %s — %s" % [state, message]
     if is_instance_valid(radio_mic_button):
         radio_mic_button.disabled = not FactionRadioSystem.connected
-        radio_mic_button.text = "كتم ميكروفون اللاسلكي" if FactionRadioSystem.microphone_open else "فتح ميكروفون اللاسلكي"
+        radio_mic_button.text = "● أنت تتحدث عبر اللاسلكي" if FactionRadioSystem.microphone_open else "اضغط مطولاً للتحدث عبر اللاسلكي"
+        radio_mic_button.modulate = Color(1.0, 0.82, 0.12) if FactionRadioSystem.microphone_open else Color.WHITE
