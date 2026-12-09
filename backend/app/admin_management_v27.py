@@ -117,8 +117,11 @@ def register_admin_v27(app, engine, current_account, db_dep):
         for row in rows:
             total += int(row["active_seconds"] or 0)
             if row["status"] == "active" and row["ended_at"] is None:
-                # Count only heartbeat-confirmed activity; stale AFK sessions stop at last_seen.
-                gap = current - int(row["last_seen"])
+                # Preserve confirmed time before last_seen and cap the unconfirmed tail.
+                last_seen = int(row["last_seen"])
+                started_at = int(row["started_at"])
+                gap = current - last_seen
+                total += max(0, last_seen - started_at)
                 if 0 <= gap <= ACTIVE_HEARTBEAT_SECONDS:
                     total += gap
         return total
@@ -269,7 +272,7 @@ def register_admin_v27(app, engine, current_account, db_dep):
             if stamp - int(active["last_seen"]) <= ACTIVE_HEARTBEAT_SECONDS:
                 raise HTTPException(409, "Admin duty is already active")
             db.execute(text("""UPDATE v27_admin_duty SET status='expired',ended_at=last_seen,
-                active_seconds=active_seconds+MAX(0,last_seen-started_at)
+                active_seconds=active_seconds+CASE WHEN last_seen>started_at THEN last_seen-started_at ELSE 0 END
                 WHERE id=:id"""), {"id":active["id"]})
         result = db.execute(text("""INSERT INTO v27_admin_duty
             (account_id,month_key,started_at,last_seen,active_seconds,status)
@@ -289,7 +292,7 @@ def register_admin_v27(app, engine, current_account, db_dep):
             raise HTTPException(409, "Admin duty is not active")
         if stamp - int(active["last_seen"]) > ACTIVE_HEARTBEAT_SECONDS:
             db.execute(text("""UPDATE v27_admin_duty SET status='expired',ended_at=last_seen,
-                active_seconds=active_seconds+MAX(0,last_seen-started_at)
+                active_seconds=active_seconds+CASE WHEN last_seen>started_at THEN last_seen-started_at ELSE 0 END
                 WHERE id=:id"""), {"id":active["id"]})
             db.commit()
             raise HTTPException(409, "Admin duty expired after a missed heartbeat")
