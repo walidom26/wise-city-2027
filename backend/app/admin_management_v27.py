@@ -71,6 +71,8 @@ def install(engine):
             created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)""",
         """CREATE INDEX IF NOT EXISTS ix_v27_admin_complaints_status
             ON v27_admin_complaints(status, subject_id, created_at)""",
+        """CREATE INDEX IF NOT EXISTS ix_v27_admin_complaints_reporter
+            ON v27_admin_complaints(reporter_id, status, created_at)""",
         """CREATE TABLE IF NOT EXISTS v27_admin_discipline_appeals (
             id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL UNIQUE,
             requester_id INTEGER NOT NULL, reason VARCHAR(1000) NOT NULL,
@@ -186,6 +188,16 @@ def register_admin_v27(app, engine, current_account, db_dep):
         if subject["rank"] not in RANK_MINUTES:
             raise HTTPException(409, "Complaints in this workflow must target an active staff member")
         stamp = now()
+        recent_count = db.execute(text("""SELECT COUNT(*) FROM v27_admin_complaints
+            WHERE reporter_id=:reporter AND created_at>=:cutoff"""),
+            {"reporter":account.id,"cutoff":stamp-86400}).scalar() or 0
+        if int(recent_count) >= 3:
+            raise HTTPException(429, "Complaint limit reached; try again later")
+        duplicate = db.execute(text("""SELECT id FROM v27_admin_complaints
+            WHERE reporter_id=:reporter AND subject_id=:subject AND status='open'
+            LIMIT 1"""), {"reporter":account.id,"subject":data.subject_account_id}).first()
+        if duplicate:
+            raise HTTPException(409, "You already have an open complaint about this staff member")
         result = db.execute(text("""INSERT INTO v27_admin_complaints
             (reporter_id,subject_id,category,description,status,created_at,updated_at)
             VALUES(:reporter,:subject,:category,:description,'open',:stamp,:stamp) RETURNING id"""),
@@ -199,6 +211,8 @@ def register_admin_v27(app, engine, current_account, db_dep):
         rank = db.execute(text("SELECT level FROM v25_admin_roles WHERE account_id=:a AND active=1"),
             {"a":account.id}).scalar() or account.role
         if rank in ("senior_admin","owner"):
+            # Reuse the suspension-aware authorization gate before exposing the global queue.
+            role_for(db, account)
             rows = db.execute(text("""SELECT c.id,c.reporter_id,c.subject_id,c.category,c.description,
                 c.status,c.reviewer_id,c.decision_reason,c.created_at,c.updated_at
                 FROM v27_admin_complaints c ORDER BY c.id DESC LIMIT 500""")).mappings().all()
@@ -222,10 +236,13 @@ def register_admin_v27(app, engine, current_account, db_dep):
         if complaint["status"] != "open":
             raise HTTPException(409, "This complaint has already been decided")
         stamp = now()
-        db.execute(text("""UPDATE v27_admin_complaints SET status=:status,reviewer_id=:reviewer,
-            decision_reason=:reason,updated_at=:stamp WHERE id=:id"""),
+        updated = db.execute(text("""UPDATE v27_admin_complaints SET status=:status,reviewer_id=:reviewer,
+            decision_reason=:reason,updated_at=:stamp WHERE id=:id AND status='open'"""),
             {"status":data.status,"reviewer":account.id,"reason":data.reason.strip(),
              "stamp":stamp,"id":complaint_id})
+        if updated.rowcount != 1:
+            db.rollback()
+            raise HTTPException(409, "This complaint has already been decided")
         db.execute(text("""INSERT INTO v25_audit(admin_id,target_id,action,reason,before_json,after_json,created_at)
             VALUES(:a,:t,'staff.complaint.'||:status,:reason,:before,:after,:stamp)"""),
             {"a":account.id,"t":complaint["subject_id"],"status":data.status,
