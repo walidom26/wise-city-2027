@@ -41,6 +41,14 @@ def can_target_admin_account(actor_role, target_role):
     return actor_level > target_level
 
 
+def can_manage_assigned_ticket(actor_role, actor_id, assigned_admin_id):
+    """Assigned tickets belong to their handler; only reassignment-capable ranks may override."""
+    if assigned_admin_id is None or assigned_admin_id == actor_id:
+        return True
+    permissions = PERMISSIONS.get(actor_role, set())
+    return "tickets.assign" in permissions or "*" in permissions
+
+
 def install(engine):
     ddl = [
     "CREATE TABLE IF NOT EXISTS v25_admin_roles (account_id INTEGER PRIMARY KEY, level VARCHAR(24) NOT NULL, assigned_by INTEGER, reason VARCHAR(300) NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, updated_at INTEGER NOT NULL)",
@@ -186,10 +194,13 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         row=one(db,"SELECT * FROM v25_tickets WHERE id=:i",i=ticket_id)
         if not row: raise HTTPException(404,"Ticket not found")
         is_admin_reply = row["requester_id"] != account.id
+        if row["status"] == "closed":
+            raise HTTPException(409, "Closed tickets must be reopened before another message")
         if is_admin_reply:
             require(db, account, "tickets.reply")
-        elif row["status"] == "closed":
-            raise HTTPException(409, "Closed tickets cannot receive new player messages")
+            actor_role = role(db, account.id) or base_role(account)
+            if not can_manage_assigned_ticket(actor_role, account.id, row["assigned_admin_id"]):
+                raise HTTPException(403, "This ticket is assigned to another administrator")
         db.execute(text("INSERT INTO v25_ticket_messages(ticket_id,author_id,body,created_at) VALUES(:i,:a,:b,:t)"),{"i":ticket_id,"a":account.id,"b":data.body,"t":now()})
         db.execute(text("UPDATE v25_tickets SET updated_at=:t,status=CASE WHEN :ad=1 THEN 'waiting_player' ELSE 'open' END WHERE id=:i"),{"t":now(),"ad":1 if is_admin_reply else 0,"i":ticket_id})
         audit(db,account.id,row["requester_id"],"ticket.message",data.body); db.commit(); return {"success":True}
@@ -216,6 +227,9 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         if not row: raise HTTPException(404,"Ticket not found")
         if row["requester_id"] != account.id:
             require(db,account,"tickets.reply")
+            actor_role = role(db, account.id) or base_role(account)
+            if not can_manage_assigned_ticket(actor_role, account.id, row["assigned_admin_id"]):
+                raise HTTPException(403,"This ticket is assigned to another administrator")
         elif data.status != "closed":
             raise HTTPException(403,"Players may only close their own ticket")
         db.execute(text("UPDATE v25_tickets SET status=:s,closed_by=:c,updated_at=:t WHERE id=:i"),{"s":data.status,"c":account.id if data.status=="closed" else None,"t":now(),"i":ticket_id}); audit(db,account.id,row["requester_id"],"ticket.status",data.status); db.commit(); return {"success":True,"status":data.status}
