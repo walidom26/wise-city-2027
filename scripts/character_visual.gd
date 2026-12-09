@@ -787,7 +787,7 @@ func set_motion(speed: float, is_grounded: bool = true) -> void:
 
 func set_animation_state(state: String) -> void:
     var requested := state.strip_edges().to_lower()
-    if requested in ["idle", "walk", "run", "sit", "stand", "interact", "work", "combat", "fall", "down", "greet", "wave", "salute", "dance", "clap", "hands_up", "point", "phone", "cuffed"]:
+    if requested in ["idle", "walk", "run", "sit", "stand", "interact", "work", "combat", "fall", "down", "greet", "wave", "salute", "dance", "clap", "hands_up", "point", "phone", "laugh", "kneel", "cuffed"]:
         animation_state = requested
 
 func set_surface_alignment(normal: Vector3) -> void:
@@ -883,6 +883,16 @@ func _process(delta: float) -> void:
         "phone":
             _set_bone_rotation("RightUpperArm", -0.95)
             _set_bone_rotation("RightLowerArm", -0.72)
+        "laugh":
+            _set_bone_rotation("LeftUpperArm", -0.62 + sin(animation_clock * 5.0) * 0.08)
+            _set_bone_rotation("RightUpperArm", -0.62 - sin(animation_clock * 5.0) * 0.08)
+            _set_bone_rotation("Spine", sin(animation_clock * 5.0) * 0.07)
+        "kneel":
+            _set_bone_rotation("LeftUpperLeg", -1.15)
+            _set_bone_rotation("RightUpperLeg", -0.25)
+            _set_bone_rotation("LeftLowerLeg", 1.35)
+            _set_bone_rotation("RightLowerLeg", 0.55)
+            _set_bone_rotation("Spine", -0.12)
         "cuffed":
             _set_bone_rotation("LeftUpperArm", 0.65)
             _set_bone_rotation("RightUpperArm", -0.65)
@@ -1026,6 +1036,16 @@ func _animate_external_rig(delta: float) -> void:
         "phone":
             _set_external_bone("right_arm", -0.95)
             _set_external_bone("right_forearm", -0.72)
+        "laugh":
+            _set_external_bone("left_arm", -0.62 + sin(animation_clock * 5.0) * 0.08)
+            _set_external_bone("right_arm", -0.62 - sin(animation_clock * 5.0) * 0.08)
+            _set_external_bone("spine", sin(animation_clock * 5.0) * 0.07)
+        "kneel":
+            _set_external_bone("left_leg", -1.15)
+            _set_external_bone("right_leg", -0.25)
+            _set_external_bone("left_calf", 1.35)
+            _set_external_bone("right_calf", 0.55)
+            _set_external_bone("spine", -0.12)
         "cuffed":
             _set_external_bone("left_arm", 0.65)
             _set_external_bone("right_arm", -0.65)
