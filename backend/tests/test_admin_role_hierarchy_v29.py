@@ -33,6 +33,19 @@ def test_administrator_can_manage_only_staff_below_administrator_rank():
     assert "roles.manage" not in PERMISSIONS["moderator"]
 
 
+def test_administrator_cannot_promote_staff_to_equal_or_higher_roles():
+    actor = LEVELS["administrator"]
+    for requested in ("administrator", "faction_supervisor", "senior_admin", "owner"):
+        assert not can_manage_admin_role(actor, LEVELS["moderator"], LEVELS[requested])
+
+
+def test_faction_supervisor_is_not_a_general_administration_rank():
+    assert PERMISSIONS["faction_supervisor"] == {"factions.supervise"}
+    assert "roles.manage" not in PERMISSIONS["faction_supervisor"]
+    assert "players.ban" not in PERMISSIONS["faction_supervisor"]
+    assert "economy.manage" not in PERMISSIONS["faction_supervisor"]
+
+
 def test_senior_admin_can_manage_roles_but_not_promote_to_owner():
     assert "roles.manage" in PERMISSIONS["senior_admin"]
     assert not can_manage_admin_role(LEVELS["senior_admin"], LEVELS["helper"], LEVELS["owner"])
