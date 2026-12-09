@@ -1,39 +1,40 @@
 extends RefCounted
 class_name WiseTerritoryRules
-## Public territory events are open to civilians and every registered faction.
-## This is shared eligibility policy; authoritative capture scoring must be enforced by the server.
+## Gang-owned PvP territories. All players may enter and fight; only authenticated
+## members of a registered gang may capture or own a territory.
 
-const PARTICIPATING_FACTIONS: Array[String] = [
-	"civilian",
-	"police",
-	"army",
-	"republican_guard",
-	"ems",
-	"mechanic",
-	"taxi",
-	"media",
-	"government",
-	"gang"
-]
+const CAPTURE_ELIGIBLE_FACTION := "gang"
+const COMBAT_ALLOWED := true
+const ENTRY_SCOPE := "all_players"
+const CAPTURE_MODE := "gang_vs_gang"
+const OWNER_PAYOUT_INTERVAL_SECONDS := 3600
+const OWNER_PAYOUT_CURRENCY := "cash"
+const OWNER_PAYOUT_CASH := 25000
+const OWNER_PAYOUT_GIFT_ID := "territory_supply_crate"
+const OWNER_PAYOUT_GIFT_QUANTITY := 1
 
-static func can_participate(faction_id: String) -> bool:
-	return faction_id.strip_edges().to_lower() in PARTICIPATING_FACTIONS
+static func can_enter(_faction_id: String) -> bool:
+	return true
 
-static func participation_label_ar(faction_id: String) -> String:
-	if not can_participate(faction_id):
-		return "غير مؤهل"
-	if faction_id == "civilian":
-		return "مشاركة مدنية"
-	return "مشاركة الفصيل"
+static func combat_is_allowed() -> bool:
+	return COMBAT_ALLOWED
 
-static func contribution_weight(_faction_id: String) -> float:
-	# Equal contribution for every eligible participant; rank does not create a combat advantage.
-	return 1.0 if can_participate(_faction_id) else 0.0
+static func can_capture(faction_id: String, gang_id: String, authenticated: bool) -> bool:
+	return authenticated and faction_id.strip_edges().to_lower() == CAPTURE_ELIGIBLE_FACTION and not gang_id.strip_edges().is_empty()
 
-static func capture_side_key(faction_id: String, gang_id: String = "") -> String:
-	var normalized := faction_id.strip_edges().to_lower()
-	if not can_participate(normalized):
+static func gang_team_key(faction_id: String, gang_id: String, authenticated: bool) -> String:
+	if not can_capture(faction_id, gang_id, authenticated):
 		return ""
-	if normalized == "gang":
-		return "gang:" + gang_id.strip_edges().to_lower() if not gang_id.strip_edges().is_empty() else ""
-	return normalized
+	return "gang:" + gang_id.strip_edges().to_lower()
+
+static func can_receive_owner_payout(gang_id: String, is_current_owner: bool, authenticated: bool) -> bool:
+	return authenticated and is_current_owner and not gang_id.strip_edges().is_empty()
+
+static func owner_payout() -> Dictionary:
+	return {
+		"interval_seconds": OWNER_PAYOUT_INTERVAL_SECONDS,
+		"currency": OWNER_PAYOUT_CURRENCY,
+		"cash": OWNER_PAYOUT_CASH,
+		"gift_id": OWNER_PAYOUT_GIFT_ID,
+		"gift_quantity": OWNER_PAYOUT_GIFT_QUANTITY
+	}
