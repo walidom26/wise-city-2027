@@ -55,6 +55,43 @@ def register_radio_v1(app, deps: dict) -> None:
             }
         raise HTTPException(403, "يجب أن تكون عضواً مقبولاً في فصيل أو عصابة لاستخدام اللاسلكي.")
 
+
+    @app.post("/voice/proximity/token")
+    def proximity_voice_token(account=Depends(current_account), db=Depends(db_dep)):
+        public_url = configured_livekit_public_url()
+        key = os.getenv("LIVEKIT_API_KEY", "").strip()
+        secret = os.getenv("LIVEKIT_API_SECRET", "").strip()
+        if not public_url or not key or not secret or key.startswith("CHANGE_THIS") or secret.startswith("CHANGE_THIS"):
+            raise HTTPException(503, "خدمة الصوت LiveKit غير مهيأة؛ لم يتم فتح صوت وهمي.")
+        profile = db.execute(__import__("sqlalchemy").select(Profile).where(Profile.account_id == account.id)).scalar_one_or_none()
+        display_name = (profile.display_name if profile else "") or f"Player {account.id}"
+        room = voice_room_name("proximity-city-main")
+        now = int(time.time())
+        token = make_hs256_jwt({
+            "iss": key,
+            "sub": str(account.id),
+            "name": display_name,
+            "nbf": now - 5,
+            "exp": now + 600,
+            "video": {
+                "roomJoin": True,
+                "room": room,
+                "canPublish": True,
+                "canSubscribe": True,
+                "canPublishData": True,
+            },
+        }, secret)
+        return {
+            "success": True,
+            "account_id": account.id,
+            "room": room,
+            "url": public_url,
+            "token": token,
+            "transport": "LiveKit WebRTC",
+            "expires_in": 600,
+            "voice_mode": "proximity",
+        }
+
     @app.get("/voice/radio/access")
     def radio_access(account=Depends(current_account), db=Depends(db_dep)):
         kind, identity, channel = _radio_room(account, db)
@@ -68,15 +105,12 @@ def register_radio_v1(app, deps: dict) -> None:
         secret = os.getenv("LIVEKIT_API_SECRET", "").strip()
         if not public_url or not key or not secret or key.startswith("CHANGE_THIS") or secret.startswith("CHANGE_THIS"):
             raise HTTPException(503, "خدمة الصوت LiveKit غير مهيأة؛ لم يتم فتح قناة وهمية.")
-        profile = db.execute(__import__("sqlalchemy").select(Profile).where(Profile.account_id == account.id)).scalar_one_or_none()
-        display_name = (profile.display_name if profile else "") or f"Player {account.id}"
         # A short token lifetime limits the window after a membership change.
         room = voice_room_name("radio-" + kind + "-" + identity)
         now = int(time.time())
         token = make_hs256_jwt({
             "iss": key,
             "sub": str(account.id),
-            "name": display_name,
             "nbf": now - 5,
             "exp": now + 180,
             "video": {
