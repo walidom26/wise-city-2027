@@ -18,6 +18,17 @@ var supervisor_id_input: LineEdit
 var faction_select: OptionButton
 var leader_id_input: LineEdit
 var supervision_reason_input: LineEdit
+var nav_tabs: HBoxContainer
+var supervision_box: PanelContainer
+var supervisor_assignment_row: Control
+var supervisor_assignment_button: Control
+var leader_management_row: Control
+var duty_controls_row: Control
+var player_action_panel: Control
+var ticket_panel: Control
+var player_search_row: Control
+var admin_permissions: Array = []
+var admin_role_name := ""
 var status_line: Label
 var confirmation_token := ""
 var pending_sensitive_action := ""
@@ -104,7 +115,8 @@ func _build() -> void:
     header.add_child(title)
     header.add_child(_button("إغلاق", func(): visible = false))
     root.add_child(_label("لا توجد إجراءات شكلية: الصلاحيات، التأكيد، التنفيذ، والحفظ تتم على الخادم. تظهر رسائل الرفض هنا.", 13, MUTED))
-    var tabs := HBoxContainer.new()
+    nav_tabs = HBoxContainer.new()
+    var tabs := nav_tabs
     tabs.add_theme_constant_override("separation", 6)
     root.add_child(tabs)
     tabs.add_child(_button("لوحة الملخص", func(): _load_dashboard(), true))
@@ -113,7 +125,7 @@ func _build() -> void:
     tabs.add_child(_button("الفصائل والبلاغات", func(): _load_tools()))
     tabs.add_child(_button("السجلات", func(): _load_audit()))
     tabs.add_child(_button("تقييمات وساعات الإداريين", func(): _load_monthly()))
-    var supervision_box := PanelContainer.new()
+    supervision_box = PanelContainer.new()
     supervision_box.add_theme_stylebox_override("panel", _style(CARD))
     root.add_child(supervision_box)
     var supervision_content := VBoxContainer.new()
@@ -122,6 +134,7 @@ func _build() -> void:
     supervision_content.add_child(_label("إشراف الفصائل — تعيين المشرف والقائد فقط", 16, GOLD))
     supervision_content.add_child(_label("المشرف لا يتدخل في الرتب أو التجنيد أو العقوبات أو العمليات اليومية؛ صلاحياته محصورة في تعيين قائد فصيله وعزله.", 12, MUTED))
     var supervisor_row := HBoxContainer.new()
+    supervisor_assignment_row = supervisor_row
     supervision_content.add_child(supervisor_row)
     supervisor_id_input = _line("معرّف الإداري المراد تعيينه مشرفاً")
     supervisor_row.add_child(supervisor_id_input)
@@ -132,8 +145,10 @@ func _build() -> void:
     supervisor_row.add_child(faction_select)
     supervision_reason_input = _line("سبب التعيين أو تغيير القائد")
     supervision_content.add_child(supervision_reason_input)
-    supervision_content.add_child(_button("تعيين كمشرف للفصيل المحدد", func(): _assign_supervisor(), true))
+    supervisor_assignment_button = _button("تعيين كمشرف للفصيل المحدد", func(): _assign_supervisor(), true)
+    supervision_content.add_child(supervisor_assignment_button)
     var leader_row := HBoxContainer.new()
+    leader_management_row = leader_row
     supervision_content.add_child(leader_row)
     leader_id_input = _line("معرّف عضو الفصيل ليصبح القائد")
     leader_row.add_child(leader_id_input)
@@ -141,12 +156,14 @@ func _build() -> void:
     leader_row.add_child(_button("عزل القائد", func(): _remove_leader()))
     supervision_content.add_child(_button("عرض الفصيل المسند إليّ والقائد الحالي", func(): V25AdminService.faction_supervision_scope()))
     var duty_row := HBoxContainer.new()
+    duty_controls_row = duty_row
     duty_row.add_theme_constant_override("separation", 6)
     root.add_child(duty_row)
     duty_row.add_child(_button("بدء المناوبة", func(): _start_duty(), true))
     duty_row.add_child(_button("إنهاء المناوبة", func(): _stop_duty()))
     duty_row.add_child(_button("تحديث وقت النشاط", func(): V25AdminService.duty_heartbeat()))
     var actions := PanelContainer.new()
+    player_action_panel = actions
     actions.add_theme_stylebox_override("panel", _style(CARD))
     root.add_child(actions)
     var action_box := VBoxContainer.new()
@@ -175,6 +192,7 @@ func _build() -> void:
     action_row.add_child(_button("قراءة تفاصيل اللاعب", func(): _load_player_detail()))
     action_row.add_child(_button("قراءة سجل اللاعب", func(): _load_player_history()))
     var ticket_box := PanelContainer.new()
+    ticket_panel = ticket_box
     ticket_box.add_theme_stylebox_override("panel", _style(CARD))
     root.add_child(ticket_box)
     var ticket_content := VBoxContainer.new()
@@ -202,6 +220,7 @@ func _build() -> void:
     ticket_actions.add_child(_button("تعيين لإداري", func(): _assign_ticket()))
     ticket_actions.add_child(_button("تحديث الحالة", func(): _update_ticket_status()))
     var search_box := HBoxContainer.new()
+    player_search_row = search_box
     root.add_child(search_box)
     player_search_input = _line("بحث باسم اللاعب أو المعرف")
     search_box.add_child(player_search_input)
@@ -238,7 +257,8 @@ func _process(delta: float) -> void:
 
 func open() -> void:
     visible = true
-    _load_dashboard()
+    var err := V25AdminService.permissions()
+    if err != OK: _set_status("تعذر تحميل صلاحيات الحساب الإداري: " + str(err), true)
 
 func _set_status(text: String, error := false) -> void:
     status_line.text = text
@@ -355,6 +375,18 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         _set_status("رفض/خطأ الخادم في " + operation + ": " + str(payload.get("detail", payload)), true)
         _show("تفاصيل الرفض", payload)
         return
+    if operation == "v25_permissions":
+        admin_role_name = str(payload.get("level", ""))
+        admin_permissions = payload.get("permissions", [])
+        _apply_permissions()
+        if admin_role_name == "faction_supervisor":
+            V25AdminService.faction_supervision_scope()
+        elif "players.read" in admin_permissions or "*" in admin_permissions:
+            _load_dashboard()
+        else:
+            _set_status("تم تحميل صلاحيات الحساب.")
+        _show("الرتبة والصلاحيات الفعلية", payload)
+        return
     if operation == "v27_duty_start":
         _duty_active = true
         _last_activity_msec = Time.get_ticks_msec()
@@ -378,6 +410,24 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
     if operation.begins_with("v25_") or operation.begins_with("v28_") or operation in ["admin_dashboard", "admin_players", "admin_player_detail", "admin_player_history"]:
         _set_status("اكتمل الطلب على الخادم: " + operation)
         _show(operation, payload)
+
+
+func _has_permission(permission: String) -> bool:
+    return "*" in admin_permissions or permission in admin_permissions
+
+func _apply_permissions() -> void:
+    var supervisor := admin_role_name == "faction_supervisor"
+    supervision_box.visible = supervisor or _has_permission("roles.manage")
+    supervisor_assignment_row.visible = _has_permission("roles.manage")
+    supervisor_assignment_button.visible = _has_permission("roles.manage")
+    leader_management_row.visible = _has_permission("factions.supervise")
+    nav_tabs.visible = not supervisor
+    duty_controls_row.visible = not supervisor
+    player_action_panel.visible = _has_permission("players.read")
+    ticket_panel.visible = _has_permission("tickets.read") or _has_permission("tickets.reply")
+    player_search_row.visible = _has_permission("players.read")
+    if supervisor:
+        _set_status("صلاحيتك محصورة في تعيين قائد فصيلك وعزله فقط.", false)
 
 func _supervision_reason() -> String:
     return supervision_reason_input.text.strip_edges() if is_instance_valid(supervision_reason_input) else ""
