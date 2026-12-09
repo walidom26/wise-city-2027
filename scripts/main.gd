@@ -12,6 +12,7 @@ const ADMIN_DASHBOARD = preload("res://scripts/systems/admin_dashboard.gd")
 const V26_SOCIAL_DASHBOARD = preload("res://scripts/systems/v26_social_dashboard.gd")
 const DISTRICT_BUILDER = preload("res://scripts/district_builder.gd")
 const WORLD_EXPANSION = preload("res://scripts/world_expansion.gd")
+const WORLD_MAP_UI = preload("res://scripts/systems/world_map_ui.gd")
 const WEATHER_VISUALS = preload("res://scripts/systems/weather_visuals.gd")
 const MATERIAL_QUALITY = preload("res://scripts/material_quality.gd")
 const PBR_TEXTURE_ROOT := "res://assets/textures/pbr/"
@@ -1167,6 +1168,11 @@ func _build_hud() -> void:
     gameplay_panel.name = "GameplaySystemsPanel"
     root.add_child(gameplay_panel)
     gameplay_panel.call("configure", self)
+
+    var world_map_ui := WORLD_MAP_UI.new()
+    world_map_ui.name = "WorldMapUI"
+    add_child(world_map_ui)
+    world_map_ui.call("configure", world_expansion, player)
 
 
 
