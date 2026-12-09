@@ -464,3 +464,13 @@ require('if refresh_socket_restraint(account_id,current):' in backend_source, "s
 require('@app.post("/police/custody")' in backend_source and '@app.get("/police/custody/status")' in backend_source, "server owns custody and jail timer state")
 require('"cuffed"' in character_visual and '"hands_up"' in character_visual, "character rig includes restraint and surrender poses")
 print("V63 social interaction and law-enforcement integrity checks passed; visual/runtime behaviour still requires Godot device testing.")
+
+
+# Custody UI displays a live countdown from the server-authoritative remaining time.
+law_dashboard = (ROOT / "scripts/systems/law_enforcement_dashboard.gd").read_text(encoding="utf-8")
+require("var _custody_remaining_seconds := 0.0" in law_dashboard, "custody dashboard stores server-returned remaining time")
+require("func _format_custody_time(seconds: float) -> String:" in law_dashboard, "custody dashboard formats remaining time as HH:MM:SS")
+require("_custody_remaining_seconds = maxf(0.0, float(payload.get(\"remaining_seconds\", 0)))" in law_dashboard, "custody countdown starts from server response")
+require("_custody_remaining_seconds = maxf(0.0, _custody_remaining_seconds - delta)" in law_dashboard, "custody countdown advances every frame")
+require("حدّث الحالة لتأكيد الإفراج من الخادم" in law_dashboard, "local countdown does not falsely claim server-side release")
+print("V63 custody countdown integrity checks passed.")
