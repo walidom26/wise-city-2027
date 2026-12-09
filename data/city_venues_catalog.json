@@ -540,9 +540,9 @@
       "role": "Government",
       "district": "الحي الحكومي",
       "position": [
-        -118,
+        -105,
         0,
-        108
+        180
       ],
       "category": "government",
       "models": [],
@@ -553,14 +553,14 @@
         "مكاتب الدولة"
       ],
       "building_position": [
-        -118,
+        -105,
         0,
-        108
+        180
       ],
       "entry_position": [
-        -118,
+        -105,
         0,
-        89
+        160
       ]
     },
     {
