@@ -25,7 +25,7 @@ def register_v67_radio(
             "SELECT g.id AS gang_id, g.name AS gang_name, m.rank AS rank "
             "FROM v24_gang_members m "
             "JOIN v24_gangs g ON g.id=m.gang_id "
-            "WHERE m.account_id=:aid AND m.active=1 LIMIT 1"
+            "WHERE m.account_id=:aid AND m.active=TRUE LIMIT 1"
         ), {"aid": account_id}).mappings().first()
 
     def _available_channels(account, db) -> list[dict]:
