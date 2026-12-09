@@ -504,6 +504,148 @@
         0,
         -26
       ]
+    },
+    {
+      "id": "republican_guard_hq",
+      "name_ar": "مقر الحرس الجمهوري",
+      "role": "Republican Guard",
+      "district": "الحي الحكومي",
+      "position": [
+        -62,
+        0,
+        -14
+      ],
+      "category": "faction",
+      "models": [],
+      "features": [
+        "الاستقبال الأمني",
+        "القيادة والعمليات",
+        "مراسم الحرس",
+        "المرائب"
+      ],
+      "building_position": [
+        -62,
+        0,
+        -14
+      ],
+      "entry_position": [
+        -62,
+        0,
+        -30
+      ]
+    },
+    {
+      "id": "presidential_palace",
+      "name_ar": "القصر الرئاسي",
+      "role": "Government",
+      "district": "الحي الحكومي",
+      "position": [
+        -118,
+        0,
+        108
+      ],
+      "category": "government",
+      "models": [],
+      "features": [
+        "البوابة الرئيسية",
+        "قاعة الاستقبال",
+        "المراسم الرسمية",
+        "مكاتب الدولة"
+      ],
+      "building_position": [
+        -118,
+        0,
+        108
+      ],
+      "entry_position": [
+        -118,
+        0,
+        89
+      ]
+    },
+    {
+      "id": "entertainment_cinema",
+      "name_ar": "سينما وايز",
+      "role": "Theatre",
+      "district": "منطقة الترفيه",
+      "position": [
+        350,
+        0,
+        100
+      ],
+      "category": "entertainment",
+      "models": [],
+      "features": [
+        "قاعات العرض",
+        "ردهة الزوار",
+        "شباك التذاكر"
+      ],
+      "building_position": [
+        350,
+        0,
+        100
+      ],
+      "entry_position": [
+        350,
+        0,
+        83
+      ]
+    },
+    {
+      "id": "entertainment_hotel",
+      "name_ar": "فندق الترفيه",
+      "role": "Hotel",
+      "district": "منطقة الترفيه",
+      "position": [
+        410,
+        0,
+        110
+      ],
+      "category": "entertainment",
+      "models": [],
+      "features": [
+        "الاستقبال",
+        "الغرف",
+        "المطعم"
+      ],
+      "building_position": [
+        410,
+        0,
+        110
+      ],
+      "entry_position": [
+        410,
+        0,
+        90
+      ]
+    },
+    {
+      "id": "entertainment_restaurant",
+      "name_ar": "مطعم الواجهة",
+      "role": "Restaurant",
+      "district": "منطقة الترفيه",
+      "position": [
+        410,
+        0,
+        170
+      ],
+      "category": "entertainment",
+      "models": [],
+      "features": [
+        "الاستقبال",
+        "الطاولات",
+        "المطبخ"
+      ],
+      "building_position": [
+        410,
+        0,
+        170
+      ],
+      "entry_position": [
+        410,
+        0,
+        155
+      ]
     }
   ]
 }
