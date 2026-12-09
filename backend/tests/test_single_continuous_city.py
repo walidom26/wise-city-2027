@@ -2,19 +2,21 @@ from pathlib import Path
 
 
 def test_world_is_one_continuous_city_without_sector_streaming():
-    source = Path("scripts/world_expansion.gd").read_text(encoding="utf-8")
+    world = Path("scripts/world_expansion.gd").read_text(encoding="utf-8")
+    main = Path("scripts/main.gd").read_text(encoding="utf-8")
     forbidden = ("SECTOR_CENTERS", "_sector_roots", "_build_sector", "_unload_sector",
-                 "_update_loaded_sectors", "get_streaming_summary", "streamed sectors")
+                 "_update_loaded_sectors", "get_streaming_summary", "set_stream_focus")
     for token in forbidden:
-        assert token not in source, f"Legacy sector system remains: {token}"
-    assert '"single_continuous_city"' in source
-    assert "func _create_complete_city" in source
-    assert "func _create_city_neighborhood" in source
+        assert token not in world, f"Legacy sector system remains in world script: {token}"
+        assert token not in main, f"Legacy sector call remains in game root: {token}"
+    assert '"single_continuous_city"' in world
+    assert "ContinuousMetroLand" in world
+    assert "func _create_complete_city" in world
 
 
-def test_complete_city_generates_all_neighborhoods_in_one_build_pass():
-    source = Path("scripts/world_expansion.gd").read_text(encoding="utf-8")
-    build = source[source.index("func build_world() -> void:"):source.index("func _create_complete_city")]
+def test_all_city_neighborhoods_are_built_under_one_world_root():
+    world = Path("scripts/world_expansion.gd").read_text(encoding="utf-8")
+    build = world[world.index("func build_world() -> void:"):world.index("func _create_complete_city")]
     assert "_create_complete_city()" in build
-    assert "_update_loaded_sectors" not in build
     assert "CITY_NEIGHBORHOOD_COUNT * CITY_NEIGHBORHOOD_COUNT" in build
+    assert "func get_world_summary" in world
