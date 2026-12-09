@@ -122,12 +122,14 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             board_items = payload.get("items", [])
             board_updated.emit(board_items)
         "faction_recruitment_me":
-            application = payload.get("application", {})
+            var current_application: Variant = payload.get("application", {})
+            application = current_application if current_application is Dictionary else {}
             recruitment_updated.emit(application)
         "faction_recruitment_sign", "faction_recruitment_tour", "faction_interview_start", "faction_interview_result":
             application = payload
             _checkpoint_pending = ""
             if payload.has("uniform"):
+                _apply_local_faction_state(payload)
                 outfit_changed.emit(payload.uniform)
             recruitment_updated.emit(application)
             if operation == "faction_interview_start":
@@ -135,6 +137,7 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         "faction_recruitment_accept":
             application = {"status": "joined", "faction_id": payload.get("faction_id", ""), "rank": 1}
             if payload.has("uniform"):
+                _apply_local_faction_state(payload)
                 outfit_changed.emit(payload.uniform)
             recruitment_updated.emit(application)
         "faction_recruitment_invite":
@@ -145,3 +148,22 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             refresh_board()
         "faction_interviewers":
             status_changed.emit("تم تحميل قائمة لجنة المقابلات.", false)
+
+func _apply_local_faction_state(payload: Dictionary) -> void:
+    var faction_id := str(payload.get("faction_id", ""))
+    var rank := int(payload.get("rank", 0))
+    var unit := str(payload.get("unit_id", "training" if rank == 0 else "general"))
+    if payload.has("uniform") and payload.uniform is Dictionary:
+        unit = str(payload.uniform.get("unit_id", unit))
+    GameCore.profile["faction"] = faction_id
+    GameCore.profile["faction_id"] = faction_id
+    GameCore.profile["rank"] = rank
+    GameCore.profile["faction_rank"] = rank
+    GameCore.profile["faction_unit"] = unit
+    GameCore.profile["faction_on_duty"] = true
+    GameCore.profile["faction_on_leave"] = false
+    if faction_id == "police":
+        GameCore.profile["police_rank"] = rank
+        GameCore.profile["police_unit"] = unit
+        GameCore.profile["police_on_duty"] = true
+    GameCore.save_local()
