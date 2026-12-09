@@ -131,14 +131,14 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
     @router.post("/admin/players/{target_id}/action")
     def action(target_id:int,data:ActionIn,account=Depends(current_account),db=Depends(db_dep)):
         perm={"warn":"players.warn","mute":"players.mute","unmute":"players.mute","freeze":"players.freeze","unfreeze":"players.freeze","spectate":"players.spectate","unspectate":"players.spectate","teleport":"players.teleport","bring":"players.bring","eject_vehicle":"vehicles.manage","repair_vehicle":"vehicles.repair","jail":"players.jail","kick":"players.kick","ban":"players.ban","pardon":"players.pardon"}[data.action]; admin_level = require(db,account,perm); target=account_or_404(db,target_id)
-        target_admin_role = role(db,target_id) or base_role(target)
-        if not can_target_admin_account(admin_level, target_admin_role):
-            raise HTTPException(403,"You cannot moderate a staff member at an equal or higher rank; OWNER accounts are protected")
         if data.action == "ban" and admin_level == "moderator" and (data.duration_seconds <= 0 or data.duration_seconds > 7 * 86400):
             raise HTTPException(403, "MODERATOR ban limit is 7 days; permanent or longer bans require ADMINISTRATOR")
         if data.action == "ban" and admin_level in ("administrator", "senior_admin", "owner") and data.duration_seconds > 31536000:
             raise HTTPException(422, "Ban duration exceeds the supported maximum")
         if target_id==account.id and data.action not in ("spectate","unspectate"): raise HTTPException(400,"Cannot target yourself")
+        target_admin_role = role(db,target_id) or base_role(target)
+        if not can_target_admin_account(admin_level, target_admin_role):
+            raise HTTPException(403,"You cannot moderate a staff member at an equal or higher rank; OWNER accounts are protected")
         confirm(db,account,perm,target_id,data.confirmation_token); before={}
         if data.action in ("freeze","unfreeze","spectate","unspectate"):
             current=one(db,"SELECT * FROM v25_admin_state WHERE account_id=:a",a=target_id) or {}; before=dict(current); frozen=1 if data.action=="freeze" else 0; spectate=target_id if data.action=="spectate" else None
