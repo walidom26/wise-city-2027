@@ -37,6 +37,11 @@ def can_review_staff_complaint(reviewer_rank, reviewer_id, subject_id, reporter_
     return (reviewer_rank == "owner" and reviewer_id != subject_id
             and (reporter_id is None or reviewer_id != reporter_id))
 
+def can_review_discipline_appeal(reviewer_rank, reviewer_id, requester_id, issuer_id):
+    """Only an owner unrelated to the appeal may decide it."""
+    return (reviewer_rank == "owner" and reviewer_id != requester_id
+            and reviewer_id != issuer_id)
+
 
 
 def install(engine):
@@ -333,12 +338,18 @@ def register_admin_v27(app, engine, current_account, db_dep):
             raise HTTPException(404, "Discipline appeal not found")
         if appeal["status"] != "open":
             raise HTTPException(409, "This appeal has already been decided")
-        if appeal["issuer_account_id"] == account.id:
-            raise HTTPException(403, "An issuer cannot review their own discipline decision")
+        if not can_review_discipline_appeal(
+            rank, account.id, appeal["requester_id"], appeal["issuer_account_id"]
+        ):
+            raise HTTPException(403, "An appeal requester or issuer cannot review this appeal")
         stamp = now()
-        db.execute(text("""UPDATE v27_admin_discipline_appeals SET status=:status,
-            reviewer_id=:reviewer,decision_reason=:reason,updated_at=:stamp WHERE id=:id"""),
+        updated = db.execute(text("""UPDATE v27_admin_discipline_appeals SET status=:status,
+            reviewer_id=:reviewer,decision_reason=:reason,updated_at=:stamp
+            WHERE id=:id AND status='open'"""),
             {"status":data.status,"reviewer":account.id,"reason":data.reason.strip(),"stamp":stamp,"id":appeal_id})
+        if updated.rowcount != 1:
+            db.rollback()
+            raise HTTPException(409, "This appeal has already been decided")
         if data.status == "approved":
             db.execute(text("UPDATE v27_admin_discipline SET status='revoked' WHERE id=:id"), {"id":appeal["case_id"]})
         db.execute(text("""INSERT INTO v25_audit(admin_id,target_id,action,reason,before_json,after_json,created_at)
