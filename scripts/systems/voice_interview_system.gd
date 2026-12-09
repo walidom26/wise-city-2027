@@ -51,7 +51,7 @@ func connect_world_voice() -> void:
         OS.request_permissions()
         world_voice_state_changed.emit("permission", "اسمح باستخدام الميكروفون ثم اضغط للتحدث مجدداً.")
         return
-    if voice_connected:
+    if _room != null:
         leave_interview()
     world_voice_mode = true
     world_voice_state_changed.emit("connecting", "جارٍ الاتصال بقناة صوت المدينة...")
