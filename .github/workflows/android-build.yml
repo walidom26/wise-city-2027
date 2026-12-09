@@ -102,6 +102,26 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
+      - name: Install pinned Godot LiveKit Android GDExtension
+        run: |
+          set -euo pipefail
+          ARCHIVE="$RUNNER_TEMP/godot-livekit-release.zip"
+          curl -L --fail --retry 3 --retry-delay 2 \
+            "https://github.com/NodotProject/godot-livekit/releases/download/v0.4.0/godot-livekit-release.zip" \
+            -o "$ARCHIVE"
+          echo "8e4bb075f151b4930444baaaa4f25fe8fad8a51cbcec50c4d8692a935e589bed  $ARCHIVE" | sha256sum -c -
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/godot-livekit"
+          SOURCE="$RUNNER_TEMP/godot-livekit/addons/godot-livekit"
+          test -s "$SOURCE/godot-livekit.gdextension"
+          test -s "$SOURCE/bin/libgodot-livekit.android.arm64.so"
+          test -s "$SOURCE/bin/android-arm64/liblivekit.so"
+          test -s "$SOURCE/bin/android-arm64/liblivekit_ffi.so"
+          test -s "$SOURCE/bin/libwebrtc.jar"
+          mkdir -p addons
+          rm -rf addons/godot-livekit
+          cp -a "$SOURCE" addons/godot-livekit
+          echo "Pinned Godot LiveKit v0.4.0 Android arm64 extension installed and verified."
+
       - name: Export Android debug APK
         uses: firebelley/godot-export@v6.0.0
         with:
