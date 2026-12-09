@@ -74,3 +74,5 @@ for f in failures: print("FAILED",f["name"],f["error"])
 if len(records)<20: raise SystemExit("Too few valid downloads; refusing success.")
 
 # Run identifier: V58 PR import workflow enabled on base branch.
+
+# Trigger download from the repository's enabled workflow.
