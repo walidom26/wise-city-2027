@@ -66,7 +66,7 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         db.execute(text("UPDATE v25_confirmations SET used=1 WHERE token=:k"), {"k":token})
     class RoleIn(BaseModel): account_id:int=Field(gt=0); level:str=Field(pattern="^(helper|moderator|administrator|faction_supervisor|senior_admin|owner)$"); reason:str=Field(min_length=5,max_length=300)
     class ConfirmIn(BaseModel): action:str=Field(min_length=3,max_length=64); target_id:int=Field(default=0,ge=0)
-    class ActionIn(BaseModel): action:str=Field(pattern="^(warn|mute|unmute|freeze|unfreeze|spectate|unspectate|teleport|bring|eject_vehicle|jail|kick|ban|pardon)$"); reason:str=Field(min_length=5,max_length=500); duration_seconds:int=Field(default=0,ge=0,le=31536000); confirmation_token:str=Field(default="",max_length=96); x:float=Field(default=0,ge=-10000,le=10000); y:float=Field(default=0,ge=-1000,le=10000); z:float=Field(default=0,ge=-10000,le=10000)
+    class ActionIn(BaseModel): action:str=Field(pattern="^(warn|mute|unmute|freeze|unfreeze|spectate|unspectate|teleport|bring|eject_vehicle|repair_vehicle|jail|kick|ban|pardon)$"); reason:str=Field(min_length=5,max_length=500); duration_seconds:int=Field(default=0,ge=0,le=31536000); confirmation_token:str=Field(default="",max_length=96); x:float=Field(default=0,ge=-10000,le=10000); y:float=Field(default=0,ge=-1000,le=10000); z:float=Field(default=0,ge=-10000,le=10000)
     class TicketIn(BaseModel): category:str=Field(pattern="^(technical|gameplay|report|billing|appeal|other)$"); subject:str=Field(min_length=3,max_length=120); body:str=Field(min_length=5,max_length=2000)
     class MessageIn(BaseModel): body:str=Field(min_length=1,max_length=2000)
     class AssignIn(BaseModel): admin_id:int=Field(gt=0)
@@ -95,7 +95,7 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         return {"account":{"id":target.id,"email":target.email,"role":target.role},"profile": {"display_name":profile.display_name,"level":profile.level,"cash":profile.cash,"bank":profile.bank,"faction":profile.faction,"job":profile.job,"wanted":profile.wanted,"jail_until":profile.jail_until} if profile else None,"state":{"x":state.x,"y":state.y,"z":state.z,"heading":state.heading} if state else None,"online":live_world.is_online(target_id),"v25_state":dict(admin_state) if admin_state else None,"punishments":[dict(x) for x in punish]}
     @router.post("/admin/players/{target_id}/action")
     def action(target_id:int,data:ActionIn,account=Depends(current_account),db=Depends(db_dep)):
-        perm={"warn":"players.warn","mute":"players.mute","unmute":"players.mute","freeze":"players.freeze","unfreeze":"players.freeze","spectate":"players.spectate","unspectate":"players.spectate","teleport":"players.teleport","bring":"players.bring","eject_vehicle":"vehicles.manage","jail":"players.jail","kick":"players.kick","ban":"players.ban","pardon":"players.pardon"}[data.action]; admin_level = require(db,account,perm); target=account_or_404(db,target_id)
+        perm={"warn":"players.warn","mute":"players.mute","unmute":"players.mute","freeze":"players.freeze","unfreeze":"players.freeze","spectate":"players.spectate","unspectate":"players.spectate","teleport":"players.teleport","bring":"players.bring","eject_vehicle":"vehicles.manage","repair_vehicle":"vehicles.repair","jail":"players.jail","kick":"players.kick","ban":"players.ban","pardon":"players.pardon"}[data.action]; admin_level = require(db,account,perm); target=account_or_404(db,target_id)
         if data.action == "ban" and admin_level == "moderator" and (data.duration_seconds <= 0 or data.duration_seconds > 7 * 86400):
             raise HTTPException(403, "MODERATOR ban limit is 7 days; permanent or longer bans require ADMINISTRATOR")
         if data.action == "ban" and admin_level in ("administrator", "senior_admin", "owner") and data.duration_seconds > 31536000:
@@ -117,6 +117,10 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
             st=db.get(PlayerState,target_id) or PlayerState(account_id=target_id); st.x,st.y,st.z=data.x,data.y,data.z; db.add(st); p=db.get(Profile,target_id); p.last_x,p.last_y,p.last_z=data.x,data.y,data.z
         elif data.action=="eject_vehicle":
             db.execute(text("UPDATE owned_vehicles SET lease_token=NULL,lease_until=0,stored=1 WHERE owner_account_id=:a AND lease_until>:t"),{"a":target_id,"t":now()})
+        elif data.action=="repair_vehicle":
+            result = db.execute(text("UPDATE owned_vehicles SET health=100 WHERE owner_account_id=:a AND health<100"), {"a":target_id})
+            if result.rowcount == 0:
+                raise HTTPException(404, "No damaged owned vehicle found for this player")
         audit(db,account.id,target_id,"player."+data.action,data.reason,"{}",str(before)); db.commit()
         return {"success":True,"action":data.action,"target_id":target_id,"recorded":True,"online":live_world.is_online(target_id)}
     @router.get("/admin/players/{target_id}/history")
