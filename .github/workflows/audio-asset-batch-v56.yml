@@ -1,5 +1,7 @@
 name: Import WISE CITY RP audio batch V56
 on:
+  push:
+    branches: [assets/audio-world-batch-v56]
   pull_request:
     branches: [main]
     types: [opened, reopened, synchronize]
