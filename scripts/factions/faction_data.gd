@@ -3,12 +3,12 @@ class_name FactionData
 ## Shared faction identifiers and rank-gated action policy. Server remains authoritative.
 
 const FACTIONS := {
-    "civilian": {"name":"مواطن","color":Color("#AAB2BD")},
-    "police": {"name":"الشرطة","color":Color("#0088FF")},
-    "guard": {"name":"الحرس الجمهوري","color":Color("#2B303A")},
-    "army": {"name":"الجيش","color":Color("#00C853")},
-    "ems": {"name":"الطب والإسعاف","color":Color("#FF1744")},
-    "gang": {"name":"العصابات","color":Color("#FF6D00")}
+    "civilian": {"name":"مواطن","color":"#AAB2BD"},
+    "police": {"name":"الشرطة","color":"#0088FF"},
+    "guard": {"name":"الحرس الجمهوري","color":"#2B303A"},
+    "army": {"name":"الجيش","color":"#00C853"},
+    "ems": {"name":"الطب والإسعاف","color":"#FF1744"},
+    "gang": {"name":"العصابات","color":"#FF6D00"}
 }
 const MAX_RANK := 14
 const PERMISSION_MIN_RANK := {
