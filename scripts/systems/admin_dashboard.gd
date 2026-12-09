@@ -25,6 +25,7 @@ var supervision_box: PanelContainer
 var supervisor_assignment_row: Control
 var supervisor_assignment_button: Control
 var supervisor_removal_button: Control
+var supervisor_roster_button: Control
 var leader_management_row: Control
 var duty_controls_row: Control
 var player_action_panel: Control
@@ -152,6 +153,8 @@ func _build() -> void:
     supervision_content.add_child(supervisor_assignment_button)
     supervisor_removal_button = _button("عزل المشرف وإرجاع رتبته السابقة", func(): _remove_supervisor())
     supervision_content.add_child(supervisor_removal_button)
+    supervisor_roster_button = _button("عرض قائمة مشرفي الفصائل", func(): V25AdminService.faction_supervisors())
+    supervision_content.add_child(supervisor_roster_button)
     var leader_row := HBoxContainer.new()
     leader_management_row = leader_row
     supervision_content.add_child(leader_row)
@@ -438,9 +441,10 @@ func _apply_permissions() -> void:
     supervisor_assignment_row.visible = _has_permission("roles.manage")
     supervisor_assignment_button.visible = _has_permission("roles.manage")
     supervisor_removal_button.visible = _has_permission("roles.manage")
+    supervisor_roster_button.visible = _has_permission("roles.manage")
     leader_management_row.visible = _has_permission("factions.supervise")
     nav_tabs.visible = not supervisor
-    duty_controls_row.visible = not supervisor
+    duty_controls_row.visible = true
     player_action_panel.visible = _has_permission("players.read")
     ticket_panel.visible = _has_permission("tickets.read") or _has_permission("tickets.reply") or _has_permission("tickets.assign_self")
     ticket_claim_button.visible = _has_permission("tickets.assign_self") or _has_permission("tickets.assign")
