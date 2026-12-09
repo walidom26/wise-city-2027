@@ -1,5 +1,5 @@
 extends Node
-## Resumable, SHA-256-verified content package downloader.
+## Resumable, SHA-256-verified and RSA-authenticated content package downloader.
 ## The manifest URL must be configured by the production deployment; no fake
 ## endpoint is shipped in the client.
 
@@ -12,6 +12,7 @@ const CHUNK_BYTES := 4 * 1024 * 1024
 const MAX_RETRIES := 3
 const DATA_ROOT := "user://game_data/"
 const MANIFEST_URL_SETTING := "wise_city/content_manifest_url"
+const MANIFEST_PUBLIC_KEY_SETTING := "wise_city/content_manifest_public_key_pem"
 
 var manifest_url := ""
 var packages: Dictionary = {}
@@ -52,6 +53,10 @@ func load_manifest() -> bool:
         return false
     if str(parsed.get("game_version", "")).strip_edges().is_empty():
         return false
+    # Reject unsigned or untrusted manifests before accepting any package URL or hash.
+    if not _verify_manifest_signature(parsed):
+        push_error("Content manifest signature is missing, invalid, or not trusted by this build.")
+        return false
     var manifest_packages: Variant = parsed.get("packages", null)
     if not manifest_packages is Array or manifest_packages.is_empty():
         return false
@@ -80,6 +85,39 @@ func load_manifest() -> bool:
     packages = validated
     manifest_loaded.emit(packages.size())
     return true
+
+
+func _verify_manifest_signature(manifest: Dictionary) -> bool:
+    var signature_block: Variant = manifest.get("signature", null)
+    if not signature_block is Dictionary:
+        return false
+    if str(signature_block.get("algorithm", "")) != "rsa-pkcs1v15-sha256":
+        return false
+    if str(signature_block.get("encoding", "")) != "base64":
+        return false
+    var public_key_pem := str(ProjectSettings.get_setting(MANIFEST_PUBLIC_KEY_SETTING, "")).strip_edges()
+    if not public_key_pem.begins_with("-----BEGIN PUBLIC KEY-----") or not public_key_pem.contains("-----END PUBLIC KEY-----"):
+        return false
+    var payload := Marshalls.base64_to_raw(str(signature_block.get("payload", "")))
+    var signature := Marshalls.base64_to_raw(str(signature_block.get("value", "")))
+    if payload.is_empty() or signature.is_empty():
+        return false
+    var signed_value: Variant = JSON.parse_string(payload.get_string_from_utf8())
+    if not signed_value is Dictionary:
+        return false
+    var unsigned_manifest := manifest.duplicate(true)
+    unsigned_manifest.erase("signature")
+    if signed_value != unsigned_manifest:
+        return false
+    var public_key := CryptoKey.new()
+    if public_key.load_from_string(public_key_pem, true) != OK:
+        return false
+    var hash_context := HashingContext.new()
+    if hash_context.start(HashingContext.HASH_SHA256) != OK:
+        return false
+    hash_context.update(payload)
+    var digest := hash_context.finish()
+    return Crypto.new().verify(HashingContext.HASH_SHA256, digest, signature, public_key)
 
 func cancel_download() -> void:
     _cancel_requested = true

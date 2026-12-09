@@ -12,6 +12,7 @@ const ADMIN_DASHBOARD = preload("res://scripts/systems/admin_dashboard.gd")
 const V26_SOCIAL_DASHBOARD = preload("res://scripts/systems/v26_social_dashboard.gd")
 const DISTRICT_BUILDER = preload("res://scripts/district_builder.gd")
 const WORLD_EXPANSION = preload("res://scripts/world_expansion.gd")
+const WORLD_MAP_OVERLAY = preload("res://scripts/systems/world_map_overlay.gd")
 const WEATHER_VISUALS = preload("res://scripts/systems/weather_visuals.gd")
 const MATERIAL_QUALITY = preload("res://scripts/material_quality.gd")
 const PBR_TEXTURE_ROOT := "res://assets/textures/pbr/"
@@ -51,6 +52,8 @@ var interact_cooldown := 0.0
 var buildings: Array[Node3D] = []
 var district: Node3D
 var world_expansion: Node3D
+var world_map_overlay: Control
+var world_map_layer: CanvasLayer
 var district_night := false
 ## Screenshot/debug only: hides UI layers while a verification capture
 ## runs, then restores normal behaviour. Never on during play.
@@ -181,6 +184,17 @@ func _ready() -> void:
     if is_instance_valid(world_expansion):
         world_expansion.call("set_stream_focus", player.global_position)
     _build_hud()
+    world_map_layer = CanvasLayer.new()
+    world_map_layer.name = "WorldMapLayer"
+    world_map_layer.layer = 10
+    add_child(world_map_layer)
+    world_map_overlay = WORLD_MAP_OVERLAY.new()
+    world_map_overlay.name = "WorldMapOverlay"
+    world_map_layer.add_child(world_map_overlay)
+    if is_instance_valid(world_expansion):
+        var world_summary: Dictionary = world_expansion.call("get_world_summary")
+        world_map_overlay.call("set_world_roads", world_summary.get("roads", []))
+        world_map_overlay.call("set_world_regions", world_summary.get("regions", []))
     ems_hospital = EMS_HOSPITAL.new()
     ems_hospital.name = "EmsHospital"
     add_child(ems_hospital)
@@ -1394,14 +1408,14 @@ func _build_online_panel(root: Control) -> void:
     online_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(online_status_label)
     online_url_input = LineEdit.new()
-    online_url_input.placeholder_text = "https://api.example.com"
+    online_url_input.placeholder_text = "https://api.your-domain.com"
     online_url_input.text = ApiClient.api_base_url
     column.add_child(online_url_input)
     var save_url := Button.new()
     save_url.text = "حفظ عنوان الخادم"
     save_url.pressed.connect(func():
         var ok: bool = ApiClient.configure_server(online_url_input.text)
-        _online_feedback("تم حفظ العنوان" if ok else "عنوان غير صالح؛ استعمل http:// أو https://")
+        _online_feedback("تم حفظ عنوان HTTPS" if ok else "عنوان غير صالح؛ يجب استعمال HTTPS")
     )
     column.add_child(save_url)
     online_name_input = LineEdit.new()
@@ -1418,14 +1432,14 @@ func _build_online_panel(root: Control) -> void:
     var register_button := Button.new()
     register_button.text = "إنشاء حساب"
     register_button.pressed.connect(func():
-        var err: Error = ApiClient.register_account(online_email_input.text, online_password_input.text, online_name_input.text)
+        var err: Error = AccountService.register_remote(online_email_input.text, online_password_input.text, online_name_input.text)
         if err != OK: _online_feedback("تعذر إرسال الطلب: " + str(err))
     )
     column.add_child(register_button)
     var login_button := Button.new()
     login_button.text = "تسجيل الدخول"
     login_button.pressed.connect(func():
-        var err: Error = ApiClient.login(online_email_input.text, online_password_input.text)
+        var err: Error = AccountService.login_remote(online_email_input.text, online_password_input.text)
         if err != OK: _online_feedback("تعذر إرسال الطلب: " + str(err))
     )
     column.add_child(login_button)
@@ -1436,6 +1450,13 @@ func _build_online_panel(root: Control) -> void:
         if err != OK: _online_feedback("سجّل الدخول أولاً أو تحقق من الاتصال")
     )
     column.add_child(profile_button)
+    var logout_button := Button.new()
+    logout_button.text = "تسجيل الخروج من الحساب"
+    logout_button.pressed.connect(func():
+        AccountService.logout_remote()
+        _online_feedback("تم تسجيل الخروج من الحساب على هذا الجهاز.")
+    )
+    column.add_child(logout_button)
     var save_position_button := Button.new()
     save_position_button.text = "حفظ موقعي على الخادم"
     save_position_button.pressed.connect(func():
@@ -3970,6 +3991,9 @@ func _exit_interior() -> void:
     active_interior_role = ""
 
 func _process(delta: float) -> void:
+    if is_instance_valid(world_map_overlay) and is_instance_valid(player):
+        var map_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
+        world_map_overlay.call("set_player_state", map_target.global_position, map_target.rotation.y)
     if is_instance_valid(world_expansion) and is_instance_valid(player):
         var stream_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
         world_expansion.call("set_stream_focus", stream_target.global_position)

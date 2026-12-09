@@ -37,6 +37,7 @@ var active_v22_job_stage := 0
 var active_v27_faction_lease_token := ""
 
 func _ready() -> void:
+    api_base_url = str(ProjectSettings.get_setting("wise_city/api_base_url", "")).strip_edges().trim_suffix("/")
     set_process(true)
     _http = HTTPRequest.new()
     _http.timeout = 20.0
@@ -46,7 +47,7 @@ func _ready() -> void:
 
 func configure_server(url: String) -> bool:
     var clean := url.strip_edges().trim_suffix("/")
-    if not clean.begins_with("https://") and not clean.begins_with("http://"):
+    if not clean.begins_with("https://"):
         return false
     api_base_url = clean
     _save_config()

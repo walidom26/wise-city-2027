@@ -1773,8 +1773,10 @@ async def world_socket(websocket: WebSocket, room: str):
     if not live_world.can_join(safe_room,account_id):
         await websocket.accept(); await live_world.send(websocket,{"type":"fatal","code":"room_full_or_server_full"}); await websocket.close(code=4429,reason="room_full_or_server_full"); return
     await live_world.join(safe_room,account_id,websocket)
-    await asyncio.to_thread(cluster_registry.register, account_id, safe_room)
+    cluster_session_token = secrets.token_urlsafe(24)
+    await asyncio.to_thread(cluster_registry.register, account_id, safe_room, cluster_session_token)
     current=live_world.rooms[safe_room][account_id]
+    current["cluster_session_token"] = cluster_session_token
     try:
         # Resume from authoritative durable position; V20 does not store health/vehicle occupancy in the live protocol.
         with SessionLocal() as db:
@@ -1817,7 +1819,16 @@ async def world_socket(websocket: WebSocket, room: str):
                 stamp=packet.get("sent_ms")
                 if isinstance(stamp,(int,float)) and abs(time.time()*1000-float(stamp))<120000:
                     current["rtt_ms"]=round(max(0,time.time()*1000-float(stamp)),1)
-                await asyncio.to_thread(cluster_registry.touch, account_id, safe_room)
+                session_owned = await asyncio.to_thread(
+                    cluster_registry.touch,
+                    account_id,
+                    safe_room,
+                    current.get("cluster_session_token", ""),
+                )
+                if not session_owned:
+                    await live_world.send(websocket, {"type": "fatal", "code": "session_replaced"})
+                    await websocket.close(code=4001, reason="session_replaced")
+                    break
                 await live_world.send(websocket,{"type":"pong","nonce":str(packet.get("nonce",""))[:48],"server_time_ms":int(time.time()*1000)})
                 continue
             if kind=="input":
@@ -1935,7 +1946,7 @@ async def world_socket(websocket: WebSocket, room: str):
     finally:
         active=live_world.by_account.get(account_id)
         if not active or active[1] is websocket:
-            await asyncio.to_thread(cluster_registry.remove, account_id)
+            await asyncio.to_thread(cluster_registry.remove, account_id, current.get("cluster_session_token", ""))
         removed=live_world.leave(safe_room,account_id,websocket)
         if removed: await live_world.broadcast_leave(safe_room,account_id)
 
