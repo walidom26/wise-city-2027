@@ -79,6 +79,9 @@ var active_local_job_started_at := 0.0
 var contract_waypoint: Node3D
 var rp_panel: Control
 var player_name_label: Label
+var radio_speakers_panel: PanelContainer
+var radio_speakers_list: VBoxContainer
+var radio_speaker_rows: Dictionary = {}
 var online_panel: PanelContainer
 var online_status_label: Label
 var online_jobs_container: VBoxContainer
@@ -242,6 +245,10 @@ func _ready() -> void:
     ApiClient.world_player_left.connect(_on_world_player_left)
     ApiClient.world_connection_changed.connect(_on_world_connection_changed)
     ApiClient.world_protocol_notice.connect(_on_world_protocol_notice)
+    if not FactionRadioSystem.speaking_changed.is_connected(_on_radio_speaker_changed):
+        FactionRadioSystem.speaking_changed.connect(_on_radio_speaker_changed)
+    if not FactionRadioSystem.radio_state_changed.is_connected(_on_radio_voice_state_changed):
+        FactionRadioSystem.radio_state_changed.connect(_on_radio_voice_state_changed)
     ApiClient.admin_notification.connect(_on_admin_notification)
     player_experience_ui = PLAYER_EXPERIENCE_UI.new()
     add_child(player_experience_ui)
@@ -1149,6 +1156,7 @@ func _build_hud() -> void:
     _button(root, "فرامل", Vector2(-154, -150), Vector2(132, 58), "brake")
     _button(root, "فرملة يد", Vector2(-154, -218), Vector2(132, 58), "handbrake")
     _button(root, "أضواء", Vector2(-154, -286), Vector2(132, 58), "lights")
+    _build_radio_speakers_panel(root)
     _build_rp_menu(root)
     _build_vehicle_panel(root)
     _build_online_panel(root)
@@ -1157,6 +1165,62 @@ func _build_hud() -> void:
     gameplay_panel.name = "GameplaySystemsPanel"
     root.add_child(gameplay_panel)
     gameplay_panel.call("configure", self)
+
+
+func _build_radio_speakers_panel(root: Control) -> void:
+    radio_speakers_panel = PanelContainer.new()
+    radio_speakers_panel.name = "RadioActiveSpeakers"
+    radio_speakers_panel.anchor_left = 1.0
+    radio_speakers_panel.anchor_right = 1.0
+    radio_speakers_panel.anchor_top = 0.0
+    radio_speakers_panel.anchor_bottom = 0.0
+    radio_speakers_panel.offset_left = -260
+    radio_speakers_panel.offset_right = -16
+    radio_speakers_panel.offset_top = 150
+    radio_speakers_panel.offset_bottom = 204
+    radio_speakers_panel.visible = false
+    root.add_child(radio_speakers_panel)
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 5)
+    radio_speakers_panel.add_child(column)
+    var heading := Label.new()
+    heading.text = "📻 المتحدثون عبر اللاسلكي"
+    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    heading.add_theme_font_size_override("font_size", 15)
+    column.add_child(heading)
+    radio_speakers_list = VBoxContainer.new()
+    radio_speakers_list.add_theme_constant_override("separation", 3)
+    column.add_child(radio_speakers_list)
+
+func _on_radio_speaker_changed(account_id: int, display_name: String, speaking: bool) -> void:
+    if account_id <= 0:
+        return
+    if speaking:
+        var row := radio_speaker_rows.get(account_id) as Label
+        if not is_instance_valid(row):
+            row = Label.new()
+            row.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+            row.add_theme_font_size_override("font_size", 16)
+            radio_speakers_list.add_child(row)
+            radio_speaker_rows[account_id] = row
+        row.text = "🔊  " + (display_name if not display_name.strip_edges().is_empty() else "Player " + str(account_id))
+    else:
+        var row := radio_speaker_rows.get(account_id) as Label
+        if is_instance_valid(row):
+            row.queue_free()
+        radio_speaker_rows.erase(account_id)
+    if is_instance_valid(radio_speakers_panel):
+        radio_speakers_panel.visible = FactionRadioSystem.connected and not radio_speaker_rows.is_empty()
+
+func _on_radio_voice_state_changed(state: String, _message: String) -> void:
+    if state in ["disconnected", "error", "unavailable"]:
+        for account_id in radio_speaker_rows.keys():
+            var row := radio_speaker_rows[account_id] as Label
+            if is_instance_valid(row):
+                row.queue_free()
+        radio_speaker_rows.clear()
+        if is_instance_valid(radio_speakers_panel):
+            radio_speakers_panel.visible = false
 
 func _build_challenge_panel(root: Control) -> void:
     challenge_panel = PanelContainer.new()
@@ -4549,6 +4613,22 @@ func _on_live_player_avatar(account_id: int, avatar: Dictionary) -> void:
         add_child(remote)
         remote_players[account_id] = remote
     remote.set_meta("avatar", avatar.duplicate(true))
+    var display_name := str(avatar.get("display_name", "Player " + str(account_id))).strip_edges()
+    if display_name.is_empty():
+        display_name = "Player " + str(account_id)
+    remote.set_meta("display_name", display_name)
+    var nameplate := remote.get_node_or_null("PlayerNameplate") as Label3D
+    if nameplate == null:
+        nameplate = Label3D.new()
+        nameplate.name = "PlayerNameplate"
+        nameplate.position = Vector3(0, 2.25, 0)
+        nameplate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+        nameplate.font_size = 30
+        nameplate.outline_size = 7
+        nameplate.modulate = Color(1, 1, 1, 0.96)
+        nameplate.no_depth_test = true
+        remote.add_child(nameplate)
+    nameplate.text = display_name
     var visual := remote.get_node_or_null("CharacterVisual")
     if visual and visual.has_method("apply_network_appearance"):
         visual.call("apply_network_appearance", avatar)
