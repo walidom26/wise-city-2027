@@ -214,6 +214,10 @@ func _ready() -> void:
     personal_garage_dashboard.configure(self)
     personal_garage_dashboard.store_requested.connect(_on_personal_garage_store_requested)
     ApiClient.request_finished.connect(_on_api_request_finished)
+    if not RPChatService.rp_action_accepted.is_connected(_on_rp_chat_action_accepted):
+        RPChatService.rp_action_accepted.connect(_on_rp_chat_action_accepted)
+    if not RPChatService.chat_request_rejected.is_connected(_on_rp_chat_request_rejected):
+        RPChatService.chat_request_rejected.connect(_on_rp_chat_request_rejected)
     ApiClient.live_player_update.connect(_on_live_player_update)
     ApiClient.live_player_avatar.connect(_on_live_player_avatar)
     ApiClient.world_player_left.connect(_on_world_player_left)
@@ -291,6 +295,13 @@ func can_spawn_personal_vehicle() -> bool:
         _set_status("موقف الإخراج غير فارغ. أزل العوائق قبل إخراج السيارة.")
         return false
     return true
+
+func _on_rp_chat_action_accepted(kind: String, text: String) -> void:
+    RPChatService.show_overhead(player, kind, text)
+    _online_feedback("تم اعتماد الأمر التمثيلي من الخادم.")
+
+func _on_rp_chat_request_rejected(reason: String) -> void:
+    _online_feedback("تعذر إرسال الدردشة: " + reason)
 
 func _build_environment() -> void:
     var world := WorldEnvironment.new()
@@ -1662,7 +1673,7 @@ func _build_online_panel(root: Control) -> void:
     chat_title.text = "الدردشة المتصلة بالخادم"
     column.add_child(chat_title)
     chat_channel_select = OptionButton.new()
-    for channel_data in [["عام", "general"], ["الفصيل", "faction"], ["العصابة", "gang"], ["بيع وشراء", "buy_sell"], ["خاص", "private"]]:
+    for channel_data in [["عام", "general"], ["قريب", "nearby"], ["راديو الفصيل", "faction"], ["العصابة", "gang"], ["بيع وشراء", "buy_sell"], ["خاص", "private"]]:
         chat_channel_select.add_item(channel_data[0])
         chat_channel_select.set_item_metadata(chat_channel_select.item_count - 1, channel_data[1])
     column.add_child(chat_channel_select)
@@ -1677,7 +1688,7 @@ func _build_online_panel(root: Control) -> void:
     chat_send_button.text = "إرسال رسالة"
     chat_send_button.pressed.connect(func():
         var channel := str(chat_channel_select.get_item_metadata(chat_channel_select.selected))
-        var err: Error = ApiClient.send_chat(channel, chat_message_input.text, int(chat_recipient_input.text))
+        var err: Error = RPChatService.submit_message(channel, chat_message_input.text, int(chat_recipient_input.text))
         if err != OK: _online_feedback("تعذر إرسال الرسالة؛ تحقق من تسجيل الدخول أو صلاحية القناة")
     )
     column.add_child(chat_send_button)
