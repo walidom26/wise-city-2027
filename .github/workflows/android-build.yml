@@ -102,6 +102,11 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
+      - name: Install Linux runtime dependencies for Godot GDExtensions
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpipewire-0.3-0
+
       - name: Install pinned Godot LiveKit Android GDExtension
         run: python tools/fetch_godot_livekit.py
 
