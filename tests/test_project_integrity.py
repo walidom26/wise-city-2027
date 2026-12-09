@@ -452,7 +452,7 @@ api_source = (ROOT / "scripts/systems/api_client.gd").read_text(encoding="utf-8"
 backend_source = (ROOT / "backend/app/main.py").read_text(encoding="utf-8")
 
 require('"التحيات والرقص والحركات", "emotes"' in main_gd, "phone exposes the social emote menu")
-for state in ["greet", "wave", "salute", "dance", "clap", "hands_up", "point", "phone", "sit"]:
+for state in ["greet", "wave", "salute", "dance", "clap", "hands_up", "point", "phone", "sit", "laugh", "kneel"]:
     require(f'"{state}"' in main_gd and f'"{state}"' in character_visual, f"social animation is wired for {state}")
 require('ApiClient.send_world_input(Vector2.ZERO, false, state)' in main_gd, "emote actions are replicated through the live world session")
 require('active_emote_remaining = clampf(duration, 1.0, 12.0)' in main_gd, "emote actions have bounded automatic duration")
