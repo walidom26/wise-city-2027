@@ -74,7 +74,7 @@ jobs:
               "new_polyhaven_gltf_files": len(gltf_files),
               "new_polyhaven_model_payload_files": len(model_payload_files),
               "new_polyhaven_pbr_texture_map_files": len(texture_files),
-              "new_total_downloaded_asset_files": len(model_payload_files) + len(texture_files),
+              "new_total_downloaded_asset_files": len(mint_models) + len(model_payload_files) + len(texture_files),
               "verified_static_role_npc_models": len(role_models),
               "existing_project_asset_counts": counts,
               "license": "Poly Haven assets are CC0; role NPC batch is CC0. Existing packs retain their included licenses.",
