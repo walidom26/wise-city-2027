@@ -17,10 +17,11 @@ CATEGORIES = [
     ("trees", 80), ("plants", 50), ("rocks-nature", 70),
     ("garden-outdoor", 70), ("aircraft", 50), ("boats", 50),
     ("trains-transit", 50), ("sports", 40), ("tools", 50),
-    ("food", 40), ("street-props", 50),
+    ("food", 40), ("street-props", 100),
 ]
 EXCLUDE = re.compile(r"cartoon|low[- ]?poly|stylized|anime|chibi|toy|voxel|blocky|pixel|fantasy|sci[- ]?fi|diorama|cyberpunk|minecraft", re.I)
 MIN_TRIANGLES, MAX_TRIANGLES = 3000, 180000
+INFRA_TERMS = ("bridge", "tunnel", "overpass", "underpass", "highway", "motorway", "road", "street", "traffic light", "streetlight", "guardrail", "road sign", "runway", "pier", "harbor", "port", "barrier", "bollard", "curb", "sidewalk", "crosswalk", "toll")
 
 def get(url):
     req=urllib.request.Request(url,headers={"User-Agent":UA})
@@ -86,6 +87,8 @@ def main():
         try: candidates=parse(category)
         except Exception as exc:
             print(f"WARNING category {category}: {exc}",flush=True);continue
+        if category == "street-props":
+            candidates.sort(key=lambda item: (sum(term in item["name"].lower() for term in INFRA_TERMS), item["triangles"]), reverse=True)
         count=0
         for item in candidates:
             if item["glb_url"] in seen: continue
@@ -108,7 +111,9 @@ def main():
             "license":"CC0-1.0","target_models":600,"selected_models":len(selected),
             "downloaded_models":sum(x.get("status") in ("downloaded","already_downloaded") for x in results),
             "failed_models":sum(x.get("status")=="failed" for x in results),
-            "category_targets":dict(CATEGORIES),"models":results,
+            "category_targets":dict(CATEGORIES),"infrastructure_search_terms":list(INFRA_TERMS),
+            "infrastructure_named_models":[x for x in results if x.get("category")=="street-props" and any(term in x.get("name","").lower() for term in INFRA_TERMS)],
+            "models":results,
             "limitations":["Models are static intake assets, not automatically placed in playable scenes.",
                            "Visual review, scale, materials, collisions, LOD and Android performance checks remain required."]}
     (OUT/"intake_manifest.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
