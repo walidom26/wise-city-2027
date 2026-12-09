@@ -191,7 +191,7 @@ func _on_recruitment_updated(snapshot: Dictionary) -> void:
     ]
 
 func _on_interviewers_updated(items: Array) -> void:
-    var names: Array[String] = []
+    var names := PackedStringArray()
     for item in items:
         names.append("%d" % int(item.get("account_id", 0)))
     interviewers_label.text = "لجنة المقابلات المعيّنة: " + (", ".join(names) if not names.is_empty() else "لا يوجد أعضاء معيّنون.")
