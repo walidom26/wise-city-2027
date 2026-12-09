@@ -216,6 +216,8 @@ func _ready() -> void:
     personal_garage_dashboard.configure(self)
     personal_garage_dashboard.store_requested.connect(_on_personal_garage_store_requested)
     ApiClient.request_finished.connect(_on_api_request_finished)
+    if not VitalsVehicleSystem.vehicle_action_requested.is_connected(_on_vitals_vehicle_action_requested):
+        VitalsVehicleSystem.vehicle_action_requested.connect(_on_vitals_vehicle_action_requested)
     if not RPChatService.rp_action_accepted.is_connected(_on_rp_chat_action_accepted):
         RPChatService.rp_action_accepted.connect(_on_rp_chat_action_accepted)
     if not RPChatService.chat_request_rejected.is_connected(_on_rp_chat_request_rejected):
@@ -2327,6 +2329,24 @@ func _on_personal_garage_store_requested(vehicle_id: int) -> void:
         personal_garage_dashboard.store_request_failed("تعذر إرسال طلب الإرجاع: " + str(err))
         _online_feedback("تعذر إرسال طلب إرجاع المركبة: " + str(err))
 
+func _on_vitals_vehicle_action_requested(vehicle_id: String, action: String, _value: Variant) -> void:
+    if action not in ["engine_start", "engine_stop"]:
+        return
+    if vehicle_id.to_int() != active_server_vehicle_id or active_server_vehicle_id <= 0 or active_vehicle_lease_token.is_empty():
+        VitalsVehicleSystem.vehicle_action_rejected.emit(vehicle_id, "يلزم امتلاك عهدة قيادة خادمية نشطة.")
+        return
+    if not in_vehicle:
+        VitalsVehicleSystem.vehicle_action_rejected.emit(vehicle_id, "اجلس في مقعد السائق قبل تشغيل المحرك أو إطفائه.")
+        return
+    var should_run := action == "engine_start"
+    vehicle.set("drive_enabled", should_run)
+    if not should_run:
+        vehicle.set("drive_input", Vector2.ZERO)
+    var engine_state: Dictionary = VitalsVehicleSystem.vehicle_states.get(vehicle_id, {}).duplicate(true)
+    engine_state["engine_on"] = should_run
+    VitalsVehicleSystem.set_vehicle_snapshot(vehicle_id, engine_state)
+    _set_status("تم تشغيل المحرك." if should_run else "تم إطفاء المحرك.")
+
 func _on_vehicle_collision_damage(amount: int, _remaining_health: float, impact_speed: float) -> void:
     if active_server_vehicle_id <= 0 or active_vehicle_lease_token.is_empty():
         return
@@ -2795,6 +2815,10 @@ func _toggle_vehicle() -> void:
             player.visible = false
             player.set_physics_process(false)
             vehicle.set("drive_enabled", true)
+            if active_server_vehicle_id > 0:
+                var engine_state: Dictionary = VitalsVehicleSystem.vehicle_states.get(str(active_server_vehicle_id), {}).duplicate(true)
+                engine_state["engine_on"] = true
+                VitalsVehicleSystem.set_vehicle_snapshot(str(active_server_vehicle_id), engine_state)
             camera_pivot.reparent(vehicle)
             camera_pivot.position = Vector3(0, 2.8, 7.0)
             camera_pivot.rotation = Vector3.ZERO
@@ -2809,6 +2833,10 @@ func _toggle_vehicle() -> void:
         player.visible = true
         player.set_physics_process(true)
         vehicle.set("drive_enabled", false)
+        if active_server_vehicle_id > 0:
+            var engine_state: Dictionary = VitalsVehicleSystem.vehicle_states.get(str(active_server_vehicle_id), {}).duplicate(true)
+            engine_state["engine_on"] = false
+            VitalsVehicleSystem.set_vehicle_snapshot(str(active_server_vehicle_id), engine_state)
         _set_status("خرجت من السيارة.")
 
 func _try_enter_landmark() -> bool:
