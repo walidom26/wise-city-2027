@@ -44,6 +44,8 @@ var _active_neighborhood_id := ""
 var _city_asset_scenes: Dictionary = {}
 var _costa_vista_scenes: Dictionary = {}
 var _city_asset_serial := 0
+var _airport_bridge_guardrail_segments := 0
+var _airport_bridge_guardrail_posts := 0
 
 
 func build_world() -> void:
@@ -105,7 +107,10 @@ func _create_airport_access_and_runway() -> void:
 			_add_box(METAL, rail_center, Vector3(22.2, 0.28, 0.32))
 			_add_box(METAL, rail_center - Vector3(0.0, 0.58, 0.0), Vector3(22.2, 0.18, 0.28))
 			_add_box(METAL, Vector3(segment_start, start_height + 0.72, side * 15.6), Vector3(0.34, 1.44, 0.34))
+			_airport_bridge_guardrail_segments += 1
+			_airport_bridge_guardrail_posts += 1
 		_add_box(METAL, Vector3(2440.0, _airport_bridge_height(2440.0) + 0.72, side * 15.6), Vector3(0.34, 1.44, 0.34))
+		_airport_bridge_guardrail_posts += 1
 	_add_city_asset("external/cc0_buildings/airport_terminal_building.glb",
 		Vector3(2620.0, 0.0, -140.0), 0.0, 0.82)
 	_add_city_asset("external/cc0_buildings/airport_control_tower.glb",
@@ -256,6 +261,8 @@ func get_world_summary() -> Dictionary:
 		"airport_island_size_m": AIRPORT_ISLAND_SIZE,
 		"airport_bridge_name": "جسر المطار البحري الطويل",
 		"airport_bridge_approx_length_m": 990.0,
+		"airport_bridge_guardrail_segments": _airport_bridge_guardrail_segments,
+		"airport_bridge_guardrail_posts": _airport_bridge_guardrail_posts,
 		"port_center": PORT_COMPLEX_CENTER,
 		"port_side": "west_opposite_airport",
 		"world_east_west_span_m": 5650.0,
