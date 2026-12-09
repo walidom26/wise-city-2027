@@ -101,7 +101,7 @@ func _build_ui() -> void:
     interview_note.placeholder_text = "ملاحظة قصيرة للقيادة بعد المقابلة"
     column.add_child(interview_note)
     _add_button(column, "اعتماد اجتياز المقابلة الصوتية", _pass_interview)
-    _add_button(column, "إعادة المقابلة لاحقاً", func(): FactionRecruitmentSystem.submit_interview_result(false, interview_note.text))
+    _add_button(column, "إعادة المقابلة لاحقاً", _fail_interview)
     _add_button(column, "إرسال الدعوة الرسمية (الرتب 12–14)", _invite_selected)
     _add_button(column, "قبول دعوة الانضمام (المتقدم)", _accept_my_invite)
     _add_button(column, "مغادرة غرفة المقابلة", func(): VoiceInterviewSystem.leave_interview())
@@ -198,6 +198,12 @@ func _on_status_changed(message: String, is_error: bool) -> void:
 func _on_outfit_changed(uniform: Dictionary) -> void:
     status_label.text = "تم تحديث الزي الخادمي: %s" % str(uniform.get("id", "uniform"))
 
+func _fail_interview() -> void:
+    if not VoiceInterviewSystem.voice_connected:
+        _on_status_changed("لا يمكن تسجيل نتيجة مقابلة دون اتصال صوتي فعلي.", true)
+        return
+    FactionRecruitmentSystem.submit_interview_result(false, interview_note.text)
+
 func _pass_interview() -> void:
     if not VoiceInterviewSystem.voice_connected:
         _on_status_changed("لا يمكن اعتماد المقابلة دون اتصال صوتي فعلي.", true)
@@ -217,6 +223,8 @@ func _on_voice_state_changed(state: String, message: String) -> void:
         if not _voice_connected:
             _mic_enabled = false
             mic_button.text = "فتح الميكروفون"
+    if is_instance_valid(voice_indicator):
+        voice_indicator.text = "الصوت: %s" % state
     _on_status_changed("الصوت: %s — %s" % [state, message], state in ["error", "unavailable"])
 
 func _status_ar(status: String) -> String:
