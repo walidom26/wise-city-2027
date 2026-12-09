@@ -664,3 +664,9 @@ require('func _on_vitals_vehicle_action_requested(' in main_gd_source and 'vehic
 require('تشغيل المحرك' in ui_source and 'إطفاء المحرك' in ui_source, "mobile vehicle panel exposes engine controls")
 require('Police custody duration must be 5, 10 or 20 minutes' in backend_source, "police custody presets are server-enforced")
 require('offence_observation' in wanted_source and 'reputation_observation' in wanted_source, "client offence and reputation functions cannot mutate authoritative values")
+
+require('"profile":' in progression_module and '"cash": profile.cash' in progression_module and '"xp": profile.xp' in progression_module, "progression snapshot returns authoritative wallet and identity fields")
+require('server_profile.get("cash"' in achievement_source and 'server_profile.get("xp"' in achievement_source, "client profile hydrates server cash and XP")
+require('ApiClient.abandon_job()' in contract_source and '_abandon_retry_elapsed >= 5.0' in contract_source, "expired contracts retry server closure without local false completion")
+require('_cancel_pending = true' in contract_source and 'if success or int(payload.get("http_status", 0)) == 409' in contract_source, "manual contract cancellation waits for server confirmation")
+require('WC$ %d | الخبرة: %d XP' in ui_source, "profile UI displays authoritative cash and XP")
