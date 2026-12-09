@@ -66,3 +66,26 @@ def test_only_completed_months_can_be_archived():
 def test_owner_is_the_only_rank_allowed_to_archive_months():
     assert LEVELS["owner"] > LEVELS["senior_admin"]
     assert LEVELS["senior_admin"] > LEVELS["administrator"]
+
+
+from app.admin_management_v27 import can_discipline_staff
+
+
+def test_senior_admin_can_discipline_only_lower_staff_ranks():
+    assert can_discipline_staff("senior_admin", "helper")
+    assert can_discipline_staff("senior_admin", "moderator")
+    assert can_discipline_staff("senior_admin", "administrator")
+    assert can_discipline_staff("senior_admin", "faction_supervisor")
+    assert not can_discipline_staff("senior_admin", "senior_admin")
+    assert not can_discipline_staff("senior_admin", "owner")
+
+
+def test_owner_can_discipline_staff_but_never_owner_account():
+    assert can_discipline_staff("owner", "senior_admin")
+    assert can_discipline_staff("owner", "administrator")
+    assert not can_discipline_staff("owner", "owner")
+
+
+def test_lower_staff_and_faction_supervisors_cannot_discipline_staff():
+    for rank in ("helper", "moderator", "administrator", "faction_supervisor", "player"):
+        assert not can_discipline_staff(rank, "helper")
