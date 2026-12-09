@@ -39,6 +39,12 @@ class CityVenueTests(unittest.TestCase):
             "legendary_dealership": "Vector3(300,0,190)",
             "motorcycle_dealership": "Vector3(-150,0,270)",
             "night_lounge": "Vector3(-150,0,190)",
+            "republican_guard_hq": "Vector3(-62,0,-14)",
+            "presidential_palace": "Vector3(-118,0,108)",
+            "football_stadium": "Vector3(235,0,250)",
+            "entertainment_cinema": "Vector3(350,0,100)",
+            "entertainment_hotel": "Vector3(410,0,110)",
+            "entertainment_restaurant": "Vector3(410,0,170)",
             "gang_hq_01": "Vector3(-330,0,175)",
             "gang_hq_02": "Vector3(-280,0,175)",
             "gang_hq_03": "Vector3(-230,0,175)",
@@ -99,7 +105,9 @@ class CityVenueTests(unittest.TestCase):
         venues = {v["id"]: v for v in self.catalog["venues"]}
         for venue_id in ["restaurant_row", "night_lounge", "city_theatre", "investment_exchange",
                          "vehicle_auction", "gang_hq_01", "gang_hq_02", "gang_hq_03",
-                         "gang_hq_04", "gang_hq_05", "city_car_market"]:
+                         "gang_hq_04", "gang_hq_05", "city_car_market",
+                         "republican_guard_hq", "presidential_palace", "football_stadium",
+                         "entertainment_cinema", "entertainment_hotel", "entertainment_restaurant"]:
             self.assertIn(venue_id, venues)
         gang_hqs = [venue for venue in venues.values() if venue["role"] == "Gang HQ"]
         self.assertEqual(len(gang_hqs), 5)
@@ -122,6 +130,10 @@ class CityVenueTests(unittest.TestCase):
         self.assertIn("func _add_commercial_venue", self.world)
         self.assertIn("func _create_gang_district", self.world)
         self.assertIn("GangDistrictRedOverlay", self.world)
+        self.assertIn("func _create_entertainment_district", self.world)
+        self.assertIn("func _create_training_grounds", self.world)
+        self.assertIn("EntertainmentFerrisWheel", self.world)
+        self.assertIn("external/cc0_buildings/football_stadium", self.world)
         self.assertIn("func _create_capture_arena", self.world)
         self.assertIn('Vector3(285, 0, -425)', self.world)
         self.assertIn('Vector3(92, 0, -78)', self.world)
