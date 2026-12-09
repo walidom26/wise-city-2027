@@ -122,7 +122,7 @@ func _build_contracts_tab() -> void:
     var active: Dictionary = ContractSystem.active_contract
     if not active.is_empty():
         var seconds := ContractSystem.get_remaining_seconds()
-        _contract_text = _add_label("العقد النشط: %s\nالوقت المتبقي: %s" % [str(active.get("title", "")), _format_time(seconds)])
+        _contract_text = _add_label("العقد النشط: %s\\nوجهة التسليم: %s\\nالوقت المتبقي: %s" % [str(active.get("title", "")), str(active.get("destination", "نقطة التسليم")), _format_time(seconds)])
         var finish := Button.new()
         finish.text = "تسليم المهمة"
         finish.pressed.connect(func():
@@ -143,8 +143,9 @@ func _build_contracts_tab() -> void:
         var row := VBoxContainer.new()
         _body.add_child(row)
         var label := Label.new()
-        label.text = "%s\n%s\nالمكافأة: WC$ %d + %d خبرة | المهلة: %d دقيقة" % [
-            str(item.title), str(item.description), int(item.cash), int(item.xp), int(item.duration) / 60
+        label.text = "%s\\n%s\\nالوجهة: %s\\nالمكافأة: WC$ %d + %d خبرة | المهلة: %d دقيقة" % [
+            str(item.title), str(item.description), str(item.get("destination", "نقطة محددة")),
+            int(item.cash), int(item.xp), int(item.duration) / 60
         ]
         label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         row.add_child(label)
