@@ -674,6 +674,10 @@ class VehicleStateIn(BaseModel):
     heading: float = Field(default=0, ge=-3600, le=3600)
     speed: float = Field(default=0, ge=0, le=100)
 class LeaseTokenIn(BaseModel): lease_token: str = Field(min_length=32, max_length=64)
+class VehicleSpawnIn(BaseModel):
+    x: Optional[float] = Field(default=None, ge=-10000, le=10000)
+    y: Optional[float] = Field(default=None, ge=-1000, le=10000)
+    z: Optional[float] = Field(default=None, ge=-10000, le=10000)
 class VehicleDamageIn(BaseModel):
     lease_token: str = Field(min_length=32, max_length=64)
     damage: int = Field(gt=0, le=100)
@@ -2801,7 +2805,7 @@ def service_vehicle(vehicle_id:int,data:VehicleServiceIn,account:Account=Depends
 
 # V19: server-issued vehicle leases. Clients never choose owners, fuel, health or odometer values.
 @app.post("/vehicles/{vehicle_id}/spawn")
-def spawn_owned_vehicle(vehicle_id:int,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+def spawn_owned_vehicle(vehicle_id:int,data:VehicleSpawnIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
     row=db.scalar(select(OwnedVehicle).where(OwnedVehicle.id==vehicle_id).with_for_update())
     if not row or row.owner_account_id!=account.id: raise HTTPException(404,"Owned vehicle not found")
     active_auction=db.scalar(select(AuctionListing).where(AuctionListing.item_type=="vehicle",AuctionListing.item_ref==str(row.id),AuctionListing.status=="open"))
@@ -2811,7 +2815,15 @@ def spawn_owned_vehicle(vehicle_id:int,account:Account=Depends(current_account),
     now=int(time.time())
     if not row.stored and row.lease_until>now: raise HTTPException(409,"Vehicle already has an active driving lease")
     saved_position=db.get(PlayerState,account.id)
-    if saved_position:
+    requested_coordinates = (data.x, data.y, data.z)
+    if any(value is not None for value in requested_coordinates):
+        if any(value is None for value in requested_coordinates) or not saved_position:
+            raise HTTPException(400,"A complete parking position and saved player position are required")
+        spawn_distance = math.sqrt((data.x-saved_position.x)**2 + (data.y-saved_position.y)**2 + (data.z-saved_position.z)**2)
+        if spawn_distance > 12.0:
+            raise HTTPException(403,"Vehicle spawn point is too far from your last saved position")
+        row.world_x=data.x; row.world_y=data.y; row.world_z=data.z; row.world_heading=saved_position.heading
+    elif saved_position:
         row.world_x=saved_position.x+3.0; row.world_y=saved_position.y; row.world_z=saved_position.z; row.world_heading=saved_position.heading
     row.stored=False; row.locked=False; row.lease_token=secrets.token_hex(24); row.lease_until=now+90; row.last_state_at=now
     db.commit()
