@@ -32,6 +32,9 @@ func _process(delta: float) -> void:
         if abandon_error != OK:
             contract_error.emit("انتهى وقت العقد، وتعذر إرسال الإلغاء إلى الخادم.")
 
+func get_remaining_seconds() -> int:
+    return int(ceil(_remaining))
+
 func get_board() -> Array:
     var result: Array = []
     for item in BOARD:
