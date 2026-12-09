@@ -59,6 +59,8 @@ def test_only_completed_months_can_be_archived():
     assert not is_archivable_month("2026-12", "2026-12")
     assert not is_archivable_month("2027-01", "2026-12")
     assert not is_archivable_month("2026-9", "2026-12")
+    assert not is_archivable_month("abcd-ef", "2026-12")
+    assert not is_archivable_month("2026-13", "2026-12")
 
 
 def test_owner_is_the_only_rank_allowed_to_archive_months():
