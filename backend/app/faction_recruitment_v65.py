@@ -358,8 +358,8 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
             interview_point = TOURS[row.faction_id].get("operations")
         if interview_point is None:
             interview_point = TOURS[row.faction_id].get("reception", TOURS[row.faction_id].get("gate"))
-        if not interview_point or not _near(account.id, interview_point):
-            raise HTTPException(409, "انتقل إلى غرفة المقابلات داخل المقر.")
+        if not interview_point or not _near(account.id, interview_point) or not _near(row.account_id, interview_point):
+            raise HTTPException(409, "يجب حضور المتقدم والمقابِل داخل غرفة المقابلات في المقر.")
         row.status = "interviewing"
         row.interviewer_id = account.id
         row.interview_room = f"faction-interview-{row.id}"
@@ -377,9 +377,7 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
         if not row or row.status != "interviewing" or not row.interview_room:
             raise HTTPException(409, "لا توجد مقابلة صوتية نشطة.")
         if account.id not in (row.account_id, row.interviewer_id):
-            membership = _membership(db, account.id)
-            if not _can_interview(db, membership, row.faction_id):
-                raise HTTPException(403, "هذه القناة الصوتية خاصة بالمتقدم والمقابِل.")
+            raise HTTPException(403, "هذه القناة الصوتية خاصة بالمتقدم والمقابِل المعيّن فقط.")
         public_url = configured_livekit_public_url()
         if not public_url:
             raise HTTPException(503, "خدمة LiveKit غير مهيأة على الخادم؛ لم يتم فتح قناة صوتية وهمية.")
