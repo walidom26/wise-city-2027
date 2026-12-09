@@ -21,8 +21,9 @@ def test_faction_supervisor_has_only_leader_appointment_permission():
 def test_only_authorized_admin_ranks_get_supervisor_management_ui_permission():
     permission = "factions.supervisors.manage"
     for role in ("administrator", "senior_admin", "owner"):
-        assert permission in PERMISSIONS[role]
+        assert "*" in PERMISSIONS[role] or permission in PERMISSIONS[role]
     for role in ("helper", "moderator", "faction_supervisor"):
+        assert "*" not in PERMISSIONS[role]
         assert permission not in PERMISSIONS[role]
     assert "factions.supervisors.read" in PERMISSIONS["moderator"]
 
