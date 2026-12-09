@@ -61,7 +61,8 @@ func apply_server_progression(snapshot: Dictionary) -> void:
     WantedReputationSystem.apply_server_status({
         "wanted": int(snapshot.get("wanted", WantedReputationSystem.wanted_level)),
         "reputation": int(snapshot.get("reputation", WantedReputationSystem.reputation)),
-        "custody_until": int(snapshot.get("custody_until", WantedReputationSystem.custody_until_unix))
+        "custody_until": int(snapshot.get("custody_until", WantedReputationSystem.custody_until_unix)),
+        "offences": snapshot.get("offences", [])
     })
     profile_updated.emit(get_profile_snapshot())
 
