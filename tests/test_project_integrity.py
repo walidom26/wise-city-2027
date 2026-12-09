@@ -659,3 +659,8 @@ require('JOB_DEADLINES_SECONDS = {"quick_delivery": 900, "quick_mechanic": 1200,
 require('Quick contract deadline has expired' in backend_source, "server rejects completion after a contract deadline")
 require('elif int(payload.get("http_status", 0)) == 409 and str(payload.get("detail", "")).contains("deadline")' in contract_source, "client reconciles expired contracts after server rejection")
 require('xp_reward = JOB_XP_REWARDS.get(run.job_id' in backend_source and 'payload.get("xp_reward", done.xp)' in contract_source, "contract XP display uses the actual server reward")
+require('vehicle_action_requested.is_connected(_on_vitals_vehicle_action_requested)' in main_gd_source, "vehicle engine requests are wired into the active driving controller")
+require('func _on_vitals_vehicle_action_requested(' in main_gd_source and 'vehicle.set("drive_enabled", should_run)' in main_gd_source, "engine start and stop control the real vehicle drive state")
+require('تشغيل المحرك' in ui_source and 'إطفاء المحرك' in ui_source, "mobile vehicle panel exposes engine controls")
+require('Police custody duration must be 5, 10 or 20 minutes' in backend_source, "police custody presets are server-enforced")
+require('offence_observation' in wanted_source and 'reputation_observation' in wanted_source, "client offence and reputation functions cannot mutate authoritative values")
