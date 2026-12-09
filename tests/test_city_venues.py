@@ -37,9 +37,13 @@ class CityVenueTests(unittest.TestCase):
             "restaurant_row": "Vector3(150,0,-100)",
             "luxury_dealership": "Vector3(300,0,88)",
             "legendary_dealership": "Vector3(300,0,190)",
-            "motorcycle_dealership": "Vector3(-268,0,172)",
+            "motorcycle_dealership": "Vector3(-150,0,270)",
             "night_lounge": "Vector3(-150,0,190)",
-            "gang_headquarters": "Vector3(-260,0,225)",
+            "gang_hq_01": "Vector3(-330,0,175)",
+            "gang_hq_02": "Vector3(-280,0,175)",
+            "gang_hq_03": "Vector3(-230,0,175)",
+            "gang_hq_04": "Vector3(-330,0,235)",
+            "gang_hq_05": "Vector3(-280,0,235)",
             "sports_dealership": "Vector3(412,0,342)",
         }
         venues = {v["id"]: v for v in self.catalog["venues"]}
@@ -94,9 +98,13 @@ class CityVenueTests(unittest.TestCase):
     def test_social_and_business_venues_are_catalogued(self):
         venues = {v["id"]: v for v in self.catalog["venues"]}
         for venue_id in ["restaurant_row", "night_lounge", "city_theatre", "investment_exchange",
-                         "vehicle_auction", "gang_headquarters", "city_car_market"]:
+                         "vehicle_auction", "gang_hq_01", "gang_hq_02", "gang_hq_03",
+                         "gang_hq_04", "gang_hq_05", "city_car_market"]:
             self.assertIn(venue_id, venues)
-        self.assertEqual(venues["gang_headquarters"]["role"], "Gang HQ")
+        gang_hqs = [venue for venue in venues.values() if venue["role"] == "Gang HQ"]
+        self.assertEqual(len(gang_hqs), 5)
+        self.assertEqual(len({tuple(v["entry_position"]) for v in gang_hqs}), 5)
+        self.assertTrue(all(v["district"] == "المنطقة الحمراء للعصابات" for v in gang_hqs))
         self.assertEqual(venues["investment_exchange"]["role"], "Trading Center")
 
     def test_gameplay_uses_catalog_and_authoritative_apis(self):
@@ -112,6 +120,11 @@ class CityVenueTests(unittest.TestCase):
             self.assertIn(marker, self.main, marker)
         self.assertIn("_create_commercial_venues(sector_id)", self.world)
         self.assertIn("func _add_commercial_venue", self.world)
+        self.assertIn("func _create_gang_district", self.world)
+        self.assertIn("GangDistrictRedOverlay", self.world)
+        self.assertIn("func _create_capture_arena", self.world)
+        self.assertIn('Vector3(340, 0, -425)', self.world)
+        self.assertIn('Vector3(92, 0, -78)', self.world)
         self.assertIn("USER_MATERIAL_FITTER.create_fitted", self.world)
         for placeholder in ['_make_landmark("CAR MARKET"', '_make_landmark("WISE THEATRE"',
                             '_make_landmark("CAR AUCTION HALL"', '_make_landmark("TRADING CENTER"']:
