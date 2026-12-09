@@ -102,6 +102,13 @@ func _build() -> void:
     tabs.add_child(_button("التذاكر والمحادثات", func(): _load_tickets()))
     tabs.add_child(_button("الفصائل والبلاغات", func(): _load_tools()))
     tabs.add_child(_button("السجلات", func(): _load_audit()))
+    tabs.add_child(_button("تقييمات وساعات الإداريين", func(): _load_monthly()))
+    var duty_row := HBoxContainer.new()
+    duty_row.add_theme_constant_override("separation", 6)
+    root.add_child(duty_row)
+    duty_row.add_child(_button("بدء المناوبة", func(): _start_duty(), true))
+    duty_row.add_child(_button("إنهاء المناوبة", func(): _stop_duty()))
+    duty_row.add_child(_button("تحديث وقت النشاط", func(): V25AdminService.duty_heartbeat()))
     var actions := PanelContainer.new()
     actions.add_theme_stylebox_override("panel", _style(CARD))
     root.add_child(actions)
@@ -239,6 +246,18 @@ func _load_tools() -> void:
 func _load_audit() -> void:
     var err := V25AdminService.admin_audit(300)
     if err != OK: _set_status("تعذر تحميل السجلات: " + str(err), true)
+
+func _load_monthly() -> void:
+    var err := V25AdminService.monthly_metrics()
+    if err != OK: _set_status("تعذر تحميل تقييمات وساعات الإداريين: " + str(err), true)
+
+func _start_duty() -> void:
+    var err := V25AdminService.duty_start()
+    if err != OK: _set_status("تعذر بدء المناوبة: " + str(err), true)
+
+func _stop_duty() -> void:
+    var err := V25AdminService.duty_stop()
+    if err != OK: _set_status("تعذر إنهاء المناوبة: " + str(err), true)
 
 func _load_player_detail() -> void:
     var id := int(target_input.text)
