@@ -2954,7 +2954,7 @@ func _try_enter_landmark() -> bool:
         GameCore.earn_cash(reward, "إكمال مهمة توصيل محلية")
         delivery_active = false
         _set_status("اكتملت مهمة التوصيل! مكافأة " + str(reward) + " نقدًا. الرصيد " + str(GameCore.profile.cash))
-    var access := _landmark_access(str(nearest.role))
+    var access := _landmark_access(str(nearest.role), int(nearest.get("gang_slot", 0)))
     if not access.is_empty() and not ApiClient.access_token.is_empty():
         if pending_landmark_access:
             _set_status("جارٍ التحقق من طلب الدخول السابق...")
@@ -3014,11 +3014,12 @@ func _load_city_venue_landmarks() -> Array[Dictionary]:
             "name": str(record.get("name_ar", record.get("id", "موقع"))),
             "pos": entry,
             "role": str(record.get("role", "")),
-            "venue_id": str(record.get("id", ""))
+            "venue_id": str(record.get("id", "")),
+            "gang_slot": int(record.get("gang_slot", 0))
         })
     return result
 
-func _landmark_access(role: String) -> Dictionary:
+func _landmark_access(role: String, gang_slot: int = 0) -> Dictionary:
     # Public reception rooms are still checked by the authoritative server.
     # This mapping links existing city entrances to their actual faction room IDs.
     match role:
@@ -3031,7 +3032,10 @@ func _landmark_access(role: String) -> Dictionary:
         "Winter Palace": return {"faction_id":"republican_guard", "room_id":"ceremonial_hall"}
         "Mechanic": return {"faction_id":"mechanic", "room_id":"service_reception"}
         "Taxi": return {"faction_id":"taxi", "room_id":"dispatch_desk"}
-        "Gang HQ": return {"faction_id":"gang", "room_id":"crew_room"}
+        "Gang HQ":
+            if gang_slot >= 1 and gang_slot <= 5:
+                return {"faction_id":"gang", "room_id":"crew_room_%02d" % gang_slot}
+            return {"faction_id":"gang", "room_id":"crew_room"}
     return {}
 
 func _add_interview_room_marker(local_position: Vector3, marker_color: Color) -> void:
