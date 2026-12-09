@@ -167,6 +167,9 @@ var active_challenge_event_id := ""
 var pending_challenge_checkpoint := 0
 var personal_parking_zone: Area3D
 var faction_test_panel: CanvasLayer
+var voice_connect_button: Button
+var voice_ptt_button: Button
+var voice_state_label: Label
 
 func _ready() -> void:
     world_audio = WORLD_AUDIO_SCRIPT.new()
@@ -244,6 +247,10 @@ func _ready() -> void:
     ApiClient.world_protocol_notice.connect(_on_world_protocol_notice)
     if not FactionRadioSystem.radio_state_changed.is_connected(_on_radio_voice_state_changed):
         FactionRadioSystem.radio_state_changed.connect(_on_radio_voice_state_changed)
+    if not VoiceChatSystem.speaker_changed.is_connected(_on_proximity_speaker_changed):
+        VoiceChatSystem.speaker_changed.connect(_on_proximity_speaker_changed)
+    if not VoiceChatSystem.voice_state_changed.is_connected(_on_proximity_voice_state_changed):
+        VoiceChatSystem.voice_state_changed.connect(_on_proximity_voice_state_changed)
     ApiClient.admin_notification.connect(_on_admin_notification)
     player_experience_ui = PLAYER_EXPERIENCE_UI.new()
     add_child(player_experience_ui)
@@ -1152,6 +1159,7 @@ func _build_hud() -> void:
     _button(root, "فرملة يد", Vector2(-154, -218), Vector2(132, 58), "handbrake")
     _button(root, "أضواء", Vector2(-154, -286), Vector2(132, 58), "lights")
     _build_rp_menu(root)
+    _build_proximity_voice_controls(root)
     _build_vehicle_panel(root)
     _build_online_panel(root)
     _build_challenge_panel(root)
@@ -1160,6 +1168,46 @@ func _build_hud() -> void:
     root.add_child(gameplay_panel)
     gameplay_panel.call("configure", self)
 
+
+
+func _build_proximity_voice_controls(root: Control) -> void:
+    var right := get_viewport().get_visible_rect().size.x - 204.0
+    voice_connect_button = Button.new()
+    voice_connect_button.text = "اتصال الصوت القريب"
+    voice_connect_button.position = Vector2(right, 78)
+    voice_connect_button.size = Vector2(184, 42)
+    voice_connect_button.pressed.connect(func():
+        if VoiceChatSystem.connected:
+            VoiceChatSystem.disconnect_proximity()
+        else:
+            VoiceChatSystem.connect_proximity()
+    )
+    root.add_child(voice_connect_button)
+    voice_ptt_button = Button.new()
+    voice_ptt_button.text = "اضغط مطولاً للتحدث"
+    voice_ptt_button.position = Vector2(right, 124)
+    voice_ptt_button.size = Vector2(184, 46)
+    voice_ptt_button.disabled = true
+    voice_ptt_button.button_down.connect(func():
+        VoiceChatSystem.set_microphone_open(true)
+        voice_ptt_button.text = "● تتحدث الآن — ارفع إصبعك"
+        voice_ptt_button.modulate = Color(1.0, 0.82, 0.12)
+    )
+    voice_ptt_button.button_up.connect(func():
+        VoiceChatSystem.set_microphone_open(false)
+        voice_ptt_button.text = "اضغط مطولاً للتحدث"
+        voice_ptt_button.modulate = Color.WHITE
+    )
+    root.add_child(voice_ptt_button)
+    voice_state_label = Label.new()
+    voice_state_label.text = "الصوت القريب: غير متصل"
+    voice_state_label.position = Vector2(right, 174)
+    voice_state_label.size = Vector2(184, 34)
+    voice_state_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    voice_state_label.add_theme_font_size_override("font_size", 11)
+    root.add_child(voice_state_label)
+    touch_buttons["voice_connect"] = voice_connect_button
+    touch_buttons["voice_ptt"] = voice_ptt_button
 
 func _build_challenge_panel(root: Control) -> void:
     challenge_panel = PanelContainer.new()
@@ -4532,12 +4580,14 @@ func _on_live_player_update(account_id: int, position: Vector3, heading: float, 
         remote.set_meta("remote_last_update", Time.get_ticks_msec() / 1000.0)
         remote.set_meta("remote_animation_state", animation_state)
         remote_players[account_id] = remote
+        remote.add_to_group("remote_player")
     else:
         remote.set_meta("remote_target_position", position)
         remote.set_meta("remote_target_heading", heading)
         remote.set_meta("remote_last_update", Time.get_ticks_msec() / 1000.0)
         if not animation_state.is_empty():
             remote.set_meta("remote_animation_state", animation_state)
+    VoiceChatSystem.register_remote_player(account_id, remote)
 
 func _on_live_player_avatar(account_id: int, avatar: Dictionary) -> void:
     if account_id <= 0 or avatar.is_empty():
@@ -4551,6 +4601,8 @@ func _on_live_player_avatar(account_id: int, avatar: Dictionary) -> void:
         remote.add_child(character)
         add_child(remote)
         remote_players[account_id] = remote
+        remote.add_to_group("remote_player")
+    VoiceChatSystem.register_remote_player(account_id, remote)
     remote.set_meta("avatar", avatar.duplicate(true))
     var display_name := str(avatar.get("display_name", "Player " + str(account_id))).strip_edges()
     if display_name.is_empty():
@@ -4567,7 +4619,7 @@ func _on_live_player_avatar(account_id: int, avatar: Dictionary) -> void:
         nameplate.modulate = Color(1, 1, 1, 0.96)
         nameplate.no_depth_test = true
         remote.add_child(nameplate)
-    nameplate.text = display_name
+    nameplate.text = ("🔊 " if bool(remote.get_meta("voice_speaking", false)) else "") + display_name
     var visual := remote.get_node_or_null("CharacterVisual")
     if visual and visual.has_method("apply_network_appearance"):
         visual.call("apply_network_appearance", avatar)
@@ -4600,10 +4652,35 @@ func _update_remote_players(delta: float) -> void:
             if character.has_method("set_lod_distance") and is_instance_valid(player):
                 character.call("set_lod_distance", remote.global_position.distance_to(player.global_position))
 
+
+func _on_proximity_speaker_changed(account_id: int, speaking: bool) -> void:
+    var remote: Node3D = remote_players.get(account_id)
+    if not is_instance_valid(remote):
+        return
+    remote.set_meta("voice_speaking", speaking)
+    var nameplate := remote.get_node_or_null("PlayerNameplate") as Label3D
+    if is_instance_valid(nameplate):
+        var display_name := str(remote.get_meta("display_name", "Player " + str(account_id)))
+        nameplate.text = ("🔊 " if speaking else "") + display_name
+
+func _on_proximity_voice_state_changed(state: String, message: String) -> void:
+    if is_instance_valid(voice_state_label):
+        voice_state_label.text = "الصوت القريب: " + state
+    if is_instance_valid(voice_connect_button):
+        voice_connect_button.text = "قطع اتصال الصوت" if VoiceChatSystem.connected else "اتصال الصوت القريب"
+    if is_instance_valid(voice_ptt_button):
+        voice_ptt_button.disabled = not VoiceChatSystem.connected
+        if state != "transmitting":
+            voice_ptt_button.text = "اضغط مطولاً للتحدث"
+            voice_ptt_button.modulate = Color.WHITE
+    if not message.is_empty():
+        _set_status(message)
+
 func _on_world_player_left(account_id: int) -> void:
     if account_id <= 0: return
     var remote: Node3D = remote_players.get(account_id)
     if is_instance_valid(remote):
+        VoiceChatSystem.unregister_remote_player(account_id)
         remote.queue_free()
     remote_players.erase(account_id)
 
