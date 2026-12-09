@@ -176,6 +176,11 @@ def register_v64(app, context):
         profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
         result["wanted"] = profile.wanted if profile else 0
         result["custody_until"] = profile.jail_until if profile else 0
+        result["profile"] = ({
+            "display_name": profile.display_name, "level": profile.level,
+            "xp": profile.xp, "cash": profile.cash, "bank": profile.bank,
+            "faction": profile.faction, "job": profile.job,
+        } if profile else {})
         db.commit()
         return result
 
