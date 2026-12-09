@@ -1,0 +1,384 @@
+{
+  "schema": "wise-city-commercial-district-v1",
+  "currency": "WC$",
+  "city_identity": "مدينة وايز المستوحاة من المدية، الجزائر",
+  "coordinate_note": "إحداثيات داخل عالم اللعبة وليست إحداثيات GPS حقيقية",
+  "venues": [
+    {
+      "id": "standard_dealership",
+      "name_ar": "معرض وايز للسيارات العادية",
+      "role": "Standard Dealership",
+      "district": "وسط المدينة",
+      "position": [
+        112,
+        0,
+        30
+      ],
+      "category": "vehicle_dealership",
+      "models": [
+        "compact_sedan",
+        "economy_hatch",
+        "family_sedan",
+        "family_suv",
+        "pickup",
+        "offroad_4x4"
+      ],
+      "features": [
+        "معاينة سيارات",
+        "شراء من الخادم",
+        "تمويل/رصيد البنك",
+        "تسليم إلى المرآب"
+      ],
+      "building_position": [
+        112,
+        0,
+        30
+      ],
+      "entry_position": [
+        112,
+        0,
+        17
+      ]
+    },
+    {
+      "id": "luxury_dealership",
+      "name_ar": "معرض وايز الفاخر",
+      "role": "Luxury Dealership",
+      "district": "الحي الراقي",
+      "position": [
+        260,
+        0,
+        88
+      ],
+      "category": "vehicle_dealership",
+      "models": [
+        "luxury_sedan",
+        "electric_sedan",
+        "luxury_limousine"
+      ],
+      "features": [
+        "قاعة زجاجية",
+        "سيارات تنفيذية",
+        "معاينة قبل الشراء",
+        "شراء خادمي"
+      ],
+      "building_position": [
+        300,
+        0,
+        88
+      ],
+      "entry_position": [
+        300,
+        0,
+        73
+      ]
+    },
+    {
+      "id": "motorcycle_dealership",
+      "name_ar": "معرض الدراجات النارية",
+      "role": "Motorcycle Dealership",
+      "district": "المدينة القديمة",
+      "position": [
+        -268,
+        0,
+        172
+      ],
+      "category": "vehicle_dealership",
+      "models": [
+        "sport_motorcycle",
+        "chopper_motorcycle",
+        "scooter_motorcycle",
+        "moped_motorcycle",
+        "enduro_motorcycle"
+      ],
+      "features": [
+        "دراجات رياضية",
+        "كروزر",
+        "سكوتر",
+        "دراجات طرق وعرة"
+      ],
+      "building_position": [
+        -268,
+        0,
+        172
+      ],
+      "entry_position": [
+        -268,
+        0,
+        159
+      ]
+    },
+    {
+      "id": "sports_dealership",
+      "name_ar": "معرض السيارات الرياضية",
+      "role": "Sports Dealership",
+      "district": "منطقة سباقات الصحراء",
+      "position": [
+        412,
+        0,
+        342
+      ],
+      "category": "vehicle_dealership",
+      "models": [
+        "sport_coupe",
+        "grand_tourer",
+        "drag_coupe",
+        "track_day_coupe",
+        "rear_engine_sports_coupe"
+      ],
+      "features": [
+        "سيارات رياضية",
+        "سيارات حلبات",
+        "سيارات تسارع",
+        "معاينة أداء"
+      ],
+      "building_position": [
+        412,
+        0,
+        342
+      ],
+      "entry_position": [
+        412,
+        0,
+        327
+      ]
+    },
+    {
+      "id": "legendary_dealership",
+      "name_ar": "معرض السيارات الأسطورية",
+      "role": "Legendary Dealership",
+      "district": "الحي الراقي",
+      "position": [
+        260,
+        0,
+        190
+      ],
+      "category": "vehicle_dealership",
+      "models": [
+        "hypercar",
+        "sport_coupe",
+        "grand_tourer"
+      ],
+      "features": [
+        "هايبركار",
+        "إصدارات نادرة",
+        "عرض خاص",
+        "مخزون محدود"
+      ],
+      "building_position": [
+        300,
+        0,
+        190
+      ],
+      "entry_position": [
+        300,
+        0,
+        176
+      ]
+    },
+    {
+      "id": "restaurant_row",
+      "name_ar": "مطاعم وسط المدينة",
+      "role": "Restaurant",
+      "district": "وسط المدينة",
+      "position": [
+        82,
+        0,
+        -36
+      ],
+      "category": "restaurant",
+      "models": [],
+      "features": [
+        "جلسات داخلية",
+        "طاولات ومقاعد",
+        "طلبات طعام ومشروبات",
+        "مكان لقاء اللاعبين"
+      ],
+      "building_position": [
+        150,
+        0,
+        -100
+      ],
+      "entry_position": [
+        150,
+        0,
+        -112
+      ]
+    },
+    {
+      "id": "night_lounge",
+      "name_ar": "الردهة الليلية",
+      "role": "Bar",
+      "district": "المدينة القديمة",
+      "position": [
+        -222,
+        0,
+        156
+      ],
+      "category": "nightlife",
+      "models": [],
+      "features": [
+        "ردهة راقية",
+        "جلسات",
+        "مشروبات غير كحولية",
+        "موسيقى محيطية"
+      ],
+      "building_position": [
+        -150,
+        0,
+        190
+      ],
+      "entry_position": [
+        -150,
+        0,
+        179
+      ]
+    },
+    {
+      "id": "city_theatre",
+      "name_ar": "مسرح وايز الوطني",
+      "role": "Theatre",
+      "district": "وسط المدينة",
+      "position": [
+        62,
+        0,
+        14
+      ],
+      "category": "entertainment",
+      "models": [],
+      "features": [
+        "خشبة مسرح",
+        "مقاعد",
+        "فعاليات اللاعبين",
+        "عروض وخطابات"
+      ],
+      "building_position": [
+        62,
+        0,
+        14
+      ],
+      "entry_position": [
+        62,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "investment_exchange",
+      "name_ar": "مركز الاستثمار والتداول",
+      "role": "Trading Center",
+      "district": "وسط المدينة",
+      "position": [
+        62,
+        0,
+        -14
+      ],
+      "category": "finance",
+      "models": [],
+      "features": [
+        "لوحة السوق",
+        "الأعمال المملوكة",
+        "الاستثمارات العقارية",
+        "سجل الصفقات"
+      ],
+      "building_position": [
+        62,
+        0,
+        -14
+      ],
+      "entry_position": [
+        62,
+        0,
+        -28
+      ]
+    },
+    {
+      "id": "vehicle_auction",
+      "name_ar": "قاعة مزاد المركبات",
+      "role": "Auction Hall",
+      "district": "وسط المدينة",
+      "position": [
+        -62,
+        0,
+        14
+      ],
+      "category": "auction",
+      "models": [],
+      "features": [
+        "عرض المزادات",
+        "مزايدة خادمية",
+        "شراء فوري",
+        "حجز الأموال وإرجاعها"
+      ],
+      "building_position": [
+        -120,
+        0,
+        -20
+      ],
+      "entry_position": [
+        -120,
+        0,
+        -33
+      ]
+    },
+    {
+      "id": "gang_headquarters",
+      "name_ar": "مقر العصابة",
+      "role": "Gang HQ",
+      "district": "المدينة القديمة",
+      "position": [
+        -250,
+        0,
+        190
+      ],
+      "category": "gang",
+      "models": [],
+      "features": [
+        "استقبال الأعضاء",
+        "غرفة القيادة",
+        "خريطة النفوذ",
+        "لوحة العقود",
+        "مخزن العصابة حسب الصلاحية"
+      ],
+      "building_position": [
+        -260,
+        0,
+        225
+      ],
+      "entry_position": [
+        -260,
+        0,
+        211
+      ]
+    },
+    {
+      "id": "city_car_market",
+      "name_ar": "سوق السيارات المستعملة",
+      "role": "Car Market",
+      "district": "وسط المدينة",
+      "position": [
+        -14,
+        0,
+        -14
+      ],
+      "category": "vehicle_market",
+      "models": [],
+      "features": [
+        "بيع مركبات اللاعبين",
+        "عروض البيع",
+        "نقل الملكية الآمن",
+        "سجل المالكين"
+      ],
+      "building_position": [
+        -14,
+        0,
+        -14
+      ],
+      "entry_position": [
+        -14,
+        0,
+        -26
+      ]
+    }
+  ]
+}
