@@ -24,6 +24,7 @@ var _mic_queue := PackedFloat32Array()
 var _remote_audio: Array[Dictionary] = []
 var _speaking := false
 var _renew_clock := 0.0
+var _access_check_clock := 0.0
 
 func _ready() -> void:
     if not ApiClient.request_finished.is_connected(_on_api_request_finished):
@@ -61,6 +62,8 @@ func leave_radio() -> void:
     _audio_source = null
     _audio_track = null
     connected = false
+    _renew_clock = 0.0
+    _access_check_clock = 0.0
     channel_id = ""
     channel_name = ""
     channel_type = ""
@@ -70,6 +73,10 @@ func leave_radio() -> void:
 func _process(delta: float) -> void:
     if connected:
         _renew_clock += delta
+        _access_check_clock += delta
+        if _access_check_clock >= 30.0:
+            _access_check_clock = 0.0
+            ApiClient.fetch_private_radio_access()
         if _renew_clock >= 120.0:
             _renew_clock = 0.0
             leave_radio()
@@ -98,6 +105,13 @@ func _process(delta: float) -> void:
             stream.call("poll", playback)
 
 func _on_api_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
+    if operation == "private_radio_access":
+        if not connected:
+            return
+        if not success or str(payload.get("channel_id", "")) != channel_id:
+            leave_radio()
+            radio_state_changed.emit("revoked", "تم إغلاق اللاسلكي لأن عضويتك أو صلاحية قناتك تغيّرت.")
+        return
     if operation != "private_radio_token":
         return
     if not success:
@@ -144,6 +158,7 @@ func _on_room_connected() -> void:
     connected = true
     microphone_open = false
     _renew_clock = 0.0
+    _access_check_clock = 0.0
     radio_state_changed.emit("connected", "اللاسلكي متصل. اضغط مطولاً على زر التحدث لإرسال صوتك.")
 
 func _setup_microphone_capture() -> bool:
