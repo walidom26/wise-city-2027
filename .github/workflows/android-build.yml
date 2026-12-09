@@ -97,6 +97,11 @@ jobs:
       - name: Clear stale Godot import cache
         run: rm -rf .godot/imported .godot/exported
 
+      - name: Install Linux audio runtime for desktop GDExtension scanning
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpipewire-0.3-0
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -105,6 +110,28 @@ jobs:
       - name: Install pinned Godot LiveKit Android GDExtension
         run: python tools/fetch_godot_livekit.py
 
+      - name: Install Godot Gradle Android build template
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT_VERSION="4.7.2.stable"
+          GODOT_URL="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          TEMPLATES_URL="https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz"
+          mkdir -p "$RUNNER_TEMP/wise-godot" "$RUNNER_TEMP/wise-godot-templates"
+          curl --fail --location --retry 3 "$GODOT_URL" -o "$RUNNER_TEMP/wise-godot/godot.zip"
+          unzip -q -o "$RUNNER_TEMP/wise-godot/godot.zip" -d "$RUNNER_TEMP/wise-godot"
+          GODOT_BIN="$(find "$RUNNER_TEMP/wise-godot" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          test -n "$GODOT_BIN"
+          chmod +x "$GODOT_BIN"
+          curl --fail --location --retry 3 "$TEMPLATES_URL" -o "$RUNNER_TEMP/wise-godot/templates.tpz"
+          unzip -q -o "$RUNNER_TEMP/wise-godot/templates.tpz" -d "$RUNNER_TEMP/wise-godot-templates"
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/$GODOT_VERSION"
+          mkdir -p "$TEMPLATE_DIR"
+          cp -a "$RUNNER_TEMP/wise-godot-templates/templates/." "$TEMPLATE_DIR/"
+          "$GODOT_BIN" --headless --editor --path . --install-android-build-template
+          test -s android/build/build.gradle
+          echo "PASS: Godot Gradle Android build template installed."
+          
       - name: Export Android debug APK
         uses: firebelley/godot-export@v6.0.0
         with:
