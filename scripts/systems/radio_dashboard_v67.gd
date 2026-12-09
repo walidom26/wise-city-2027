@@ -54,7 +54,7 @@ func _build_ui() -> void:
     content.add_child(heading)
 
     _status = Label.new()
-    _status.text = "اختر ترددك المصرّح به من الخادم."
+    _status.text = "تظهر هنا قناة فصيلك أو عصابتك فقط حسب عضويتك."
     _status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     content.add_child(_status)
 
@@ -107,7 +107,7 @@ func _render_channels(channels: Array) -> void:
         child.queue_free()
     _channel_labels.clear()
     if channels.is_empty():
-        _status.text = "لا توجد قناة متاحة. انضم إلى فصيل أو عصابة نشطة أولاً، وفعّل الدوام للفصيل."
+        _status.text = "لا توجد قناة متاحة. يجب أن تكون عضواً مقبولاً في فصيل أو عضواً نشطاً في عصابة."
         return
     for item in channels:
         if not item is Dictionary or not bool(item.get("available", false)):
