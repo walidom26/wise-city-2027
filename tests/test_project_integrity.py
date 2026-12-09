@@ -569,3 +569,32 @@ require("distance_squared_to(player_node.global_position)" in zone_registry, "ac
 require("candidate.is_queued_for_deletion()" in zone_registry, "freed or queued interaction zones are pruned before selection")
 require("_selection_elapsed < 0.12" in zone_registry, "nearest interaction selection is throttled for mobile performance")
 print("WISE CITY nearest-zone selection integrity checks passed.")
+
+# V64 gameplay systems: signal contracts, local fixture and server-authoritative reward boundaries.
+gameplay_services = {
+    "ContractSystem": "scripts/systems/contract_system.gd",
+    "VitalsVehicleSystem": "scripts/systems/vitals_and_vehicle_system.gd",
+    "WantedReputationSystem": "scripts/systems/wanted_and_reputation_system.gd",
+    "ProfileAchievementsSystem": "scripts/systems/profile_and_achievements_system.gd",
+}
+for autoload, rel in gameplay_services.items():
+    require((ROOT / rel).is_file(), f"{autoload} gameplay service exists")
+    require(f'{autoload}="*res://{rel}"' in project, f"{autoload} is registered as an autoload")
+    service = (ROOT / rel).read_text(encoding="utf-8")
+    require("signal " in service, f"{autoload} exposes typed signals")
+fixture = json.loads((ROOT / "data/systems_test_profile.json").read_text(encoding="utf-8"))
+require(fixture.get("purpose") == "development_only_fixture_not_a_real_account", "gameplay fixture is explicitly development-only")
+require(all(k in fixture for k in ["profile", "vitals", "vehicle", "wanted", "reputation", "statistics"]), "gameplay fixture covers profile, vitals, vehicle and reputation")
+contract_source = (ROOT / gameplay_services["ContractSystem"]).read_text(encoding="utf-8")
+require("ApiClient.accept_job" in contract_source and "ApiClient.complete_job" in contract_source, "contract acceptance and completion use backend job API")
+require("contract_completed.emit" in contract_source and "contract_failed.emit" in contract_source, "contract lifecycle emits completion and expiry signals")
+vitals_source = (ROOT / gameplay_services["VitalsVehicleSystem"]).read_text(encoding="utf-8")
+require("server_sync_required.emit" in vitals_source, "vitals and vehicle actions explicitly request authoritative server sync")
+require("Do not grant local inventory or vitals until server responds." in vitals_source, "consumables cannot be granted optimistically on client")
+wanted_source = (ROOT / gameplay_services["WantedReputationSystem"]).read_text(encoding="utf-8")
+require("CUSTODY_MINUTES := [5, 10, 20]" in wanted_source, "custody presets are 5, 10 and 20 minutes")
+require("server_sync_required.emit(\"custody\"" in wanted_source, "custody requests are routed for server validation")
+achievement_source = (ROOT / gameplay_services["ProfileAchievementsSystem"]).read_text(encoding="utf-8")
+require("ContractSystem.contract_completed.connect" in achievement_source, "completed contracts advance achievement statistics")
+require("WantedReputationSystem.reputation_changed.connect" in achievement_source, "reputation updates feed achievement evaluation")
+print("V64 gameplay systems static integrity checks passed; Godot runtime and backend endpoint tests remain required.")
