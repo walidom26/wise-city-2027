@@ -61,14 +61,16 @@ def register_admin_v27(app, engine, current_account, db_dep):
             total += int(row["active_seconds"] or 0)
             if row["status"] == "active" and row["ended_at"] is None:
                 # Count only heartbeat-confirmed activity; stale AFK sessions stop at last_seen.
-                total += max(0, min(current, int(row["last_seen"]) + ACTIVE_HEARTBEAT_SECONDS) - int(row["started_at"]))
+                gap = current - int(row["last_seen"])
+                if 0 <= gap <= ACTIVE_HEARTBEAT_SECONDS:
+                    total += gap
         return total
     class RatingIn(BaseModel):
         admin_id: int = Field(gt=0)
         service: int = Field(ge=1, le=5)
         performance: int = Field(ge=1, le=5)
         discipline: int = Field(ge=1, le=5)
-        ticket_id: int | None = Field(default=None, gt=0)
+        ticket_id: int = Field(gt=0)
         note: str = Field(default="", max_length=500)
     @router.post("/duty/start")
     def duty_start(account=Depends(current_account), db=Depends(db_dep)):
@@ -104,7 +106,8 @@ def register_admin_v27(app, engine, current_account, db_dep):
             WHERE account_id=:a AND status='active' AND ended_at IS NULL ORDER BY id DESC LIMIT 1"""), {"a":account.id}).mappings().first()
         if not row:
             return {"success":True,"already_stopped":True}
-        delta = max(0, min(stamp-int(row["last_seen"]), ACTIVE_HEARTBEAT_SECONDS))
+        gap = stamp - int(row["last_seen"])
+        delta = gap if 0 <= gap <= ACTIVE_HEARTBEAT_SECONDS else 0
         db.execute(text("""UPDATE v27_admin_duty SET active_seconds=active_seconds+:d,
             ended_at=:t,last_seen=:t,status='closed' WHERE id=:i"""), {"d":delta,"t":stamp,"i":row["id"]})
         db.commit()
@@ -117,7 +120,7 @@ def register_admin_v27(app, engine, current_account, db_dep):
         admin = db.execute(text("SELECT account_id FROM v25_admin_roles WHERE account_id=:a AND active=1"), {"a":data.admin_id}).first()
         if not admin:
             raise HTTPException(404, "Administrator not found")
-        if data.ticket_id is not None:
+        if data.ticket_id > 0:
             ticket = db.execute(text("""SELECT id,requester_id,assigned_admin_id,status FROM v25_tickets
                 WHERE id=:i"""), {"i":data.ticket_id}).mappings().first()
             if not ticket or ticket["requester_id"] != account.id or ticket["assigned_admin_id"] != data.admin_id or ticket["status"] != "closed":
