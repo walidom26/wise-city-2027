@@ -2004,6 +2004,7 @@ FACTION_CATALOG = {"police", "army", "republican_guard", "ems", "government", "m
 JOB_REWARDS = {"delivery_driver": (100, 180), "taxi_driver": (90, 160), "mechanic": (120, 220), "trucker": (180, 300), "farmer": (80, 140),
                "quick_delivery": (850, 850), "quick_mechanic": (1100, 1100), "quick_taxi": (700, 700)}
 JOB_XP_REWARDS = {"quick_delivery": 90, "quick_mechanic": 120, "quick_taxi": 75}
+JOB_DEADLINES_SECONDS = {"quick_delivery": 900, "quick_mechanic": 1200, "quick_taxi": 720}
 
 @app.post("/jobs/start")
 def start_job(data: Optional[JobIn] = None, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
@@ -2036,6 +2037,11 @@ def complete_job(data: JobCompleteIn, account: Account = Depends(current_account
     if run.status != "active": raise HTTPException(409, "Job run is not active")
     elapsed = int(time.time()) - run.started_at
     if elapsed < 30: raise HTTPException(400, "Job must run for at least 30 seconds")
+    deadline = JOB_DEADLINES_SECONDS.get(run.job_id)
+    if deadline is not None and elapsed >= deadline:
+        run.status, run.completed_at = "expired", int(time.time())
+        db.commit()
+        raise HTTPException(409, "Quick contract deadline has expired")
     low, high = JOB_REWARDS.get(run.job_id, (50, 80))
     reward = low + (account.id * 17 + run.id * 13) % (high - low + 1)
     profile = db.scalar(select(Profile).where(Profile.account_id == account.id).with_for_update())
