@@ -33,6 +33,7 @@ var selected_server_id := "main"
 var selected_server_ws_url := ""
 var connected_server_id := ""
 var active_job_run_id := 0
+var _last_progression_distance_km := -1
 var active_v22_job_run_id := 0
 var active_v22_job_stage := 0
 var active_v27_faction_lease_token := ""
@@ -780,6 +781,9 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
     if success and _pending_operation in ["login", "register"] and payload.has("access_token"):
         access_token = str(payload.access_token)
         _save_config()
+    if success and _pending_operation == "progression":
+        var progression_stats: Dictionary = payload.get("statistics", {})
+        _last_progression_distance_km = int(progression_stats.get("distance_km", 0))
     if success and _pending_operation == "start_job":
         active_job_run_id = int(payload.get("run_id", 0))
     if success and _pending_operation in ["complete_job", "abandon_job"]:
@@ -818,6 +822,10 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
     request_finished.emit(completed_operation, success, payload)
     if success and completed_operation in ["login", "register"]:
         fetch_progression()
+    elif success and completed_operation == "vehicle_state":
+        var reported_km := int(float(payload.get("odometer", 0.0)) / 1000.0)
+        if reported_km > _last_progression_distance_km:
+            fetch_progression()
     _start_next_queued_request()
 
 
