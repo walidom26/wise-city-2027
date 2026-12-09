@@ -95,7 +95,7 @@ def register_v24(app, engine, SessionLocal, Account, Profile, WalletTransaction,
         valid_keys = {f"gang_hq_{slot:02d}" for slot in range(1, 6)}
         used_keys = {str(row["headquarters_key"]) for row in many(db,"SELECT headquarters_key FROM v24_gangs")}
         requested = data.headquarters_key.strip().lower()
-        if requested in ("", "auto", "safehouse_1"):
+        if requested in ("", "auto") or requested.startswith("safehouse_"):
             assigned_key = next((f"gang_hq_{slot:02d}" for slot in range(1, 6)
                                  if f"gang_hq_{slot:02d}" not in used_keys), None)
         elif requested in valid_keys and requested not in used_keys:
