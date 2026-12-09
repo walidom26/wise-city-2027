@@ -40,6 +40,12 @@ func apply_server_status(snapshot: Dictionary) -> void:
     wanted_level = clampi(int(snapshot.get("wanted", wanted_level)), 0, 5)
     reputation = clampi(int(snapshot.get("reputation", reputation)), -1000, 1000)
     custody_until_unix = maxi(0, int(snapshot.get("custody_until", custody_until_unix)))
+    var server_offences: Variant = snapshot.get("offences", offence_history)
+    if server_offences is Array:
+        offence_history.clear()
+        for row in server_offences:
+            if row is Dictionary:
+                offence_history.append(row.duplicate(true))
     wanted_changed.emit(wanted_level, "تحديث الخادم")
     reputation_changed.emit(reputation, "تحديث الخادم")
     _emit_custody_remaining()
