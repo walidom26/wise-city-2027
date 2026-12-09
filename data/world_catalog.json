@@ -366,7 +366,7 @@
     },
     {
       "id": "gang_harbor_yard",
-      "name_ar": "ساحة الحاويات (استيلاء عصابات)",
+      "name_ar": "ساحة الحاويات (سيطرة عامة)",
       "type": "gang_territory",
       "zone_id": "harbor_yard",
       "position": [
@@ -377,7 +377,7 @@
     },
     {
       "id": "gang_desert_relay",
-      "name_ar": "محطة الإرسال الصحراوية (استيلاء عصابات)",
+      "name_ar": "محطة الإرسال الصحراوية (سيطرة عامة)",
       "type": "gang_territory",
       "zone_id": "desert_relay",
       "position": [
@@ -388,7 +388,7 @@
     },
     {
       "id": "gang_north_market",
-      "name_ar": "السوق الشمالي (استيلاء عصابات)",
+      "name_ar": "السوق الشمالي (سيطرة عامة)",
       "type": "gang_territory",
       "zone_id": "north_market",
       "position": [
@@ -399,7 +399,7 @@
     },
     {
       "id": "gang_west_market",
-      "name_ar": "سوق الحي الغربي (استيلاء عصابات)",
+      "name_ar": "سوق الحي الغربي (سيطرة عامة)",
       "type": "gang_territory",
       "zone_id": "west_market",
       "position": [
@@ -410,7 +410,7 @@
     },
     {
       "id": "gang_rail_depot",
-      "name_ar": "مستودع السكك القديم (استيلاء عصابات)",
+      "name_ar": "مستودع السكك القديم (سيطرة عامة)",
       "type": "gang_territory",
       "zone_id": "rail_depot",
       "position": [
