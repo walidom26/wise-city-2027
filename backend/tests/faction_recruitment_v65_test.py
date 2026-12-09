@@ -71,6 +71,10 @@ def run_faction_lifecycle(faction_id: str):
 
     reception_id = "reception" if faction_id in ("police", "ems") else "gate"
     set_position(candidate_id, TOURS[faction_id][reception_id])
+    other_faction = next(item for item in sorted(FACTIONS) if item != faction_id)
+    wrong_hq = client.post("/factions/recruitment/sign", headers=auth(candidate_token),
+                           json={"faction_id": other_faction})
+    assert wrong_hq.status_code == 409, "a player cannot sign another faction's application from this HQ"
     signed = client.post("/factions/recruitment/sign", headers=auth(candidate_token),
                          json={"faction_id": faction_id})
     assert signed.status_code == 200, signed.text
