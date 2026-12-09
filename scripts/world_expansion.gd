@@ -52,7 +52,6 @@ func build_world() -> void:
 	_shoulder_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_marking_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_create_roads()
-	_place_complete_road_asset_set()
 	_flush_geometry(true)
 	_create_road_collision()
 	_ground_patch("ContinuousMetroLand", Vector3(0, -0.18, 0), Vector2(1320, 1320), GRASS)
@@ -78,7 +77,6 @@ func _create_complete_city() -> void:
 			var center := Vector3((float(col) - 2.0) * CITY_NEIGHBORHOOD_SPACING, 0.0,
 				(float(row) - 2.0) * CITY_NEIGHBORHOOD_SPACING)
 			_create_city_neighborhood(center, str(neighborhood_names[row][col]), row, col)
-	_building_count = _building_catalog.size()
 
 
 func _create_city_neighborhood(center: Vector3, neighborhood_name: String, row: int, col: int) -> void:
@@ -157,6 +155,17 @@ func _create_neighborhood_furniture(center: Vector3, neighborhood_name: String, 
 		_add_lamp(center + offset)
 	for offset in [Vector3(-104,0,0), Vector3(104,0,0)]:
 		_add_city_asset("props/city_furniture/transit/bus-stop.glb", center + offset, PI * 0.5, 0.9)
+
+
+func get_world_summary() -> Dictionary:
+	return {
+		"world_mode": "single_continuous_city",
+		"neighborhoods": CITY_NEIGHBORHOOD_COUNT * CITY_NEIGHBORHOOD_COUNT,
+		"buildings": _building_count,
+		"roads": _road_records.duplicate(true),
+		"regions": _region_records.duplicate(true),
+		"road_triangles": _road_faces.size() / 3
+	}
 
 
 func _setup_materials() -> void:
