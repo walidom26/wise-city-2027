@@ -10,6 +10,7 @@ on:
       - "tools/assets/download_mint_cc0_interiors.py"
       - "tools/assets/download_mint_vehicle_towers.py"
       - "tools/assets/download_mint_world_detail.py"
+      - "tools/fetch_cc0_animations.py"
       - "assets/catalogs/weapon_gameplay_catalog.json"
       - ".github/workflows/asset-expansion-pack.yml"
   workflow_dispatch:
@@ -113,8 +114,7 @@ jobs:
               ]
           }
           Path("build").mkdir(exist_ok=True)
-          Path("build/cc0-asset-expansion-report.json").write_text(json.dumps(report, indent=2) + "
-")
+          Path("build/cc0-asset-expansion-report.json").write_text(json.dumps(report, indent=2) + "\n")
           print(json.dumps(report, indent=2))
           if len(mint_models) < 900:
               raise SystemExit(f"Only {len(mint_models)} Mint CC0 GLB models downloaded; expected at least 900.")
