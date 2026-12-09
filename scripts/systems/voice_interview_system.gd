@@ -143,6 +143,8 @@ func _on_room_connected() -> void:
         voice_state_changed.emit("error", "تعذر تجهيز التقاط الميكروفون؛ لن تُعتمد المقابلة.")
         _room.call("disconnect_from_room")
         return
+    if _audio_track.has_method("mute"):
+        _audio_track.call("mute")
     voice_connected = true
     var local_participant: Object = _room.call("get_local_participant")
     local_participant.call("publish_track", _audio_track, {})
