@@ -17,6 +17,7 @@ var _audio_source: Object
 var _audio_track: Object
 var _mic_player: AudioStreamPlayer
 var _mic_capture: AudioEffectCapture
+var _audio_processor: Object
 var _mic_queue := PackedFloat32Array()
 var _remote_audio: Dictionary = {}
 var _remote_nodes: Dictionary = {}
@@ -55,6 +56,7 @@ func disconnect_proximity() -> void:
         _mic_player.queue_free()
     _mic_player = null
     _mic_capture = null
+    _audio_processor = null
     for speaker_key in _speakers.keys():
         speaker_changed.emit(int(speaker_key), false)
     _speakers.clear()
@@ -148,7 +150,12 @@ func _process(delta: float) -> void:
                 rms += sample * sample
             rms = sqrt(rms / float(frame.size()))
             _set_speaking(rms > 0.012)
-            _audio_source.call("capture_frame", frame, SAMPLE_RATE, 1, frame.size())
+            var outgoing := frame
+            if _audio_processor != null:
+                outgoing = _audio_processor.call("process_stream", frame, SAMPLE_RATE, 1)
+                if outgoing.is_empty():
+                    continue
+            _audio_source.call("capture_frame", outgoing, SAMPLE_RATE, 1, outgoing.size())
     for account_key in _remote_audio.keys():
         var account_id := int(account_key)
         var entry: Dictionary = _remote_audio[account_key]
@@ -217,6 +224,12 @@ func _setup_microphone_capture() -> bool:
     _mic_player.stream = AudioStreamMicrophone.new()
     _mic_player.bus = MIC_BUS
     add_child(_mic_player)
+    if ClassDB.class_exists("LiveKitAudioProcessingModule"):
+        _audio_processor = ClassDB.class_call_static("LiveKitAudioProcessingModule", "create", {
+            "noise_suppression": true,
+            "high_pass_filter": true,
+            "auto_gain_control": true,
+        })
     return true
 
 func _set_speaking(value: bool) -> void:
