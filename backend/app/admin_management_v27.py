@@ -93,7 +93,8 @@ def register_admin_v27(app, engine, current_account, db_dep):
         if not row:
             raise HTTPException(409, "No active duty session")
         # Only accumulate intervals confirmed by recent activity heartbeats.
-        delta = max(0, min(stamp - int(row["last_seen"]), ACTIVE_HEARTBEAT_SECONDS))
+        gap = stamp - int(row["last_seen"])
+        delta = gap if 0 <= gap <= ACTIVE_HEARTBEAT_SECONDS else 0
         db.execute(text("UPDATE v27_admin_duty SET active_seconds=active_seconds+:d,last_seen=:t WHERE id=:i"),
                    {"d":delta,"t":stamp,"i":row["id"]})
         db.commit()
