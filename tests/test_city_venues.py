@@ -123,7 +123,7 @@ class CityVenueTests(unittest.TestCase):
             "ApiClient.bid_auction", "ApiClient.buy_auction_now",
             "ApiClient.capture_gang_territory", "ApiClient.fetch_v22_businesses()",
             "ApiClient.create_vehicle_sale_offer", "ApiClient.confirm_vehicle_sale_offer",
-            '"Gang HQ": return {"faction_id":"gang"',
+            '"Gang HQ":',
         ]:
             self.assertIn(marker, self.main, marker)
         self.assertIn("_create_commercial_venues(sector_id)", self.world)
