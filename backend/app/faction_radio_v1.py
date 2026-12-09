@@ -95,7 +95,7 @@ def register_radio_v1(app, deps: dict) -> None:
     @app.get("/voice/radio/access")
     def radio_access(account=Depends(current_account), db=Depends(db_dep)):
         kind, identity, channel = _radio_room(account, db)
-        return {"success": True, **channel, "radio_open": True, "microphone_mode": "open"}
+        return {"success": True, **channel, "radio_open": True, "microphone_mode": "push_to_talk"}
 
     @app.post("/voice/radio/token")
     def radio_token(account=Depends(current_account), db=Depends(db_dep)):
