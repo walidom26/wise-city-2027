@@ -22,8 +22,8 @@ jobs:
       - name: Checkout V57 continuation branch with LFS
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
-          lfs: true
+          ref: ${{ github.head_ref || github.ref_name }}
+          lfs: false
           token: ${{ secrets.GITHUB_TOKEN }}
       - name: Download and verify CC0 vehicle and emergency sounds
         run: python3 scripts/audio/import_audio_batch_v59.py
