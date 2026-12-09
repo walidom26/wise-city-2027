@@ -4354,6 +4354,8 @@ register_v24(app, engine, SessionLocal, Account, Profile, WalletTransaction, Cou
 # V25 administration, support, permissions and immutable action audit.
 from app.v25_admin import register_v25
 register_v25(app, engine, SessionLocal, Account, Profile, Punishment, PlayerState, OwnedVehicle, OwnedProperty, FactionMembership, FactionApplication, AuctionListing, current_account, db_dep, live_world)
+from app.admin_management_v27 import register_admin_v27
+register_admin_v27(app, engine, current_account, db_dep)
 from app.v26_world import register_v26
 register_v26(app, engine, SessionLocal, Account, Profile, PlayerItem, FactionMembership, current_account, db_dep, live_world)
 from app.factions_v27 import register_v27
