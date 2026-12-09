@@ -1190,8 +1190,9 @@ func _build_proximity_voice_controls(root: Control) -> void:
     voice_ptt_button.disabled = true
     voice_ptt_button.button_down.connect(func():
         VoiceChatSystem.set_microphone_open(true)
-        voice_ptt_button.text = "● تتحدث الآن — ارفع إصبعك"
-        voice_ptt_button.modulate = Color(1.0, 0.82, 0.12)
+        if VoiceChatSystem.microphone_open:
+            voice_ptt_button.text = "● تتحدث الآن — ارفع إصبعك"
+            voice_ptt_button.modulate = Color(1.0, 0.82, 0.12)
     )
     voice_ptt_button.button_up.connect(func():
         VoiceChatSystem.set_microphone_open(false)
