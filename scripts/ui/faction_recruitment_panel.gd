@@ -145,6 +145,11 @@ func _sign_selected_faction() -> void:
     if _pending_join_faction.is_empty():
         _on_status_changed("اضغط انضمام إلى الفصيل أولاً.", true)
         return
+    var selected_faction := str(faction_select.get_item_metadata(faction_select.selected))
+    if selected_faction != _pending_join_faction:
+        _pending_join_faction = ""
+        _on_status_changed("تغيّر الفصيل المحدد؛ أعد خطوة الانضمام قبل التوقيع.", true)
+        return
     FactionRecruitmentSystem.sign_up(_pending_join_faction)
     _pending_join_faction = ""
 
