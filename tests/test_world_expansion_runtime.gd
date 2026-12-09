@@ -90,6 +90,26 @@ func _run() -> void:
         "تكرار السكك ومباني الشقق على امتداد الحي والميناء")
 
     var summary: Dictionary = expansion.call("get_world_summary")
+    var gang_base_count := 0
+    for venue in get_nodes_in_group("city_commercial_venues"):
+        if str(venue.get_meta("venue_id", "")).begins_with("gang_hq_"):
+            gang_base_count += 1
+    _check(gang_base_count == 5,
+        "وجود خمسة مقرات عصابات منفصلة داخل المنطقة الحمراء (%d)" % gang_base_count)
+    var capture_records: Dictionary = {}
+    for region in summary.get("regions", []):
+        if str(region.get("type", "")) == "gang":
+            capture_records[str(region.get("id", ""))] = region
+    var capture_geometry_ok := true
+    for key in ["harbor_yard", "desert_relay", "north_market"]:
+        if not capture_records.has(key):
+            capture_geometry_ok = false
+        else:
+            var extent: Vector3 = capture_records[key].get("extent", Vector3.ZERO)
+            if absf(extent.x - extent.z) > 0.01 or extent.x < 100.0:
+                capture_geometry_ok = false
+    _check(capture_geometry_ok,
+        "ساحات استيلاء الميناء والجبل والمدينة مربعة وحدود كل منها 100م أو أكثر")
     var routes: Array = summary.get("roads", [])
     _check(routes.size() >= 40, "وجود أجزاء طرق فعلية لشبكة المناطق (%d)" % routes.size())
     _check(int(summary.get("road_triangles", 0)) >= 80, "سطح طريق قابل للتصادم مولّد كشبكة مثلثات")
