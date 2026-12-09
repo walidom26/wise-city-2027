@@ -4429,6 +4429,9 @@ func _exit_interior() -> void:
     active_interior_role = ""
 
 func _process(delta: float) -> void:
+    if is_instance_valid(player):
+        var voice_position_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
+        VoiceInterviewSystem.update_local_voice_position(voice_position_target.global_position)
     if is_instance_valid(player) and interior_active:
         FactionRecruitmentSystem.update_local_position(player.global_position, active_interior_role, delta)
     if is_instance_valid(world_expansion) and is_instance_valid(player):
