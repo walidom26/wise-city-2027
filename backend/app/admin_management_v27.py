@@ -197,14 +197,14 @@ def register_admin_v27(app, engine, current_account, db_dep):
             raise HTTPException(409, "The seven-day appeal window has expired")
         result = db.execute(text("""INSERT INTO v27_admin_discipline_appeals
             (case_id,requester_id,reason,status,created_at,updated_at)
-            VALUES(:case,:requester,:reason,'open',:stamp,:stamp)"""),
+            VALUES(:case,:requester,:reason,'open',:stamp,:stamp) RETURNING id"""),
             {"case":data.case_id,"requester":account.id,"reason":data.reason.strip(),"stamp":now()})
         db.commit()
-        return {"success":True,"appeal_id":result.lastrowid,"status":"open"}
+        return {"success":True,"appeal_id":result.scalar_one(),"status":"open"}
     @router.get("/discipline/appeals")
     def list_discipline_appeals(account=Depends(current_account), db=Depends(db_dep)):
-        rank = role_for(db, account)
-        if rank not in ("senior_admin","owner"):
+        current_role = db.execute(text("SELECT level FROM v25_admin_roles WHERE account_id=:a AND active=1"), {"a":account.id}).scalar() or account.role
+        if current_role not in ("senior_admin","owner"):
             rows = db.execute(text("""SELECT p.id appeal_id,p.case_id,p.reason,p.status,p.decision_reason,
                 p.created_at,p.updated_at FROM v27_admin_discipline_appeals p
                 WHERE p.requester_id=:a ORDER BY p.id DESC LIMIT 200"""), {"a":account.id}).mappings().all()
