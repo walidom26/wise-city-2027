@@ -262,6 +262,23 @@ func _setup_interaction_zones() -> void:
     add_child(parking)
     parking.global_position = player.global_position + Vector3(0.0, -0.12, 2.5)
     personal_parking_zone = parking
+    _build_gang_territory_zones()
+
+func _build_gang_territory_zones() -> void:
+    var territories := [
+        {"key":"harbor_yard","title":"ساحة الميناء","position":Vector3(-380.0, 0.04, -28.0)},
+        {"key":"desert_relay","title":"محطة الإرسال الصحراوية","position":Vector3(322.0, 0.04, 229.0)},
+        {"key":"north_market","title":"السوق الشمالي","position":Vector3(-34.0, 0.04, -375.0)}
+    ]
+    for territory in territories:
+        var key := str(territory["key"])
+        var zone := INTERACTION_ZONE_CATALOG.make_custom_zone(
+            self, "GangTurf_" + key, str(territory["title"]), "gang_turf_capture",
+            Color("#FF6D00"), "gang", 3, "gang_turf",
+            territory["position"], {"faction":"gang","territory_key":key}, "!")
+        if is_instance_valid(zone):
+            zone.set("detection_radius", 4.0)
+            zone.set("zone_id", StringName("gang_turf_" + key))
 
 func _on_interaction_zone_activated(_zone_id: StringName, action_key: StringName, payload: Dictionary) -> void:
     if action_key == &"personal_garage":
@@ -282,6 +299,18 @@ func _on_interaction_zone_activated(_zone_id: StringName, action_key: StringName
         "hospital":
             nearest_hospital_point = point_index
             _interact_hospital()
+        "gang":
+            if action_key == &"gang_turf_capture":
+                var territory_key := str(payload.get("territory_key", ""))
+                if territory_key.is_empty():
+                    _set_status("علامة السيطرة لا تحتوي على معرّف منطقة صالح.")
+                elif ApiClient.access_token.is_empty():
+                    _set_status("تسجيل الدخول مطلوب لبدء السيطرة على المنطقة.")
+                else:
+                    var capture_error: Error = ApiClient.capture_gang_territory(territory_key)
+                    _set_status("أُرسل طلب السيطرة على %s؛ الخادم يتحقق من موقعك وعضويتك ورتبتك." % territory_key if capture_error == OK else "رفض إرسال طلب السيطرة: " + error_string(capture_error))
+            else:
+                _set_status("هذه العلامة مخصصة لخدمات العصابات.")
         "commerce":
             match action_key:
                 &"bar_stage": _show_emote_window()
