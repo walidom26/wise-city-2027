@@ -1245,6 +1245,10 @@ func accept_faction_recruitment_invite(recruitment_id: int) -> Error:
     return _send("faction_recruitment_accept", "/factions/recruitment/accept", HTTPClient.METHOD_POST, {"recruitment_id": recruitment_id}, true)
 
 
+# V67 shared proximity voice. The server chooses the city room.
+func fetch_proximity_voice_token() -> Error:
+    return _send("proximity_voice_token", "/voice/proximity/token", HTTPClient.METHOD_POST, {}, true)
+
 # V66 private faction/gang radio. The server derives the room from current membership.
 func fetch_private_radio_access() -> Error:
     return _send("private_radio_access", "/voice/radio/access", HTTPClient.METHOD_GET, {}, true)
