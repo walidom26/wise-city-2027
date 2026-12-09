@@ -143,7 +143,7 @@ def register_admin_v27(app, engine, current_account, db_dep):
             WHERE target_account_id=:a AND action='suspension' AND status='active'
             AND (ends_at IS NULL OR ends_at>:t) ORDER BY id DESC LIMIT 1"""),
             {"a":target_id,"t":now()}).mappings().first()
-\n    class RatingIn(BaseModel):
+    class RatingIn(BaseModel):
         admin_id: int = Field(gt=0)
         service: int = Field(ge=1, le=5)
         performance: int = Field(ge=1, le=5)
