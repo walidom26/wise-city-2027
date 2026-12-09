@@ -16,9 +16,6 @@ class MapCanvas extends Control:
 		var bounds := Rect2(Vector2.ZERO, size)
 		draw_rect(bounds, Color(0.025, 0.045, 0.060, 0.97), true)
 		draw_rect(bounds, Color(0.35, 0.62, 0.66, 0.95), false, 2.0)
-		var grid_step := 0.1 if full else 0.2
-		var step_x := size.x * grid_step
-		var step_y := size.y * grid_step
 		for i in range(1, 10):
 			var x := size.x * float(i) / 10.0
 			var y := size.y * float(i) / 10.0
@@ -60,11 +57,11 @@ class MapCanvas extends Control:
 				["المركز المالي الشرقي", Vector3(610, 0, 100)]
 			]
 			for district in districts:
-				var p: Vector2 = controller.world_to_map(district[1], size)
-				draw_string(ThemeDB.fallback_font, p + Vector2(4, -9), district[0],
+				var district_point: Vector2 = controller.world_to_map(district[1], size)
+				draw_string(ThemeDB.fallback_font, district_point + Vector2(4, -9), district[0],
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.73, 0.87, 0.86, 0.92))
 		for location in controller.locations:
-			var p: Vector2 = controller.world_to_map(Vector3(location.position[0], 0.0, location.position[2]), size)
+			var location_point: Vector2 = controller.world_to_map(controller.location_position(location), size)
 			var kind := str(location.get("type", "public"))
 			var marker_color := Color(0.37, 0.80, 0.70)
 			if kind in ["faction", "military"]:
@@ -75,10 +72,10 @@ class MapCanvas extends Control:
 				marker_color = Color(0.95, 0.35, 0.29)
 			elif kind in ["market", "commercial"]:
 				marker_color = Color(0.75, 0.57, 0.94)
-			draw_circle(p, 5.0 if full else 3.0, Color(0.02, 0.04, 0.05, 0.9))
-			draw_circle(p, 3.5 if full else 2.2, marker_color)
+			draw_circle(location_point, 5.0 if full else 3.0, Color(0.02, 0.04, 0.05, 0.9))
+			draw_circle(location_point, 3.5 if full else 2.2, marker_color)
 			if full:
-				draw_string(ThemeDB.fallback_font, p + Vector2(7, 4), str(location.get("name_ar", "")),
+				draw_string(ThemeDB.fallback_font, location_point + Vector2(7, 4), str(location.get("name_ar", "")),
 					HORIZONTAL_ALIGNMENT_LEFT, 180, 12, Color(0.96, 0.96, 0.91))
 		if not controller.waypoint.is_empty():
 			var target := controller.location_position(controller.waypoint)
