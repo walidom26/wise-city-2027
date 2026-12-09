@@ -16,6 +16,7 @@ var api_base_url := ""
 var access_token := ""
 var _http: HTTPRequest
 var _pending_operation := ""
+var _request_queue: Array[Dictionary] = []
 var _world_socket := WebSocketPeer.new()
 var _world_room := "main"
 var _world_was_connected := false
@@ -727,12 +728,33 @@ func logout() -> void:
 func _send(operation: String, path: String, method: int, data: Dictionary, authenticated: bool) -> Error:
     if api_base_url.strip_edges().is_empty():
         return ERR_INVALID_PARAMETER
-    if _http == null or _http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
-        return ERR_BUSY
     if authenticated and access_token.is_empty():
         return ERR_UNAUTHORIZED
+    var request_data := {
+        "operation":operation, "path":path, "method":method,
+        "data":data.duplicate(true), "authenticated":authenticated
+    }
+    if _http == null:
+        return ERR_UNAVAILABLE
+    if _http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+        if _request_queue.size() >= 64:
+            return ERR_BUSY
+        _request_queue.append(request_data)
+        return OK
+    return _start_request(request_data)
+
+func _start_request(request_data: Dictionary) -> Error:
+    if _http == null or _http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+        return ERR_BUSY
+    var operation := str(request_data.get("operation", ""))
+    var path := str(request_data.get("path", ""))
+    var method := int(request_data.get("method", HTTPClient.METHOD_GET))
+    var data: Dictionary = request_data.get("data", {})
     var headers := PackedStringArray(["Content-Type: application/json"])
-    if authenticated:
+    if bool(request_data.get("authenticated", false)):
+        if access_token.is_empty():
+            request_finished.emit(operation, false, {"detail":"يلزم تسجيل الدخول لإرسال هذا الطلب."})
+            return ERR_UNAUTHORIZED
         headers.append("Authorization: Bearer " + access_token)
     var body := "" if method == HTTPClient.METHOD_GET else JSON.stringify(data)
     _pending_operation = operation
@@ -742,6 +764,14 @@ func _send(operation: String, path: String, method: int, data: Dictionary, authe
         _pending_operation = ""
         request_finished.emit(operation, false, {"detail":"تعذر بدء طلب الشبكة: " + str(result)})
     return result
+
+func _start_next_queued_request() -> void:
+    if _http == null or _http.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+        return
+    if _request_queue.is_empty():
+        return
+    var next_request: Dictionary = _request_queue.pop_front()
+    _start_request(next_request)
 
 func _on_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
     var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
@@ -788,6 +818,7 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
     request_finished.emit(completed_operation, success, payload)
     if success and completed_operation in ["login", "register"]:
         fetch_progression()
+    _start_next_queued_request()
 
 
 # V50: authenticated city challenge league and server-timed checkpoint runs.
