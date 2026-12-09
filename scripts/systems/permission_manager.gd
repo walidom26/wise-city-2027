@@ -10,10 +10,6 @@ var debug_override_active := false
 
 func _ready() -> void:
     profile = PLAYER_DATA_SCRIPT.new()
-    if OS.is_debug_build() and ResourceLoader.exists("res://resources/dev_test_player_data.tres"):
-        var test_profile := load("res://resources/dev_test_player_data.tres") as PlayerData
-        if test_profile != null:
-            apply_debug_profile(test_profile)
 
 func apply_server_profile(snapshot: Dictionary) -> void:
     if debug_override_active:
