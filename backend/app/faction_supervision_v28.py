@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import text
+from sqlalchemy import text, inspect
 
 FACTIONS = {"police", "army", "republican_guard", "ems"}
 ADMIN_LEVEL = {"helper": 1, "moderator": 2, "administrator": 3,
@@ -25,6 +25,9 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
         conn.execute(text("""CREATE TABLE IF NOT EXISTS v28_faction_leaders (
             faction_id VARCHAR(32) PRIMARY KEY, account_id INTEGER NOT NULL,
             appointed_by INTEGER NOT NULL, appointed_at INTEGER NOT NULL, previous_rank INTEGER NOT NULL DEFAULT 1)"""))
+    if "previous_rank" not in {col["name"] for col in inspect(engine).get_columns("v28_faction_leaders")}:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE v28_faction_leaders ADD COLUMN previous_rank INTEGER NOT NULL DEFAULT 1"))
     router = APIRouter(prefix="/v28/faction-supervision", tags=["Faction supervision"])
     def role(db, aid):
         row = db.execute(text("SELECT level FROM v25_admin_roles WHERE account_id=:a AND active=1"), {"a":aid}).mappings().first()
@@ -90,9 +93,13 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
     @router.post("/leader")
     def appoint_leader(data: LeaderChange, actor=Depends(current_account), db=Depends(db_dep)):
         faction = supervisor_faction(db, actor)
+        if data.account_id == actor.id:
+            raise HTTPException(403, "A faction supervisor cannot appoint themselves as faction leader")
         member = db.get(FactionMembership, data.account_id)
         if not member or member.faction_id != faction:
             raise HTTPException(400, "The selected player is not a member of your assigned faction")
+        if role(db, data.account_id) == "faction_supervisor":
+            raise HTTPException(400, "A faction supervisor cannot be appointed as the faction leader")
         existing = db.execute(text("SELECT account_id FROM v28_faction_leaders WHERE faction_id=:f"), {"f":faction}).mappings().first()
         if existing and existing["account_id"] == data.account_id:
             raise HTTPException(409, "This member is already the faction leader")
@@ -100,7 +107,7 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
         incoming_previous_rank = int(member.rank)
         if previous and existing:
             saved = db.execute(text("SELECT previous_rank FROM v28_faction_leaders WHERE faction_id=:f"), {"f":faction}).mappings().first()
-            previous.rank = max(1, int(saved["previous_rank"]) if saved else 1)
+            previous.rank = max(1, min(int(saved["previous_rank"]) if saved else 1, len(faction_catalog.get(faction, {}).get("ranks", [])) - 1))
         uniform = leader_uniform(db, member, faction)
         db.execute(text("""INSERT INTO v28_faction_leaders(faction_id,account_id,appointed_by,appointed_at,previous_rank)
             VALUES(:f,:a,:by,:t,:pr) ON CONFLICT(faction_id) DO UPDATE SET account_id=:a,appointed_by=:by,appointed_at=:t,previous_rank=:pr"""),
@@ -119,7 +126,7 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
         member = db.get(FactionMembership, data.account_id)
         if member:
             saved = db.execute(text("SELECT previous_rank FROM v28_faction_leaders WHERE faction_id=:f"), {"f":faction}).mappings().first()
-            member.rank = max(1, int(saved["previous_rank"]) if saved else 1)
+            member.rank = max(1, min(int(saved["previous_rank"]) if saved else 1, len(faction_catalog.get(faction, {}).get("ranks", [])) - 1))
         db.execute(text("DELETE FROM v28_faction_leaders WHERE faction_id=:f"), {"f":faction})
         db.execute(text("INSERT INTO v25_audit(admin_id,target_id,action,reason,before_json,after_json,created_at) VALUES(:a,:t,'faction.leader.remove',:r,:f,'{}',:x)"),
                    {"a":actor.id,"t":data.account_id,"r":data.reason,"f":faction,"x":int(time.time())})
