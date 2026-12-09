@@ -19,24 +19,22 @@ var _custody_tick := 0.0
 func record_offence(code: String, description: String, severity: int = 1) -> void:
     if code.strip_edges().is_empty() or description.strip_edges().is_empty():
         return
-    var safe_severity := clampi(severity, 1, 5)
-    var record := {"code":code,"description":description,"severity":safe_severity,"timestamp":int(Time.get_unix_time_from_system())}
-    offence_history.append(record)
-    if offence_history.size() > 100:
-        offence_history.pop_front()
-    wanted_level = clampi(wanted_level + safe_severity, 0, 5)
-    reputation = clampi(reputation - safe_severity * 2, -1000, 1000)
+    var record := {
+        "code":code.strip_edges(),
+        "description":description.strip_edges(),
+        "severity":clampi(severity, 1, 5),
+        "timestamp":int(Time.get_unix_time_from_system())
+    }
+    # This is an observation signal only. The server creates the durable offence
+    # record when an authorized law-enforcement action changes wanted status.
     offence_recorded.emit(record.duplicate(true))
-    wanted_changed.emit(wanted_level, description)
-    reputation_changed.emit(reputation, "مخالفة: " + description)
-    server_sync_required.emit("offence", record.duplicate(true))
+    server_sync_required.emit("offence_observation", record.duplicate(true))
 
 func add_reputation(amount: int, reason: String) -> void:
     if amount == 0 or reason.strip_edges().is_empty():
         return
-    reputation = clampi(reputation + amount, -1000, 1000)
-    reputation_changed.emit(reputation, reason)
-    server_sync_required.emit("reputation", {"amount":amount,"reason":reason})
+    # Reputation is never granted or changed by a client-side button/script.
+    server_sync_required.emit("reputation_observation", {"amount":amount,"reason":reason})
 
 func apply_server_status(snapshot: Dictionary) -> void:
     wanted_level = clampi(int(snapshot.get("wanted", wanted_level)), 0, 5)
