@@ -463,16 +463,6 @@
       ]
     },
     {
-      "id": "republican_guard_hq",
-      "name_ar": "مقر الحرس الجمهوري",
-      "type": "faction",
-      "position": [
-        -62,
-        0,
-        -14
-      ]
-    },
-    {
       "id": "presidential_palace",
       "name_ar": "القصر الرئاسي",
       "type": "government",
