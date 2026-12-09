@@ -115,6 +115,15 @@ func _run() -> void:
                 capture_geometry_ok = false
     _check(capture_geometry_ok,
         "ساحات استيلاء الميناء والجبل والمدينة مربعة وحدود كل منها 100م أو أكثر")
+    var training_zone_count := 0
+    var entertainment_zone_found := false
+    for region in summary.get("regions", []):
+        if str(region.get("type", "")) == "training":
+            training_zone_count += 1
+        if str(region.get("title", "")) == "منطقة الترفيه":
+            entertainment_zone_found = true
+    _check(training_zone_count == 2 and entertainment_zone_found,
+        "تسجيل منطقتي التدريب ومنطقة الترفيه في كتالوج العالم")
     var routes: Array = summary.get("roads", [])
     _check(routes.size() >= 40, "وجود أجزاء طرق فعلية لشبكة المناطق (%d)" % routes.size())
     _check(int(summary.get("road_triangles", 0)) >= 80, "سطح طريق قابل للتصادم مولّد كشبكة مثلثات")
