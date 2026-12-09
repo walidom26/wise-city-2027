@@ -170,7 +170,7 @@ func _build_sector(sector_id: String) -> void:
 		"mountain_base":
 			_ground_patch("MilitaryPlateau", Vector3(366, -0.02, -425), Vector2(160, 170), "rock")
 			_create_mountain_base()
-			_create_capture_arena("استيلاء الجبل", "desert_relay", Vector3(340, 0, -425), Vector2(110, 110), Color("#D94A42"))
+			_create_capture_arena("استيلاء الجبل", "desert_relay", Vector3(285, 0, -425), Vector2(110, 110), Color("#D94A42"))
 		_:
 			pass
 	_create_city_asset_pack(sector_id)
@@ -1759,7 +1759,7 @@ func _register_region_catalog() -> void:
 		["استيلاء الميناء", "ساحة حرب مربعة", "gang", Vector3(-380,0,-28), Vector3(110,10,110), Color(0.92,0.29,0.25), "harbor_yard"],
 		["مطار وايز الدولي", "منطقة عامة", "public", Vector3(449,0,-39), Vector3(118,18,152), Color(0.32,0.77,0.88), ""],
 		["ساحة سباقات الصحراء", "منطقة عامة", "public", Vector3(406,0,295), Vector3(150,16,126), Color(0.94,0.63,0.22), ""],
-		["استيلاء الجبل", "ساحة حرب مربعة", "gang", Vector3(340,0,-425), Vector3(110,10,110), Color(0.88,0.28,0.22), "desert_relay"],
+		["استيلاء الجبل", "ساحة حرب مربعة", "gang", Vector3(285,0,-425), Vector3(110,10,110), Color(0.88,0.28,0.22), "desert_relay"],
 		["القطاع العسكري الجبلي", "منطقة خطرة", "danger", Vector3(376,0,-430), Vector3(160,18,156), Color(0.77,0.65,0.34), ""],
 		["مركز القيادة العسكري", "منطقة آمنة", "safe", Vector3(375,0,-448), Vector3(49,10,35), Color(0.40,0.75,0.50), ""],
 		["قصر الشمال الثلجي", "منطقة عامة", "public", Vector3(4,0,-449), Vector3(88,22,74), Color(0.55,0.78,0.93), ""],
