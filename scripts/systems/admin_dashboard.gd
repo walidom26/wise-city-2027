@@ -375,7 +375,7 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         var err := V25AdminService.player_action(pending_sensitive_target, pending_sensitive_action, reason_input.text.strip_edges(), confirmation_token, pending_duration_seconds, pending_sensitive_position)
         if err != OK: _set_status("تعذر تنفيذ الإجراء المؤكد: " + str(err), true)
         return
-    if operation.begins_with("v25_") or operation in ["admin_dashboard", "admin_players", "admin_player_detail", "admin_player_history"]:
+    if operation.begins_with("v25_") or operation.begins_with("v28_") or operation in ["admin_dashboard", "admin_players", "admin_player_detail", "admin_player_history"]:
         _set_status("اكتمل الطلب على الخادم: " + operation)
         _show(operation, payload)
 
