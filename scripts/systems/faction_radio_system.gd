@@ -4,7 +4,7 @@ extends Node
 
 signal radio_state_changed(state: String, message: String)
 signal channel_changed(channel_name: String, channel_type: String)
-signal speaking_changed(account_id: int, display_name: String, speaking: bool)
+signal radio_activity_changed(active: bool)
 
 const SAMPLE_RATE := 48000
 const FRAME_SAMPLES := 480
@@ -201,7 +201,7 @@ func _on_room_data_received(data: PackedByteArray, participant: Object, _kind: i
     if topic == "radio_activity":
         var parsed: Variant = JSON.parse_string(data.get_string_from_utf8())
         if parsed is Dictionary:
-            speaking_changed.emit(int(participant.call("get_identity")), str(participant.call("get_name")), bool(parsed.get("speaking", false)))
+            radio_activity_changed.emit(bool(parsed.get("speaking", false)))
 
 func _on_track_subscribed(track: Object, _publication: Object, participant: Object) -> void:
     if int(track.call("get_kind")) != 1 or not ClassDB.class_exists("LiveKitAudioStream"):
