@@ -4,7 +4,7 @@ from app.v25_admin import PERMISSIONS
 
 def test_moderator_and_above_can_manage_faction_supervisor_assignments():
     assert SUPERVISOR_APPOINTING_ROLES == {
-        "moderator", "administrator", "senior_admin", "owner"
+        "administrator", "senior_admin", "owner"
     }
 
 
@@ -20,10 +20,11 @@ def test_faction_supervisor_has_only_leader_appointment_permission():
 
 def test_only_authorized_admin_ranks_get_supervisor_management_ui_permission():
     permission = "factions.supervisors.manage"
-    for role in ("moderator", "administrator", "senior_admin", "owner"):
+    for role in ("administrator", "senior_admin", "owner"):
         assert permission in PERMISSIONS[role]
-    for role in ("helper", "faction_supervisor"):
+    for role in ("helper", "moderator", "faction_supervisor"):
         assert permission not in PERMISSIONS[role]
+    assert "factions.supervisors.read" in PERMISSIONS["moderator"]
 
 
 def test_moderator_can_read_roster_but_cannot_appoint_supervisors():
