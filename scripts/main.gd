@@ -424,8 +424,8 @@ func _build_environment() -> void:
 
 func _build_city() -> void:
 	# WISE METRO replaces the former disconnected desert/snow/mountain map.
-	# The complete urban road network and streamed neighborhoods are authored
-	# by WorldExpansion; do not generate the legacy box terrain or old districts.
+	# The complete city terrain, road network and all neighborhoods are built
+	# together under one WorldExpansion root; no separate maps are created.
 	world_expansion = Node3D.new()
 	world_expansion.name = "WorldExpansion"
 	world_expansion.set_script(WORLD_EXPANSION)
