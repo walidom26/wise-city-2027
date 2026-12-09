@@ -12,6 +12,9 @@ var interview_note: LineEdit
 var toggle_button: Button
 var mic_button: Button
 var voice_indicator: Label
+var radio_status_label: Label
+var radio_connect_button: Button
+var radio_mic_button: Button
 var _voice_connected := false
 var _mic_enabled := false
 var _pending_join_faction := ""
@@ -25,6 +28,7 @@ func _ready() -> void:
     FactionRecruitmentSystem.outfit_changed.connect(_on_outfit_changed)
     VoiceInterviewSystem.voice_state_changed.connect(_on_voice_state_changed)
     VoiceInterviewSystem.speaking_changed.connect(_on_speaking_changed)
+    FactionRadioSystem.radio_state_changed.connect(_on_radio_state_changed)
     _build_ui()
     if not ApiClient.access_token.is_empty():
         FactionRecruitmentSystem.refresh()
@@ -114,6 +118,27 @@ func _build_ui() -> void:
     _add_button(column, "إرسال الدعوة الرسمية (الرتب 12–14)", _invite_selected)
     _add_button(column, "قبول دعوة الانضمام (المتقدم)", _accept_my_invite)
     _add_button(column, "مغادرة غرفة المقابلة", func(): VoiceInterviewSystem.leave_interview())
+
+    var radio_title := Label.new()
+    radio_title.text = "الاتصالات اللاسلكية الخاصة بالفصائل والعصابات"
+    radio_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(radio_title)
+    radio_connect_button = Button.new()
+    radio_connect_button.text = "اتصال باللاسلكي الخاص بعضويتي"
+    radio_connect_button.custom_minimum_size.y = 42
+    radio_connect_button.pressed.connect(func(): FactionRadioSystem.connect_radio())
+    column.add_child(radio_connect_button)
+    radio_mic_button = Button.new()
+    radio_mic_button.text = "كتم ميكروفون اللاسلكي"
+    radio_mic_button.custom_minimum_size.y = 40
+    radio_mic_button.disabled = true
+    radio_mic_button.pressed.connect(_toggle_radio_microphone)
+    column.add_child(radio_mic_button)
+    _add_button(column, "قطع اتصال اللاسلكي", func(): FactionRadioSystem.leave_radio())
+    radio_status_label = Label.new()
+    radio_status_label.text = "اللاسلكي غير متصل. عند الاتصال يُفتح الميكروفون تلقائياً."
+    radio_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(radio_status_label)
 
     status_label = Label.new()
     status_label.text = "المقابلة الصوتية لا تستخدم أسئلة آلية."
@@ -267,3 +292,14 @@ func _status_ar(status: String) -> String:
         "joined": "عضو برتبة 1",
         "rejected": "مرفوض"
     }.get(status, status)
+
+func _toggle_radio_microphone() -> void:
+    FactionRadioSystem.set_microphone_open(not FactionRadioSystem.microphone_open)
+    radio_mic_button.text = "كتم ميكروفون اللاسلكي" if FactionRadioSystem.microphone_open else "فتح ميكروفون اللاسلكي"
+
+func _on_radio_state_changed(state: String, message: String) -> void:
+    if is_instance_valid(radio_status_label):
+        radio_status_label.text = "اللاسلكي: %s — %s" % [state, message]
+    if is_instance_valid(radio_mic_button):
+        radio_mic_button.disabled = not FactionRadioSystem.connected
+        radio_mic_button.text = "كتم ميكروفون اللاسلكي" if FactionRadioSystem.microphone_open else "فتح ميكروفون اللاسلكي"
