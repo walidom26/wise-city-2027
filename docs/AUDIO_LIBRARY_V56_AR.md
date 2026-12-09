@@ -1,21 +1,13 @@
-# WISE CITY RP — Audio library batch V56
+# WISE CITY RP — دفعة الأصوات V56
 
-This batch imports a broad set of freely usable sound effects into `assets/audio/library`.
+هذه الدفعة تستورد ملفات صوت فعلية إلى `assets/audio/library/kenney` من مرآة GitHub عامة لحزمتين أصليتين من Kenney:
+- Interface Sounds: 100 صوت واجهة.
+- UI Audio: 50/52 ملفاً مدرجاً في المرآة.
 
-## Included sources
-- Kenney: UI Audio (50), Interface Sounds (100), Impact Sounds (130), Sci-fi Sounds (70), Digital Audio (60). These packs are identified as CC0 on their source pages.
-- SFXMint: 15 selected racing events (countdown, race start, ignition, revving, acceleration, turbo, tire skid, pass-by, braking, crash, horn, police siren, crowd applause and podium fanfare). The source states CC0-1.0 and describes these selected sounds as AI-generated/procedurally synthesized.
+**الترخيص:** CC0-1.0 وفق سجلات المصدر، مع الاحتفاظ بملفات الترخيص الأصلية داخل المجلد. المصدر: https://github.com/GeorgeQLe/assets-sfx-ui
 
-## Import behavior
-The GitHub Actions workflow downloads the packs, extracts only audio files, preserves source folder names, writes per-source license notes, computes SHA-256 hashes, and creates `audio_manifest_v56.json`. It refuses to report success if fewer than 100 audio files are imported.
+## طريقة الاستيراد
+يستنسخ GitHub Actions المرآة، وينقل ملفات OGG/WAV/MP3/FLAC فقط، ويحفظ بصمة SHA-256 لكل ملف في `audio_manifest_v56.json`. لا تُحتسب الملفات ضمن المشروع حتى ينجح التشغيل وتظهر الملفات فعلياً في الفرع.
 
-## Important quality note
-This is an acquisition batch, not a claim that every sound is already wired into gameplay or that every sound is a realistic field recording. SFXMint race cues are synthetic/AI-generated. Keep them as event cues and layer them with the existing recorded engine, tire, brake and city ambience loops. Realistic city ambience, vehicle classes, faction radio, weapon handling, interiors, sea/port, airport, weather and crowd layers still need listening review and event integration.
-
-## Source pages
-- https://kenney.nl/assets/ui-audio
-- https://kenney.nl/assets/interface-sounds
-- https://kenney.nl/assets/impact-sounds
-- https://kenney.nl/assets/sci-fi-sounds
-- https://kenney.nl/assets/digital-audio
-- https://sfxmint.com/sets/racing-game
+## حدود هذه الدفعة
+هذه الحزمة تغطي أصوات الواجهة والتفاعل، وليست مكتبة عالم مفتوح كاملة. الأصوات الموجودة سابقاً في المشروع تشمل محركاً وفرامل وانزلاق إطارات وأجواء مدينة. نحتاج لاحقاً إلى توسيع تسجيلات المرور والمحركات المختلفة والشرطة والإسعاف والمطار والميناء والبحر والطقس والحشود وخطوات الأسطح. لم نضم حزمة SFXMint في هذا التشغيل لأن خادم التنزيل أعاد HTTP 429؛ أوقفنا الطلبات ولم نسجلها كملفات محمّلة.
