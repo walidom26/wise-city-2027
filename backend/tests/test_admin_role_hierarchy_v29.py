@@ -70,3 +70,17 @@ def test_staff_rank_does_not_block_moderation_of_regular_players():
     assert can_target_admin_account("helper", "player")
     assert can_target_admin_account("moderator", "civilian")
     assert not can_target_admin_account("player", "civilian")
+
+from app.v25_admin import can_assign_ticket
+
+
+def test_closed_tickets_cannot_be_assigned_or_claimed():
+    assert not can_assign_ticket("closed", True)
+    assert not can_assign_ticket("closed", False)
+
+
+def test_only_active_staff_can_receive_open_ticket_assignments():
+    assert can_assign_ticket("open", True)
+    assert can_assign_ticket("in_progress", True)
+    assert can_assign_ticket("waiting_player", True)
+    assert not can_assign_ticket("open", False)
