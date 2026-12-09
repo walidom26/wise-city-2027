@@ -252,7 +252,8 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
                 "checkpoints": [{"id": key, **value} for key, value in TOURS[faction].items()],
             } for faction in FACTIONS
         }, "voice_provider": "LiveKit WebRTC", "voice_configured": bool(configured_livekit_public_url()),
-            "authority_ranks": {str(rank): label for rank, label in AUTHORITY_RANKS.items()},\n            "interviewer_appointment": "rank_14_leader_only"}
+            "authority_ranks": {str(rank): label for rank, label in AUTHORITY_RANKS.items()},
+            "interviewer_appointment": "rank_14_leader_only"}
 
     @app.post("/factions/recruitment/sign")
     def recruitment_sign(data: dict, account=Depends(current_account), db=Depends(db_dep)):
