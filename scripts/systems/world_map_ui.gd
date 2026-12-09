@@ -79,8 +79,8 @@ class MapCanvas extends Control:
 		if not controller.waypoint.is_empty():
 			var target := controller.location_position(controller.waypoint)
 			var target_point: Vector2 = controller.world_to_map(target, size)
-			var player_point: Vector2 = controller.world_to_map(controller.player_position(), size)
-			draw_line(player_point, target_point, Color(0.25, 0.92, 0.76, 0.95), 2.5 if full else 1.7, true)
+			var waypoint_origin: Vector2 = controller.world_to_map(controller.player_position(), size)
+			draw_line(waypoint_origin, target_point, Color(0.25, 0.92, 0.76, 0.95), 2.5 if full else 1.7, true)
 			draw_circle(target_point, 8.0 if full else 5.0, Color(0.15, 0.95, 0.72, 0.95))
 		var player_point: Vector2 = controller.world_to_map(controller.player_position(), size)
 		draw_circle(player_point, 8.0 if full else 5.0, Color(1.0, 1.0, 1.0, 0.95))
@@ -173,9 +173,6 @@ func _build_interface() -> void:
 	_layout_interface()
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED:
-		_layout_interface()
 
 
 func _layout_interface() -> void:
