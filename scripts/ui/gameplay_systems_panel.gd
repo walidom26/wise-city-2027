@@ -173,7 +173,7 @@ func _build_vitals_tab() -> void:
         _add_label("لا توجد مركبة شخصية مستدعاة حالياً.")
         return
     var state: Dictionary = VitalsVehicleSystem.vehicle_states.get(str(vehicle_id), {})
-    _add_label("رقم المركبة: %d\nالوقود: %.0f%% | السلامة: %.0f%%\nالقفل: %s" % [
+    _add_label("رقم المركبة: %d\nالوقود: %.0f%% | السلامة: %.0f%%\nالمحرك: %s\nالقفل: %s" % [
         vehicle_id, float(state.get("fuel", 0.0)), float(state.get("health", 0.0)),
         "يعمل" if bool(state.get("engine_on", false)) else "متوقف",
         "مغلق" if bool(state.get("locked", true)) else "مفتوح"
