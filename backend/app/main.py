@@ -4738,3 +4738,7 @@ register_v65(app, {
 # V66: authenticated, non-faction city-wide push-to-talk voice room.
 from app.world_voice_v66 import register_v66_voice
 register_v66_voice(app, current_account, livekit_access_token, configured_livekit_public_url)
+
+# V67: membership-authorized faction, gang and joint operations radio channels.
+from app.faction_radio_v67 import register_v67_radio
+register_v67_radio(app, current_account, db_dep, FactionMembership, livekit_access_token, configured_livekit_public_url)
