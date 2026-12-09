@@ -2157,6 +2157,7 @@ def send_chat_message(data: ChatIn, account: Account = Depends(current_account),
     profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
     if data.channel == "faction" and (not profile or profile.faction == "Civilian"): raise HTTPException(403, "Faction chat unavailable")
     if data.channel == "gang" and (not profile or profile.faction != "gang"): raise HTTPException(403, "Gang chat unavailable")
+    if data.channel == "nearby" and not db.get(PlayerState, account.id): raise HTTPException(409, "Enter the world before using local chat")
     if data.channel == "private":
         if not data.recipient_account_id or not db.get(Account, data.recipient_account_id): raise HTTPException(404, "Private recipient not found")
     row = ChatMessage(sender_account_id=account.id, recipient_account_id=data.recipient_account_id, channel=data.channel, message=data.message.strip())
@@ -2167,6 +2168,17 @@ def send_chat_message(data: ChatIn, account: Account = Depends(current_account),
 def get_chat_messages(channel: str = "general", account: Account = Depends(current_account), db: Session = Depends(db_dep)):
     if channel == "private":
         rows = db.scalars(select(ChatMessage).where(ChatMessage.channel == "private", ((ChatMessage.sender_account_id == account.id) | (ChatMessage.recipient_account_id == account.id))).order_by(ChatMessage.id.desc()).limit(50)).all()
+    elif channel == "nearby":
+        own_position = db.get(PlayerState, account.id)
+        if not own_position:
+            return []
+        recent_cutoff = datetime.fromtimestamp(time.time() - 60, timezone.utc)
+        rows = db.scalars(select(ChatMessage).join(PlayerState, PlayerState.account_id == ChatMessage.sender_account_id).where(
+            ChatMessage.channel == "nearby", ChatMessage.created_at >= recent_cutoff,
+            PlayerState.x.between(own_position.x - 35.0, own_position.x + 35.0),
+            PlayerState.y.between(own_position.y - 12.0, own_position.y + 12.0),
+            PlayerState.z.between(own_position.z - 35.0, own_position.z + 35.0)
+        ).order_by(ChatMessage.id.desc()).limit(50)).all()
     else:
         rows = db.scalars(select(ChatMessage).where(ChatMessage.channel == channel).order_by(ChatMessage.id.desc()).limit(50)).all()
     return [{"id":r.id,"sender_account_id":r.sender_account_id,"recipient_account_id":r.recipient_account_id,"channel":r.channel,"message":r.message,"created_at":r.created_at.isoformat()} for r in reversed(rows)]
