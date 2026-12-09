@@ -2874,6 +2874,7 @@ def save_owned_vehicle_state(vehicle_id:int,data:VehicleStateIn,account:Account=
     row.world_x,row.world_y,row.world_z=data.x,data.y,data.z; row.world_heading=data.heading
     row.odometer+=distance; row.fuel=max(0.0,row.fuel-fuel_used)
     row.last_state_at=now; row.last_reported_speed=data.speed; row.lease_until=now+90
+    _v64_progression["record_vehicle_distance"](db, account.id, distance)
     db.commit()
     return {"success":True,"vehicle_id":row.id,"position":{"x":row.world_x,"y":row.world_y,"z":row.world_z,"heading":row.world_heading},"fuel":round(row.fuel,2),"odometer":round(row.odometer,2),"lease_expires_at":row.lease_until}
 
