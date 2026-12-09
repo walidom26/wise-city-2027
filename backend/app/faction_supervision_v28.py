@@ -24,7 +24,7 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
             assigned_by INTEGER NOT NULL, assigned_at INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1)"""))
         conn.execute(text("""CREATE TABLE IF NOT EXISTS v28_faction_leaders (
             faction_id VARCHAR(32) PRIMARY KEY, account_id INTEGER NOT NULL,
-            appointed_by INTEGER NOT NULL, appointed_at INTEGER NOT NULL)"""))
+            appointed_by INTEGER NOT NULL, appointed_at INTEGER NOT NULL, previous_rank INTEGER NOT NULL DEFAULT 1)"""))
     router = APIRouter(prefix="/v28/faction-supervision", tags=["Faction supervision"])
     def role(db, aid):
         row = db.execute(text("SELECT level FROM v25_admin_roles WHERE account_id=:a AND active=1"), {"a":aid}).mappings().first()
@@ -45,19 +45,9 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
             "police":"patrol", "army":"infantry", "republican_guard":"ceremonial", "ems":"medical_center"
         }[faction_id]
         payload = official_uniform_payload(faction_id, max_rank, unit, "faction_commander", "standard", True, False)
-        appearance = db.get(CharacterAppearance, member.account_id)
-        if appearance is None:
-            appearance = CharacterAppearance(account_id=member.account_id)
-            db.add(appearance)
-        try:
-            outfit = json.loads(appearance.outfit_json or "{}")
-        except Exception:
-            outfit = {}
-        if not isinstance(outfit, dict): outfit = {}
-        outfit["official_uniform"] = payload
-        appearance.outfit_json = json.dumps(outfit, ensure_ascii=False)
-        appearance.updated_at = datetime.now(timezone.utc)
         member.rank = max_rank
+        # The regular character snapshot derives the official uniform from this
+        # authoritative faction rank and on-duty state; client outfit is not trusted.
         return payload
     class SupervisorAssignment(BaseModel):
         account_id: int = Field(gt=0)
@@ -105,20 +95,14 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
         if existing and existing["account_id"] == data.account_id:
             raise HTTPException(409, "This member is already the faction leader")
         previous = db.get(FactionMembership, existing["account_id"]) if existing else None
-        if previous:
-            # Restore to the rank immediately below commander; no other faction data is touched.
-            previous.rank = max(1, len(faction_catalog.get(faction, {}).get("ranks", [])) - 1)
-            old_appearance = db.get(CharacterAppearance, previous.account_id)
-            if old_appearance:
-                try: old_outfit = json.loads(old_appearance.outfit_json or "{}")
-                except Exception: old_outfit = {}
-                if isinstance(old_outfit, dict):
-                    old_outfit.pop("official_uniform", None)
-                    old_appearance.outfit_json = json.dumps(old_outfit, ensure_ascii=False)
+        incoming_previous_rank = int(member.rank)
+        if previous and existing:
+            saved = db.execute(text("SELECT previous_rank FROM v28_faction_leaders WHERE faction_id=:f"), {"f":faction}).mappings().first()
+            previous.rank = max(1, int(saved["previous_rank"]) if saved else 1)
         uniform = leader_uniform(db, member, faction)
         db.execute(text("""INSERT INTO v28_faction_leaders(faction_id,account_id,appointed_by,appointed_at)
-            VALUES(:f,:a,:by,:t) ON CONFLICT(faction_id) DO UPDATE SET account_id=:a,appointed_by=:by,appointed_at=:t"""),
-            {"f":faction,"a":member.account_id,"by":actor.id,"t":int(time.time())})
+            VALUES(:f,:a,:by,:t,:pr) ON CONFLICT(faction_id) DO UPDATE SET account_id=:a,appointed_by=:by,appointed_at=:t,previous_rank=:pr"""),
+            {"f":faction,"a":member.account_id,"by":actor.id,"t":int(time.time()),"pr":incoming_previous_rank})
         db.commit()
         return {"success":True,"faction_id":faction,"leader_account_id":member.account_id,
                 "rank":member.rank,"uniform":uniform,"message":"Leader appointed; faction supervisor has no operational faction powers."}
@@ -129,15 +113,9 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
         if not row or row["account_id"] != data.account_id:
             raise HTTPException(404, "This player is not the current leader of your assigned faction")
         member = db.get(FactionMembership, data.account_id)
-        if member: member.rank = max(1, len(faction_catalog.get(faction, {}).get("ranks", [])) - 1)
-        appearance = db.get(CharacterAppearance, data.account_id)
-        if appearance:
-            try: outfit = json.loads(appearance.outfit_json or "{}")
-            except Exception: outfit = {}
-            if isinstance(outfit, dict):
-                outfit.pop("official_uniform", None)
-                appearance.outfit_json = json.dumps(outfit, ensure_ascii=False)
-                appearance.updated_at = datetime.now(timezone.utc)
+        if member:
+            saved = db.execute(text("SELECT previous_rank FROM v28_faction_leaders WHERE faction_id=:f"), {"f":faction}).mappings().first()
+            member.rank = max(1, int(saved["previous_rank"]) if saved else 1)
         db.execute(text("DELETE FROM v28_faction_leaders WHERE faction_id=:f"), {"f":faction})
         db.commit()
         return {"success":True,"faction_id":faction,"removed_leader_id":data.account_id,
