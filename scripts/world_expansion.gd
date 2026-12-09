@@ -1193,7 +1193,6 @@ func _create_university_district() -> void:
 	_add_city_asset("props/city_furniture/lighting/street-light.glb", Vector3(-365, 0, -250), 0.0, 1.05)
 	_add_city_asset("props/city_furniture/lighting/street-light.glb", Vector3(-235, 0, -250), PI, 1.05)
 	_add_city_asset("props/city_furniture/transit/bus-stop.glb", Vector3(-300, 0, -335), PI * 0.5)
-	_add_custom_landmark("جامعة وايز الدولية", Vector3(-300, 0, -280), Vector3(24, 8, 18), Color(0.72, 0.70, 0.58), true)
 
 
 func _create_coastal_resort() -> void:
@@ -1206,7 +1205,6 @@ func _create_coastal_resort() -> void:
 	_add_city_asset("props/city_furniture/parks/litter-bin.glb", Vector3(-590, 0, 98))
 	_add_city_asset("props/city_furniture/lighting/street-light.glb", Vector3(-555, 0, 105), PI * 0.5, 1.05)
 	_add_city_asset("props/city_furniture/lighting/street-light.glb", Vector3(-625, 0, 105), -PI * 0.5, 1.05)
-	_add_custom_landmark("منتجع وايز الساحلي", Vector3(-590, 0, 150), Vector3(22, 7, 16), Color(0.78, 0.72, 0.58), true)
 
 
 func _create_south_suburbs() -> void:
@@ -1234,7 +1232,6 @@ func _create_eastern_business() -> void:
 	_add_city_asset("props/city_furniture/transit/bus-stop.glb", Vector3(610, 0, 20), PI * 0.5)
 	_add_city_asset("props/city_furniture/lighting/street-light.glb", Vector3(570, 0, 35), 0.0, 1.0)
 	_add_city_asset("props/city_furniture/lighting/street-light.glb", Vector3(650, 0, 185), PI, 1.0)
-	_add_custom_landmark("المركز المالي الشرقي", Vector3(610, 0, 100), Vector3(24, 8, 18), Color(0.55, 0.68, 0.76), true)
 
 
 func _add_dune(center: Vector3, radius_x: float, height: float, radius_z: float) -> void:
