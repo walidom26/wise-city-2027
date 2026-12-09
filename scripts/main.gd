@@ -4814,8 +4814,12 @@ func _input(event: InputEvent) -> void:
             _toggle_headlights()
         elif event.keycode == KEY_SPACE and get_viewport().gui_get_focus_owner() == null and is_instance_valid(player) and not in_vehicle:
             player.set("jump_requested", true)
-        elif event.keycode == KEY_ESCAPE and is_instance_valid(rp_panel):
-            rp_panel.visible = false
+        elif event.keycode == KEY_ESCAPE:
+            var map_ui := get_node_or_null("WorldMapUI")
+            if map_ui != null and bool(map_ui.get("full_map_open")):
+                map_ui.call("toggle_full_map")
+            elif is_instance_valid(rp_panel):
+                rp_panel.visible = false
 
 func _rotate_camera(delta_pos: Vector2) -> void:
     if not camera_pivot:
