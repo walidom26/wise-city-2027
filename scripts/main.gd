@@ -156,6 +156,7 @@ var is_handcuffed := false
 var hospital_points: Array[Dictionary] = []
 var nearest_hospital_point := -1
 var hospital_floor := 0
+var hospital_interior_offset := Vector3(0, -600, 0)
 var auction_list_container: VBoxContainer
 var vehicle_sale_offer_container: VBoxContainer
 var challenge_course: Node3D
@@ -3031,6 +3032,30 @@ func _landmark_access(role: String) -> Dictionary:
         "Gang HQ": return {"faction_id":"gang", "room_id":"crew_room"}
     return {}
 
+func _interior_offset_for_role(role: String) -> Vector3:
+    var offset_y := -3000.0
+    match role:
+        "Police": offset_y = -150.0
+        "Mountain Military": offset_y = -300.0
+        "Republican Guard": offset_y = -450.0
+        "Hospital": offset_y = -600.0
+        "Winter Palace": offset_y = -750.0
+        "Apartment": offset_y = -900.0
+        "Auction Hall", "Car Market": offset_y = -1050.0
+        "Standard Dealership": offset_y = -1200.0
+        "Luxury Dealership": offset_y = -1350.0
+        "Motorcycle Dealership": offset_y = -1500.0
+        "Sports Dealership": offset_y = -1650.0
+        "Legendary Dealership": offset_y = -1800.0
+        "Theatre": offset_y = -1950.0
+        "Mosque": offset_y = -2100.0
+        "Government": offset_y = -2250.0
+        "Mechanic": offset_y = -2400.0
+        "Taxi": offset_y = -2550.0
+        "EMS": offset_y = -2700.0
+        "Desert Outpost": offset_y = -2850.0
+    return Vector3(0.0, offset_y, 0.0)
+
 func _add_recruitment_marker(faction_id: String, local_position: Vector3, marker_color: Color) -> void:
     if not is_instance_valid(interior_root):
         return
@@ -3076,7 +3101,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
     interior_root.name = "GeneratedInterior"
     add_child(interior_root)
     # A dedicated furnished interior room, generated at a remote coordinate to avoid the city geometry.
-    var offset := Vector3(0, -150, 0)
+    var offset := _interior_offset_for_role(role)
     if role == "Police":
         police_hq_offset = offset
         police_hq_floor = 0
@@ -3114,6 +3139,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         _set_status("القصر السيادي — الحراسة والمراسم والتصاريح خادمية.")
         return
     if role == "Hospital":
+        hospital_interior_offset = offset
         active_interior_name = "مستشفى وايز سيتي العام"
         _build_hospital_interior(offset)
         _add_recruitment_marker("ems", offset + Vector3(0, 0.12, -5.0), Color("#FF1744"))
@@ -3956,7 +3982,7 @@ func _issue_hospital_medical_supply() -> void:
 func _use_hospital_elevator() -> void:
     hospital_floor = (hospital_floor + 1) % 3
     var floor_y := -4.7 if hospital_floor == 0 else (0.3 if hospital_floor == 1 else 4.9)
-    player.global_position = interior_root.global_position + Vector3(0,-150.0+floor_y,8.0)
+    player.global_position = hospital_interior_offset + Vector3(0,floor_y,8.0)
     var floor_label := "المرآب ومخزن المستلزمات" if hospital_floor == 0 else ("الطوارئ والاستقبال والعيادات" if hospital_floor == 1 else "أجنحة المرضى والإدارة والاجتماعات")
     _set_status("المصعد: وصلت إلى " + floor_label + ".")
 
