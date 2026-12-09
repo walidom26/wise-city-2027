@@ -146,6 +146,7 @@ func _build_sector(sector_id: String) -> void:
 		"rich_quarter":
 			_ground_patch("RichQuarterPark", Vector3(174, -0.02, 115), Vector2(84, 88), GRASS)
 			_build_rich_residential()
+			_create_entertainment_district()
 		"old_town":
 			_ground_patch("OldQuarterPlaza", Vector3(-205, -0.02, 123), Vector2(76, 78), STONE)
 			_build_old_residential()
@@ -171,6 +172,7 @@ func _build_sector(sector_id: String) -> void:
 			_ground_patch("MilitaryPlateau", Vector3(366, -0.02, -425), Vector2(160, 170), "rock")
 			_create_mountain_base()
 			_create_capture_arena("استيلاء الجبل", "desert_relay", Vector3(285, 0, -425), Vector2(110, 110), Color("#D94A42"))
+			_create_training_grounds()
 		_:
 			pass
 	_create_city_asset_pack(sector_id)
@@ -614,6 +616,8 @@ func _create_commercial_venues(sector_id: String) -> void:
 		"downtown":
 			venues = [
 				{"id":"city_car_market","label":"سوق السيارات المستعملة • USED CARS","asset":"buildings/corner_shop_block","position":Vector3(-14,0,-14),"target":Vector3(28,14,22),"yaw":0.0},
+				{"id":"republican_guard_hq","label":"مقر الحرس الجمهوري • REPUBLICAN GUARD","asset":"external/cc0_buildings/police_station","position":Vector3(-62,0,-14),"target":Vector3(38,20,30),"yaw":0.0},
+				{"id":"presidential_palace","label":"القصر الرئاسي • PRESIDENTIAL PALACE","asset":"external/cc0_buildings/domed_government_capitol","position":Vector3(-118,0,108),"target":Vector3(42,24,36),"yaw":0.0},
 				{"id":"standard_dealership","label":"معرض وايز للسيارات • STANDARD","asset":"buildings/corner_shop_block","position":Vector3(112,0,30),"target":Vector3(34,15,25),"yaw":0.0},
 				{"id":"city_theatre","label":"مسرح وايز الوطني • THEATRE","asset":"landmarks/قصر/domed-palace","position":Vector3(62,0,14),"target":Vector3(32,18,26),"yaw":0.0},
 				{"id":"vehicle_auction","label":"قاعة مزاد المركبات • AUCTION","asset":"buildings/workshop_building","position":Vector3(-120,0,-20),"target":Vector3(32,14,24),"yaw":0.0},
@@ -623,7 +627,11 @@ func _create_commercial_venues(sector_id: String) -> void:
 		"rich_quarter":
 			venues = [
 				{"id":"luxury_dealership","label":"معرض وايز الفاخر • LUXURY","asset":"landmarks/مبنا بي شقق كثيرة/glass-hotel-tower","position":Vector3(300,0,88),"target":Vector3(36,27,30),"yaw":0.0},
-				{"id":"legendary_dealership","label":"معرض السيارات الأسطورية • LEGENDARY","asset":"landmarks/فندق منتجع شاطئ/beach-resort-hotel","position":Vector3(300,0,190),"target":Vector3(38,18,27),"yaw":0.0}
+				{"id":"legendary_dealership","label":"معرض السيارات الأسطورية • LEGENDARY","asset":"landmarks/فندق منتجع شاطئ/beach-resort-hotel","position":Vector3(300,0,190),"target":Vector3(38,18,27),"yaw":0.0},
+				{"id":"football_stadium","label":"الملعب الرئيسي • FOOTBALL STADIUM","asset":"external/cc0_buildings/football_stadium","position":Vector3(235,0,250),"target":Vector3(96,30,76),"yaw":0.0},
+				{"id":"entertainment_cinema","label":"سينما وايز • CINEMA","asset":"external/cc0_buildings/movie_theater_building","position":Vector3(350,0,100),"target":Vector3(38,18,28),"yaw":0.0},
+				{"id":"entertainment_hotel","label":"فندق الترفيه • ENTERTAINMENT HOTEL","asset":"external/cc0_buildings/hotel_building","position":Vector3(410,0,110),"target":Vector3(36,22,28),"yaw":0.0},
+				{"id":"entertainment_restaurant","label":"مطعم الواجهة • PROMENADE DINING","asset":"external/cc0_buildings/restaurant_building","position":Vector3(410,0,170),"target":Vector3(32,14,24),"yaw":0.0}
 			]
 		"old_town":
 			venues = [
@@ -650,6 +658,8 @@ func _add_commercial_venue(venue: Dictionary) -> void:
 	var asset_path := "res://assets/models/user_pack/new_city_bundle/" + relative_asset + ".glb"
 	if relative_asset.begins_with("landmarks/") or relative_asset.begins_with("roads/"):
 		asset_path = "res://assets/models/user_pack/" + relative_asset + ".glb"
+	elif relative_asset.begins_with("external/"):
+		asset_path = "res://assets/models/" + relative_asset + ".glb"
 	var position: Vector3 = venue.get("position", Vector3.ZERO)
 	var target: Vector3 = venue.get("target", Vector3(24,12,18))
 	var yaw := float(venue.get("yaw", 0.0))
