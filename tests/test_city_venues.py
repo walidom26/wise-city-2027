@@ -133,7 +133,10 @@ class CityVenueTests(unittest.TestCase):
         self.assertIn('missing=[GangTerritory(', self.backend)
         self.assertIn('@app.post("/gangs/territories/{territory_key}/capture")', self.backend)
         self.assertIn("live_world.by_account.get(account.id)", self.backend)
-        self.assertIn("math.hypot", self.backend)
+        self.assertIn("half_width, half_depth = GANG_TERRITORY_CAPTURE_POINTS[territory_key]", self.backend)
+        self.assertIn("abs(float(pose[0]) - center_x) > half_width", self.backend)
+        self.assertIn('"desert_relay": (340.0, -425.0, 55.0, 55.0)', self.backend)
+        self.assertIn('"north_market": (92.0, -78.0, 54.0, 54.0)', self.backend)
         self.assertIn("rank < 3", self.backend)
         for territory_key in ["harbor_yard", "desert_relay", "north_market"]:
             self.assertIn(territory_key, self.backend)
