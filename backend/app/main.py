@@ -1493,7 +1493,7 @@ class LiveWorld:
         state = entry.get("state") or {"x":0.0,"y":0.15,"z":8.0,"heading":0.0}
         speed = 7.2 if bool(running) else 4.4
         requested_animation = str(animation_state or "").strip().lower()
-        allowed_animation = {"idle", "walk", "run", "sit", "stand", "interact", "work", "combat", "fall", "down", "greet", "wave", "salute", "dance", "clap", "hands_up", "point", "phone", "cuffed"}
+        allowed_animation = {"idle", "walk", "run", "sit", "stand", "interact", "work", "combat", "fall", "down", "greet", "wave", "salute", "dance", "clap", "hands_up", "point", "phone", "laugh", "kneel", "cuffed"}
         if requested_animation not in allowed_animation:
             requested_animation = "run" if bool(running) and length > 0.01 else ("walk" if length > 0.01 else "idle")
         # Movement remains server-authoritative; the animation label is only a
