@@ -32,21 +32,15 @@ def register_v67_radio(
         channels: list[dict] = []
         member = db.get(FactionMembership, account.id)
         if member and member.faction_id in FACTION_LABELS:
+            # Membership is the unlock condition: joining a faction grants only
+            # that faction's private radio, including while off duty.
             channels.append({
                 "id": "faction:" + member.faction_id,
                 "label": "لاسلكي " + FACTION_LABELS[member.faction_id],
                 "kind": "faction",
                 "on_duty": bool(member.on_duty),
-                "available": bool(member.on_duty),
+                "available": True,
             })
-            if member.on_duty:
-                channels.append({
-                    "id": "joint:operations",
-                    "label": "تردد العمليات المشترك",
-                    "kind": "joint",
-                    "on_duty": True,
-                    "available": True,
-                })
         gang = _gang_membership(db, account.id)
         if gang:
             channels.append({
@@ -56,14 +50,8 @@ def register_v67_radio(
                 "on_duty": True,
                 "available": True,
             })
-            channels.append({
-                "id": "joint:operations",
-                "label": "تردد العمليات المشترك",
-                "kind": "joint",
-                "on_duty": True,
-                "available": True,
-            })
-        # Keep the shared operations frequency unique when a player has both memberships.
+        # No cross-faction or cross-gang frequencies: each membership exposes
+        # only its own isolated room.
         unique: dict[str, dict] = {item["id"]: item for item in channels}
         return list(unique.values())
 
@@ -73,16 +61,7 @@ def register_v67_radio(
             faction_id = channel_id.split(":", 1)[1]
             if faction_id not in FACTION_LABELS or not member or member.faction_id != faction_id:
                 raise HTTPException(403, "هذا التردد مخصص لأعضاء الفصيل فقط.")
-            if not bool(member.on_duty):
-                raise HTTPException(403, "فعّل حالة العمل قبل استخدام لاسلكي الفصيل.")
             return "wise-faction-" + faction_id, "faction"
-        if channel_id == "joint:operations":
-            if member and member.faction_id in FACTION_LABELS and bool(member.on_duty):
-                return "wise-joint-operations", "joint"
-            gang = _gang_membership(db, account.id)
-            if gang:
-                return "wise-joint-operations", "joint"
-            raise HTTPException(403, "التردد المشترك متاح لأعضاء الفصائل أثناء العمل وأعضاء العصابات النشطين.")
         if channel_id.startswith("gang:"):
             try:
                 gang_id = int(channel_id.split(":", 1)[1])
