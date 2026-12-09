@@ -41,7 +41,7 @@ class CityVenueTests(unittest.TestCase):
             "night_lounge": "Vector3(-150,0,190)",
             "republican_guard_hq": "Vector3(-62,0,-14)",
             "presidential_palace": "Vector3(-105,0,180)",
-            "football_stadium": "Vector3(235,0,250)",
+            "football_stadium": "Vector3(220,0,335)",
             "entertainment_cinema": "Vector3(350,0,100)",
             "entertainment_hotel": "Vector3(410,0,110)",
             "entertainment_restaurant": "Vector3(410,0,170)",
