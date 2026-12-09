@@ -4699,6 +4699,9 @@ func _on_world_protocol_notice(kind: String, payload: Dictionary) -> void:
 
 
 func _on_world_connection_changed(connected: bool) -> void:
+    if not connected:
+        VoiceChatSystem.disconnect_proximity()
+        FactionRadioSystem.leave_radio()
     if connected:
         _set_status("متصل بالعالم الجماعي المباشر — مزامنة مواقع اللاعبين")
     else:
