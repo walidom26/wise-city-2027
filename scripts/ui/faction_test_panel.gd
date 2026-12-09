@@ -35,7 +35,7 @@ func _build_ui() -> void:
     title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(title)
     _faction_select = OptionButton.new()
-    var factions := [["مواطن","civilian"],["الشرطة","police"],["الحرس الجمهوري","guard"],["الجيش","army"],["الطب والإسعاف","ems"],["العصابات","gang"]]
+    var factions := [["مواطن","civilian"],["الشرطة","police"],["الحرس الجمهوري","republican_guard"],["الجيش","army"],["الطب والإسعاف","ems"],["العصابات","gang"]]
     for item in factions:
         _faction_select.add_item(str(item[0]))
         _faction_select.set_item_metadata(_faction_select.item_count - 1, str(item[1]))
