@@ -14,8 +14,13 @@ ACTIVE_HEARTBEAT_SECONDS = 90
 MIN_TOP_RATED_SECONDS = 3600
 
 def is_archivable_month(selected, current):
-    """Only strictly past YYYY-MM periods may be archived."""
-    return len(selected) == 7 and selected < current
+    """Only strictly past, canonical YYYY-MM periods may be archived."""
+    try:
+        parsed = datetime.strptime(selected, "%Y-%m")
+        current_parsed = datetime.strptime(current, "%Y-%m")
+    except (TypeError, ValueError):
+        return False
+    return parsed.strftime("%Y-%m") == selected and current_parsed.strftime("%Y-%m") == current and parsed < current_parsed
 
 
 def install(engine):
