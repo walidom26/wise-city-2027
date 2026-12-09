@@ -399,9 +399,6 @@ func buy_business(business_id: String) -> Error:
 func fetch_my_businesses() -> Error:
     return _send("business_mine", "/business/mine", HTTPClient.METHOD_GET, {}, true)
 
-func fetch_needs() -> Error:
-    return _send("needs", "/needs", HTTPClient.METHOD_GET, {}, true)
-
 func update_needs(hunger_delta: int, thirst_delta: int) -> Error:
     return _send("needs_update", "/needs/update", HTTPClient.METHOD_POST, {"hunger_delta":hunger_delta,"thirst_delta":thirst_delta}, true)
 
