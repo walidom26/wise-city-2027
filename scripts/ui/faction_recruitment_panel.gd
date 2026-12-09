@@ -219,7 +219,7 @@ func _on_board_updated(items: Array) -> void:
     candidate_select.set_item_metadata(0, 0)
     for item in items:
         candidate_select.add_item("%s | %s" % [str(item.get("display_name", "متقدم")), _status_ar(str(item.get("status", "")))])
-        candidate_select.set_item_metadata(candidate_select.item_count - 1, int(item.get("id", 0)))
+        candidate_select.set_item_metadata(candidate_select.get_item_count() - 1, int(item.get("id", 0)))
 
 func _on_status_changed(message: String, is_error: bool) -> void:
     if is_instance_valid(status_label):
