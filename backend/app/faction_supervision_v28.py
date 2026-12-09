@@ -76,9 +76,9 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
         current_assignment = db.execute(text("SELECT previous_role FROM v28_faction_supervisors WHERE account_id=:a AND active=1"), {"a":target.id}).mappings().first()
         if target_role not in ("moderator", "administrator") and not (target_role == "faction_supervisor" and current_assignment):
             raise HTTPException(400, "Supervisor must be selected from MODERATOR or ADMINISTRATOR")
-        if not current_assignment and ADMIN_LEVEL.get(actor_role, 0) <= ADMIN_LEVEL.get(target_role, 0):
-            raise HTTPException(403, "A supervisor must be appointed by an administrator of a higher rank")
         original_role = current_assignment["previous_role"] if current_assignment else target_role
+        if ADMIN_LEVEL.get(actor_role, 0) <= ADMIN_LEVEL.get(original_role, 0):
+            raise HTTPException(403, "A supervisor must be appointed by an administrator of a higher rank")
         # A supervisor receives only the isolated leader-appointment permission;
         # converting an administrator into this scoped role does not grant admin powers.
         prior_leader = db.execute(text("SELECT faction_id,previous_rank FROM v28_faction_leaders WHERE account_id=:a"), {"a":target.id}).mappings().first()
