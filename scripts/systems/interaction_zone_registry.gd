@@ -9,6 +9,14 @@ var _active_zone: Area3D
 var _layer: CanvasLayer
 var _button: Button
 var _hint: Label
+var _selection_elapsed := 0.0
+
+func _process(delta: float) -> void:
+    _selection_elapsed += delta
+    if _selection_elapsed < 0.12:
+        return
+    _selection_elapsed = 0.0
+    _select_active_zone()
 
 func _ready() -> void:
     _build_hud()
@@ -57,17 +65,34 @@ func zone_entered(zone: Area3D) -> void:
         return
     if not _nearby.has(zone):
         _nearby.append(zone)
-    _active_zone = zone
-    _refresh_hud()
+    _select_active_zone()
 
 func zone_exited(zone: Area3D) -> void:
     _nearby.erase(zone)
     if _active_zone == zone:
-        _active_zone = _nearby.back() if not _nearby.is_empty() else null
-    _refresh_hud()
+        _active_zone = null
+    _select_active_zone()
 
 func unregister_zone(zone: Area3D) -> void:
     zone_exited(zone)
+
+
+func _select_active_zone() -> void:
+    var player_node := get_tree().get_first_node_in_group("local_player") as Node3D
+    var best_zone: Area3D = null
+    var best_distance := INF
+    for index in range(_nearby.size() - 1, -1, -1):
+        var candidate := _nearby[index]
+        if not is_instance_valid(candidate) or candidate.is_queued_for_deletion():
+            _nearby.remove_at(index)
+            continue
+        var distance := candidate.global_position.distance_squared_to(player_node.global_position) if is_instance_valid(player_node) else 0.0
+        if distance < best_distance:
+            best_distance = distance
+            best_zone = candidate
+    if _active_zone != best_zone:
+        _active_zone = best_zone
+        _refresh_hud()
 
 func activate_zone(zone: Area3D) -> void:
     if not is_instance_valid(zone):
