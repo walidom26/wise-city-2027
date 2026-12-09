@@ -92,10 +92,27 @@ func _run() -> void:
     var summary: Dictionary = expansion.call("get_world_summary")
     var routes: Array = summary.get("roads", [])
     _check(routes.size() >= 40, "وجود أجزاء طرق فعلية لشبكة المناطق (%d)" % routes.size())
+    var airport_bridge_segments := 0
+    var airport_bridge_length := 0.0
+    for route in routes:
+        if str(route.get("name", "")) == "جسر المطار البحري الطويل" and str(route.get("type", "")) == "bridge":
+            airport_bridge_segments += 1
+            airport_bridge_length += float(route.get("length", 0.0))
+    _check(airport_bridge_segments >= 4 and airport_bridge_length >= 190.0,
+        "اتصال المطار المنفصل بجسر بحري مرتفع طويل قابل للقيادة (مقاطع %d، طول %.1fm)" % [airport_bridge_segments, airport_bridge_length])
     _check(int(summary.get("road_triangles", 0)) >= 80, "سطح طريق قابل للتصادم مولّد كشبكة مثلثات")
     var road_asset_summary: Dictionary = expansion.call("get_road_asset_usage_summary")
     _check(int(road_asset_summary.get("unique_model_count", 0)) >= 17,
         "استخدام نماذج الطرق الـ17 جميعها داخل المدينة والعالم المفتوح (%d نوعاً)" % int(road_asset_summary.get("unique_model_count", 0)))
+    var bridge_guardrails := 0
+    var bridge_piers := 0
+    for model_path in road_asset_summary.get("models", []):
+        if str(model_path) == "w-beam-guardrail.glb":
+            bridge_guardrails += 1
+        elif str(model_path) == "highway-bridge-pier.glb":
+            bridge_piers += 1
+    _check(bridge_guardrails >= 19 and bridge_piers >= 5,
+        "حواجز جانبية ودعامات لجسري المطار والميناء (حواجز %d، دعامات %d)" % [bridge_guardrails, bridge_piers])
     var wayfinding_signs: Array = expansion.call("get_wayfinding_signs_summary")
     _check(wayfinding_signs.size() == 6,
         "وجود اللوحات الإرشادية الست بعد تحميل قطاعات المدينة (%d)" % wayfinding_signs.size())
