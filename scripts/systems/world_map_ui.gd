@@ -3,8 +3,8 @@ extends CanvasLayer
 signal waypoint_selected(location: Dictionary)
 
 const WORLD_CATALOG_PATH := "res://data/world_catalog.json"
-const MAP_MIN := Vector2(-580.0, -500.0)
-const MAP_MAX := Vector2(540.0, 390.0)
+const MAP_MIN := Vector2(-700.0, -600.0)
+const MAP_MAX := Vector2(720.0, 670.0)
 const MAP_SPAN := MAP_MAX - MAP_MIN
 
 class MapCanvas extends Control:
@@ -53,7 +53,11 @@ class MapCanvas extends Control:
 				["المطار الدولي", Vector3(438, 0, -42)],
 				["الصحراء وحلبة السباق", Vector3(390, 0, 285)],
 				["المدينة الشمالية", Vector3(5, 0, -425)],
-				["المرتفعات العسكرية", Vector3(365, 0, -425)]
+				["المرتفعات العسكرية", Vector3(365, 0, -425)],
+				["الجامعة الدولية", Vector3(-300, 0, -280)],
+				["المنتجع الساحلي", Vector3(-590, 0, 150)],
+				["الضواحي الجنوبية", Vector3(80, 0, 535)],
+				["المركز المالي الشرقي", Vector3(610, 0, 100)]
 			]
 			for district in districts:
 				var p: Vector2 = controller.world_to_map(district[1], size)
