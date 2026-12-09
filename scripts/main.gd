@@ -285,7 +285,7 @@ func _setup_interaction_zones() -> void:
 func _build_gang_territory_zones() -> void:
     var territories := [
         {"key":"harbor_yard","title":"استيلاء الميناء","position":Vector3(-380.0, 0.04, -28.0)},
-        {"key":"desert_relay","title":"استيلاء الجبل","position":Vector3(340.0, 0.04, -425.0)},
+        {"key":"desert_relay","title":"استيلاء الجبل","position":Vector3(285.0, 0.04, -425.0)},
         {"key":"north_market","title":"استيلاء المدينة","position":Vector3(92.0, 0.04, -78.0)}
     ]
     for territory in territories:
@@ -2979,7 +2979,7 @@ func _nearest_gang_territory_key() -> String:
         return ""
     var territories := [
         {"key":"harbor_yard","position":Vector3(-380,0,-28),"half_width":55.0,"half_depth":55.0},
-        {"key":"desert_relay","position":Vector3(340,0,-425),"half_width":55.0,"half_depth":55.0},
+        {"key":"desert_relay","position":Vector3(285,0,-425),"half_width":55.0,"half_depth":55.0},
         {"key":"north_market","position":Vector3(92,0,-78),"half_width":54.0,"half_depth":54.0}
     ]
     var best_key := ""
