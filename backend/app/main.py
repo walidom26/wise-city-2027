@@ -3437,6 +3437,8 @@ async def police_custody(data: CustodyIn, actor: Account = Depends(current_accou
     target_membership = db.get(FactionMembership, target.id)
     target_faction = target_membership.faction_id if target_membership else profile.faction.strip().lower()
     if member.faction_id == "police":
+        if data.duration_minutes not in {5, 10, 20}:
+            raise HTTPException(400, "Police custody duration must be 5, 10 or 20 minutes")
         if data.prison_type != "civilian":
             raise HTTPException(403, "Police custody is limited to the city detention facility")
         if target_faction in GUARD_PROTECTED_FACTIONS and profile.wanted < 1:
