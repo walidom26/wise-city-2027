@@ -12,6 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 
 FACTIONS = {"police", "ems", "army", "republican_guard"}
+AUTHORITY_RANKS = {12: "النائب الثاني", 13: "النائب الأول", 14: "قائد الفصيل"}
 FACTION_LABELS = {
     "police": "الشرطة",
     "ems": "الطب والإسعاف",
@@ -110,6 +111,7 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
         interview_room: Mapped[str] = mapped_column(String(64), default="")
         interview_started_at: Mapped[int] = mapped_column(Integer, default=0)
         voice_token_issued_at: Mapped[int] = mapped_column(Integer, default=0)
+        voice_participants_json: Mapped[str] = mapped_column(Text, default="[]")
         interview_note: Mapped[str] = mapped_column(String(240), default="")
         invited_by: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
         invited_at: Mapped[int] = mapped_column(Integer, default=0)
@@ -198,7 +200,7 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
                 "color": {"police": "#0088FF", "ems": "#FF1744", "army": "#00C853", "republican_guard": "#2B303A"}[faction],
                 "checkpoints": [{"id": key, **value} for key, value in TOURS[faction].items()],
             } for faction in FACTIONS
-        }, "voice_provider": "LiveKit WebRTC", "voice_configured": bool(configured_livekit_public_url()),\n            "authority_ranks": {"12": "النائب الثاني", "13": "النائب الأول", "14": "قائد الفصيل"},\n            "interviewer_appointment": "rank_14_leader_only"}
+        }, "voice_provider": "LiveKit WebRTC", "voice_configured": bool(configured_livekit_public_url()),\n            "authority_ranks": {str(rank): label for rank, label in AUTHORITY_RANKS.items()},\n            "interviewer_appointment": "rank_14_leader_only"}
 
     @app.post("/factions/recruitment/sign")
     def recruitment_sign(data: dict, account=Depends(current_account), db=Depends(db_dep)):
@@ -219,6 +221,7 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
             row.faction_id, row.status, row.tour_progress_json = faction_id, "trainee", "[]"
             row.interviewer_id, row.interview_room = None, ""
             row.interview_started_at, row.voice_token_issued_at = 0, 0
+            row.voice_participants_json = "[]"
             row.interview_note, row.invited_by, row.invited_at = "", None, 0
             row.outfit_key = f"{faction_id}:training:trainee"
             row.updated_at = now
@@ -318,6 +321,7 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
         row.interview_room = f"faction-interview-{row.id}"
         row.interview_started_at = int(time.time())
         row.voice_token_issued_at = 0
+        row.voice_participants_json = "[]"
         row.updated_at = int(time.time())
         db.commit()
         return {"success": True, **_payload(row, db), "room": row.interview_room,
@@ -336,6 +340,10 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
         if not public_url:
             raise HTTPException(503, "خدمة LiveKit غير مهيأة على الخادم؛ لم يتم فتح قناة صوتية وهمية.")
         row.voice_token_issued_at = int(time.time())
+        participants = json.loads(row.voice_participants_json or "[]")
+        if account.id not in participants:
+            participants.append(account.id)
+        row.voice_participants_json = json.dumps(participants)
         db.commit()
         return {"token": livekit_access_token(account.id, row.interview_room),
             "room": row.interview_room, "url": public_url, "transport": "WebRTC",
@@ -346,8 +354,11 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
         row = db.get(FactionRecruitment, data.recruitment_id)
         if not row or row.status != "interviewing" or row.interviewer_id != account.id:
             raise HTTPException(403, "نتيجة المقابلة من صلاحية المقابِل المعيّن فقط.")
+        participants = set(json.loads(row.voice_participants_json or "[]"))
+        if row.account_id not in participants or row.interviewer_id not in participants:
+            raise HTTPException(409, "يجب أن ينضم المتقدم والمقابِل إلى قناة الصوت قبل تسجيل النتيجة.")
         if row.voice_token_issued_at <= 0 or int(time.time()) - row.voice_token_issued_at < 20:
-            raise HTTPException(409, "يجب فتح جلسة الصوت وإتمام المحادثة قبل تسجيل النتيجة.")
+            raise HTTPException(409, "يجب إتمام مدة المقابلة الصوتية قبل تسجيل النتيجة.")
         row.status = "passed_voice_interview" if data.passed else "ready_for_interview"
         row.interview_note = data.note.strip()
         row.updated_at = int(time.time())
