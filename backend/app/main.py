@@ -1732,6 +1732,7 @@ def public_avatar_payload(db, account_id: int) -> dict:
     permissions and private profile fields never cross the world socket.
     """
     appearance = db.get(CharacterAppearance, account_id)
+    profile = db.scalar(select(Profile).where(Profile.account_id == account_id))
     membership = db.get(FactionMembership, account_id)
     unit = db.get(FactionMemberUnit, account_id)
     now = int(time.time())
@@ -1752,6 +1753,7 @@ def public_avatar_payload(db, account_id: int) -> dict:
     unit_id = str(unit.unit_id if unit else "general")
     official_uniform = official_uniform_payload(faction_id, rank, unit_id, unit_id, "standard", bool(membership and membership.on_duty), bool(leave))
     return {
+        "display_name": str(profile.display_name if profile else f"Player {account_id}"),
         "variant": int(account_id) % 10000,
         "gender": str(appearance.gender if appearance else "male"),
         "skin_tone": str(appearance.skin_tone if appearance else "medium"),
