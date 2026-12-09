@@ -8,10 +8,27 @@ var _wanted_level: OptionButton
 var _prison_type: OptionButton
 var _duration_minutes: LineEdit
 var _status: Label
+var _custody_remaining_seconds := 0.0
 
 func _ready() -> void:
     _build_window()
     ApiClient.request_finished.connect(_on_request_finished)
+
+func _process(delta: float) -> void:
+    if _custody_remaining_seconds <= 0.0:
+        return
+    _custody_remaining_seconds = maxf(0.0, _custody_remaining_seconds - delta)
+    if is_instance_valid(_status):
+        _status.text = "المدة المتبقية في السجن: " + _format_custody_time(_custody_remaining_seconds)
+    if _custody_remaining_seconds <= 0.0 and is_instance_valid(_status):
+        _status.text = "انتهى العدّ المحلي للمدة؛ حدّث الحالة لتأكيد الإفراج من الخادم."
+
+func _format_custody_time(seconds: float) -> String:
+    var total := maxi(0, int(ceil(seconds)))
+    var hours := int(total / 3600)
+    var minutes := int((total % 3600) / 60)
+    var remainder := total % 60
+    return "%02d:%02d:%02d" % [hours, minutes, remainder]
 
 func toggle_panel() -> void:
     if not is_instance_valid(_window):
@@ -178,8 +195,10 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         return
     if operation == "custody_status":
         if bool(payload.get("in_custody", false)):
-            _status.text = "أنت في السجن: " + str(payload.get("facility", "غير محدد")) + " • المتبقي " + str(payload.get("remaining_seconds", 0)) + " ثانية."
+            _custody_remaining_seconds = maxf(0.0, float(payload.get("remaining_seconds", 0)))
+            _status.text = "أنت في السجن: " + str(payload.get("facility", "غير محدد")) + " • المتبقي " + _format_custody_time(_custody_remaining_seconds)
         else:
+            _custody_remaining_seconds = 0.0
             _status.text = "لا توجد عليك مدة سجن نشطة."
     else:
         _status.text = "أكد الخادم العملية: " + JSON.stringify(payload).substr(0, 700)
