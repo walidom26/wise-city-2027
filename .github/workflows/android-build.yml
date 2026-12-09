@@ -129,7 +129,34 @@ jobs:
             find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner -print || true
             exit 1
           fi
-          "$APKSIGNER" verify --verbose "$GITHUB_WORKSPACE/wise_city_rp.apk"
+          "$APKSIGNER" verify --verbose --print-certs "$GITHUB_WORKSPACE/wise_city_rp.apk"
+
+          # Validate the APK with Android's own package metadata tools. ZIP
+          # integrity and a valid signature alone do not prove that Package
+          # Manager can identify a compatible installable application.
+          BUILD_TOOLS="$(dirname "$APKSIGNER")"
+          AAPT="$BUILD_TOOLS/aapt"
+          ZIPALIGN="$BUILD_TOOLS/zipalign"
+          if [ ! -x "$AAPT" ] || [ ! -x "$ZIPALIGN" ]; then
+            echo "Android aapt/zipalign tools are required for package-manager preflight."
+            ls -la "$BUILD_TOOLS"
+            exit 1
+          fi
+          mkdir -p build/android-preflight
+          "$AAPT" dump badging "$GITHUB_WORKSPACE/wise_city_rp.apk" | tee build/android-preflight/badging.txt
+          grep -q "^package: name='" build/android-preflight/badging.txt
+          grep -q "^sdkVersion:'" build/android-preflight/badging.txt
+          "$ZIPALIGN" -c -v 4 "$GITHUB_WORKSPACE/wise_city_rp.apk" | tee build/android-preflight/zipalign.txt
+          "$APKSIGNER" verify --verbose "$GITHUB_WORKSPACE/wise_city_rp.apk" > build/android-preflight/signature.txt 2>&1
+          {
+            echo "APK bytes: $(stat -c %s "$GITHUB_WORKSPACE/wise_city_rp.apk")"
+            echo "Package metadata: present"
+            echo "ZIP alignment: verified"
+            echo "APK signature: verified"
+            grep "^package:" build/android-preflight/badging.txt
+            grep "^sdkVersion:" build/android-preflight/badging.txt
+            grep "^targetSdkVersion:" build/android-preflight/badging.txt || true
+          } | tee build/android-preflight/PREFLIGHT.txt
           stat --printf='Validated APK size: %s bytes\\n' "$GITHUB_WORKSPACE/wise_city_rp.apk"
 
       - name: Audit APK contents and largest payloads
