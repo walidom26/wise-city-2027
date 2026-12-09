@@ -38,6 +38,7 @@ AdminService="*res://scripts/systems/admin_service.gd"
 ChatService="*res://scripts/systems/chat_service.gd"
 NetworkSession="*res://scripts/systems/network_session.gd"
 ApiClient="*res://scripts/systems/api_client.gd"
+RPChatService="*res://scripts/systems/rp_chat_service.gd"
 RoleNpcAssetLibrary="*res://scripts/systems/role_npc_asset_library.gd"
 
 [display]
