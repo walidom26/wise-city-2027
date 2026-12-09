@@ -23,6 +23,7 @@ var _mic_capture: AudioEffectCapture
 var _mic_queue := PackedFloat32Array()
 var _remote_audio: Array[Dictionary] = []
 var _speaking := false
+var _renew_clock := 0.0
 
 func _ready() -> void:
     if not ApiClient.request_finished.is_connected(_on_api_request_finished):
@@ -73,7 +74,14 @@ func leave_radio() -> void:
     _set_speaking(false)
     radio_state_changed.emit("disconnected", "تم إغلاق اللاسلكي.")
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+    if connected:
+        _renew_clock += delta
+        if _renew_clock >= 120.0:
+            _renew_clock = 0.0
+            leave_radio()
+            connect_radio()
+            return
     if microphone_open and connected and is_instance_valid(_mic_capture) and _audio_source != null:
         var stereo: PackedVector2Array = _mic_capture.get_buffer(FRAME_SAMPLES)
         for sample in stereo:
@@ -138,6 +146,7 @@ func _on_room_connected() -> void:
     participant.call("publish_track", _audio_track, {})
     connected = true
     microphone_open = true
+    _renew_clock = 0.0
     radio_state_changed.emit("connected", "اللاسلكي متصل والميكروفون مفتوح تلقائياً.")
 
 func _setup_microphone_capture() -> bool:
