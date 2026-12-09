@@ -40,7 +40,7 @@ def install(engine):
         for statement in ddl:
             conn.execute(text(statement))
 
-def register_v27(app, engine, current_account, db_dep):
+def register_admin_v27(app, engine, current_account, db_dep):
     install(engine)
     router = APIRouter(prefix="/v27/admin", tags=["Admin monthly metrics"])
     def now(): return int(time.time())
