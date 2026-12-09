@@ -302,13 +302,24 @@ def register_admin_v27(app, engine, current_account, db_dep):
             raise HTTPException(404, "Discipline case not found")
         if case["target_account_id"] != account.id:
             raise HTTPException(403, "Only the disciplined staff member may appeal this case")
-        if now() - int(case["created_at"]) > 7 * 86400:
+        stamp = now()
+        if case["status"] != "active" or (case["ends_at"] is not None and int(case["ends_at"]) <= stamp):
+            raise HTTPException(409, "Only an active discipline decision may be appealed")
+        if stamp - int(case["created_at"]) > 7 * 86400:
             raise HTTPException(409, "The seven-day appeal window has expired")
-        result = db.execute(text("""INSERT INTO v27_admin_discipline_appeals
-            (case_id,requester_id,reason,status,created_at,updated_at)
-            VALUES(:case,:requester,:reason,'open',:stamp,:stamp) RETURNING id"""),
-            {"case":data.case_id,"requester":account.id,"reason":data.reason.strip(),"stamp":now()})
-        db.commit()
+        existing = db.execute(text("""SELECT id FROM v27_admin_discipline_appeals
+            WHERE case_id=:case LIMIT 1"""), {"case":data.case_id}).first()
+        if existing:
+            raise HTTPException(409, "An appeal has already been submitted for this case")
+        try:
+            result = db.execute(text("""INSERT INTO v27_admin_discipline_appeals
+                (case_id,requester_id,reason,status,created_at,updated_at)
+                VALUES(:case,:requester,:reason,'open',:stamp,:stamp) RETURNING id"""),
+                {"case":data.case_id,"requester":account.id,"reason":data.reason.strip(),"stamp":stamp})
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise HTTPException(409, "An appeal already exists or could not be submitted")
         return {"success":True,"appeal_id":result.scalar_one(),"status":"open"}
     @router.get("/discipline/appeals")
     def list_discipline_appeals(account=Depends(current_account), db=Depends(db_dep)):
