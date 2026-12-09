@@ -83,7 +83,8 @@ func set_microphone_enabled(enabled: bool) -> void:
         voice_state_changed.emit("muted", "الميكروفون مكتوم.")
 
 func leave_interview() -> void:
-    set_microphone_enabled(false) if voice_connected else null
+    if voice_connected:
+        set_microphone_enabled(false)
     _set_speaking(false)
     for stream_data in _remote_audio:
         var stream: Object = stream_data.get("stream")
@@ -139,27 +140,25 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         voice_state_changed.emit("error", "تعذر بدء اتصال LiveKit.")
 
 func _on_room_connected() -> void:
-    voice_connected = true
     _audio_source = ClassDB.class_call_static("LiveKitAudioSource", "create", SAMPLE_RATE, 1, 200)
     _audio_track = ClassDB.class_call_static("LiveKitLocalAudioTrack", "create", "interview_microphone", _audio_source)
-    if _audio_source == null or _audio_track == null:
+    if _audio_source == null or _audio_track == null or not _setup_microphone_capture():
         voice_connected = false
-        voice_state_changed.emit("error", "تعذر تجهيز مسار الميكروفون.")
+        voice_state_changed.emit("error", "تعذر تجهيز التقاط الميكروفون؛ لن تُعتمد المقابلة.")
+        _room.call("disconnect_from_room")
         return
+    voice_connected = true
     var local_participant: Object = _room.call("get_local_participant")
     local_participant.call("publish_track", _audio_track, {})
-    _setup_microphone_capture()
     voice_state_changed.emit("connected", "اتصلت بغرفة المقابلة. اضغط فتح الميكروفون للتحدث.")
 
-func _setup_microphone_capture() -> void:
+func _setup_microphone_capture() -> bool:
     var bus_index := AudioServer.get_bus_index(MIC_BUS)
     if bus_index < 0 or AudioServer.get_bus_effect_count(bus_index) == 0:
-        voice_state_changed.emit("error", "مسار التقاط الميكروفون غير مهيأ في Audio Bus.")
-        return
+        return false
     _mic_capture = AudioServer.get_bus_effect(bus_index, 0) as AudioEffectCapture
     if _mic_capture == null:
-        voice_state_changed.emit("error", "AudioEffectCapture غير موجود على ناقل الميكروفون.")
-        return
+        return false
     _mic_player = AudioStreamPlayer.new()
     _mic_player.name = "LiveKitMicrophoneInput"
     _mic_player.stream = AudioStreamMicrophone.new()
@@ -168,6 +167,7 @@ func _setup_microphone_capture() -> void:
     if ClassDB.class_exists("LiveKitAudioProcessingModule"):
         _audio_processor = ClassDB.class_call_static("LiveKitAudioProcessingModule", "create",
             {"noise_suppression": true, "high_pass_filter": true, "auto_gain_control": true})
+    return true
 
 func _publish_microphone_frame(frame: PackedFloat32Array) -> void:
     var rms := 0.0
