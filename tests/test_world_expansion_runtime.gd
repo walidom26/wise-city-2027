@@ -184,11 +184,20 @@ func _run() -> void:
     _check(gang_zones.size() == 5, "تسجيل خمس مناطق استيلاء مستقلة للعصابات (%d)" % gang_zones.size())
     var capture_zones := get_nodes_in_group("capture_territory")
     _check(capture_zones.size() == 5, "تسجيل خمس مناطق استيلاء عامة (%d)" % capture_zones.size())
-    var closed_capture_zones := 0
+    var invalid_gang_rules := 0
     for capture_zone in capture_zones:
-        if str(capture_zone.get_meta("participation_scope", "")) != "all_players":
-            closed_capture_zones += 1
-    _check(closed_capture_zones == 0, "السماح للمدنيين وجميع الفصائل بالمشاركة في كل مناطق السيطرة (%d مغلقة)" % closed_capture_zones)
+        if str(capture_zone.get_meta("entry_scope", "")) != "all_players":
+            invalid_gang_rules += 1
+        if not bool(capture_zone.get_meta("combat_allowed", false)):
+            invalid_gang_rules += 1
+        if str(capture_zone.get_meta("capture_eligible_faction", "")) != "gang":
+            invalid_gang_rules += 1
+        if str(capture_zone.get_meta("capture_mode", "")) != "gang_vs_gang":
+            invalid_gang_rules += 1
+        if str(capture_zone.get_meta("ownership_model", "")) != "gang_id":
+            invalid_gang_rules += 1
+    _check(invalid_gang_rules == 0,
+        "الدخول والقتال للجميع مع حصر السيطرة وملكية المنطقة بالعصابات فقط (%d مخالفات)" % invalid_gang_rules)
     _check(safe_count >= 2 and danger_count >= 2 and public_count >= 4,
         "تصنيف مناطق آمنة وعامة وخطرة (آمنة %d، عامة %d، خطرة %d)" % [safe_count, public_count, danger_count])
     _check(bool(expansion.call("is_slippery", Vector3(5, 0, -350))), "تحديد جزء الطريق الشمالي كطريق زلق")
