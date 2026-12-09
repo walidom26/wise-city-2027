@@ -458,9 +458,13 @@ def register_admin_v27(app, engine, current_account, db_dep):
         rows = db.execute(text("""SELECT t.id ticket_id,t.subject,t.assigned_admin_id,
             COALESCE(p.display_name,'') admin_name,t.updated_at
             FROM v25_tickets t
+            JOIN accounts a ON a.id=t.assigned_admin_id
+            LEFT JOIN v25_admin_roles ar ON ar.account_id=a.id AND ar.active=1
             LEFT JOIN profiles p ON p.account_id=t.assigned_admin_id
             WHERE t.requester_id=:requester AND t.status='closed'
             AND t.assigned_admin_id IS NOT NULL
+            AND COALESCE(ar.level,a.role) IN
+                ('helper','moderator','administrator','faction_supervisor','senior_admin','owner')
             AND NOT EXISTS (SELECT 1 FROM v27_admin_ratings r
                 WHERE r.ticket_id=t.id AND r.rater_id=:requester)
             ORDER BY t.updated_at DESC LIMIT 100"""), {"requester":account.id}).mappings().all()
