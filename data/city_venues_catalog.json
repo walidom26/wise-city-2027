@@ -79,9 +79,9 @@
       "role": "Motorcycle Dealership",
       "district": "المدينة القديمة",
       "position": [
-        -268,
+        -150,
         0,
-        172
+        270
       ],
       "category": "vehicle_dealership",
       "models": [
@@ -98,14 +98,14 @@
         "دراجات طرق وعرة"
       ],
       "building_position": [
-        -268,
+        -150,
         0,
-        172
+        270
       ],
       "entry_position": [
-        -268,
+        -150,
         0,
-        159
+        256
       ]
     },
     {
