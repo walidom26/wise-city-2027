@@ -14,6 +14,7 @@ from sqlalchemy import text, inspect
 FACTIONS = {"police", "army", "republican_guard", "ems"}
 ADMIN_LEVEL = {"helper": 1, "moderator": 2, "administrator": 3,
                "faction_supervisor": 4, "senior_admin": 4, "owner": 5}
+SUPERVISOR_APPOINTING_ROLES = {"moderator", "administrator", "senior_admin", "owner"}
 
 def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembership,
         CharacterAppearance, FactionMemberUnit, current_account, db_dep,
@@ -66,8 +67,8 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
     @router.post("/assign-supervisor")
     def assign_supervisor(data: SupervisorAssignment, actor=Depends(current_account), db=Depends(db_dep)):
         actor_role = role(db, actor.id) or actor.role
-        if ADMIN_LEVEL.get(actor_role, 0) < 4 or actor_role == "faction_supervisor":
-            raise HTTPException(403, "Only SENIOR ADMIN or OWNER can appoint a faction supervisor")
+        if actor_role not in SUPERVISOR_APPOINTING_ROLES:
+            raise HTTPException(403, "Only MODERATOR, ADMINISTRATOR, SENIOR ADMIN or OWNER can appoint a faction supervisor")
         target = db.get(Account, data.account_id)
         if not target: raise HTTPException(404, "Account not found")
         target_role = role(db, target.id) or target.role
@@ -75,8 +76,8 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
         if target_role not in ("moderator", "administrator") and not (target_role == "faction_supervisor" and current_assignment):
             raise HTTPException(400, "Supervisor must be selected from MODERATOR or ADMINISTRATOR")
         original_role = current_assignment["previous_role"] if current_assignment else target_role
-        if not current_assignment and ADMIN_LEVEL.get(target_role, 0) >= ADMIN_LEVEL.get(actor_role, 0):
-            raise HTTPException(403, "Cannot appoint an equal or higher administrator")
+        # A supervisor receives only the isolated leader-appointment permission;
+        # converting an administrator into this scoped role does not grant admin powers.
         prior_leader = db.execute(text("SELECT faction_id,previous_rank FROM v28_faction_leaders WHERE account_id=:a"), {"a":target.id}).mappings().first()
         if prior_leader:
             faction_member = db.get(FactionMembership, target.id)
@@ -98,8 +99,8 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
     @router.post("/remove-supervisor")
     def remove_supervisor(data: LeaderChange, actor=Depends(current_account), db=Depends(db_dep)):
         actor_role = role(db, actor.id) or actor.role
-        if ADMIN_LEVEL.get(actor_role, 0) < 4 or actor_role == "faction_supervisor":
-            raise HTTPException(403, "Only SENIOR ADMIN or OWNER can remove a faction supervisor")
+        if actor_role not in SUPERVISOR_APPOINTING_ROLES:
+            raise HTTPException(403, "Only MODERATOR, ADMINISTRATOR, SENIOR ADMIN or OWNER can remove a faction supervisor")
         assignment = db.execute(text("SELECT previous_role,faction_id FROM v28_faction_supervisors WHERE account_id=:a AND active=1"), {"a":data.account_id}).mappings().first()
         if not assignment:
             raise HTTPException(404, "No active supervisor assignment for this account")
@@ -119,8 +120,8 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
     @router.get("/supervisors")
     def supervisors(actor=Depends(current_account), db=Depends(db_dep)):
         actor_role = role(db, actor.id) or actor.role
-        if ADMIN_LEVEL.get(actor_role, 0) < 4 or actor_role == "faction_supervisor":
-            raise HTTPException(403, "Only SENIOR ADMIN or OWNER can view supervisor assignments")
+        if actor_role not in SUPERVISOR_APPOINTING_ROLES:
+            raise HTTPException(403, "Only MODERATOR, ADMINISTRATOR, SENIOR ADMIN or OWNER can view supervisor assignments")
         rows = db.execute(text("""SELECT s.account_id,COALESCE(p.display_name,'') display_name,
             s.faction_id,s.assigned_by,s.assigned_at,s.previous_role
             FROM v28_faction_supervisors s LEFT JOIN profiles p ON p.account_id=s.account_id
