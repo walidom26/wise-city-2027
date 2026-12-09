@@ -350,7 +350,8 @@ func _create_roads() -> void:
 	_add_route("الطريق الساحلي الغربي", "highway", 17.0, [Vector3(-90, 0, -4), Vector3(-185, 0, -12), Vector3(-290, 0, -46), Vector3(-370, 0, -70)])
 	_add_route("طريق المنطقة الصناعية", "arterial", 13.5, [Vector3(-106, 0, -24), Vector3(-170, 0, -48), Vector3(-245, 0, -62), Vector3(-310, 0, -66)])
 	_add_route("طريق الميناء والجسر البحري", "bridge", 13.5, [Vector3(-350, 0, -70), Vector3(-385, 1.3, -70), Vector3(-418, 2.8, -70), Vector3(-487, 2.8, -70), Vector3(-519, 1.4, -70), Vector3(-545, 0, -70)])
-	_add_route("الطريق السريع إلى المطار", "highway", 17.0, [Vector3(92, 0, 1), Vector3(190, 0, 2), Vector3(300, 0, -18), Vector3(402, 0, -40)])
+	_add_route("منحدر الطريق السريع للمطار", "highway", 17.0, [Vector3(92, 0, 1), Vector3(150, 0, 1), Vector3(178, 1.4, -10), Vector3(198, 2.8, -24)])
+	_add_route("جسر المطار البحري الطويل", "bridge", 14.5, [Vector3(198, 2.8, -24), Vector3(250, 2.8, -27), Vector3(310, 2.8, -32), Vector3(365, 2.8, -37), Vector3(402, 0, -40)])
 	_add_route("طريق المطار الداخلي", "arterial", 13.5, [Vector3(402, 0, -40), Vector3(448, 0, -40), Vector3(472, 0, -10)])
 	_add_route("الممر الشمالي الثلجي", "snow", 11.0, [Vector3(0, 0, -116), Vector3(-2, 0, -220), Vector3(6, 0, -300), Vector3(7, 0, -375), Vector3(5, 0, -474)])
 	_add_route("ممر النفق الجبلي", "tunnel", 12.0, [Vector3(60, 0, -105), Vector3(60, 0, -175), Vector3(66, 0, -247)])
@@ -397,6 +398,15 @@ func _place_complete_road_asset_set() -> void:
 		var bridge_y := 2.8 if x >= -487.0 else lerpf(2.8, 1.4, clampf((-x - 487.0) / 32.0, 0.0, 1.0))
 		for side in [-1.0, 1.0]:
 			_add_road_asset("w-beam-guardrail.glb", Vector3(x, bridge_y + 0.62, -70.0 + side * 7.2), 0.0, 1.0)
+	# Detached international airport: elevated sea bridge, support piers and continuous guardrails.
+	_add_road_asset("elevated-highway-section.glb", Vector3(300, -2.8, -32), 0.0, 0.55)
+	for x in [235.0, 285.0, 335.0, 385.0]:
+		_add_road_asset("highway-bridge-pier.glb", Vector3(x, -0.55, -32.0 - (x - 310.0) * 0.0667), 0.0, 0.8)
+	for x in [220.0, 250.0, 280.0, 310.0, 340.0, 370.0, 395.0]:
+		var bridge_z := -24.0 - (x - 198.0) * 0.0667
+		var bridge_y := 3.42 if x < 380.0 else lerpf(3.42, 1.0, clampf((x - 380.0) / 22.0, 0.0, 1.0))
+		for side in [-1.0, 1.0]:
+			_add_road_asset("w-beam-guardrail.glb", Vector3(x, bridge_y, bridge_z + side * 7.2), 0.0, 1.0)
 	# The existing mountain tunnel route receives a scaled portal at its entrance.
 	_add_road_asset("highway-tunnel-portal.glb", Vector3(60, 3.23, -175), 0.0, 0.45)
 
