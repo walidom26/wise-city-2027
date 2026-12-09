@@ -6,11 +6,18 @@ signal profile_changed(profile: PlayerData)
 
 const PLAYER_DATA_SCRIPT = preload("res://scripts/factions/player_data.gd")
 var profile: PlayerData
+var debug_override_active := false
 
 func _ready() -> void:
     profile = PLAYER_DATA_SCRIPT.new()
+    if OS.is_debug_build() and ResourceLoader.exists("res://resources/dev_test_player_data.tres"):
+        var test_profile := load("res://resources/dev_test_player_data.tres") as PlayerData
+        if test_profile != null:
+            apply_debug_profile(test_profile)
 
 func apply_server_profile(snapshot: Dictionary) -> void:
+    if debug_override_active:
+        return
     if profile == null:
         profile = PLAYER_DATA_SCRIPT.new()
     profile.apply_server_snapshot(snapshot)
@@ -38,7 +45,10 @@ func notify_denied(required_faction: String, minimum_rank: int, permission_key: 
 func apply_debug_profile(test_profile: PlayerData) -> bool:
     if test_profile == null or not test_profile.debug_profile_enabled:
         return false
+    if not OS.is_debug_build():
+        return false
     profile = test_profile.duplicate(true) as PlayerData
+    debug_override_active = true
     profile_changed.emit(profile)
     return true
 
