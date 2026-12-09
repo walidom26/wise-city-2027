@@ -396,6 +396,28 @@
         0,
         -375
       ]
+    },
+    {
+      "id": "gang_west_market",
+      "name_ar": "سوق الحي الغربي (استيلاء عصابات)",
+      "type": "gang_territory",
+      "zone_id": "west_market",
+      "position": [
+        -246,
+        0,
+        92
+      ]
+    },
+    {
+      "id": "gang_rail_depot",
+      "name_ar": "مستودع السكك القديم (استيلاء عصابات)",
+      "type": "gang_territory",
+      "zone_id": "rail_depot",
+      "position": [
+        -166,
+        0,
+        164
+      ]
     }
   ],
   "vehicles": [
