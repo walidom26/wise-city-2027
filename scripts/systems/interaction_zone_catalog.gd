@@ -74,3 +74,20 @@ static func _icon_for(category: String) -> String:
         "gang": return "!"
         "commerce": return "$"
         _: return "E"
+
+
+static func make_custom_zone(parent: Node, zone_id: String, title: String, action: String, color: Color, faction_id: String, minimum_rank: int, permission_key: String, world_position: Vector3, payload: Dictionary = {}, icon: String = "E") -> Area3D:
+    var zone := load("res://scenes/zones/InteractionZone.tscn").instantiate() as Area3D
+    zone.name = zone_id
+    zone.set("zone_id", StringName(zone_id))
+    zone.set("zone_title", title)
+    zone.set("action_key", StringName(action))
+    zone.set("required_faction", faction_id)
+    zone.set("minimum_rank", clampi(minimum_rank, 1, 14))
+    zone.set("permission_key", permission_key)
+    zone.set("activation_payload", payload.duplicate(true))
+    zone.set("zone_color", color)
+    zone.set("icon_text", icon)
+    parent.add_child(zone)
+    zone.global_position = world_position
+    return zone
