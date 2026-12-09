@@ -54,15 +54,7 @@ func leave_radio() -> void:
     _mic_capture = null
     if _audio_track != null and _audio_track.has_method("mute"):
         _audio_track.call("mute")
-    for stream_data in _remote_audio:
-        var stream: Object = stream_data.get("stream")
-        var player: AudioStreamPlayer = stream_data.get("player")
-        if stream != null and stream.has_method("close"):
-            stream.call("close")
-        if is_instance_valid(player):
-            player.stop()
-            player.queue_free()
-    _remote_audio.clear()
+    _clear_remote_audio()
     if _room != null and _room.has_method("disconnect_from_room"):
         _room.call("disconnect_from_room")
     _room = null
@@ -126,6 +118,8 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
     _room.connect("disconnected", Callable(self, "_on_room_disconnected"))
     _room.connect("connection_failed", Callable(self, "_on_room_failed"))
     _room.connect("track_subscribed", Callable(self, "_on_track_subscribed"))
+    _room.connect("track_unsubscribed", Callable(self, "_on_track_unsubscribed"))
+    _room.connect("participant_disconnected", Callable(self, "_on_participant_disconnected"))
     _room.connect("data_received", Callable(self, "_on_room_data_received"))
     var started: bool = bool(_room.call("connect_to_room", str(payload.get("url", "")), str(payload.get("token", "")),
         {"auto_subscribe": true, "auto_reconnect": true}))
@@ -222,10 +216,46 @@ func _on_track_subscribed(track: Object, _publication: Object, participant: Obje
     player.stream = generator
     add_child(player)
     player.play()
-    _remote_audio.append({"stream": audio_stream, "player": player, "playback": player.get_stream_playback() as AudioStreamGeneratorPlayback})
+    _remote_audio.append({"account_id": int(str(participant.call("get_identity"))), "stream": audio_stream, "player": player, "playback": player.get_stream_playback() as AudioStreamGeneratorPlayback})
+
+func _on_track_unsubscribed(_track: Object, _publication: Object, participant: Object) -> void:
+    if participant == null:
+        return
+    _remove_remote_audio_for_account(int(str(participant.call("get_identity"))))
+
+func _on_participant_disconnected(participant: Object) -> void:
+    if participant == null:
+        return
+    _remove_remote_audio_for_account(int(str(participant.call("get_identity"))))
+
+func _remove_remote_audio_for_account(account_id: int) -> void:
+    for index in range(_remote_audio.size() - 1, -1, -1):
+        var entry: Dictionary = _remote_audio[index]
+        if int(entry.get("account_id", 0)) != account_id:
+            continue
+        var stream: Object = entry.get("stream")
+        var player: AudioStreamPlayer = entry.get("player")
+        if stream != null and stream.has_method("close"):
+            stream.call("close")
+        if is_instance_valid(player):
+            player.stop()
+            player.queue_free()
+        _remote_audio.remove_at(index)
+
+func _clear_remote_audio() -> void:
+    for entry in _remote_audio:
+        var stream: Object = entry.get("stream")
+        var player: AudioStreamPlayer = entry.get("player")
+        if stream != null and stream.has_method("close"):
+            stream.call("close")
+        if is_instance_valid(player):
+            player.stop()
+            player.queue_free()
+    _remote_audio.clear()
 
 func _on_room_disconnected() -> void:
     connected = false
+    _clear_remote_audio()
     microphone_open = false
     if is_instance_valid(_mic_player):
         _mic_player.stop()
@@ -234,6 +264,7 @@ func _on_room_disconnected() -> void:
 
 func _on_room_failed(error: String) -> void:
     connected = false
+    _clear_remote_audio()
     microphone_open = false
     if is_instance_valid(_mic_player):
         _mic_player.stop()
