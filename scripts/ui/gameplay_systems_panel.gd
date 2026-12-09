@@ -12,6 +12,11 @@ var _complaint_target: LineEdit
 var _complaint_category: OptionButton
 var _complaint_description: TextEdit
 var _complaint_results: VBoxContainer
+var _rating_ticket_select: OptionButton
+var _rating_service_select: OptionButton
+var _rating_performance_select: OptionButton
+var _rating_discipline_select: OptionButton
+var _rating_note: LineEdit
 
 func configure(game_root: Node) -> void:
     _game_root = game_root
@@ -32,6 +37,7 @@ func _build_ui() -> void:
     _add_tab_button(tabs, "الحالة", "vitals")
     _add_tab_button(tabs, "الملف", "profile")
     _add_tab_button(tabs, "شكوى", "complaints")
+    _add_tab_button(tabs, "تقييم", "ratings")
 
     _panel = PanelContainer.new()
     _panel.name = "GameplaySystemsPanel"
@@ -76,7 +82,7 @@ func _build_ui() -> void:
 func _add_tab_button(parent: HBoxContainer, title: String, tab: String) -> void:
     var button := Button.new()
     button.text = title
-    button.custom_minimum_size = Vector2(72, 40)
+    button.custom_minimum_size = Vector2(56, 40)
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.pressed.connect(func(): _show_tab(tab))
     parent.add_child(button)
@@ -124,6 +130,7 @@ func _refresh_all() -> void:
         "vitals": _build_vitals_tab()
         "profile": _build_profile_tab()
         "complaints": _build_complaints_tab()
+        "ratings": _build_ratings_tab()
 
 func _build_contracts_tab() -> void:
     _add_heading("العقود والمهام السريعة")
@@ -231,6 +238,73 @@ func _build_complaints_tab() -> void:
     _body.add_child(_complaint_results)
     _load_player_complaints()
 
+func _build_ratings_tab() -> void:
+    _add_heading("تقييم خدمة الإدارة")
+    _add_label("بعد إغلاق تذكرتك، قيّم الإداري الذي تابعها. يمكن إرسال تقييم واحد فقط لكل تذكرة.")
+    _rating_ticket_select = OptionButton.new()
+    _rating_ticket_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _body.add_child(_rating_ticket_select)
+    _rating_service_select = _make_rating_select("سرعة الخدمة")
+    _rating_performance_select = _make_rating_select("جودة التعامل")
+    _rating_discipline_select = _make_rating_select("الالتزام والاحتراف")
+    _rating_note = LineEdit.new()
+    _rating_note.placeholder_text = "ملاحظة اختيارية (حتى 500 حرف)"
+    _body.add_child(_rating_note)
+    var actions := HBoxContainer.new()
+    _body.add_child(actions)
+    _add_action_button(actions, "تحديث التذاكر", _load_rateable_tickets)
+    _add_action_button(actions, "إرسال التقييم", _submit_admin_rating)
+    _load_rateable_tickets()
+
+
+func _make_rating_select(title: String) -> OptionButton:
+    var row := HBoxContainer.new()
+    _body.add_child(row)
+    var label := Label.new()
+    label.text = title
+    label.custom_minimum_size.x = 125
+    row.add_child(label)
+    var select := OptionButton.new()
+    select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    for score in range(1, 6):
+        select.add_item(str(score) + " / 5")
+    row.add_child(select)
+    return select
+
+
+func _load_rateable_tickets() -> void:
+    if ApiClient.access_token.is_empty():
+        _set_status("سجّل الدخول لعرض التذاكر القابلة للتقييم.")
+        return
+    var err := V25AdminService.rateable_tickets()
+    if err != OK:
+        _set_status("تعذر تحميل التذاكر القابلة للتقييم: " + error_string(err))
+
+
+func _submit_admin_rating() -> void:
+    if not is_instance_valid(_rating_ticket_select) or _rating_ticket_select.item_count == 0:
+        _set_status("لا توجد تذكرة مغلقة قابلة للتقييم.")
+        return
+    var ticket_data: Dictionary = _rating_ticket_select.get_item_metadata(_rating_ticket_select.selected)
+    var ticket_id := int(ticket_data.get("ticket_id", 0))
+    var admin_id := int(ticket_data.get("admin_id", 0))
+    if ticket_id <= 0 or admin_id <= 0:
+        _set_status("بيانات التذكرة أو الإداري غير صالحة.")
+        return
+    var note := _rating_note.text.strip_edges() if is_instance_valid(_rating_note) else ""
+    if note.length() > 500:
+        _set_status("الملاحظة لا يمكن أن تتجاوز 500 حرف.")
+        return
+    var err := V25AdminService.rate_admin(
+        admin_id, ticket_id,
+        _rating_service_select.selected + 1,
+        _rating_performance_select.selected + 1,
+        _rating_discipline_select.selected + 1,
+        note
+    )
+    _set_status("جارٍ إرسال التقييم..." if err == OK else "تعذر إرسال التقييم: " + error_string(err))
+
+
 func _submit_player_complaint() -> void:
     if ApiClient.access_token.is_empty():
         _set_status("سجّل الدخول أولاً لإرسال الشكوى.")
@@ -253,38 +327,69 @@ func _load_player_complaints() -> void:
         _set_status("تعذر تحميل الشكاوى: " + error_string(err))
 
 func _on_api_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
-    if not is_instance_valid(_panel) or not _panel.visible or _active_tab != "complaints":
+    if not is_instance_valid(_panel) or not _panel.visible:
         return
-    if operation == "v27_staff_complaint_create":
-        if success:
-            _set_status("تم تسجيل الشكوى بنجاح. رقمها: %s" % str(payload.get("complaint_id", "—")))
-            if is_instance_valid(_complaint_description):
-                _complaint_description.text = ""
-            _load_player_complaints()
-        else:
-            _set_status("رفض الخادم الشكوى: " + str(payload.get("detail", payload)))
-    elif operation == "v27_staff_complaints":
-        if not success:
-            _set_status("تعذر تحميل سجل الشكاوى.")
-            return
-        if not is_instance_valid(_complaint_results):
-            return
-        for child in _complaint_results.get_children():
-            child.queue_free()
-        var items: Array = payload.get("complaints", [])
-        if items.is_empty():
-            _add_complaint_result("لا توجد شكاوى مسجلة.")
-            return
-        for item in items:
-            var status := str(item.get("status", "open"))
-            var status_ar := "قيد المراجعة" if status == "open" else "تم تثبيت المخالفة" if status == "upheld" else "مرفوضة"
-            var details := str(item.get("decision_reason", ""))
-            if details.is_empty():
-                details = str(item.get("description", ""))
-            _add_complaint_result("شكوى #%s | حساب الإداري: %s\nالحالة: %s\nالنوع: %s\nالتفاصيل: %s" % [
-                str(item.get("id", "")), str(item.get("subject_id", "")), status_ar,
-                str(item.get("category", "")), details
-            ])
+    if _active_tab == "complaints":
+        if operation == "v27_staff_complaint_create":
+            if success:
+                _set_status("تم تسجيل الشكوى بنجاح. رقمها: %s" % str(payload.get("complaint_id", "—")))
+                if is_instance_valid(_complaint_description):
+                    _complaint_description.text = ""
+                _load_player_complaints()
+            else:
+                _set_status("رفض الخادم الشكوى: " + str(payload.get("detail", payload)))
+        elif operation == "v27_staff_complaints":
+            if not success:
+                _set_status("تعذر تحميل سجل الشكاوى.")
+                return
+            if not is_instance_valid(_complaint_results):
+                return
+            for child in _complaint_results.get_children():
+                child.queue_free()
+            var items: Array = payload.get("complaints", [])
+            if items.is_empty():
+                _add_complaint_result("لا توجد شكاوى مسجلة.")
+                return
+            for item in items:
+                var status := str(item.get("status", "open"))
+                var status_ar := "قيد المراجعة" if status == "open" else "تم تثبيت المخالفة" if status == "upheld" else "مرفوضة"
+                var details := str(item.get("decision_reason", ""))
+                if details.is_empty():
+                    details = str(item.get("description", ""))
+                _add_complaint_result("شكوى #%s | حساب الإداري: %s\nالحالة: %s\nالنوع: %s\nالتفاصيل: %s" % [
+                    str(item.get("id", "")), str(item.get("subject_id", "")), status_ar,
+                    str(item.get("category", "")), details
+                ])
+    elif _active_tab == "ratings":
+        if operation == "v27_rating_eligible":
+            if not success:
+                _set_status("تعذر تحميل التذاكر القابلة للتقييم: " + str(payload.get("detail", payload)))
+                return
+            if not is_instance_valid(_rating_ticket_select):
+                return
+            _rating_ticket_select.clear()
+            var items: Array = payload.get("tickets", [])
+            for item in items:
+                var ticket_id := int(item.get("ticket_id", 0))
+                var admin_id := int(item.get("assigned_admin_id", 0))
+                var subject := str(item.get("subject", "تذكرة"))
+                var admin_name := str(item.get("admin_name", "الإداري #" + str(admin_id)))
+                _rating_ticket_select.add_item("#%d — %s — %s" % [ticket_id, subject, admin_name])
+                _rating_ticket_select.set_item_metadata(_rating_ticket_select.item_count - 1, {
+                    "ticket_id": ticket_id, "admin_id": admin_id
+                })
+            if items.is_empty():
+                _set_status("لا توجد تذاكر مغلقة جديدة تحتاج إلى تقييم.")
+            else:
+                _set_status("اختر التذكرة ثم قيّم الخدمة من 1 إلى 5.")
+        elif operation == "v27_admin_rating":
+            if success:
+                _set_status("تم حفظ تقييمك. شكراً لمساعدتنا على تحسين الإدارة.")
+                if is_instance_valid(_rating_note):
+                    _rating_note.text = ""
+                _load_rateable_tickets()
+            else:
+                _set_status("رفض الخادم التقييم أو سبق تقييم هذه التذكرة: " + str(payload.get("detail", payload)))
 
 func _add_complaint_result(value: String) -> void:
     var label := Label.new()
