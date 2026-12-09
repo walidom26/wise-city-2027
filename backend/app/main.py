@@ -2006,11 +2006,21 @@ JOB_REWARDS = {"delivery_driver": (100, 180), "taxi_driver": (90, 160), "mechani
 JOB_XP_REWARDS = {"quick_delivery": 90, "quick_mechanic": 120, "quick_taxi": 75}
 
 @app.post("/jobs/start")
-def start_job(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
+def start_job(data: Optional[JobIn] = None, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
     profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
     if not profile: raise HTTPException(404, "Profile missing")
-    job_id = {"Delivery Driver":"delivery_driver", "Taxi Driver":"taxi_driver", "Mechanic":"mechanic", "Trucker":"trucker", "Farmer":"farmer"}.get(profile.job)
-    if not job_id: raise HTTPException(400, "Choose a job first")
+    allowed_by_profile = {
+        "Delivery Driver": {"delivery_driver", "quick_delivery"},
+        "Taxi Driver": {"taxi_driver", "quick_taxi"},
+        "Mechanic": {"mechanic", "quick_mechanic"},
+        "Trucker": {"trucker"},
+        "Farmer": {"farmer"},
+    }
+    permitted = allowed_by_profile.get(profile.job, set())
+    default_job = {"Delivery Driver":"delivery_driver", "Taxi Driver":"taxi_driver", "Mechanic":"mechanic", "Trucker":"trucker", "Farmer":"farmer"}.get(profile.job)
+    job_id = data.job_id if data else default_job
+    if not job_id or job_id not in permitted:
+        raise HTTPException(403, "Requested job run does not match your accepted job")
     active = db.scalar(select(JobRun).where(JobRun.account_id == account.id, JobRun.status == "active"))
     if active: raise HTTPException(409, "A job run is already active")
     run = JobRun(account_id=account.id, job_id=job_id, started_at=int(time.time()))
