@@ -1198,13 +1198,13 @@ func _create_university_district() -> void:
 func _create_coastal_resort() -> void:
 	_add_city_asset("external/cc0_buildings/hotel_building.glb", Vector3(-590, 0, 170), PI, 0.82)
 	_register_building(Vector3(-590, 0, 170), Vector3(54, 26, 42))
-	_add_city_asset("external/cc0_buildings/restaurant_building.glb", Vector3(-650, 0, 205), PI * 0.5, 0.78)
-	_register_building(Vector3(-650, 0, 205), Vector3(34, 12, 28))
+	_add_city_asset("external/cc0_buildings/restaurant_building.glb", Vector3(-540, 0, 260), PI * 0.5, 0.78)
+	_register_building(Vector3(-540, 0, 260), Vector3(34, 12, 28))
 	_add_city_asset("external/cc0_buildings/corner_cafe_building.glb", Vector3(-530, 0, 205), -PI * 0.5, 0.82)
 	_register_building(Vector3(-530, 0, 205), Vector3(24, 10, 20))
 	_add_city_asset("props/city_furniture/parks/litter-bin.glb", Vector3(-590, 0, 98))
 	_add_city_asset("props/city_furniture/lighting/street-light.glb", Vector3(-555, 0, 105), PI * 0.5, 1.05)
-	_add_city_asset("props/city_furniture/lighting/street-light.glb", Vector3(-625, 0, 105), -PI * 0.5, 1.05)
+	_add_city_asset("props/city_furniture/lighting/street-light.glb", Vector3(-605, 0, 105), -PI * 0.5, 1.05)
 
 
 func _create_south_suburbs() -> void:
