@@ -4739,7 +4739,7 @@ register_v65(app, {
 # V66: server-authoritative private faction and gang radio channels.
 from app.faction_radio_v1 import register_radio_v1
 register_radio_v1(app, {
-    "Account": Account, "FactionMembership": FactionMembership,
+    "Account": Account, "Profile": Profile, "FactionMembership": FactionMembership,
     "current_account": current_account, "db_dep": db_dep,
     "configured_livekit_public_url": configured_livekit_public_url,
     "make_hs256_jwt": make_hs256_jwt, "voice_room_name": voice_room_name,
