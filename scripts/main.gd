@@ -31,6 +31,7 @@ const LAW_ENFORCEMENT_DASHBOARD = preload("res://scripts/systems/law_enforcement
 const INTERACTION_ZONE_SCENE = preload("res://scenes/zones/InteractionZone.tscn")
 const INTERACTION_ZONE_CATALOG = preload("res://scripts/systems/interaction_zone_catalog.gd")
 const FACTION_TEST_PANEL = preload("res://scripts/ui/faction_test_panel.gd")
+const GAMEPLAY_SYSTEMS_PANEL = preload("res://scripts/ui/gameplay_systems_panel.gd")
 
 var player: CharacterBody3D
 var vehicle: CharacterBody3D
@@ -1135,6 +1136,10 @@ func _build_hud() -> void:
     _build_vehicle_panel(root)
     _build_online_panel(root)
     _build_challenge_panel(root)
+    var gameplay_panel := GAMEPLAY_SYSTEMS_PANEL.new()
+    gameplay_panel.name = "GameplaySystemsPanel"
+    root.add_child(gameplay_panel)
+    gameplay_panel.call("configure", self)
 
 func _build_challenge_panel(root: Control) -> void:
     challenge_panel = PanelContainer.new()
@@ -2193,13 +2198,29 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             vehicle.call("configure_vehicle", payload.get("model", {}), saved_vehicle)
             var model_id := str(saved_vehicle.get("model_id", "compact_sedan"))
             VEHICLE_VISUAL_FACTORY.apply_model(vehicle, model_id, str(saved_vehicle.get("color", "")))
+            VitalsVehicleSystem.set_vehicle_snapshot(str(active_server_vehicle_id), {
+                "fuel": float(saved_vehicle.get("fuel", 100.0)),
+                "health": float(saved_vehicle.get("health", 1000.0)) / 10.0,
+                "locked": bool(saved_vehicle.get("locked", false)),
+                "engine_on": false,
+                "damaged": float(saved_vehicle.get("health", 1000.0)) < 350.0
+            })
             for child in vehicle.get_children():
                 if child is SpotLight3D: child.visible = true
             _online_feedback("تم استدعاء المركبة " + str(saved_vehicle.get("plate", "")) + " بعهدة قيادة خادمية. أعدها إلى المرآب قبل انتهاء الجلسة.")
         "vehicle_state":
             vehicle.set("fuel_percent", float(payload.get("fuel", vehicle.get("fuel_percent"))))
+            if active_server_vehicle_id > 0:
+                var vehicle_snapshot: Dictionary = VitalsVehicleSystem.vehicle_states.get(str(active_server_vehicle_id), {}).duplicate(true)
+                vehicle_snapshot["fuel"] = float(payload.get("fuel", vehicle_snapshot.get("fuel", 100.0)))
+                VitalsVehicleSystem.set_vehicle_snapshot(str(active_server_vehicle_id), vehicle_snapshot)
         "vehicle_damage":
             vehicle.set("health_percent", float(payload.get("health", 1000)) / 10.0)
+            if active_server_vehicle_id > 0:
+                var damaged_snapshot: Dictionary = VitalsVehicleSystem.vehicle_states.get(str(active_server_vehicle_id), {}).duplicate(true)
+                damaged_snapshot["health"] = float(payload.get("health", 1000)) / 10.0
+                damaged_snapshot["damaged"] = float(damaged_snapshot["health"]) < 35.0
+                VitalsVehicleSystem.set_vehicle_snapshot(str(active_server_vehicle_id), damaged_snapshot)
             _online_feedback("حُفظ ضرر التصادم على الخادم. سلامة المركبة: " + str(payload.get("health", 0)))
         "vehicle_store":
             vehicle.set("drive_enabled", false)
