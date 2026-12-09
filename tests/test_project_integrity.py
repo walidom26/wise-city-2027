@@ -728,7 +728,7 @@ radio_ui = (ROOT / "scripts/systems/radio_dashboard_v67.gd").read_text(encoding=
 radio_main = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
 require('FactionMembership' in radio_backend and 'member.faction_id != faction_id' in radio_backend, "V67 faction radio tokens are restricted to the authenticated member's own faction")
 require('"available": True' in radio_backend and '"on_duty": bool(member.on_duty)' in radio_backend, "V67 faction radio unlocks immediately on membership, including off-duty members")
-require('v24_gang_members' in radio_backend and 'm.active=1' in radio_backend and 'int(gang["gang_id"]) != gang_id' in radio_backend, "V67 gang radio verifies active membership and exact gang identity")
+require('v24_gang_members' in radio_backend and 'm.active=TRUE' in radio_backend and 'int(gang["gang_id"]) != gang_id' in radio_backend, "V67 gang radio verifies active membership and exact gang identity")
 require('joint:operations' not in radio_backend and 'wise-joint-operations' not in radio_backend, "V67 exposes no cross-faction or cross-gang radio frequency")
 require('"wise-faction-" + faction_id' in radio_backend and '"wise-gang-" + str(gang_id)' in radio_backend, "V67 assigns isolated room identities to the exact faction or gang")
 require('if member and member.faction_id in FACTION_LABELS:' in radio_backend and radio_backend.index('if member and member.faction_id in FACTION_LABELS:') < radio_backend.index('return channels') and 'عضوية الفصيل تمنح لاسلكي الفصيل فقط.' in radio_backend, "V67 exposes one radio identity only when legacy faction and gang memberships overlap")
