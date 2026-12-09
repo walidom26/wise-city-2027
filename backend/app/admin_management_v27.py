@@ -47,6 +47,18 @@ def register_admin_v27(app, engine, current_account, db_dep):
     def now(): return int(time.time())
     def month_key(ts=None):
         return datetime.fromtimestamp(ts or now(), timezone.utc).strftime("%Y-%m")
+    def validate_month(value):
+        try:
+            parsed = datetime.strptime(value, "%Y-%m")
+            if parsed.strftime("%Y-%m") != value:
+                raise ValueError()
+            return value
+        except (TypeError, ValueError):
+            raise HTTPException(422, "Month must use YYYY-MM")
+    def previous_month_key():
+        current = datetime.strptime(month_key(), "%Y-%m")
+        previous = current.replace(day=1) - __import__("datetime").timedelta(days=1)
+        return previous.strftime("%Y-%m")
     def role_for(db, account):
         row = db.execute(text("SELECT level FROM v25_admin_roles WHERE account_id=:id AND active=1"), {"id": account.id}).mappings().first()
         rank = row["level"] if row else account.role
@@ -145,12 +157,7 @@ def register_admin_v27(app, engine, current_account, db_dep):
     @router.get("/monthly")
     def monthly(account=Depends(current_account), db=Depends(db_dep), month: str = ""):
         metrics_role_for(db, account)
-        selected = month or month_key()
-        try:
-            year, mon = map(int, selected.split("-"))
-            if mon < 1 or mon > 12 or len(str(year)) != 4: raise ValueError()
-        except ValueError:
-            raise HTTPException(422, "Month must use YYYY-MM")
+        selected = validate_month(month or month_key())
         admins = db.execute(text("""SELECT a.id,COALESCE(r.level,a.role) rank
             FROM accounts a LEFT JOIN v25_admin_roles r ON r.account_id=a.id AND r.active=1
             WHERE COALESCE(r.level,a.role) IN ('helper','moderator','administrator','faction_supervisor','senior_admin','owner')
@@ -179,14 +186,27 @@ def register_admin_v27(app, engine, current_account, db_dep):
         rank = metrics_role_for(db, account)
         if rank != "owner":
             raise HTTPException(403, "Only OWNER can archive a monthly cycle")
-        selected = month or month_key()
+        selected = validate_month(month or previous_month_key())
+        if selected >= month_key():
+            raise HTTPException(409, "The current or a future month cannot be archived")
+        existing = db.execute(text("SELECT COUNT(*) FROM v27_admin_month_archive WHERE month_key=:m"), {"m":selected}).scalar() or 0
+        if existing:
+            raise HTTPException(409, "This month is already archived and is immutable")
         rows = monthly(account, db, selected)["admins"]
         stamp = now()
         for row in rows:
             db.execute(text("""INSERT INTO v27_admin_month_archive(month_key,account_id,rank,active_seconds,rating_average,rating_points,archived_at)
-                VALUES(:m,:a,:r,:s,:v,:p,:t) ON CONFLICT(month_key,account_id) DO UPDATE SET
-                rank=:r,active_seconds=:s,rating_average=:v,rating_points=:p,archived_at=:t"""),
+                VALUES(:m,:a,:r,:s,:v,:p,:t)"""),
                 {"m":selected,"a":row["account_id"],"r":row["rank"],"s":row["active_seconds"],"v":row["rating_average"],"p":row["rating_points"],"t":stamp})
         db.commit()
-        return {"success":True,"month":selected,"archived_admins":len(rows)}
+        return {"success":True,"month":selected,"archived_admins":len(rows),"immutable":True}
+    @router.get("/archive")
+    def get_archive(account=Depends(current_account), db=Depends(db_dep), month: str = ""):
+        metrics_role_for(db, account)
+        selected = validate_month(month) if month else ""
+        query = """SELECT month_key,account_id,rank,active_seconds,rating_average,rating_points,archived_at
+            FROM v27_admin_month_archive WHERE (:m='' OR month_key=:m)
+            ORDER BY month_key DESC,account_id ASC LIMIT 1000"""
+        rows = db.execute(text(query), {"m":selected}).mappings().all()
+        return {"month":selected or None,"archives":[dict(row) for row in rows]}
     app.include_router(router)
