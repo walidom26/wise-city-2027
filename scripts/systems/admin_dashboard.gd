@@ -14,6 +14,10 @@ var ticket_input: LineEdit
 var ticket_reply_input: LineEdit
 var ticket_admin_input: LineEdit
 var ticket_status_select: OptionButton
+var supervisor_id_input: LineEdit
+var faction_select: OptionButton
+var leader_id_input: LineEdit
+var supervision_reason_input: LineEdit
 var status_line: Label
 var confirmation_token := ""
 var pending_sensitive_action := ""
@@ -109,6 +113,33 @@ func _build() -> void:
     tabs.add_child(_button("الفصائل والبلاغات", func(): _load_tools()))
     tabs.add_child(_button("السجلات", func(): _load_audit()))
     tabs.add_child(_button("تقييمات وساعات الإداريين", func(): _load_monthly()))
+    var supervision_box := PanelContainer.new()
+    supervision_box.add_theme_stylebox_override("panel", _style(CARD))
+    root.add_child(supervision_box)
+    var supervision_content := VBoxContainer.new()
+    supervision_content.add_theme_constant_override("separation", 7)
+    supervision_box.add_child(supervision_content)
+    supervision_content.add_child(_label("إشراف الفصائل — تعيين المشرف والقائد فقط", 16, GOLD))
+    supervision_content.add_child(_label("المشرف لا يتدخل في الرتب أو التجنيد أو العقوبات أو العمليات اليومية؛ صلاحياته محصورة في تعيين قائد فصيله وعزله.", 12, MUTED))
+    var supervisor_row := HBoxContainer.new()
+    supervision_content.add_child(supervisor_row)
+    supervisor_id_input = _line("معرّف الإداري المراد تعيينه مشرفاً")
+    supervisor_row.add_child(supervisor_id_input)
+    faction_select = OptionButton.new()
+    for item in [["الشرطة","police"],["الجيش","army"],["الحرس الجمهوري","republican_guard"],["الطب / EMS","ems"]]:
+        faction_select.add_item(item[0])
+        faction_select.set_item_metadata(faction_select.item_count - 1, item[1])
+    supervisor_row.add_child(faction_select)
+    supervision_reason_input = _line("سبب التعيين أو تغيير القائد")
+    supervision_content.add_child(supervision_reason_input)
+    supervision_content.add_child(_button("تعيين كمشرف للفصيل المحدد", func(): _assign_supervisor(), true))
+    var leader_row := HBoxContainer.new()
+    supervision_content.add_child(leader_row)
+    leader_id_input = _line("معرّف عضو الفصيل ليصبح القائد")
+    leader_row.add_child(leader_id_input)
+    leader_row.add_child(_button("تعيين قائداً", func(): _appoint_leader(), true))
+    leader_row.add_child(_button("عزل القائد", func(): _remove_leader()))
+    supervision_content.add_child(_button("عرض الفصيل المسند إليّ والقائد الحالي", func(): V25AdminService.faction_supervision_scope()))
     var duty_row := HBoxContainer.new()
     duty_row.add_theme_constant_override("separation", 6)
     root.add_child(duty_row)
@@ -347,3 +378,35 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
     if operation.begins_with("v25_") or operation in ["admin_dashboard", "admin_players", "admin_player_detail", "admin_player_history"]:
         _set_status("اكتمل الطلب على الخادم: " + operation)
         _show(operation, payload)
+
+func _supervision_reason() -> String:
+    return supervision_reason_input.text.strip_edges() if is_instance_valid(supervision_reason_input) else ""
+
+func _assign_supervisor() -> void:
+    var aid := int(supervisor_id_input.text.strip_edges())
+    var reason := _supervision_reason()
+    if aid <= 0 or reason.length() < 5:
+        _set_status("أدخل معرّف الإداري وسبباً من 5 أحرف على الأقل", true)
+        return
+    var faction := str(faction_select.get_item_metadata(faction_select.selected))
+    var err := V25AdminService.assign_faction_supervisor(aid, faction, reason)
+    if err != OK: _set_status("تعذر تعيين مشرف الفصيل: " + str(err), true)
+
+func _appoint_leader() -> void:
+    var aid := int(leader_id_input.text.strip_edges())
+    var reason := _supervision_reason()
+    if aid <= 0 or reason.length() < 5:
+        _set_status("أدخل معرّف عضو الفصيل وسبباً من 5 أحرف على الأقل", true)
+        return
+    var err := V25AdminService.appoint_faction_leader(aid, reason)
+    if err != OK: _set_status("تعذر تعيين قائد الفصيل: " + str(err), true)
+
+func _remove_leader() -> void:
+    var aid := int(leader_id_input.text.strip_edges())
+    var reason := _supervision_reason()
+    if aid <= 0 or reason.length() < 5:
+        _set_status("أدخل معرّف القائد وسبب العزل من 5 أحرف على الأقل", true)
+        return
+    var err := V25AdminService.remove_faction_leader(aid, reason)
+    if err != OK: _set_status("تعذر عزل قائد الفصيل: " + str(err), true)
+
