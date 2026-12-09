@@ -456,7 +456,7 @@ for state in ["greet", "wave", "salute", "dance", "clap", "hands_up", "point", "
     require(f'"{state}"' in main_gd and f'"{state}"' in character_visual, f"social animation is wired for {state}")
 require('ApiClient.send_world_input(Vector2.ZERO, false, state)' in main_gd, "emote actions are replicated through the live world session")
 require('active_emote_remaining = clampf(duration, 1.0, 12.0)' in main_gd, "emote actions have bounded automatic duration")
-require('func send_police_restraint' in api_source and '"/police/restraints"' in api_source, "client exposes cuff and uncuff API")
+require('func police_set_restraint' in api_source and '"/police/restraints"' in api_source, "client exposes cuff and uncuff API")
 require('func transfer_player_to_custody' in api_source and '"/police/custody"' in api_source, "client exposes timed custody transfer API")
 require('func fetch_custody_status' in api_source and '"/police/custody/status"' in api_source, "client exposes remaining custody time status API")
 require('@app.post("/police/restraints")' in backend_source, "server owns handcuff and release actions")
