@@ -97,9 +97,14 @@ func _run() -> void:
     _check(gang_base_count == 5,
         "وجود خمسة مقرات عصابات منفصلة داخل المنطقة الحمراء (%d)" % gang_base_count)
     var capture_records: Dictionary = {}
+    var red_district_found := false
     for region in summary.get("regions", []):
         if str(region.get("type", "")) == "gang":
             capture_records[str(region.get("id", ""))] = region
+        if str(region.get("type", "")) == "gang_district":
+            var district_extent: Vector3 = region.get("extent", Vector3.ZERO)
+            red_district_found = absf(district_extent.x - 170.0) < 0.01 and absf(district_extent.z - 120.0) < 0.01
+    _check(red_district_found, "المنطقة الحمراء للعصابات مسجلة بمساحة 170×120 مترًا")
     var capture_geometry_ok := true
     for key in ["harbor_yard", "desert_relay", "north_market"]:
         if not capture_records.has(key):
