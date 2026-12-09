@@ -77,7 +77,7 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         row=one(db,"SELECT * FROM v25_confirmations WHERE token=:k AND admin_id=:a AND action=:o AND (target_id=:t OR target_id IS NULL) AND used=0 AND expires_at>:x",k=token or "",a=account.id,o=action,t=target,x=now())
         if not row: raise HTTPException(409,"Confirmation token required or expired")
         db.execute(text("UPDATE v25_confirmations SET used=1 WHERE token=:k"), {"k":token})
-    class RoleIn(BaseModel): account_id:int=Field(gt=0); level:str=Field(pattern="^(helper|moderator|administrator|faction_supervisor|senior_admin|owner)$"); reason:str=Field(min_length=5,max_length=300)
+    class RoleIn(BaseModel): account_id:int=Field(gt=0); level:str=Field(pattern="^(player|helper|moderator|administrator|faction_supervisor|senior_admin|owner)$"); reason:str=Field(min_length=5,max_length=300)
     class ConfirmIn(BaseModel): action:str=Field(min_length=3,max_length=64); target_id:int=Field(default=0,ge=0)
     class ActionIn(BaseModel): action:str=Field(pattern="^(warn|mute|unmute|freeze|unfreeze|spectate|unspectate|teleport|bring|eject_vehicle|repair_vehicle|jail|kick|ban|pardon)$"); reason:str=Field(min_length=5,max_length=500); duration_seconds:int=Field(default=0,ge=0,le=31536000); confirmation_token:str=Field(default="",max_length=96); x:float=Field(default=0,ge=-10000,le=10000); y:float=Field(default=0,ge=-1000,le=10000); z:float=Field(default=0,ge=-10000,le=10000)
     class TicketIn(BaseModel): category:str=Field(pattern="^(technical|gameplay|report|billing|appeal|other)$"); subject:str=Field(min_length=3,max_length=120); body:str=Field(min_length=5,max_length=2000)
@@ -275,8 +275,14 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
             raise HTTPException(409,"Remove the active faction supervisor assignment before changing this administrator role")
         actor_role = role(db,account.id) or base_role(account)
         target_role = role(db,target.id) or base_role(target)
-        if not can_manage_admin_role(LEVELS.get(actor_role,0), LEVELS.get(target_role,0), LEVELS[data.level], target.id == account.id):
+        if not can_manage_admin_role(LEVELS.get(actor_role,0), LEVELS.get(target_role,0), LEVELS.get(data.level,0), target.id == account.id):
             raise HTTPException(403,"Only a higher-ranking administrator can change a lower-ranking staff member; self-role changes are forbidden")
+        if data.level == "player":
+            db.execute(text("UPDATE v25_admin_roles SET active=0,assigned_by=:b,reason=:r,updated_at=:t WHERE account_id=:a"),{"b":account.id,"r":data.reason,"t":now(),"a":target.id})
+            target.role = "player"
+            audit(db,account.id,target.id,"role.remove",data.reason,target_role,"player")
+            db.commit()
+            return {"success":True,"account_id":target.id,"level":"player","staff_access_removed":True}
         db.execute(text("INSERT INTO v25_admin_roles(account_id,level,assigned_by,reason,updated_at) VALUES(:a,:l,:b,:r,:t) ON CONFLICT(account_id) DO UPDATE SET level=:l,assigned_by=:b,reason=:r,active=1,updated_at=:t"),{"a":target.id,"l":data.level,"b":account.id,"r":data.reason,"t":now()}); audit(db,account.id,target.id,"role.set",data.reason,"{}",data.level); db.commit(); return {"success":True,"account_id":target.id,"level":data.level}
     @router.get("/admin/audit")
     def admin_audit(limit:int=200,before_id:int=0,account=Depends(current_account),db=Depends(db_dep)):
@@ -285,9 +291,13 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
     @router.get("/admin/roles")
     def admin_roles(account=Depends(current_account),db=Depends(db_dep)):
         require(db,account,"roles.read")
-        rows=many(db,"""SELECT r.account_id,COALESCE(p.display_name,'') display_name,r.level,r.assigned_by,r.reason,r.updated_at
-            FROM v25_admin_roles r LEFT JOIN profiles p ON p.account_id=r.account_id
-            WHERE r.active=1 ORDER BY CASE r.level WHEN 'owner' THEN 0 WHEN 'senior_admin' THEN 1 WHEN 'administrator' THEN 2 WHEN 'moderator' THEN 3 ELSE 4 END,r.account_id""")
+        rows=many(db,"""SELECT a.id account_id,COALESCE(p.display_name,'') display_name,
+            COALESCE(r.level,a.role) level,COALESCE(r.assigned_by,0) assigned_by,
+            COALESCE(r.reason,'') reason,COALESCE(r.updated_at,0) updated_at
+            FROM accounts a LEFT JOIN v25_admin_roles r ON r.account_id=a.id AND r.active=1
+            LEFT JOIN profiles p ON p.account_id=a.id
+            WHERE COALESCE(r.level,a.role) IN ('helper','moderator','administrator','senior_admin','owner')
+            ORDER BY CASE COALESCE(r.level,a.role) WHEN 'owner' THEN 0 WHEN 'senior_admin' THEN 1 WHEN 'administrator' THEN 2 WHEN 'moderator' THEN 3 ELSE 4 END,a.id""")
         return {"staff":[dict(x) for x in rows]}
     @router.post("/admin/announcements")
     def announcement(data:AnnouncementIn,account=Depends(current_account),db=Depends(db_dep)):
