@@ -65,6 +65,26 @@ class AndroidExportProfileTests(unittest.TestCase):
         self.assertIn('"$APKSIGNER" verify --verbose build/reassembled-wise-city-rp.apk', workflow)
         self.assertIn('APKSIGNER="$(find "$ANDROID_HOME/build-tools"', workflow)
 
+
+    def test_android_voice_uses_gradle_native_livekit_and_microphone_permissions(self):
+        preset = PRESET.read_text(encoding="utf-8")
+        self.assertIn("gradle_build/use_gradle_build=true", preset)
+        for permission in ["permissions/internet=true", "permissions/access_network_state=true",
+                           "permissions/record_audio=true", "permissions/modify_audio_settings=true"]:
+            self.assertIn(permission, preset)
+        project = (ROOT / "project.godot").read_text(encoding="utf-8")
+        self.assertIn("driver/enable_input=true", project)
+        self.assertIn("driver/mix_rate=48000", project)
+        self.assertIn('default_bus_layout="res://audio/default_bus_layout.tres"', project)
+        bus = (ROOT / "audio/default_bus_layout.tres").read_text(encoding="utf-8")
+        self.assertIn('bus/1/name = &"Mic"', bus)
+        self.assertIn('AudioEffectCapture_mic', bus)
+        installer = (ROOT / "tools/fetch_godot_livekit.py").read_text(encoding="utf-8")
+        self.assertIn("EXPECTED_SHA256", installer)
+        self.assertIn("libgodot-livekit.android.arm64.so", installer)
+        workflow = (ROOT / ".github/workflows/android-build.yml").read_text(encoding="utf-8")
+        self.assertIn("python tools/fetch_godot_livekit.py", workflow)
+
     def test_runtime_resources_do_not_reference_excluded_source_files(self):
         pattern = re.compile(r'res://[^"\s]+\.(?:fbx|obj|blend1?|dae)(?:[?#][^"\s]*)?', re.IGNORECASE)
         checked = (".gd", ".tscn", ".tres", ".godot", ".cfg")
