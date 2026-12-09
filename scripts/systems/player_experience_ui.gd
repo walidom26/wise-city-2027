@@ -621,7 +621,7 @@ func _show_phone() -> void:
     var apps := [
         ["جهات الاتصال","contacts"],["الرسائل","messages"],["المكالمات","calls"],["الطوارئ 911","emergency"],["الخرائط","map"],
         ["البنك والتحويل","bank"],["الوظائف","jobs"],["الفصائل","factions"],["العقارات","properties"],
-        ["المركبات","vehicles"],["الهوية والتراخيص","civic"],["سوق اللاعبين","market"],["المزادات","auctions"],["البلاغات","reports"],["استئناف العقوبات","appeals"],["تقييم الإدارة","staff_rating"],
+        ["المركبات","vehicles"],["الهوية والتراخيص","civic"],["سوق اللاعبين","market"],["المزادات","auctions"],["البلاغات","reports"],["استئناف العقوبات","appeals"],["تقييم الإدارة","staff_rating"],["استئناف إجراء إداري","discipline_appeals"],
         ["الإعدادات","settings"],["الإشعارات","notifications"]
     ]
     for app in apps:
@@ -633,7 +633,7 @@ func _show_phone() -> void:
 
 func _open_phone_app(app: String) -> void:
     _clear()
-    var names := {"contacts":"جهات الاتصال","messages":"الرسائل","calls":"المكالمات","emergency":"الطوارئ 911","map":"الخرائط","bank":"البنك","jobs":"الوظائف","factions":"الفصائل","properties":"العقارات","vehicles":"المركبات","civic":"الهوية والتراخيص","market":"سوق اللاعبين","auctions":"المزادات","reports":"البلاغات","appeals":"استئناف العقوبات","staff_rating":"تقييم الإدارة","settings":"الإعدادات","notifications":"الإشعارات"}
+    var names := {"contacts":"جهات الاتصال","messages":"الرسائل","calls":"المكالمات","emergency":"الطوارئ 911","map":"الخرائط","bank":"البنك","jobs":"الوظائف","factions":"الفصائل","properties":"العقارات","vehicles":"المركبات","civic":"الهوية والتراخيص","market":"سوق اللاعبين","auctions":"المزادات","reports":"البلاغات","appeals":"استئناف العقوبات","staff_rating":"تقييم الإدارة","discipline_appeals":"استئناف إجراء إداري","settings":"الإعدادات","notifications":"الإشعارات"}
     _phone_page = str(names.get(app, "الهاتف"))
     _title(_phone_page, "تطبيق مربوط بخدمات الحساب عند توفر اتصال بالخادم.")
     match app:
@@ -844,6 +844,28 @@ func _open_phone_app(app: String) -> void:
                 var e := ApiClient.submit_player_report(int(target.text), "player_report", description.text)
                 _message("تعذر إرسال البلاغ: " + str(e) if e != OK else "أُرسل البلاغ للمراجعة.")
             , true)
+        "discipline_appeals":
+            _message("يمكنك مراجعة الإنذارات والإيقافات الصادرة بحق حسابك وتقديم استئناف خلال 7 أيام. الاستئناف يراجعه مالك الإدارة، ولا يرفع الإيقاف تلقائياً.")
+            _button("عرض قرارات الانضباط الخاصة بي", func():
+                var e := V25AdminService.staff_discipline_cases()
+                if e != OK: _message("تعذر تحميل قرارات الانضباط: " + str(e))
+            , true)
+            var discipline_case_id := _field("رقم قرار الانضباط")
+            discipline_case_id.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+            var discipline_appeal_reason := _field("سبب الاستئناف والأدلة (10 أحرف على الأقل)")
+            _button("تقديم استئناف إداري", func():
+                var case_id := int(discipline_case_id.text)
+                var reason := discipline_appeal_reason.text.strip_edges()
+                if case_id <= 0 or reason.length() < 10:
+                    _message("أدخل رقم القرار وسبباً واضحاً من 10 أحرف على الأقل.")
+                    return
+                var e := V25AdminService.create_staff_discipline_appeal(case_id, reason)
+                _message("تعذر تقديم الاستئناف: " + str(e) if e != OK else "أُرسل الاستئناف إلى مالك الإدارة للمراجعة.")
+            , true)
+            _button("متابعة حالة الاستئناف الإداري", func():
+                var e := V25AdminService.staff_discipline_appeals()
+                if e != OK: _message("تعذر تحميل الاستئنافات: " + str(e))
+            )
         "staff_rating":
             _message("قيّم الإداري الذي أغلق تذكرتك فقط. يجب أن تكون التذكرة مغلقة ومُسندة إلى الإداري نفسه؛ يمنع الخادم التقييم الذاتي أو التقييم المكرر.")
             _button("عرض تذاكري وأرقام الإداريين", func():
