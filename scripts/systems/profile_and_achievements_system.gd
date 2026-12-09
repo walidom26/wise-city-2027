@@ -35,6 +35,11 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         profile_updated.emit(get_profile_snapshot())
 
 func apply_server_progression(snapshot: Dictionary) -> void:
+    var server_profile: Variant = snapshot.get("profile", {})
+    if server_profile is Dictionary:
+        for key in ["display_name", "level", "xp", "cash", "bank", "faction", "job"]:
+            if server_profile.has(key):
+                _profile[key] = server_profile[key]
     var server_stats: Variant = snapshot.get("statistics", {})
     if server_stats is Dictionary:
         for key in statistics:
