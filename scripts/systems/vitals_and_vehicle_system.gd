@@ -43,7 +43,7 @@ func use_consumable(item_id: String, hunger_gain: float, thirst_gain: float) -> 
         return
     var payload := {"item_id":item_id,"hunger_gain":clampf(hunger_gain,0,100),"thirst_gain":clampf(thirst_gain,0,100)}
     # Inventory is consumed and needs restored atomically by the backend.
-    var err := ApiClient.use_inventory_item(item_id)
+    var err: Error = ApiClient.use_inventory_item(item_id)
     if err != OK:
         vehicle_action_rejected.emit("", "تعذر إرسال طلب استخدام العنصر.")
     else:
