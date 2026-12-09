@@ -25,6 +25,14 @@ def test_moderators_can_read_but_not_manage_staff_roles():
     assert "audit.read" in PERMISSIONS["moderator"]
 
 
+def test_administrator_can_manage_only_staff_below_administrator_rank():
+    assert "roles.manage" in PERMISSIONS["administrator"]
+    assert can_manage_admin_role(LEVELS["administrator"], LEVELS["moderator"], LEVELS["helper"])
+    assert not can_manage_admin_role(LEVELS["administrator"], LEVELS["administrator"], LEVELS["helper"])
+    assert not can_manage_admin_role(LEVELS["administrator"], LEVELS["helper"], LEVELS["administrator"])
+    assert "roles.manage" not in PERMISSIONS["moderator"]
+
+
 def test_senior_admin_can_manage_roles_but_not_promote_to_owner():
     assert "roles.manage" in PERMISSIONS["senior_admin"]
     assert not can_manage_admin_role(LEVELS["senior_admin"], LEVELS["helper"], LEVELS["owner"])
