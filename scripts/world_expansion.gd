@@ -315,6 +315,18 @@ func _add_city_asset(relative_path: String, position: Vector3, yaw: float = 0.0,
 	for collision_object in visual.find_children("*", "CollisionObject3D", true, false):
 		(collision_object as CollisionObject3D).collision_layer = 0
 		(collision_object as CollisionObject3D).collision_mask = 0
+	# Imported building meshes keep their own appearance; the city root supplies
+	# a simple authoritative static blocker so vehicles and pedestrians cannot pass through.
+	if relative_path.begins_with("external/cc0_buildings/"):
+		var blocker := StaticBody3D.new()
+		blocker.name = "CityBuildingCollision"
+		var blocker_shape := CollisionShape3D.new()
+		var blocker_box := BoxShape3D.new()
+		blocker_box.size = Vector3(maxf(bounds.size.x, 1.0), maxf(bounds.size.y, 1.0), maxf(bounds.size.z, 1.0))
+		blocker_shape.shape = blocker_box
+		blocker_shape.position = Vector3(0.0, bounds.size.y * 0.5, 0.0)
+		blocker.add_child(blocker_shape)
+		anchor.add_child(blocker)
 	return anchor
 
 
