@@ -110,7 +110,7 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
     elif operation == "vehicle_service" and not _pending_vehicle_id.is_empty():
         var service_state: Dictionary = vehicle_states.get(_pending_vehicle_id, {}).duplicate(true)
         service_state["fuel"] = float(payload.get("fuel", service_state.get("fuel", 100.0)))
-        service_state["health"] = float(payload.get("health", service_state.get("health", 100.0)))
+        service_state["health"] = clampf(float(payload.get("health", service_state.get("health", 100.0))) / 10.0, 0.0, 100.0)
         service_state["damaged"] = float(service_state["health"]) < 35.0
         set_vehicle_snapshot(_pending_vehicle_id, service_state)
         _pending_vehicle_id = ""
