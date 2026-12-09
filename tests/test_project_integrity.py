@@ -547,3 +547,10 @@ for territory in ["harbor_yard", "desert_relay", "north_market"]:
 require('"gang_turf_capture"' in main_gd and "ApiClient.capture_gang_territory(territory_key)" in main_gd, "gang zone activation invokes server territory capture")
 require('Color("#FF6D00"), "gang", 3, "gang_turf"' in main_gd, "gang territory zones use orange rank-gated faction access")
 print("WISE CITY gang territory interaction integrity checks passed.")
+
+
+# Commercial P2P trade marker opens the existing dual-confirmation garage workflow; theatre gets a yellow stage zone.
+require('&"player_trade":' in main_gd and 'personal_garage_dashboard.call("_toggle_panel")' in main_gd, "P2P trade marker opens the secure player sale dashboard")
+require("TheatreStageInteraction" in main_gd and '"bar_stage"' in main_gd, "theatre stage has a yellow interactive emote zone")
+require("vehicle_sale_confirm" in main_gd and "ApiClient.create_vehicle_sale_offer" in main_gd, "vehicle trade workflow retains server-confirmed ownership transfer")
+print("WISE CITY commerce interaction integrity checks passed.")
