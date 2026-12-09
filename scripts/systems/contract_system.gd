@@ -8,13 +8,14 @@ signal contract_failed(contract_id: String, reason: String)
 signal contract_error(message: String)
 
 const BOARD := [
-    {"id":"courier_01","title":"توصيل عاجل","description":"أوصل الطرد إلى نقطة التسليم.","duration":900,"cash":850,"xp":90,"job_id":"courier"},
+    {"id":"courier_01","title":"توصيل عاجل","description":"أوصل الطرد إلى نقطة التسليم.","duration":900,"cash":850,"xp":90,"job_id":"delivery_driver"},
     {"id":"mechanic_01","title":"مساعدة ميكانيكي","description":"أكمل مهمة صيانة مركبة.","duration":1200,"cash":1100,"xp":120,"job_id":"mechanic"},
-    {"id":"taxi_01","title":"رحلة أجرة","description":"أكمل رحلة نقل راكب.","duration":720,"cash":700,"xp":75,"job_id":"taxi"}
+    {"id":"taxi_01","title":"رحلة أجرة","description":"أكمل رحلة نقل راكب.","duration":720,"cash":700,"xp":75,"job_id":"taxi_driver"}
 ]
 var active_contract: Dictionary = {}
 var _remaining := 0.0
 var _tick_accumulator := 0.0
+var _awaiting_acceptance := false
 
 func _process(delta: float) -> void:
     if active_contract.is_empty():
@@ -43,15 +44,13 @@ func accept_contract(contract_id: String) -> Error:
     for item in BOARD:
         if str(item.id) == contract_id:
             active_contract = item.duplicate(true)
-            _remaining = float(item.duration)
+            _remaining = 0.0
             _tick_accumulator = 0.0
-            contract_accepted.emit(contract_id)
-            contracts_updated.emit(get_board())
-            # Backend job acceptance is required before rewards can be claimed.
+            _awaiting_acceptance = true
             var err: Error = ApiClient.accept_job(str(item.job_id))
             if err != OK:
                 active_contract.clear()
-                _remaining = 0.0
+                _awaiting_acceptance = false
                 contract_failed.emit(contract_id, "تعذر إرسال قبول المهمة للخادم.")
                 return err
             return OK
@@ -72,12 +71,36 @@ func cancel_contract() -> void:
     contracts_updated.emit(get_board())
 
 func _on_api_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
-    if operation == "complete_job" and not active_contract.is_empty():
+    if operation == "accept_job" and _awaiting_acceptance:
+        if not success:
+            var failed_id := str(active_contract.get("id", ""))
+            active_contract.clear()
+            _awaiting_acceptance = false
+            contract_failed.emit(failed_id, str(payload.get("detail", "رفض الخادم قبول المهمة.")))
+            return
+        var start_error: Error = ApiClient.start_job()
+        if start_error != OK:
+            var failed_start_id := str(active_contract.get("id", ""))
+            active_contract.clear()
+            _awaiting_acceptance = false
+            contract_failed.emit(failed_start_id, "تعذر بدء المهمة على الخادم.")
+    elif operation == "start_job" and _awaiting_acceptance:
+        if success and int(payload.get("run_id", 0)) > 0:
+            _awaiting_acceptance = false
+            _remaining = float(active_contract.get("duration", 0))
+            contract_accepted.emit(str(active_contract.get("id", "")))
+            contracts_updated.emit(get_board())
+        else:
+            var failed_run_id := str(active_contract.get("id", ""))
+            active_contract.clear()
+            _awaiting_acceptance = false
+            contract_failed.emit(failed_run_id, str(payload.get("detail", "لم يبدأ الخادم المهمة.")))
+    elif operation == "complete_job" and not active_contract.is_empty():
         if success:
             var done := active_contract.duplicate(true)
             active_contract.clear()
             _remaining = 0.0
-            contract_completed.emit(str(done.id), int(done.cash), int(done.xp))
+            contract_completed.emit(str(done.id), int(payload.get("reward", done.cash)), int(payload.get("xp", done.xp)))
             contracts_updated.emit(get_board())
         else:
             contract_error.emit(str(payload.get("detail", "رفض الخادم إكمال العقد.")))
