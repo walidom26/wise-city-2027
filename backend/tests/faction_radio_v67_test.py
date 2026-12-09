@@ -48,7 +48,7 @@ def main() -> None:
         "headquarters_key": "safehouse_1",
     })
     assert created.status_code == 200, created.text
-    gang_id = int(created.json()["id"])
+    gang_id = int(created.json()["gang_id"])
     invite = client.post("/v24/gangs/invites", headers=auth(gang_leader_token),
                          json={"account_id": gang_member_id})
     assert invite.status_code == 200, invite.text
