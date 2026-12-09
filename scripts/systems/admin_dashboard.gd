@@ -443,7 +443,7 @@ func _apply_permissions() -> void:
     duty_controls_row.visible = not supervisor
     player_action_panel.visible = _has_permission("players.read")
     ticket_panel.visible = _has_permission("tickets.read") or _has_permission("tickets.reply") or _has_permission("tickets.assign_self")
-    ticket_claim_button.visible = _has_permission("tickets.assign_self")
+    ticket_claim_button.visible = _has_permission("tickets.assign_self") or _has_permission("tickets.assign")
     ticket_assign_button.visible = _has_permission("tickets.assign")
     ticket_admin_input.visible = _has_permission("tickets.assign")
     player_search_row.visible = _has_permission("players.read")
