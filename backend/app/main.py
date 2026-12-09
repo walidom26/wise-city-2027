@@ -3221,7 +3221,7 @@ def update_territory(territory_id:int,data:TerritoryUpdateIn,actor:Account=Depen
 # (center_x, center_z, half_width, half_depth): these are true square arena bounds.
 GANG_TERRITORY_CAPTURE_POINTS = {
     "harbor_yard": (-380.0, -28.0, 55.0, 55.0),
-    "desert_relay": (340.0, -425.0, 55.0, 55.0),
+    "desert_relay": (285.0, -425.0, 55.0, 55.0),
     "north_market": (92.0, -78.0, 54.0, 54.0),
 }
 
