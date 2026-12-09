@@ -3134,6 +3134,10 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
     add_child(interior_root)
     # A dedicated furnished interior room, generated at a remote coordinate to avoid the city geometry.
     var offset := _interior_offset_for_role(role)
+    if role == "Gang HQ":
+        # Keep each crew interior in its own world-space instance for multiplayer separation.
+        var gang_slot := clampi(display_name.substr(display_name.length() - 2).to_int() - 1, 0, 4)
+        offset += Vector3(42.0 * float(gang_slot), 0.0, 0.0)
     if role == "Police":
         police_hq_offset = offset
         police_hq_floor = 0
