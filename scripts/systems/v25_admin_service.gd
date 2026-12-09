@@ -40,6 +40,7 @@ func duty_heartbeat() -> Error: return ApiClient._send("v27_duty_heartbeat", "/v
 func duty_stop() -> Error: return ApiClient._send("v27_duty_stop", "/v27/admin/duty/stop", HTTPClient.METHOD_POST, {}, true)
 func monthly_metrics(month := "") -> Error: return ApiClient._send("v27_admin_monthly", "/v27/admin/monthly" + ("?month=" + month.uri_encode() if not month.is_empty() else ""), HTTPClient.METHOD_GET, {}, true)
 func archive_month(month := "") -> Error: return ApiClient._send("v27_admin_archive", "/v27/admin/archive-month" + ("?month=" + month.uri_encode() if not month.is_empty() else ""), HTTPClient.METHOD_POST, {}, true)
+func archived_months(month := "") -> Error: return ApiClient._send("v27_admin_archives", "/v27/admin/archive" + ("?month=" + month.uri_encode() if not month.is_empty() else ""), HTTPClient.METHOD_GET, {}, true)
 
 # V28: faction supervisor and commander management (server-scoped).
 func assign_faction_supervisor(account_id: int, faction_id: String, reason: String) -> Error:
