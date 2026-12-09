@@ -14,6 +14,7 @@ var mic_button: Button
 var voice_indicator: Label
 var _voice_connected := false
 var _mic_enabled := false
+var _pending_join_faction := ""
 
 func _ready() -> void:
     layer = 44
@@ -72,7 +73,8 @@ func _build_ui() -> void:
     column.add_child(faction_select)
 
     _add_button(column, "تحديث حالة التوظيف", func(): FactionRecruitmentSystem.refresh())
-    _add_button(column, "توقيع طلب الانضمام إلى الفصيل", _sign_selected_faction)
+    _add_button(column, "انضمام إلى الفصيل", _prepare_sign_selected_faction)
+    _add_button(column, "توقيع طلب الانضمام", _sign_selected_faction)
     _add_button(column, "تحديث قائمة المتقدمين", func(): FactionRecruitmentSystem.refresh_board())
 
     interviewer_input = LineEdit.new()
@@ -131,9 +133,20 @@ func _toggle_panel() -> void:
     if panel.visible:
         FactionRecruitmentSystem.refresh()
 
-func _sign_selected_faction() -> void:
+func _prepare_sign_selected_faction() -> void:
     var faction_id := str(faction_select.get_item_metadata(faction_select.selected))
-    FactionRecruitmentSystem.sign_up(faction_id)
+    if not FactionRecruitmentSystem.can_sign_here or FactionRecruitmentSystem.available_faction != faction_id:
+        _on_status_changed("قف عند علامة استقبال الفصيل أولاً.", true)
+        return
+    _pending_join_faction = faction_id
+    _on_status_changed("تم اختيار %s. اضغط الآن توقيع طلب الانضمام لتسجيلك كمتدرب." % faction_id, false)
+
+func _sign_selected_faction() -> void:
+    if _pending_join_faction.is_empty():
+        _on_status_changed("اضغط انضمام إلى الفصيل أولاً.", true)
+        return
+    FactionRecruitmentSystem.sign_up(_pending_join_faction)
+    _pending_join_faction = ""
 
 func _assign_interviewer() -> void:
     var account_id := int(interviewer_input.text)
