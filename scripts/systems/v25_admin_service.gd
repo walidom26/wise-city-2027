@@ -48,6 +48,9 @@ func review_staff_discipline_appeal(appeal_id: int, status: String, reason: Stri
 func duty_start() -> Error: return ApiClient._send("v27_duty_start", "/v27/admin/duty/start", HTTPClient.METHOD_POST, {}, true)
 func duty_heartbeat() -> Error: return ApiClient._send("v27_duty_heartbeat", "/v27/admin/duty/heartbeat", HTTPClient.METHOD_POST, {}, true)
 func duty_stop() -> Error: return ApiClient._send("v27_duty_stop", "/v27/admin/duty/stop", HTTPClient.METHOD_POST, {}, true)
+func rateable_tickets() -> Error:
+    return ApiClient._send("v27_rating_eligible", "/v27/admin/rating-eligible", HTTPClient.METHOD_GET, {}, true)
+
 func rate_admin(admin_id: int, ticket_id: int, service_score: int, performance_score: int, discipline_score: int, note: String) -> Error:
     return ApiClient._send("v27_admin_rating", "/v27/admin/ratings", HTTPClient.METHOD_POST, {"admin_id":admin_id,"ticket_id":ticket_id,"service":clampi(service_score,1,5),"performance":clampi(performance_score,1,5),"discipline":clampi(discipline_score,1,5),"note":note}, true)
 func monthly_metrics(month := "") -> Error: return ApiClient._send("v27_admin_monthly", "/v27/admin/monthly" + ("?month=" + month.uri_encode() if not month.is_empty() else ""), HTTPClient.METHOD_GET, {}, true)
