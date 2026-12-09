@@ -42,6 +42,13 @@ def can_review_discipline_appeal(reviewer_rank, reviewer_id, requester_id, issue
     return (reviewer_rank == "owner" and reviewer_id != requester_id
             and reviewer_id != issuer_id)
 
+def can_submit_discipline_appeal(case_status, target_id, account_id, created_at, ends_at, stamp):
+    """Appeals are limited to the disciplined account and a live seven-day case."""
+    age = stamp - int(created_at)
+    return (case_status == "active" and target_id == account_id
+            and 0 <= age <= 7 * 86400
+            and (ends_at is None or int(ends_at) > stamp))
+
 
 
 def install(engine):
@@ -300,13 +307,14 @@ def register_admin_v27(app, engine, current_account, db_dep):
             FROM v27_admin_discipline WHERE id=:id"""), {"id":data.case_id}).mappings().first()
         if not case:
             raise HTTPException(404, "Discipline case not found")
+        stamp = now()
         if case["target_account_id"] != account.id:
             raise HTTPException(403, "Only the disciplined staff member may appeal this case")
-        stamp = now()
-        if case["status"] != "active" or (case["ends_at"] is not None and int(case["ends_at"]) <= stamp):
-            raise HTTPException(409, "Only an active discipline decision may be appealed")
-        if stamp - int(case["created_at"]) > 7 * 86400:
-            raise HTTPException(409, "The seven-day appeal window has expired")
+        if not can_submit_discipline_appeal(
+            case["status"], case["target_account_id"], account.id,
+            case["created_at"], case["ends_at"], stamp
+        ):
+            raise HTTPException(409, "Only an active decision within its seven-day appeal window may be appealed")
         existing = db.execute(text("""SELECT id FROM v27_admin_discipline_appeals
             WHERE case_id=:case LIMIT 1"""), {"case":data.case_id}).first()
         if existing:
