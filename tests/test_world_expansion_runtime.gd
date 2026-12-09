@@ -173,6 +173,13 @@ func _run() -> void:
         elif zone_type == "danger": danger_count += 1
         elif zone_type == "public": public_count += 1
     _check(gang_zones.size() == 5, "تسجيل خمس مناطق استيلاء مستقلة للعصابات (%d)" % gang_zones.size())
+    var capture_zones := get_nodes_in_group("capture_territory")
+    _check(capture_zones.size() == 5, "تسجيل خمس مناطق استيلاء عامة (%d)" % capture_zones.size())
+    var closed_capture_zones := 0
+    for capture_zone in capture_zones:
+        if str(capture_zone.get_meta("participation_scope", "")) != "all_players":
+            closed_capture_zones += 1
+    _check(closed_capture_zones == 0, "السماح للمدنيين وجميع الفصائل بالمشاركة في كل مناطق السيطرة (%d مغلقة)" % closed_capture_zones)
     _check(safe_count >= 2 and danger_count >= 2 and public_count >= 4,
         "تصنيف مناطق آمنة وعامة وخطرة (آمنة %d، عامة %d، خطرة %d)" % [safe_count, public_count, danger_count])
     _check(bool(expansion.call("is_slippery", Vector3(5, 0, -350))), "تحديد جزء الطريق الشمالي كطريق زلق")
