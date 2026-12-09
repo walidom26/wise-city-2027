@@ -396,6 +396,30 @@
         0,
         -375
       ]
+    },
+    {
+      "id": "international_university",
+      "name_ar": "جامعة وايز الدولية",
+      "type": "education",
+      "position": [-300, 0, -280]
+    },
+    {
+      "id": "coastal_resort",
+      "name_ar": "منتجع وايز والكورنيش الساحلي",
+      "type": "commercial",
+      "position": [-590, 0, 150]
+    },
+    {
+      "id": "south_suburbs",
+      "name_ar": "الضواحي السكنية الجنوبية",
+      "type": "residential",
+      "position": [80, 0, 535]
+    },
+    {
+      "id": "eastern_financial_center",
+      "name_ar": "المركز المالي الشرقي",
+      "type": "commercial",
+      "position": [610, 0, 100]
     }
   ],
   "vehicles": [
