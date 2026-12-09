@@ -195,7 +195,10 @@ func _build_profile_tab() -> void:
     _add_heading("الملف والإنجازات")
     var snapshot := ProfileAchievementsSystem.get_profile_snapshot()
     var stats: Dictionary = snapshot.get("statistics", {})
-    _profile_text = _add_label("العقود المكتملة: %d\nالمسافة: %d كم\nالمركبات: %d\nوقت اللعب: %d دقيقة\nالسمعة: %d\nالمطلوبية: %d/5" % [
+    var player_profile: Dictionary = snapshot.get("profile", {})
+    _profile_text = _add_label("%s | المستوى %d\nالرصيد: WC$ %d | الخبرة: %d XP\nالعقود المكتملة: %d\nالمسافة: %d كم\nالمركبات: %d\nوقت اللعب: %d دقيقة\nالسمعة: %d\nالمطلوبية: %d/5" % [
+        str(player_profile.get("display_name", "Citizen")), int(player_profile.get("level", 1)),
+        int(player_profile.get("cash", 0)), int(player_profile.get("xp", 0)),
         int(stats.get("contracts_completed", 0)), int(stats.get("distance_km", 0)),
         int(stats.get("vehicles_owned", 0)), int(stats.get("playtime_minutes", 0)),
         WantedReputationSystem.reputation, WantedReputationSystem.wanted_level
