@@ -106,7 +106,7 @@ jobs:
               "new_polyhaven_gltf_files": len(gltf_files),
               "new_polyhaven_model_payload_files": len(model_payload_files),
               "new_polyhaven_pbr_texture_map_files": len(texture_files),
-              "new_total_downloaded_asset_files": len(mint_models) + len(vehicle_tower_models) + len(world_detail_models) + len(model_payload_files) + len(texture_files),
+              "new_total_downloaded_asset_files": len(mint_models) + len(vehicle_tower_models) + len(world_detail_models) + len(model_payload_files) + len(texture_files) + environment_manifest.get("surface_map_files", 0) + environment_manifest.get("sky_hdri_files", 0),
               "verified_static_role_npc_models": len(role_models),
               "cc0_animation_glb_files": len(animation_models),
               "cc0_animation_manifest_entries": len(animation_manifest.get("assets", [])),
