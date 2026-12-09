@@ -4665,8 +4665,17 @@ func _on_proximity_speaker_changed(account_id: int, speaking: bool) -> void:
         nameplate.text = ("🔊 " if speaking else "") + display_name
 
 func _on_proximity_voice_state_changed(state: String, message: String) -> void:
+    var state_ar := {
+        "connecting": "جارٍ الاتصال",
+        "connected": "متصل",
+        "transmitting": "إرسال الصوت",
+        "disconnected": "غير متصل",
+        "permission": "إذن الميكروفون مطلوب",
+        "unavailable": "الإضافة غير مثبتة",
+        "error": "خطأ في الاتصال",
+    }.get(state, state)
     if is_instance_valid(voice_state_label):
-        voice_state_label.text = "الصوت القريب: " + state
+        voice_state_label.text = "الصوت القريب: " + str(state_ar)
     if is_instance_valid(voice_connect_button):
         voice_connect_button.text = "قطع اتصال الصوت" if VoiceChatSystem.connected else "اتصال الصوت القريب"
     if is_instance_valid(voice_ptt_button):
