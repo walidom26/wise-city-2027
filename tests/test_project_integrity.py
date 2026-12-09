@@ -700,7 +700,7 @@ require('FactionMembership(account_id=account.id, faction_id=row.faction_id, ran
 require('func sign_faction_recruitment(' in api_source and 'func accept_faction_recruitment_invite(' in api_source, "Godot API client exposes recruitment sign and invite acceptance")
 require('FactionRecruitmentSystem.update_local_position' in main_gd_source and '_add_recruitment_marker(' in main_gd_source, "HQ recruitment markers and automatic tour progression are wired into live gameplay")
 require('FactionRecruitmentSystem.outfit_changed.connect(_on_recruitment_outfit_changed)' in main_gd_source and '_refresh_player_uniform()' in main_gd_source, "trainee and rank-one outfits refresh the actual character visual")
-require('Engine.has_singleton("LiveKitVoiceClient")' in voice_client and 'voice_state_changed.emit("unavailable"' in voice_client, "voice adapter fails closed when native LiveKit media client is absent")
+require('ClassDB.class_exists("LiveKitRoom")' in voice_client and 'capture_frame' in voice_client and 'track_subscribed' in voice_client, "voice adapter uses native LiveKit room, microphone publishing and remote audio")
 require('VoiceInterviewSystem.speaking_changed.connect(_on_speaking_changed)' in recruitment_ui and 'if not VoiceInterviewSystem.voice_connected' in recruitment_ui, "voice indicator is wired and passing an interview requires a connected media client")
 require('FactionRecruitmentSystem="*res://scripts/systems/faction_recruitment_system.gd"' in project and 'VoiceInterviewSystem="*res://scripts/systems/voice_interview_system.gd"' in project, "V65 recruitment and voice services are registered as autoloads")
 print("V65 faction recruitment integrity checks passed; native LiveKit media and Android runtime still require device verification.")
