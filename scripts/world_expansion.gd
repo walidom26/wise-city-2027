@@ -628,7 +628,7 @@ func _create_commercial_venues(sector_id: String) -> void:
 			venues = [
 				{"id":"luxury_dealership","label":"معرض وايز الفاخر • LUXURY","asset":"landmarks/مبنا بي شقق كثيرة/glass-hotel-tower","position":Vector3(300,0,88),"target":Vector3(36,27,30),"yaw":0.0},
 				{"id":"legendary_dealership","label":"معرض السيارات الأسطورية • LEGENDARY","asset":"landmarks/فندق منتجع شاطئ/beach-resort-hotel","position":Vector3(300,0,190),"target":Vector3(38,18,27),"yaw":0.0},
-				{"id":"football_stadium","label":"الملعب الرئيسي • FOOTBALL STADIUM","asset":"external/cc0_buildings/football_stadium","position":Vector3(235,0,250),"target":Vector3(96,30,76),"yaw":0.0},
+				{"id":"football_stadium","label":"الملعب الرئيسي • FOOTBALL STADIUM","asset":"external/cc0_buildings/football_stadium","position":Vector3(220,0,335),"target":Vector3(96,30,76),"yaw":0.0},
 				{"id":"entertainment_cinema","label":"سينما وايز • CINEMA","asset":"external/cc0_buildings/movie_theater_building","position":Vector3(350,0,100),"target":Vector3(38,18,28),"yaw":0.0},
 				{"id":"entertainment_hotel","label":"فندق الترفيه • ENTERTAINMENT HOTEL","asset":"external/cc0_buildings/hotel_building","position":Vector3(410,0,110),"target":Vector3(36,22,28),"yaw":0.0},
 				{"id":"entertainment_restaurant","label":"مطعم الواجهة • PROMENADE DINING","asset":"external/cc0_buildings/restaurant_building","position":Vector3(410,0,170),"target":Vector3(32,14,24),"yaw":0.0}
