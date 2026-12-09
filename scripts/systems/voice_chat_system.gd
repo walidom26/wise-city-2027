@@ -270,31 +270,30 @@ func _on_track_subscribed(track: Object, _publication: Object, participant: Obje
     audio_player.unit_size = 2.0
     audio_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
     _remote_audio[account_id] = {"stream": audio_stream, "player": audio_player, "playback": null}
-    _attach_remote_audio(account_id)
-    audio_player.play()
-    _remote_audio[account_id]["playback"] = audio_player.get_stream_playback() as AudioStreamGeneratorPlayback
+    if _remote_nodes.has(account_id) and is_instance_valid(_remote_nodes[account_id]):
+        _attach_remote_audio(account_id)
 
 func _attach_remote_audio(account_id: int) -> void:
     if not _remote_audio.has(account_id):
+        return
+    var remote: Node3D = _remote_nodes.get(account_id)
+    if not is_instance_valid(remote):
         return
     var entry: Dictionary = _remote_audio[account_id]
     var audio_player: AudioStreamPlayer3D = entry.get("player")
     if not is_instance_valid(audio_player):
         return
-    var remote: Node3D = _remote_nodes.get(account_id)
-    if is_instance_valid(remote):
-        if audio_player.get_parent() != remote:
-            if audio_player.get_parent() != null:
-                audio_player.reparent(remote)
-            else:
-                remote.add_child(audio_player)
-        audio_player.position = Vector3(0.0, 1.35, 0.0)
-    else:
-        var scene := get_tree().current_scene
-        if is_instance_valid(scene) and audio_player.get_parent() == null:
-            scene.add_child(audio_player)
-        if is_instance_valid(scene):
-            audio_player.global_position = Vector3.ZERO
+    if audio_player.get_parent() != remote:
+        if audio_player.get_parent() != null:
+            audio_player.reparent(remote)
+        else:
+            remote.add_child(audio_player)
+    audio_player.position = Vector3(0.0, 1.35, 0.0)
+    if not audio_player.playing:
+        audio_player.play()
+    if entry.get("playback") == null:
+        entry["playback"] = audio_player.get_stream_playback() as AudioStreamGeneratorPlayback
+        _remote_audio[account_id] = entry
 
 func _on_track_unsubscribed(_track: Object, _publication: Object, participant: Object) -> void:
     if participant != null:
