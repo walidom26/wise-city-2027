@@ -31,6 +31,13 @@ var duty_controls_row: Control
 var player_action_panel: Control
 var ticket_panel: Control
 var appeals_panel: PanelContainer
+var staff_panel: PanelContainer
+var staff_id_input: LineEdit
+var staff_reason_input: LineEdit
+var staff_role_select: OptionButton
+var staff_manage_row: Control
+var staff_tab_button: Button
+var audit_tab_button: Button
 var appeal_id_input: LineEdit
 var appeal_reason_input: LineEdit
 var appeal_review_controls: Control
@@ -132,7 +139,10 @@ func _build() -> void:
     tabs.add_child(_button("التذاكر والمحادثات", func(): _load_tickets()))
     tabs.add_child(_button("استئنافات العقوبات", func(): _load_appeals()))
     tabs.add_child(_button("الفصائل والبلاغات", func(): _load_tools()))
-    tabs.add_child(_button("السجلات", func(): _load_audit()))
+    audit_tab_button = _button("السجلات", func(): _load_audit())
+    tabs.add_child(audit_tab_button)
+    staff_tab_button = _button("فريق الإدارة", func(): _load_staff())
+    tabs.add_child(staff_tab_button)
     tabs.add_child(_button("تقييمات وساعات الإداريين", func(): _load_monthly()))
     supervision_box = PanelContainer.new()
     supervision_box.add_theme_stylebox_override("panel", _style(CARD))
@@ -256,6 +266,27 @@ func _build() -> void:
     appeal_buttons.add_child(appeal_review_controls)
     appeal_review_controls.add_child(_button("قبول ورفع العقوبة", func(): _review_appeal("approved")))
     appeal_review_controls.add_child(_button("رفض الاستئناف", func(): _review_appeal("rejected")))
+    staff_panel = PanelContainer.new()
+    staff_panel.add_theme_stylebox_override("panel", _style(CARD))
+    root.add_child(staff_panel)
+    var staff_content := VBoxContainer.new()
+    staff_content.add_theme_constant_override("separation", 7)
+    staff_panel.add_child(staff_content)
+    staff_content.add_child(_label("فريق الإدارة — الرتب والتعيينات", 16, GOLD))
+    staff_content.add_child(_label("التعيين أو خفض الرتبة يخضعان لتحقق الخادم: لا تعديل على رتبة مساوية أو أعلى، ولا تغيير رتبة الحساب الشخصي.", 12, MUTED))
+    staff_manage_row = HBoxContainer.new()
+    staff_content.add_child(staff_manage_row)
+    staff_id_input = _line("رقم حساب الإداري")
+    staff_manage_row.add_child(staff_id_input)
+    staff_role_select = OptionButton.new()
+    for item in [["مساعد","helper"],["مشرف","moderator"],["إداري","administrator"],["إداري أول","senior_admin"]]:
+        staff_role_select.add_item(item[0])
+        staff_role_select.set_item_metadata(staff_role_select.item_count - 1, item[1])
+    staff_manage_row.add_child(staff_role_select)
+    staff_manage_row.add_child(_button("تعيين / تغيير الرتبة", func(): _set_staff_role(), true))
+    staff_reason_input = _line("سبب التعيين أو تغيير الرتبة")
+    staff_content.add_child(staff_reason_input)
+    staff_content.add_child(_button("عرض قائمة فريق الإدارة", func(): _load_staff()))
     var search_box := HBoxContainer.new()
     player_search_row = search_box
     root.add_child(search_box)
@@ -315,6 +346,26 @@ func _load_players() -> void:
 
 func _search_players() -> void:
     _load_players()
+
+func _load_staff() -> void:
+    if not (_has_permission("roles.read") or _has_permission("roles.manage")):
+        _set_status("لا تملك صلاحية عرض فريق الإدارة", true)
+        return
+    var err := V25AdminService.admin_roles()
+    if err != OK: _set_status("تعذر تحميل فريق الإدارة: " + str(err), true)
+
+func _set_staff_role() -> void:
+    var aid := int(staff_id_input.text.strip_edges())
+    var reason := staff_reason_input.text.strip_edges()
+    if not _has_permission("roles.manage"):
+        _set_status("لا تملك صلاحية تغيير رتب الإداريين", true)
+        return
+    if aid <= 0 or reason.length() < 5:
+        _set_status("أدخل رقم حساب صحيحاً وسبباً من 5 أحرف على الأقل", true)
+        return
+    var level_name := str(staff_role_select.get_item_metadata(staff_role_select.selected))
+    var err := V25AdminService.set_admin_role(aid, level_name, reason)
+    if err != OK: _set_status("تعذر تغيير رتبة الإداري: " + str(err), true)
 
 func _load_appeals() -> void:
     var err := V25AdminService.appeals()
@@ -486,11 +537,15 @@ func _apply_permissions() -> void:
     supervisor_roster_button.visible = _has_permission("factions.supervisors.read") or _has_permission("factions.supervisors.manage")
     leader_management_row.visible = _has_permission("factions.supervise")
     nav_tabs.visible = not supervisor
-    duty_controls_row.visible = true
+    duty_controls_row.visible = not supervisor
     player_action_panel.visible = _has_permission("players.read")
     ticket_panel.visible = _has_permission("tickets.read") or _has_permission("tickets.reply") or _has_permission("tickets.assign_self")
     appeals_panel.visible = _has_permission("appeals.read")
     appeal_review_controls.visible = _has_permission("appeals.review")
+    staff_panel.visible = _has_permission("roles.read") or _has_permission("roles.manage")
+    staff_tab_button.visible = staff_panel.visible
+    staff_manage_row.visible = _has_permission("roles.manage")
+    audit_tab_button.visible = _has_permission("audit.read")
     ticket_claim_button.visible = _has_permission("tickets.assign_self") or _has_permission("tickets.assign")
     ticket_assign_button.visible = _has_permission("tickets.assign")
     ticket_admin_input.visible = _has_permission("tickets.assign")
