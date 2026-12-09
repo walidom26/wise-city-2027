@@ -116,6 +116,16 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
                    {"a":actor.id,"t":data.account_id,"r":data.reason,"f":assignment["faction_id"],"l":assignment["previous_role"],"x":int(time.time())})
         db.commit()
         return {"success":True,"account_id":data.account_id,"restored_role":assignment["previous_role"],"faction_id":assignment["faction_id"]}
+    @router.get("/supervisors")
+    def supervisors(actor=Depends(current_account), db=Depends(db_dep)):
+        actor_role = role(db, actor.id) or actor.role
+        if ADMIN_LEVEL.get(actor_role, 0) < 4 or actor_role == "faction_supervisor":
+            raise HTTPException(403, "Only SENIOR ADMIN or OWNER can view supervisor assignments")
+        rows = db.execute(text("""SELECT s.account_id,COALESCE(p.display_name,'') display_name,
+            s.faction_id,s.assigned_by,s.assigned_at,s.previous_role
+            FROM v28_faction_supervisors s LEFT JOIN profiles p ON p.account_id=s.account_id
+            WHERE s.active=1 ORDER BY s.faction_id,s.account_id""")).mappings().all()
+        return {"supervisors":[dict(row) for row in rows]}
     @router.get("/my-faction")
     def my_faction(actor=Depends(current_account), db=Depends(db_dep)):
         faction = supervisor_faction(db, actor)
