@@ -54,3 +54,12 @@ func remove_faction_supervisor(account_id: int, reason: String) -> Error:
 func ticket_claim(ticket_id: int) -> Error: return ApiClient._send("v25_ticket_claim", "/v25/tickets/" + str(ticket_id) + "/assign", HTTPClient.METHOD_PATCH, {"admin_id":0}, true)
 
 func faction_supervisors() -> Error: return ApiClient._send("v28_supervisor_roster", "/v28/faction-supervision/supervisors", HTTPClient.METHOD_GET, {}, true)
+
+# V29: player punishment appeals and staff review queue.
+func create_appeal(punishment_id: int, reason: String) -> Error:
+    return ApiClient._send("v29_appeal_create", "/v25/appeals", HTTPClient.METHOD_POST, {"punishment_id":punishment_id,"reason":reason}, true)
+func appeals() -> Error:
+    return ApiClient._send("v29_appeals", "/v25/appeals", HTTPClient.METHOD_GET, {}, true)
+func review_appeal(appeal_id: int, status: String, reason: String) -> Error:
+    return ApiClient._send("v29_appeal_review", "/v25/admin/appeals/" + str(appeal_id), HTTPClient.METHOD_PATCH, {"status":status,"reason":reason}, true)
+
