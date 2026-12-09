@@ -1,5 +1,6 @@
 extends RefCounted
 const INTERIOR_FURNITURE = preload("res://scripts/systems/faction_interior_furniture.gd")
+const INTERACTION_ZONE_CATALOG = preload("res://scripts/systems/interaction_zone_catalog.gd")
 const FLOOR_HEIGHT := 4.0
 const OLIVE := Color(0.28,0.42,0.25)
 const SAND := Color(0.58,0.53,0.39)
@@ -67,10 +68,20 @@ static func _add_exterior_facade(root: Node3D, offset: Vector3) -> void:
     _label(root,offset+Vector3(0,8.25,13.86),"القيادة العامة للقوات المسلحة",27,Color(0.94,0.84,0.57))
 
 static func _marker(root:Node3D,points:Array[Dictionary],pos:Vector3,title:String,action:String)->void:
-    var node:=Node3D.new(); node.position=pos; node.name="ArmyInteraction_"+action
-    var ring:=MeshInstance3D.new(); var mesh:=TorusMesh.new(); mesh.inner_radius=0.6; mesh.outer_radius=0.82; ring.mesh=mesh
-    var mat:=StandardMaterial3D.new(); mat.albedo_color=MARK; mat.emission_enabled=true; mat.emission=MARK; mat.emission_energy_multiplier=0.7; ring.material_override=mat; node.add_child(ring)
-    var label:=Label3D.new(); label.text=title; label.position=Vector3(0,1.35,0); label.font_size=27; label.outline_size=6; label.modulate=Color(1,0.9,0.62); node.add_child(label); root.add_child(node)
+    var faction_id := "" if action == "exit" else "army"
+    var permission_key := ""
+    var minimum_rank := 1
+    match action:
+        "vehicle":
+            permission_key = "army_vehicle"; minimum_rank = 2
+        "armory":
+            permission_key = "army_armory"; minimum_rank = 3
+        "leadership":
+            permission_key = "army_command"; minimum_rank = 10
+        "missions", "duty", "training", "records", "elevator":
+            permission_key = "army_base"; minimum_rank = 1
+    var payload := {"faction":"army","point_index":points.size()}
+    INTERACTION_ZONE_CATALOG.make_custom_zone(root, "ArmyInteraction_" + action + "_" + str(points.size()), title, action, Color("#00C853"), faction_id, minimum_rank, permission_key, pos, payload, "A")
     points.append({"position":pos,"title":title,"action":action})
 static func _part(root:Node3D,n:String,pos:Vector3,size:Vector3,color:Color,collision:bool)->void:
     var body:=StaticBody3D.new() if collision else Node3D.new(); body.name=n; body.position=pos
