@@ -17,6 +17,9 @@ var confirmation_token := ""
 var pending_sensitive_action := ""
 var pending_sensitive_target := 0
 var pending_sensitive_position := Vector3.ZERO
+var _duty_active := false
+var _last_activity_msec := 0
+var _heartbeat_elapsed := 0.0
 
 const BG := Color("#0b141a")
 const CARD := Color("#14252d")
@@ -27,6 +30,7 @@ const MUTED := Color("#9cb0b5")
 
 func _ready() -> void:
     layer = 80
+    _last_activity_msec = Time.get_ticks_msec()
     ApiClient.request_finished.connect(_on_request_finished)
     _build()
     visible = false
@@ -182,6 +186,20 @@ func _build() -> void:
     output.text = "[right]ستظهر هنا نتائج الخادم، بما فيها الرفض وأخطاء الصلاحيات.[/right]"
     scroll.add_child(output)
 
+func _input(event: InputEvent) -> void:
+    if event is InputEventKey or event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton:
+        _last_activity_msec = Time.get_ticks_msec()
+
+func _process(delta: float) -> void:
+    if not visible or not _duty_active:
+        _heartbeat_elapsed = 0.0
+        return
+    _heartbeat_elapsed += delta
+    if _heartbeat_elapsed >= 30.0:
+        _heartbeat_elapsed = 0.0
+        if Time.get_ticks_msec() - _last_activity_msec <= 60000:
+            V25AdminService.duty_heartbeat()
+
 func open() -> void:
     visible = true
     _load_dashboard()
@@ -295,6 +313,20 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
     if not success:
         _set_status("رفض/خطأ الخادم في " + operation + ": " + str(payload.get("detail", payload)), true)
         _show("تفاصيل الرفض", payload)
+        return
+    if operation == "v27_duty_start":
+        _duty_active = true
+        _last_activity_msec = Time.get_ticks_msec()
+        _set_status("بدأت المناوبة؛ يُحسب الوقت عند وجود نشاط فقط.")
+        _show("بدء المناوبة", payload)
+        return
+    if operation == "v27_duty_stop":
+        _duty_active = false
+        _set_status("تم إنهاء المناوبة وحفظ وقت النشاط.")
+        _show("إنهاء المناوبة", payload)
+        return
+    if operation == "v27_admin_monthly":
+        _show("تقرير التقييمات والساعات الشهرية", payload)
         return
     if operation == "v25_confirm":
         confirmation_token = str(payload.get("confirmation_token", ""))
