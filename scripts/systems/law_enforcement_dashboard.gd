@@ -37,6 +37,8 @@ func toggle_panel() -> void:
         _window.hide()
         return
     _window.popup_centered()
+    var actor_faction := PermissionManager.profile.faction_id if PermissionManager.profile != null else "civilian"
+    _duration_minutes.text = "5" if actor_faction == "police" else "120"
     if ApiClient.access_token.is_empty():
         _status.text = "سجّل الدخول أولاً. كل صلاحيات الشرطة والحرس يتحقق منها الخادم."
         return
@@ -165,6 +167,13 @@ func _submit_custody() -> void:
     var reason := _valid_reason()
     var duration := _duration_minutes.text.strip_edges().to_int()
     if target <= 0 or reason.is_empty():
+        return
+    var actor_faction := PermissionManager.profile.faction_id if PermissionManager.profile != null else "civilian"
+    if actor_faction == "police" and not [5, 10, 20].has(duration):
+        _status.text = "مدد احتجاز الشرطة هي 5 أو 10 أو 20 دقيقة فقط."
+        return
+    if actor_faction == "republican_guard" and duration < 120:
+        _status.text = "الحد الأدنى لاحتجاز الحرس الجمهوري ساعتان (120 دقيقة)."
         return
     if duration < 1 or duration > 43200:
         _status.text = "مدة السجن يجب أن تكون بين دقيقة و30 يوماً."
