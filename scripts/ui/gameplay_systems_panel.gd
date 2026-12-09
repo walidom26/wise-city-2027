@@ -278,9 +278,12 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         for item in items:
             var status := str(item.get("status", "open"))
             var status_ar := "قيد المراجعة" if status == "open" else "تم تثبيت المخالفة" if status == "upheld" else "مرفوضة"
-            _add_complaint_result("شكوى #%s | حساب الإداري: %s\\nالحالة: %s\\nالنوع: %s\\nالسبب: %s" % [
+            var details := str(item.get("decision_reason", ""))
+            if details.is_empty():
+                details = str(item.get("description", ""))
+            _add_complaint_result("شكوى #%s | حساب الإداري: %s\nالحالة: %s\nالنوع: %s\nالتفاصيل: %s" % [
                 str(item.get("id", "")), str(item.get("subject_id", "")), status_ar,
-                str(item.get("category", "")), str(item.get("decision_reason", item.get("description", "")))
+                str(item.get("category", "")), details
             ])
 
 func _add_complaint_result(value: String) -> void:
