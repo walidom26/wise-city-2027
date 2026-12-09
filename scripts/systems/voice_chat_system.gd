@@ -89,6 +89,10 @@ func set_microphone_open(enabled: bool) -> void:
     if not connected or _audio_track == null:
         voice_state_changed.emit("error", "اتصل بالصوت القريب أولاً.")
         return
+    if FactionRadioSystem.microphone_open:
+        FactionRadioSystem.set_microphone_open(false)
+    if VoiceInterviewSystem.microphone_enabled:
+        VoiceInterviewSystem.set_microphone_enabled(false)
     if OS.has_feature("android") and not OS.get_granted_permissions().has("android.permission.RECORD_AUDIO"):
         OS.request_permissions()
         voice_state_changed.emit("permission", "اسمح باستخدام الميكروفون ثم اضغط مطولاً مرة أخرى.")
