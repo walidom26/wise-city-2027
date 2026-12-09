@@ -102,6 +102,14 @@ jobs:
               exit 1
             fi
       - run:
+          name: Run WISE CITY world expansion regression test
+          no_output_timeout: 15m
+          command: |
+            set -o pipefail
+            GODOT_BIN="$(cat /tmp/godot-bin-path)"
+            "$GODOT_BIN" --headless --path . --script tests/test_world_expansion_runtime.gd 2>&1 | tee /tmp/world-expansion-test.log
+            grep -q "WORLD_EXPANSION_TESTS_PASSED" /tmp/world-expansion-test.log
+      - run:
           name: Export Android debug APK
           no_output_timeout: 45m
           command: |
