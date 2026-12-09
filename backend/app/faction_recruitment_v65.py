@@ -413,7 +413,7 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
         return {"success": True, "status": "joined", "faction_id": row.faction_id,
                 "rank": 1, "outfit_key": row.outfit_key,
                 "uniform": _uniform(row.faction_id, False),
-                "permissions": ["base_access", "faction_radio", "rank_1_tasks", "rank_1_vehicles"]}
+                "permissions": [f"{row.faction_id}.base_access", "faction.radio", "faction.tasks", "faction.vehicle_rank1"]}
 
     @app.get("/factions/recruitment/interviewers")
     def recruitment_interviewers(account=Depends(current_account), db=Depends(db_dep)):
