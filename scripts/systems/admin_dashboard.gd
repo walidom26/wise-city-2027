@@ -451,7 +451,7 @@ func _apply_permissions() -> void:
     ticket_assign_button.visible = _has_permission("tickets.assign")
     ticket_admin_input.visible = _has_permission("tickets.assign")
     player_search_row.visible = _has_permission("players.read")
-        var action_permissions := {
+    var action_permissions := {
         "warn":"players.warn", "mute":"players.mute", "unmute":"players.mute",
         "repair_vehicle":"vehicles.repair", "freeze":"players.freeze", "unfreeze":"players.freeze",
         "spectate":"players.spectate", "unspectate":"players.spectate",
