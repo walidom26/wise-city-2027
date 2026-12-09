@@ -53,6 +53,11 @@ def register_admin_v27(app, engine, current_account, db_dep):
         if rank not in RANK_MINUTES:
             raise HTTPException(403, "Administrator access required")
         return rank
+    def metrics_role_for(db, account):
+        rank = role_for(db, account)
+        if rank == "faction_supervisor":
+            raise HTTPException(403, "Faction supervisors cannot access general staff performance reports")
+        return rank
     def seconds_for(db, aid, month):
         rows = db.execute(text("""SELECT started_at,last_seen,ended_at,active_seconds,status
             FROM v27_admin_duty WHERE account_id=:a AND month_key=:m"""), {"a": aid, "m": month}).mappings().all()
@@ -139,7 +144,7 @@ def register_admin_v27(app, engine, current_account, db_dep):
         return {"success":True,"average":round((data.service+data.performance+data.discipline)/3,2)}
     @router.get("/monthly")
     def monthly(account=Depends(current_account), db=Depends(db_dep), month: str = ""):
-        role_for(db, account)
+        metrics_role_for(db, account)
         selected = month or month_key()
         try:
             year, mon = map(int, selected.split("-"))
@@ -171,7 +176,7 @@ def register_admin_v27(app, engine, current_account, db_dep):
             "minimum_activity_seconds_for_top_rated":MIN_TOP_RATED_SECONDS}
     @router.post("/archive-month")
     def archive_month(account=Depends(current_account), db=Depends(db_dep), month: str = ""):
-        rank = role_for(db, account)
+        rank = metrics_role_for(db, account)
         if rank != "owner":
             raise HTTPException(403, "Only OWNER can archive a monthly cycle")
         selected = month or month_key()
