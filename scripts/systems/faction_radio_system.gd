@@ -46,6 +46,7 @@ func connect_radio() -> void:
 
 func leave_radio() -> void:
     microphone_open = false
+    _mic_queue.clear()
     if is_instance_valid(_mic_player):
         _mic_player.stop()
         _mic_player.queue_free()
@@ -146,10 +147,12 @@ func _on_room_connected() -> void:
     participant.call("publish_track", _audio_track, {})
     if _audio_track.has_method("unmute"):
         _audio_track.call("unmute")
+    if _audio_track.has_method("mute"):
+        _audio_track.call("mute")
     connected = true
-    microphone_open = true
+    microphone_open = false
     _renew_clock = 0.0
-    radio_state_changed.emit("connected", "اللاسلكي متصل والميكروفون مفتوح تلقائياً.")
+    radio_state_changed.emit("connected", "اللاسلكي متصل. اضغط مطولاً على زر التحدث لإرسال صوتك.")
 
 func _setup_microphone_capture() -> bool:
     var bus_index := AudioServer.get_bus_index(MIC_BUS)
@@ -177,14 +180,14 @@ func set_microphone_open(enabled: bool) -> void:
             _mic_player.play()
         if _audio_track.has_method("unmute"):
             _audio_track.call("unmute")
-        radio_state_changed.emit("connected", "الميكروفون مفتوح.")
+        radio_state_changed.emit("transmitting", "أنت تتحدث عبر اللاسلكي الآن.")
     else:
         if is_instance_valid(_mic_player):
             _mic_player.stop()
         if _audio_track.has_method("mute"):
             _audio_track.call("mute")
         _set_speaking(false)
-        radio_state_changed.emit("muted", "تم كتم الميكروفون.")
+        radio_state_changed.emit("connected", "تم إيقاف الإرسال. اضغط مطولاً للتحدث.")
 
 func _set_speaking(value: bool) -> void:
     if _speaking == value:
