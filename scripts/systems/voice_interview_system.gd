@@ -64,6 +64,11 @@ func set_microphone_enabled(enabled: bool) -> void:
     if not voice_connected or _audio_track == null:
         voice_state_changed.emit("error", "لا توجد قناة صوتية متصلة.")
         return
+    if enabled:
+        if FactionRadioSystem.microphone_open:
+            FactionRadioSystem.set_microphone_open(false)
+        if VoiceChatSystem.microphone_open:
+            VoiceChatSystem.set_microphone_open(false)
     microphone_enabled = enabled
     _mic_queue.clear()
     if is_instance_valid(_mic_capture):
