@@ -20,6 +20,20 @@ func _run() -> void:
     await physics_frame
     await process_frame
 
+    var map_ui := game.get_node_or_null("WorldMapUI")
+    _check(map_ui != null, "واجهة الخريطة الحية مدمجة في HUD")
+    if map_ui != null:
+        var map_locations: Array = map_ui.get("locations")
+        var map_routes: Array = map_ui.get("routes")
+        _check(map_locations.size() >= 25, "تحميل دليل المواقع والأحياء من كتالوج العالم (%d)" % map_locations.size())
+        _check(map_routes.size() >= 40, "عرض شبكة الطرق الفعلية على الخريطة (%d)" % map_routes.size())
+        map_ui.call("toggle_full_map")
+        _check(bool(map_ui.get("full_map_open")), "فتح الخريطة الكبيرة وإظهار طبقة التنقل")
+        var police_marker: Vector2 = map_ui.call("world_to_map", Vector3(14, 0, 14), Vector2(600, 500))
+        map_ui.call("select_location_at", police_marker, Vector2(600, 500))
+        var selected_waypoint: Dictionary = map_ui.get("waypoint")
+        _check(str(selected_waypoint.get("id", "")) == "police_hq", "تحديد موقع مركز الشرطة كوجهة من الخريطة")
+        map_ui.call("toggle_full_map")
     var expansion := game.get_node_or_null("WorldExpansion")
     if expansion == null:
         _fail("طبقة WorldExpansion غير موجودة في المشهد")
