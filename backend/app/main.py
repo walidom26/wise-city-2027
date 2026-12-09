@@ -2805,7 +2805,7 @@ def service_vehicle(vehicle_id:int,data:VehicleServiceIn,account:Account=Depends
 
 # V19: server-issued vehicle leases. Clients never choose owners, fuel, health or odometer values.
 @app.post("/vehicles/{vehicle_id}/spawn")
-def spawn_owned_vehicle(vehicle_id:int,data:VehicleSpawnIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
+def spawn_owned_vehicle(vehicle_id:int,data:Optional[VehicleSpawnIn]=None,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
     row=db.scalar(select(OwnedVehicle).where(OwnedVehicle.id==vehicle_id).with_for_update())
     if not row or row.owner_account_id!=account.id: raise HTTPException(404,"Owned vehicle not found")
     active_auction=db.scalar(select(AuctionListing).where(AuctionListing.item_type=="vehicle",AuctionListing.item_ref==str(row.id),AuctionListing.status=="open"))
@@ -2815,7 +2815,7 @@ def spawn_owned_vehicle(vehicle_id:int,data:VehicleSpawnIn,account:Account=Depen
     now=int(time.time())
     if not row.stored and row.lease_until>now: raise HTTPException(409,"Vehicle already has an active driving lease")
     saved_position=db.get(PlayerState,account.id)
-    requested_coordinates = (data.x, data.y, data.z)
+    requested_coordinates = (data.x, data.y, data.z) if data is not None else (None, None, None)
     if any(value is not None for value in requested_coordinates):
         if any(value is None for value in requested_coordinates) or not saved_position:
             raise HTTPException(400,"A complete parking position and saved player position are required")
