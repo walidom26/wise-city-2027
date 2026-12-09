@@ -21,7 +21,6 @@ var _audio_processor: Object
 var _mic_queue := PackedFloat32Array()
 var _remote_audio: Array[Dictionary] = []
 var _speaking := false
-var _activity_clock := 0.0
 
 func _ready() -> void:
     if not ApiClient.request_finished.is_connected(_on_api_request_finished):
@@ -44,7 +43,6 @@ func _process(delta: float) -> void:
         var playback: AudioStreamGeneratorPlayback = stream_data.get("playback")
         if stream != null and is_instance_valid(playback):
             stream.call("poll", playback)
-    _activity_clock += delta
 
 func join_interview(recruitment_id: int) -> void:
     if recruitment_id <= 0:
@@ -54,7 +52,7 @@ func join_interview(recruitment_id: int) -> void:
         OS.request_permissions()
         voice_state_changed.emit("permission", "اسمح باستخدام الميكروفون ثم اضغط الانضمام مرة أخرى.")
         return
-    if not ClassDB.class_exists("LiveKitRoom") or not ClassDB.class_exists("LiveKitAudioSource"):
+    if not ClassDB.class_exists("LiveKitRoom") or not ClassDB.class_exists("LiveKitAudioSource") or not ClassDB.class_exists("LiveKitLocalAudioTrack") or not ClassDB.class_exists("LiveKitAudioStream"):
         voice_state_changed.emit("unavailable", "إضافة Godot LiveKit غير موجودة في نسخة اللعبة.")
         return
     leave_interview()
@@ -106,8 +104,6 @@ func leave_interview() -> void:
     if _room != null:
         if _room.has_method("disconnect_from_room"):
             _room.call("disconnect_from_room")
-        if is_instance_valid(_room):
-            _room.free()
     _room = null
     voice_connected = false
     microphone_enabled = false
