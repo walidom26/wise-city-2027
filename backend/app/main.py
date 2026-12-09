@@ -4722,3 +4722,15 @@ _v64_progression = register_v64(app, {
     "WalletTransaction": WalletTransaction, "current_account": current_account,
     "db_dep": db_dep,
 })
+
+# V65: server-authoritative four-faction recruitment, voice interview permissions and rank-one onboarding.
+from app.faction_recruitment_v65 import register_v65
+register_v65(app, {
+    "Base": Base, "engine": engine, "Account": Account, "Profile": Profile,
+    "FactionMembership": FactionMembership, "GuardPermanentExclusion": GuardPermanentExclusion,
+    "CharacterAppearance": CharacterAppearance, "current_account": current_account,
+    "db_dep": db_dep, "live_world": live_world,
+    "livekit_access_token": livekit_access_token,
+    "configured_livekit_public_url": configured_livekit_public_url,
+    "official_uniform_payload": official_uniform_payload,
+})
