@@ -57,6 +57,12 @@ def install(engine):
             created_at INTEGER NOT NULL)""",
         """CREATE INDEX IF NOT EXISTS ix_v27_discipline_target
             ON v27_admin_discipline(target_account_id, status, ends_at)""",
+        """CREATE TABLE IF NOT EXISTS v27_admin_discipline_appeals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL UNIQUE,
+            requester_id INTEGER NOT NULL, reason VARCHAR(1000) NOT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'open', reviewer_id INTEGER,
+            decision_reason VARCHAR(1000) NOT NULL DEFAULT '',
+            created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)""",
         """CREATE TABLE IF NOT EXISTS v27_admin_month_archive (
             month_key VARCHAR(7) NOT NULL, account_id INTEGER NOT NULL,
             rank VARCHAR(32) NOT NULL, active_seconds INTEGER NOT NULL,
@@ -116,6 +122,12 @@ def register_admin_v27(app, engine, current_account, db_dep):
                 if 0 <= gap <= ACTIVE_HEARTBEAT_SECONDS:
                     total += gap
         return total
+    class DisciplineAppealIn(BaseModel):
+        case_id: int = Field(gt=0)
+        reason: str = Field(min_length=10, max_length=1000)
+    class DisciplineAppealReviewIn(BaseModel):
+        status: str = Field(pattern="^(approved|rejected)$")
+        reason: str = Field(min_length=10, max_length=1000)
     class DisciplineIn(BaseModel):
         target_account_id: int = Field(gt=0)
         action: str = Field(pattern="^(warning|suspension)$")
@@ -173,6 +185,62 @@ def register_admin_v27(app, engine, current_account, db_dep):
              "f":'{"action":"'+data.action+'","ends_at":'+(str(ends) if ends is not None else "null")+'}',"x":stamp})
         db.commit()
         return {"success":True,"case_id":result[0],"action":data.action,"target_account_id":data.target_account_id,"ends_at":ends}
+    @router.post("/discipline/appeals")
+    def create_discipline_appeal(data: DisciplineAppealIn, account=Depends(current_account), db=Depends(db_dep)):
+        case = db.execute(text("""SELECT id,target_account_id,issuer_account_id,created_at,status
+            FROM v27_admin_discipline WHERE id=:id"""), {"id":data.case_id}).mappings().first()
+        if not case:
+            raise HTTPException(404, "Discipline case not found")
+        if case["target_account_id"] != account.id:
+            raise HTTPException(403, "Only the disciplined staff member may appeal this case")
+        if now() - int(case["created_at"]) > 7 * 86400:
+            raise HTTPException(409, "The seven-day appeal window has expired")
+        result = db.execute(text("""INSERT INTO v27_admin_discipline_appeals
+            (case_id,requester_id,reason,status,created_at,updated_at)
+            VALUES(:case,:requester,:reason,'open',:stamp,:stamp)"""),
+            {"case":data.case_id,"requester":account.id,"reason":data.reason.strip(),"stamp":now()})
+        db.commit()
+        return {"success":True,"appeal_id":result.lastrowid,"status":"open"}
+    @router.get("/discipline/appeals")
+    def list_discipline_appeals(account=Depends(current_account), db=Depends(db_dep)):
+        rank = role_for(db, account)
+        if rank not in ("senior_admin","owner"):
+            rows = db.execute(text("""SELECT p.id appeal_id,p.case_id,p.reason,p.status,p.decision_reason,
+                p.created_at,p.updated_at FROM v27_admin_discipline_appeals p
+                WHERE p.requester_id=:a ORDER BY p.id DESC LIMIT 200"""), {"a":account.id}).mappings().all()
+        else:
+            rows = db.execute(text("""SELECT p.id appeal_id,p.case_id,p.requester_id,p.reason,p.status,
+                p.reviewer_id,p.decision_reason,p.created_at,p.updated_at,
+                d.target_account_id,d.issuer_account_id
+                FROM v27_admin_discipline_appeals p JOIN v27_admin_discipline d ON d.id=p.case_id
+                ORDER BY p.id DESC LIMIT 500""")).mappings().all()
+        return {"appeals":[dict(row) for row in rows]}
+    @router.patch("/discipline/appeals/{appeal_id}")
+    def review_discipline_appeal(appeal_id: int, data: DisciplineAppealReviewIn, account=Depends(current_account), db=Depends(db_dep)):
+        rank = role_for(db, account)
+        if rank != "owner":
+            raise HTTPException(403, "Only OWNER may decide staff discipline appeals")
+        appeal = db.execute(text("""SELECT p.id,p.case_id,p.requester_id,p.status,d.issuer_account_id
+            FROM v27_admin_discipline_appeals p JOIN v27_admin_discipline d ON d.id=p.case_id
+            WHERE p.id=:id"""), {"id":appeal_id}).mappings().first()
+        if not appeal:
+            raise HTTPException(404, "Discipline appeal not found")
+        if appeal["status"] != "open":
+            raise HTTPException(409, "This appeal has already been decided")
+        if appeal["issuer_account_id"] == account.id:
+            raise HTTPException(403, "An issuer cannot review their own discipline decision")
+        stamp = now()
+        db.execute(text("""UPDATE v27_admin_discipline_appeals SET status=:status,
+            reviewer_id=:reviewer,decision_reason=:reason,updated_at=:stamp WHERE id=:id"""),
+            {"status":data.status,"reviewer":account.id,"reason":data.reason.strip(),"stamp":stamp,"id":appeal_id})
+        if data.status == "approved":
+            db.execute(text("UPDATE v27_admin_discipline SET status='revoked' WHERE id=:id"), {"id":appeal["case_id"]})
+        db.execute(text("""INSERT INTO v25_audit(admin_id,target_id,action,reason,before_json,after_json,created_at)
+            VALUES(:a,:t,'staff.discipline_appeal.'||:status,:reason,:before,:after,:stamp)"""),
+            {"a":account.id,"t":appeal["requester_id"],"status":data.status,"reason":data.reason.strip()[:500],
+             "before":'{"appeal_status":"open"}',"after":'{"appeal_status":"'+data.status+'"}',"stamp":stamp})
+        db.commit()
+        return {"success":True,"appeal_id":appeal_id,"status":data.status}
     @router.get("/discipline")
     def list_discipline(account=Depends(current_account), db=Depends(db_dep), target_account_id: int = 0):
         discipline_actor_rank(db, account)
