@@ -531,3 +531,10 @@ require("INTERACTION_ZONE_CATALOG.make_custom_zone" in main_gd and 'Color("#FF17
 require('_interact_police_hq()' in main_gd and '_interact_army_hq()' in main_gd and '_interact_guard_site()' in main_gd and '_interact_hospital()' in main_gd, "zone events dispatch to existing live faction service handlers")
 require("debug_override_active" in permission_manager and "apply_server_profile" in main_gd, "server membership updates permission cache outside debug QA mode")
 print("WISE CITY faction headquarters zone dispatch integrity checks passed.")
+
+
+# Debug faction QA must be opt-in so it cannot shadow real server membership on startup.
+require("apply_debug_profile(test_profile)" not in permission_manager, "permission manager does not silently enable debug faction override")
+require("PermissionManager.apply_debug_profile(test_profile)" not in qa_panel.split("func _ready()")[1].split("func _build_ui()")[0], "QA panel does not override server profile at startup")
+require("if not PermissionManager.debug_override_active:" in qa_panel and "PermissionManager.apply_debug_profile(test_profile)" in qa_panel, "QA override is activated only after explicit selection")
+print("WISE CITY opt-in faction QA integrity checks passed.")
