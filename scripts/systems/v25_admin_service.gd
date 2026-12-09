@@ -35,6 +35,10 @@ func review_auction(listing_id: int, status: String, reason := "") -> Error: ret
 func send_notification(title: String, body: String, target_id := 0) -> Error: return ApiClient._send("v25_notification", "/v25/admin/notifications", HTTPClient.METHOD_POST, {"title":title,"body":body,"target_id":target_id if target_id > 0 else null}, true)
 func notifications() -> Error: return ApiClient._send("v25_notifications", "/v25/notifications", HTTPClient.METHOD_GET, {}, true)
 
+func staff_discipline(target_account_id: int, action: String, reason: String, duration_seconds: int = 0) -> Error:
+    return ApiClient._send("v27_staff_discipline", "/v27/admin/discipline", HTTPClient.METHOD_POST, {"target_account_id":target_account_id,"action":action,"reason":reason,"duration_seconds":duration_seconds}, true)
+func staff_discipline_cases(target_account_id: int = 0) -> Error:
+    return ApiClient._send("v27_staff_discipline_list", "/v27/admin/discipline" + ("?target_account_id=" + str(target_account_id) if target_account_id > 0 else ""), HTTPClient.METHOD_GET, {}, true)
 func duty_start() -> Error: return ApiClient._send("v27_duty_start", "/v27/admin/duty/start", HTTPClient.METHOD_POST, {}, true)
 func duty_heartbeat() -> Error: return ApiClient._send("v27_duty_heartbeat", "/v27/admin/duty/heartbeat", HTTPClient.METHOD_POST, {}, true)
 func duty_stop() -> Error: return ApiClient._send("v27_duty_stop", "/v27/admin/duty/stop", HTTPClient.METHOD_POST, {}, true)
