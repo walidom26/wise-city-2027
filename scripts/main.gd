@@ -194,8 +194,6 @@ func _ready() -> void:
     add_child(challenge_course)
     challenge_course.configure(player, vehicle)
     challenge_course.checkpoint_reached.connect(_on_car_challenge_checkpoint_reached)
-    if is_instance_valid(world_expansion):
-        world_expansion.call("set_stream_focus", player.global_position)
     _build_hud()
     var recruitment_panel := FACTION_RECRUITMENT_PANEL.new()
     recruitment_panel.name = "FactionRecruitmentPanel"
@@ -4099,9 +4097,6 @@ func _exit_interior() -> void:
 func _process(delta: float) -> void:
     if is_instance_valid(player) and interior_active:
         FactionRecruitmentSystem.update_local_position(player.global_position, active_interior_role, delta)
-    if is_instance_valid(world_expansion) and is_instance_valid(player):
-        var stream_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
-        world_expansion.call("set_stream_focus", stream_target.global_position)
     _position_save_elapsed += delta
     var race_position_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
     if is_instance_valid(racing_dashboard) and is_instance_valid(race_position_target):
