@@ -46,6 +46,8 @@ func connect_proximity() -> void:
         voice_state_changed.emit("error", "تعذر طلب اتصال الصوت: " + error_string(err))
 
 func disconnect_proximity() -> void:
+    if _speaking:
+        _set_speaking(false)
     microphone_open = false
     _mic_queue.clear()
     if is_instance_valid(_mic_player):
@@ -114,14 +116,10 @@ func register_remote_player(account_id: int, remote: Node3D) -> void:
 
 func unregister_remote_player(account_id: int) -> void:
     _remote_nodes.erase(account_id)
-    if _remote_audio.has(account_id):
-        var entry: Dictionary = _remote_audio[account_id]
-        var audio_player: AudioStreamPlayer3D = entry.get("player")
-        if is_instance_valid(audio_player):
-            var scene := get_tree().current_scene
-            if is_instance_valid(scene):
-                audio_player.reparent(scene)
-                audio_player.global_position = Vector3.ZERO
+    if _speakers.has(account_id):
+        _speakers.erase(account_id)
+        speaker_changed.emit(account_id, false)
+    _close_remote_audio(account_id)
 
 func _process(delta: float) -> void:
     if connected:
@@ -285,7 +283,10 @@ func _attach_remote_audio(account_id: int) -> void:
 
 func _on_track_unsubscribed(_track: Object, _publication: Object, participant: Object) -> void:
     if participant != null:
-        _close_remote_audio(int(str(participant.call("get_identity"))))
+        var account_id := int(str(participant.call("get_identity")))
+        _speakers.erase(account_id)
+        speaker_changed.emit(account_id, false)
+        _close_remote_audio(account_id)
 
 func _on_participant_disconnected(participant: Object) -> void:
     if participant == null:
