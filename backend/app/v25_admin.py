@@ -10,7 +10,7 @@ from sqlalchemy import text
 LEVELS = {"helper": 1, "moderator": 2, "administrator": 3, "faction_supervisor": 4, "senior_admin": 4, "owner": 5}
 PERMISSIONS = {
     # HELPER: support and basic moderation, deliberately no ban permission.
-    "helper": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "vehicles.repair", "tickets.read", "tickets.reply", "tickets.assign_self", "reports.read"},
+    "helper": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "vehicles.repair", "tickets.read", "tickets.reply", "tickets.assign_self", "reports.read", "appeals.read"},
     # MODERATOR: helper plus temporary bans (duration capped in action handler), vehicle and freecam controls.
     "moderator": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.freeze", "players.spectate", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.supervisors.manage", "appeals.read", "appeals.review"},
     # ADMINISTRATOR: unrestricted ban duration and broader moderation.
