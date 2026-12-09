@@ -621,7 +621,7 @@ func _show_phone() -> void:
     var apps := [
         ["جهات الاتصال","contacts"],["الرسائل","messages"],["المكالمات","calls"],["الطوارئ 911","emergency"],["الخرائط","map"],
         ["البنك والتحويل","bank"],["الوظائف","jobs"],["الفصائل","factions"],["العقارات","properties"],
-        ["المركبات","vehicles"],["الهوية والتراخيص","civic"],["سوق اللاعبين","market"],["المزادات","auctions"],["البلاغات","reports"],["استئناف العقوبات","appeals"],
+        ["المركبات","vehicles"],["الهوية والتراخيص","civic"],["سوق اللاعبين","market"],["المزادات","auctions"],["البلاغات","reports"],["استئناف العقوبات","appeals"],["تقييم الإدارة","staff_rating"],
         ["الإعدادات","settings"],["الإشعارات","notifications"]
     ]
     for app in apps:
@@ -633,7 +633,7 @@ func _show_phone() -> void:
 
 func _open_phone_app(app: String) -> void:
     _clear()
-    var names := {"contacts":"جهات الاتصال","messages":"الرسائل","calls":"المكالمات","emergency":"الطوارئ 911","map":"الخرائط","bank":"البنك","jobs":"الوظائف","factions":"الفصائل","properties":"العقارات","vehicles":"المركبات","civic":"الهوية والتراخيص","market":"سوق اللاعبين","auctions":"المزادات","reports":"البلاغات","appeals":"استئناف العقوبات","settings":"الإعدادات","notifications":"الإشعارات"}
+    var names := {"contacts":"جهات الاتصال","messages":"الرسائل","calls":"المكالمات","emergency":"الطوارئ 911","map":"الخرائط","bank":"البنك","jobs":"الوظائف","factions":"الفصائل","properties":"العقارات","vehicles":"المركبات","civic":"الهوية والتراخيص","market":"سوق اللاعبين","auctions":"المزادات","reports":"البلاغات","appeals":"استئناف العقوبات","staff_rating":"تقييم الإدارة","settings":"الإعدادات","notifications":"الإشعارات"}
     _phone_page = str(names.get(app, "الهاتف"))
     _title(_phone_page, "تطبيق مربوط بخدمات الحساب عند توفر اتصال بالخادم.")
     match app:
@@ -843,6 +843,35 @@ func _open_phone_app(app: String) -> void:
             _button("إرسال البلاغ", func():
                 var e := ApiClient.submit_player_report(int(target.text), "player_report", description.text)
                 _message("تعذر إرسال البلاغ: " + str(e) if e != OK else "أُرسل البلاغ للمراجعة.")
+            , true)
+        "staff_rating":
+            _message("قيّم الإداري الذي أغلق تذكرتك فقط. يجب أن تكون التذكرة مغلقة ومُسندة إلى الإداري نفسه؛ يمنع الخادم التقييم الذاتي أو التقييم المكرر.")
+            _button("عرض تذاكري وأرقام الإداريين", func():
+                var e := V25AdminService.tickets()
+                if e != OK: _message("تعذر تحميل تذاكرك: " + str(e))
+            , true)
+            var ticket_id := _field("رقم تذكرتك المغلقة")
+            ticket_id.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+            var admin_id := _field("رقم الإداري المسند إليه الطلب")
+            admin_id.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+            var service_score := _field("تقييم الخدمة من 1 إلى 5")
+            service_score.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+            var performance_score := _field("تقييم الأداء من 1 إلى 5")
+            performance_score.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+            var discipline_score := _field("تقييم الانضباط من 1 إلى 5")
+            discipline_score.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+            var rating_note := _field("ملاحظة اختيارية")
+            _button("إرسال التقييم", func():
+                var tid := int(ticket_id.text)
+                var aid := int(admin_id.text)
+                var sv := int(service_score.text)
+                var pf := int(performance_score.text)
+                var ds := int(discipline_score.text)
+                if tid <= 0 or aid <= 0 or sv < 1 or sv > 5 or pf < 1 or pf > 5 or ds < 1 or ds > 5:
+                    _message("تحقق من رقم التذكرة والإداري، وأدخل التقييمات من 1 إلى 5.")
+                    return
+                var e := V25AdminService.rate_admin(aid, tid, sv, pf, ds, rating_note.text.strip_edges())
+                _message("تعذر إرسال التقييم: " + str(e) if e != OK else "تم إرسال تقييمك إلى الخادم للتحقق والحفظ.")
             , true)
         "appeals":
             _message("يمكنك استئناف عقوبة نشطة تخص حسابك فقط. لا يُرفع الحظر أو السجن إلا بعد قرار إداري موثق.")
