@@ -35,11 +35,17 @@ var _mic_capture: AudioEffectCapture
 var _audio_processor: Object
 var _mic_queue := PackedFloat32Array()
 var _remote_audio: Array[Dictionary] = []
+var _remote_positions: Dictionary = {}
+var local_voice_position := Vector3.ZERO
+var _position_broadcast_elapsed := 0.0
 var _speaking := false
 
 func _ready() -> void:
     if not ApiClient.request_finished.is_connected(_on_api_request_finished):
         ApiClient.request_finished.connect(_on_api_request_finished)
+
+func update_local_voice_position(position: Vector3) -> void:
+    local_voice_position = position
 
 func connect_world_voice() -> void:
     if ApiClient.access_token.is_empty():
@@ -170,6 +176,7 @@ func leave_interview() -> void:
         if _audio_track != null and _audio_track.has_method("mute"):
             _audio_track.call("mute")
     _cleanup_remote_audio("main")
+    _remote_positions.clear()
     if _room != null and _room.has_method("disconnect_from_room"):
         _room.call("disconnect_from_room")
     _room = null
@@ -187,7 +194,18 @@ func leave_interview() -> void:
 func _livekit_available() -> bool:
     return ClassDB.class_exists("LiveKitRoom") and ClassDB.class_exists("LiveKitAudioSource") and ClassDB.class_exists("LiveKitLocalAudioTrack") and ClassDB.class_exists("LiveKitAudioStream")
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+    if voice_connected and world_voice_mode and _room != null:
+        _position_broadcast_elapsed += delta
+        if _position_broadcast_elapsed >= 0.25:
+            _position_broadcast_elapsed = 0.0
+            var position_packet := JSON.stringify({
+                "x": local_voice_position.x,
+                "y": local_voice_position.y,
+                "z": local_voice_position.z,
+            }).to_utf8_buffer()
+            var local_participant: Object = _room.call("get_local_participant")
+            local_participant.call("publish_data", position_packet, false, PackedStringArray(), "voice_position")
     if (microphone_enabled or radio_microphone_enabled) and is_instance_valid(_mic_capture):
         var stereo: PackedVector2Array = _mic_capture.get_buffer(FRAME_SAMPLES)
         for sample in stereo:
@@ -202,8 +220,21 @@ func _process(_delta: float) -> void:
     for stream_data in _remote_audio:
         var stream: Object = stream_data.get("stream")
         var playback: AudioStreamGeneratorPlayback = stream_data.get("playback")
+        var remote_player: AudioStreamPlayer = stream_data.get("player")
         if stream != null and is_instance_valid(playback):
             stream.call("poll", playback)
+        if is_instance_valid(remote_player):
+            if str(stream_data.get("room_kind", "main")) == "main" and world_voice_mode:
+                var participant_id := int(stream_data.get("participant_id", 0))
+                if _remote_positions.has(participant_id):
+                    var remote_position: Vector3 = _remote_positions[participant_id]
+                    var distance := local_voice_position.distance_to(remote_position)
+                    var normalized := clampf(distance / 35.0, 0.0, 1.0)
+                    remote_player.volume_db = -80.0 if distance >= 35.0 else lerpf(0.0, -36.0, normalized)
+                else:
+                    remote_player.volume_db = -12.0
+            else:
+                remote_player.volume_db = 0.0
 
 func _on_api_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
     var is_world_voice := operation == "world_voice_token"
@@ -377,13 +408,19 @@ func _set_speaking(speaking: bool) -> void:
         var radio_participant: Object = _radio_room.call("get_local_participant")
         radio_participant.call("publish_data", data, true, PackedStringArray(), "voice_activity")
 
-func _on_room_data_received(data: PackedByteArray, participant: Object, _kind: int, topic: String, _room_kind: String) -> void:
-    if topic != "voice_activity":
-        return
+func _on_room_data_received(data: PackedByteArray, participant: Object, _kind: int, topic: String, room_kind: String) -> void:
+    var account_id := int(participant.call("get_identity"))
     var parsed: Variant = JSON.parse_string(data.get_string_from_utf8())
-    if parsed is Dictionary:
-        var account_id := int(participant.call("get_identity"))
+    if not parsed is Dictionary:
+        return
+    if topic == "voice_activity":
         speaking_changed.emit(account_id, bool(parsed.get("speaking", false)))
+    elif topic == "voice_position" and room_kind == "main":
+        _remote_positions[account_id] = Vector3(
+            float(parsed.get("x", 0.0)),
+            float(parsed.get("y", 0.0)),
+            float(parsed.get("z", 0.0))
+        )
 
 func _on_track_subscribed(track: Object, _publication: Object, participant: Object, room_kind: String) -> void:
     if int(track.call("get_kind")) != 1 or not ClassDB.class_exists("LiveKitAudioStream"):
@@ -400,7 +437,7 @@ func _on_track_subscribed(track: Object, _publication: Object, participant: Obje
     add_child(player)
     player.play()
     var playback := player.get_stream_playback() as AudioStreamGeneratorPlayback
-    _remote_audio.append({"stream": audio_stream, "player": player, "playback": playback, "room_kind": room_kind})
+    _remote_audio.append({"stream": audio_stream, "player": player, "playback": playback, "room_kind": room_kind, "participant_id": int(participant.call("get_identity"))})
 
 func _cleanup_remote_audio(room_kind: String) -> void:
     var keep: Array[Dictionary] = []
