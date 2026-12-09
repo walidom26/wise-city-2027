@@ -77,8 +77,9 @@ class MapCanvas extends Control:
 			if full:
 				draw_string(ThemeDB.fallback_font, location_point + Vector2(7, 4), str(location.get("name_ar", "")),
 					HORIZONTAL_ALIGNMENT_LEFT, 180, 12, Color(0.96, 0.96, 0.91))
-		if not (controller.get("waypoint") as Dictionary).is_empty():
-			var target := controller.call("location_position", controller.get("waypoint"))
+		var current_waypoint: Dictionary = controller.get("waypoint")
+		if not current_waypoint.is_empty():
+			var target: Vector3 = controller.call("location_position", current_waypoint)
 			var target_point: Vector2 = controller.call("world_to_map", target, size)
 			var waypoint_origin: Vector2 = controller.call("world_to_map", controller.call("player_position"), size)
 			draw_line(waypoint_origin, target_point, Color(0.25, 0.92, 0.76, 0.95), 2.5 if full else 1.7, true)
