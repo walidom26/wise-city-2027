@@ -17,6 +17,8 @@ var _remaining := 0.0
 var _tick_accumulator := 0.0
 var _awaiting_acceptance := false
 var _deadline_reached := false
+var _abandon_retry_elapsed := 0.0
+var _cancel_pending := false
 
 func _process(delta: float) -> void:
     if active_contract.is_empty() or _awaiting_acceptance:
@@ -26,11 +28,14 @@ func _process(delta: float) -> void:
     if _tick_accumulator >= 1.0:
         _tick_accumulator = 0.0
         contract_tick.emit(str(active_contract.id), int(ceil(_remaining)))
-    if _remaining <= 0.0 and not _deadline_reached:
+    if _remaining <= 0.0:
         _deadline_reached = true
-        var abandon_error: Error = ApiClient.abandon_job()
-        if abandon_error != OK:
-            contract_error.emit("انتهى وقت العقد، وتعذر إرسال الإلغاء إلى الخادم.")
+        _abandon_retry_elapsed += delta
+        if _abandon_retry_elapsed >= 5.0 and ApiClient.active_job_run_id > 0:
+            _abandon_retry_elapsed = 0.0
+            var abandon_error: Error = ApiClient.abandon_job()
+            if abandon_error != OK:
+                contract_error.emit("انتهى وقت العقد؛ ستتم إعادة محاولة إغلاقه على الخادم.")
 
 func get_remaining_seconds() -> int:
     return int(ceil(_remaining))
@@ -67,17 +72,16 @@ func request_completion() -> Error:
     return ApiClient.complete_job()
 
 func cancel_contract() -> void:
-    if active_contract.is_empty():
+    if active_contract.is_empty() or _cancel_pending:
         return
-    var contract_id := str(active_contract.id)
-    if ApiClient.active_job_run_id > 0:
-        ApiClient.abandon_job()
-    active_contract.clear()
-    _remaining = 0.0
-    _awaiting_acceptance = false
-    _deadline_reached = false
-    contract_failed.emit(contract_id, "ألغى اللاعب العقد")
-    contracts_updated.emit(get_board())
+    if ApiClient.active_job_run_id <= 0:
+        contract_error.emit("لم يؤكد الخادم بدء المهمة بعد؛ انتظر لحظة ثم أعد المحاولة.")
+        return
+    _cancel_pending = true
+    var err := ApiClient.abandon_job()
+    if err != OK:
+        _cancel_pending = false
+        contract_error.emit("تعذر إرسال إلغاء العقد: " + error_string(err))
 
 func _on_api_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
     if operation == "accept_job" and _awaiting_acceptance:
@@ -126,10 +130,14 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             active_contract.clear()
             _remaining = 0.0
             _deadline_reached = false
+            _abandon_retry_elapsed = 0.0
+            _cancel_pending = false
             contract_failed.emit(expired_id, "انتهت مهلة العقد على الخادم.")
             contracts_updated.emit(get_board())
         else:
-            contract_error.emit(str(payload.get("detail", "رفض الخادم إكمال العقد.")))
+            _cancel_pending = false
+            _abandon_retry_elapsed = 0.0
+            contract_error.emit(str(payload.get("detail", "تعذر إغلاق العقد على الخادم؛ ستتم إعادة المحاولة.")))
 
 func _ready() -> void:
     if not ApiClient.request_finished.is_connected(_on_api_request_finished):
