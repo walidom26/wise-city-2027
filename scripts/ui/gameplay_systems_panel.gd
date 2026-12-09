@@ -76,7 +76,7 @@ func _build_ui() -> void:
 func _add_tab_button(parent: HBoxContainer, title: String, tab: String) -> void:
     var button := Button.new()
     button.text = title
-    button.custom_minimum_size = Vector2(96, 40)
+    button.custom_minimum_size = Vector2(72, 40)
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.pressed.connect(func(): _show_tab(tab))
     parent.add_child(button)
