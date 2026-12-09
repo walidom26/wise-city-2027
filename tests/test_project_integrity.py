@@ -538,3 +538,12 @@ require("apply_debug_profile(test_profile)" not in permission_manager, "permissi
 require("PermissionManager.apply_debug_profile(test_profile)" not in qa_panel.split("func _ready()")[1].split("func _build_ui()")[0], "QA panel does not override server profile at startup")
 require("if not PermissionManager.debug_override_active:" in qa_panel and "PermissionManager.apply_debug_profile(test_profile)" in qa_panel, "QA override is activated only after explicit selection")
 print("WISE CITY opt-in faction QA integrity checks passed.")
+
+
+# Gang turf capture has real orange world markers and calls the authoritative capture endpoint.
+require("func _build_gang_territory_zones()" in main_gd, "gang territory markers are created in the world")
+for territory in ["harbor_yard", "desert_relay", "north_market"]:
+    require(f'"key":"{territory}"' in main_gd, f"gang territory marker exists: {territory}")
+require('"gang_turf_capture"' in main_gd and "ApiClient.capture_gang_territory(territory_key)" in main_gd, "gang zone activation invokes server territory capture")
+require('Color("#FF6D00"), "gang", 3, "gang_turf"' in main_gd, "gang territory zones use orange rank-gated faction access")
+print("WISE CITY gang territory interaction integrity checks passed.")
