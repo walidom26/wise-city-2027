@@ -8,9 +8,9 @@ signal contract_failed(contract_id: String, reason: String)
 signal contract_error(message: String)
 
 const BOARD := [
-    {"id":"courier_01","title":"توصيل عاجل","description":"أوصل الطرد إلى نقطة التسليم.","duration":900,"cash":850,"xp":90,"job_id":"quick_delivery"},
-    {"id":"mechanic_01","title":"مساعدة ميكانيكي","description":"أكمل مهمة صيانة مركبة.","duration":1200,"cash":1100,"xp":120,"job_id":"quick_mechanic"},
-    {"id":"taxi_01","title":"رحلة أجرة","description":"أكمل رحلة نقل راكب.","duration":720,"cash":700,"xp":75,"job_id":"quick_taxi"}
+    {"id":"courier_01","title":"توصيل عاجل","description":"أوصل الطرد إلى مركز التداول.","destination":"مركز التداول","target_x":62.0,"target_z":-28.0,"duration":900,"cash":850,"xp":90,"job_id":"quick_delivery"},
+    {"id":"mechanic_01","title":"مساعدة ميكانيكي","description":"توجه إلى مركز صيانة الميكانيك.","destination":"مركز صيانة الميكانيك","target_x":82.0,"target_z":-63.0,"duration":1200,"cash":1100,"xp":120,"job_id":"quick_mechanic"},
+    {"id":"taxi_01","title":"رحلة أجرة","description":"أوصل الراكب إلى مركز سيارات الأجرة.","destination":"مركز سيارات الأجرة","target_x":-82.0,"target_z":-48.0,"duration":720,"cash":700,"xp":75,"job_id":"quick_taxi"}
 ]
 var active_contract: Dictionary = {}
 var _remaining := 0.0
