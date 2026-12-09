@@ -5,8 +5,8 @@ def test_legacy_biome_sectors_are_removed_from_world_map():
     source = Path("scripts/world_expansion.gd").read_text(encoding="utf-8")
     for obsolete in ('"desert": Vector3', '"winter": Vector3', '"mountain_base": Vector3'):
         assert obsolete not in source
-    assert "5 x 5 metropolitan street grid" in source
-    assert "func _create_metro_neighborhood" in source
+    assert "CITY_NEIGHBORHOOD_COUNT := 5" in source
+    assert "func _create_city_neighborhood" in source
 
 
 def test_world_root_no_longer_generates_legacy_box_district_map():
