@@ -398,6 +398,10 @@ func _create_roads() -> void:
 	_add_route("وصلة الضواحي الجنوبية", "local", 8.0, [Vector3(80, 0, 535), Vector3(80, 0, 590), Vector3(80, 0, 640)])
 	_add_route("شارع المركز المالي", "local", 8.0, [Vector3(520, 0, 5), Vector3(520, 0, 80), Vector3(520, 0, 200), Vector3(620, 0, 200), Vector3(720, 0, 200)])
 	_add_route("شارع الأبراج الشرقية", "local", 8.0, [Vector3(720, 0, 20), Vector3(720, 0, 100), Vector3(720, 0, 200)])
+	# Close long-distance gaps so remote biomes remain reachable on one continuous road network.
+	_add_route("الطريق الساحلي الرابط بالبلدة القديمة", "arterial", 11.0, [Vector3(-520, 0, 92), Vector3(-462, 0, 108), Vector3(-395, 0, 126), Vector3(-326, 0, 142), Vector3(-254, 0, 151)])
+	_add_route("طريق الوادي الرابط بالمنطقة الجبلية", "rural", 10.0, [Vector3(5, 0, -375), Vector3(78, 0, -386), Vector3(150, 0, -402), Vector3(225, 0, -419), Vector3(300, 0, -430)])
+	_add_route("الطريق الدائري الجنوبي الشرقي", "arterial", 12.0, [Vector3(720, 0, 200), Vector3(625, 0, 286), Vector3(520, 0, 382), Vector3(400, 0, 474), Vector3(300, 0, 560), Vector3(200, 0, 640)])
 
 
 func _place_complete_road_asset_set() -> void:
