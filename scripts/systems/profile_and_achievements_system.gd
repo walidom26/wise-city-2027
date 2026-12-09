@@ -22,6 +22,39 @@ func _ready() -> void:
         ContractSystem.contract_completed.connect(_on_contract_completed)
     if not WantedReputationSystem.reputation_changed.is_connected(_on_reputation_changed):
         WantedReputationSystem.reputation_changed.connect(_on_reputation_changed)
+    if not ApiClient.request_finished.is_connected(_on_api_request_finished):
+        ApiClient.request_finished.connect(_on_api_request_finished)
+
+func _on_api_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
+    if not success:
+        return
+    if operation == "progression":
+        apply_server_progression(payload)
+    elif operation == "progression_title":
+        selected_title = str(payload.get("selected_title", selected_title))
+        profile_updated.emit(get_profile_snapshot())
+
+func apply_server_progression(snapshot: Dictionary) -> void:
+    var server_stats: Variant = snapshot.get("statistics", {})
+    if server_stats is Dictionary:
+        for key in statistics:
+            if server_stats.has(key):
+                statistics[key] = int(server_stats[key])
+                statistic_changed.emit(key, int(statistics[key]))
+    var server_achievements: Variant = snapshot.get("achievements", [])
+    if server_achievements is Array:
+        unlocked.clear()
+        for item in server_achievements:
+            if item is Dictionary:
+                unlocked.append(str(item.get("id", "")))
+    selected_title = str(snapshot.get("selected_title", selected_title))
+    _profile["reputation"] = int(snapshot.get("reputation", _profile.get("reputation", 0)))
+    WantedReputationSystem.apply_server_status({
+        "wanted": int(snapshot.get("wanted", WantedReputationSystem.wanted_level)),
+        "reputation": int(snapshot.get("reputation", WantedReputationSystem.reputation)),
+        "custody_until": int(snapshot.get("custody_until", WantedReputationSystem.custody_until_unix))
+    })
+    profile_updated.emit(get_profile_snapshot())
 
 func _on_contract_completed(_contract_id: String, _reward_cash: int, _reward_xp: int) -> void:
     record_stat("contracts_completed", 1)
@@ -59,8 +92,9 @@ func apply_server_profile(snapshot: Dictionary) -> void:
 func set_title(achievement_id: String) -> bool:
     for item in ACHIEVEMENTS:
         if str(item.id) == achievement_id and unlocked.has(achievement_id):
-            selected_title = str(item.title)
-            profile_updated.emit(get_profile_snapshot())
+            var err := ApiClient.set_progression_title(achievement_id)
+            if err != OK:
+                return false
             return true
     return false
 
