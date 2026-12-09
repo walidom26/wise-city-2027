@@ -18,9 +18,11 @@ var _ownership_history_list: VBoxContainer
 var _selected_vehicle_id := 0
 var _vehicles: Array = []
 var _pending_operation := ""
+var _main_node: Node3D
 signal store_requested(vehicle_id: int)
 
-func configure(_main_node: Node3D) -> void:
+func configure(main_node: Node3D) -> void:
+    _main_node = main_node
     if not ApiClient.request_finished.is_connected(_on_request_finished):
         ApiClient.request_finished.connect(_on_request_finished)
     _build_ui()
@@ -307,7 +309,11 @@ func _spawn_selected_vehicle() -> void:
     if not bool(vehicle.get("stored", true)):
         _status.text = "هذه المركبة خارج المرآب بالفعل."
         return
-    _send_vehicle_action("vehicle_spawn", "جارٍ إخراج المركبة للقيادة...", func(): return ApiClient.spawn_owned_vehicle(_selected_vehicle_id))
+    if not is_instance_valid(_main_node) or not bool(_main_node.call("can_spawn_personal_vehicle")):
+        _status.text = "يجب الوقوف داخل موقفك الأبيض والتأكد من خلو مساحة إخراج السيارة."
+        return
+    var spawn_position: Vector3 = _main_node.call("get_personal_parking_spawn_position")
+    _send_vehicle_action("vehicle_spawn", "جارٍ إخراج المركبة إلى الموقف...", func(): return ApiClient.spawn_owned_vehicle(_selected_vehicle_id, spawn_position))
 
 func _store_selected_vehicle() -> void:
     var vehicle := _selected_vehicle()
