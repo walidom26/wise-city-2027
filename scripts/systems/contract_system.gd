@@ -105,7 +105,7 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             _awaiting_acceptance = false
             contract_failed.emit(failed_run_id, str(payload.get("detail", "لم يبدأ الخادم المهمة.")))
     elif operation == "abandon_job" and not active_contract.is_empty():
-        if success:
+        if success or int(payload.get("http_status", 0)) == 409:
             var expired_id := str(active_contract.get("id", ""))
             active_contract.clear()
             _remaining = 0.0
@@ -120,6 +120,13 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             active_contract.clear()
             _remaining = 0.0
             contract_completed.emit(str(done.id), int(payload.get("reward", done.cash)), int(payload.get("xp_reward", done.xp)))
+            contracts_updated.emit(get_board())
+        elif int(payload.get("http_status", 0)) == 409 and str(payload.get("detail", "")).contains("deadline"):
+            var expired_id := str(active_contract.get("id", ""))
+            active_contract.clear()
+            _remaining = 0.0
+            _deadline_reached = false
+            contract_failed.emit(expired_id, "انتهت مهلة العقد على الخادم.")
             contracts_updated.emit(get_board())
         else:
             contract_error.emit(str(payload.get("detail", "رفض الخادم إكمال العقد.")))
