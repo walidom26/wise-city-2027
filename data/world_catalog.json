@@ -451,6 +451,16 @@
         0,
         235
       ]
+    },
+    {
+      "id": "gang_district_red",
+      "name_ar": "المنطقة الحمراء للعصابات",
+      "type": "gang_district",
+      "position": [
+        -280,
+        0,
+        205
+      ]
     }
   ],
   "vehicles": [
