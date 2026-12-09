@@ -1,5 +1,6 @@
 extends RefCounted
 const INTERIOR_FURNITURE = preload("res://scripts/systems/faction_interior_furniture.gd")
+const INTERACTION_ZONE_CATALOG = preload("res://scripts/systems/interaction_zone_catalog.gd")
 ## هندسة مرافق الحرس فقط؛ لا تمنح صلاحية. كل الأبواب والخدمات الحساسة تتحقق من الخادم.
 const GOLD := Color(0.82, 0.63, 0.20)
 const GUARD := Color(0.16, 0.22, 0.19)
@@ -84,10 +85,22 @@ static func build_palace(root: Node3D, offset: Vector3) -> Array[Dictionary]:
     _marker(root,points,offset+Vector3(12,0.08,7),"حراسة الشخصية الرسمية","protect_person")
     return points
 static func _marker(root:Node3D,points:Array[Dictionary],pos:Vector3,title:String,action:String)->void:
-    var node:=Node3D.new(); node.name="GuardInteraction_"+action; node.position=pos
-    var ring:=MeshInstance3D.new(); var mesh:=TorusMesh.new(); mesh.inner_radius=0.62; mesh.outer_radius=0.84; ring.mesh=mesh
-    var mat:=StandardMaterial3D.new(); mat.albedo_color=GOLD; mat.emission_enabled=true; mat.emission=GOLD; mat.emission_energy_multiplier=0.75; ring.material_override=mat; node.add_child(ring)
-    var label:=Label3D.new(); label.text=title; label.position=Vector3(0,1.4,0); label.font_size=27; label.outline_size=6; label.modulate=Color(1,0.9,0.62); node.add_child(label); root.add_child(node)
+    var faction_id := "" if action == "exit" else "republican_guard"
+    var permission_key := "guard_site"
+    var minimum_rank := 1
+    match action:
+        "access", "palace_permit":
+            permission_key = "guard_checkpoint"; minimum_rank = 2
+        "vehicles":
+            permission_key = "guard_vehicle"; minimum_rank = 3
+        "permits":
+            permission_key = "guard_checkpoint"; minimum_rank = 4
+        "civilian_prison", "government_prison":
+            permission_key = "guard_custody"; minimum_rank = 4
+        "command":
+            permission_key = "guard_command"; minimum_rank = 10
+    var payload := {"faction":"republican_guard","point_index":points.size()}
+    INTERACTION_ZONE_CATALOG.make_custom_zone(root, "GuardInteraction_" + action + "_" + str(points.size()), title, action, Color("#2B303A"), faction_id, minimum_rank, permission_key, pos, payload, "G")
     points.append({"position":pos,"title":title,"action":action})
 static func _box(root:Node3D,n:String,pos:Vector3,size:Vector3,color:Color,collision:bool)->void:
     var body:=StaticBody3D.new() if collision else Node3D.new(); body.name=n; body.position=pos
