@@ -320,6 +320,12 @@ func _on_interaction_zone_activated(_zone_id: StringName, action_key: StringName
                     else: _set_status("لوحة المزاد غير جاهزة داخل هذا المبنى.")
                 &"vehicle_market":
                     if is_instance_valid(vehicle_dealership_dashboard): vehicle_dealership_dashboard.call("_toggle_panel")
+                &"player_trade":
+                    if is_instance_valid(personal_garage_dashboard):
+                        personal_garage_dashboard.call("_toggle_panel")
+                        _set_status("فتح المرآب لإدارة عروض البيع الآمنة؛ نقل الملكية لا يتم إلا بعد تأكيد الطرفين من الخادم.")
+                    else:
+                        _set_status("واجهة التداول الآمن غير جاهزة حالياً.")
                 &"trading":
                     if ApiClient.access_token.is_empty(): _set_status("سوق التداول يتطلب تسجيل الدخول.")
                     else:
@@ -3099,6 +3105,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         gang_panel.add_child(territory_button)
     elif role == "Theatre":
         _interior_box("Stage", offset + Vector3(0,0.35,-6.4), Vector3(12,0.7,3), Color(0.28,0.12,0.15))
+        INTERACTION_ZONE_CATALOG.make_custom_zone(interior_root, "TheatreStageInteraction", "المسرح والحركات الجماعية", "bar_stage", Color("#FFD600"), "", 1, "", offset + Vector3(0, 0.08, -4.0), {"faction":"commerce","venue":"theatre"}, "$")
         for row in range(3):
             for col in range(7):
                 _add_vinish_furniture("chairs/wingback-chair",
