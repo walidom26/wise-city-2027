@@ -739,5 +739,7 @@ require('var _radio_room: Object' in radio_client and 'var radio_voice_connected
 require('_radio_audio_source.call("capture_frame"' in radio_client and '_audio_source.call("capture_frame"' in radio_client, "V68 publishes the captured microphone frame to both independently muted rooms")
 require('if _radio_room != null:\n        leave_radio()' in radio_client and 'leave_interview()' not in radio_client[radio_client.index('func connect_radio_channel'):radio_client.index('func set_radio_push_to_talk')], "V68 switching radio channels does not disconnect city voice")
 require('صوت المدينة يبقى مستقلاً' in radio_client and 'صوت المدينة يبقى متصلاً' in radio_client, "V68 preserves the global microphone connection while radio is active")
+require('func update_local_voice_position(position: Vector3)' in radio_client and '"voice_position"' in radio_client and 'local_voice_position.distance_to(remote_position)' in radio_client, "V69 attenuates city voice by live player/vehicle proximity")
+require('distance / 35.0' in radio_client and 'position_age_ms > 1500' in radio_client and 'VoiceInterviewSystem.update_local_voice_position(voice_position_target.global_position)' in radio_main, "V69 fades speakers by distance and mutes stale remote positions")
 require('RADIO_DASHBOARD_V67' in radio_main and 'FactionGangRadioV67' in radio_main, "V67 radio dashboard is instantiated in the live gameplay scene")
 print("V67 faction/gang radio source-contract checks added; API runtime, LiveKit, and Android audio still require execution.")
