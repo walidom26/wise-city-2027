@@ -282,6 +282,21 @@ func _on_interaction_zone_activated(_zone_id: StringName, action_key: StringName
         "hospital":
             nearest_hospital_point = point_index
             _interact_hospital()
+        "commerce":
+            match action_key:
+                &"bar_stage": _show_emote_window()
+                &"auction":
+                    var auction_panel := interior_root.get_node_or_null("AuctionHousePanel") if is_instance_valid(interior_root) else null
+                    if is_instance_valid(auction_panel): auction_panel.visible = true
+                    else: _set_status("لوحة المزاد غير جاهزة داخل هذا المبنى.")
+                &"vehicle_market":
+                    if is_instance_valid(vehicle_dealership_dashboard): vehicle_dealership_dashboard.call("_toggle_panel")
+                &"trading":
+                    if ApiClient.access_token.is_empty(): _set_status("سوق التداول يتطلب تسجيل الدخول.")
+                    else:
+                        var trading_error: Error = ApiClient.fetch_v22_businesses()
+                        if trading_error != OK: _set_status("تعذر تحميل سوق التداول: " + str(trading_error))
+                _: _set_status("تم التعرف على نقطة التجارة؛ الإجراء المحدد غير متاح بعد.")
         _:
             _set_status("هذه العلامة لا تملك إجراءً مرتبطاً بعد.")
 
@@ -2952,12 +2967,14 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         for x in [-4.0,0.0,4.0]:
             _add_vinish_furniture("chairs/counter-stool", offset + Vector3(x,0,-2.7), PI, Vector3(0.58,0.92,0.58))
         _build_food_service_panel("وايز لاونج • مشروبات غير كحولية", [["water","طلب مشروب"],["sandwich","طلب وجبة خفيفة"]])
+        INTERACTION_ZONE_CATALOG.make_custom_zone(interior_root, "BarStageInteraction", "المسرح والرقص", "bar_stage", Color("#FFD600"), "", 1, "", offset + Vector3(0, 0.08, 2.0), {"faction":"commerce"}, "$")
     elif role == "Trading Center":
         _interior_box("TradingMarketWall", offset + Vector3(0,2.4,-8.7), Vector3(13.0,3.0,0.16), Color(0.06,0.16,0.20))
         _interior_box("TradingTicker", offset + Vector3(0,3.65,-8.55), Vector3(10.0,0.35,0.12), Color(0.10,0.48,0.39))
         for x in [-5.0,0.0,5.0]:
             _interior_box("TradingDesk", offset + Vector3(x,0.58,0.5), Vector3(3.2,1.0,1.1), Color(0.22,0.25,0.27))
             _add_vinish_furniture("chairs/stacking-chair", offset + Vector3(x,0,2.0), PI, Vector3(0.55,0.9,0.6))
+        INTERACTION_ZONE_CATALOG.make_custom_zone(interior_root, "TradingCenterInteraction", "سوق التداول والأعمال", "trading", Color("#FFD600"), "", 1, "", offset + Vector3(0, 0.08, 1.5), {"faction":"commerce"}, "$")
         var business_button := Button.new()
         business_button.text = "تحديث محفظة الأعمال والاستثمارات"
         business_button.pressed.connect(func():
@@ -3268,6 +3285,7 @@ func _order_venue_item(item_id: String, item_label: String) -> void:
 
 func _build_auction_interior(offset: Vector3) -> void:
     _interior_box("AuctionHallFloor", offset + Vector3(0,-0.12,0), Vector3(28,0.24,22), Color(0.20,0.22,0.25))
+    INTERACTION_ZONE_CATALOG.make_custom_zone(interior_root, "AuctionInteraction", "المزاد الحي", "auction", Color("#FFD600"), "", 1, "", offset + Vector3(0, 0.08, 4.5), {"faction":"commerce"}, "$")
     _interior_box("AuctionStage", offset + Vector3(0,0.35,-7.0), Vector3(14,0.7,3.0), Color(0.33,0.25,0.15))
     _interior_box("AuctionDisplayWall", offset + Vector3(0,2.8,-10.7), Vector3(14,4.8,0.18), Color(0.07,0.16,0.21))
     _interior_box("AuctionGoldTrim", offset + Vector3(0,5.25,-10.55), Vector3(12,0.18,0.16), Color(0.72,0.55,0.24))
@@ -3432,6 +3450,7 @@ func _showroom_model_label(model_id: String) -> String:
 
 func _build_dealership_interior(offset: Vector3, role: String) -> void:
     var model_ids := _showroom_models_for_role(role)
+    INTERACTION_ZONE_CATALOG.make_custom_zone(interior_root, "DealershipInteraction_" + role.replace(" ", "_"), "معرض السيارات • عرض وشراء", "vehicle_market", Color("#FFD600"), "", 1, "", offset + Vector3(0, 0.08, 8.0), {"faction":"commerce","dealership":role}, "$")
     _interior_box("ShowroomFloor", offset + Vector3(0,-0.12,0), Vector3(34,0.24,26), Color(0.20,0.22,0.24))
     _interior_box("ShowroomBackWall", offset + Vector3(0,3.4,-13), Vector3(34,6.8,0.25), Color(0.10,0.14,0.18))
     _interior_box("ShowroomLeftWall", offset + Vector3(-17,3.4,0), Vector3(0.25,6.8,26), Color(0.22,0.25,0.27))
