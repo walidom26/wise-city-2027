@@ -41,6 +41,11 @@ def register_v67_radio(
                 "on_duty": bool(member.on_duty),
                 "available": True,
             })
+        # A player has one radio identity at a time. If they are an accepted
+        # member of one of the four factions, that faction radio takes priority
+        # and no gang radio is exposed to the same account.
+        if member and member.faction_id in FACTION_LABELS:
+            return channels
         gang = _gang_membership(db, account.id)
         if gang:
             channels.append({
@@ -63,6 +68,8 @@ def register_v67_radio(
                 raise HTTPException(403, "هذا التردد مخصص لأعضاء الفصيل فقط.")
             return "wise-faction-" + faction_id, "faction"
         if channel_id.startswith("gang:"):
+            if member and member.faction_id in FACTION_LABELS:
+                raise HTTPException(403, "عضوية الفصيل تمنح لاسلكي الفصيل فقط.")
             try:
                 gang_id = int(channel_id.split(":", 1)[1])
             except (TypeError, ValueError):
