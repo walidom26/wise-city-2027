@@ -23,6 +23,15 @@ def is_archivable_month(selected, current):
     return parsed.strftime("%Y-%m") == selected and current_parsed.strftime("%Y-%m") == current and parsed < current_parsed
 
 
+def can_discipline_staff(actor_rank, target_rank):
+    order = {"helper":1,"moderator":2,"administrator":3,"faction_supervisor":4,"senior_admin":5,"owner":6}
+    if actor_rank not in ("senior_admin", "owner") or target_rank not in order:
+        return False
+    if target_rank == "owner":
+        return False
+    return actor_rank == "owner" or order[target_rank] < order["senior_admin"]
+
+
 def install(engine):
     ddl = [
         """CREATE TABLE IF NOT EXISTS v27_admin_duty (
@@ -134,13 +143,10 @@ def register_admin_v27(app, engine, current_account, db_dep):
         if not target:
             raise HTTPException(404, "Staff account not found")
         target_rank = target["rank"]
-        rank_order = {"helper":1,"moderator":2,"administrator":3,"faction_supervisor":4,"senior_admin":5,"owner":6}
-        if target_rank not in rank_order:
+        if target_rank not in ("helper","moderator","administrator","faction_supervisor","senior_admin","owner"):
             raise HTTPException(409, "Target is not an active staff member")
-        if target_rank == "owner":
-            raise HTTPException(403, "The OWNER account is protected from staff discipline")
-        if actor_rank == "senior_admin" and rank_order[target_rank] >= rank_order["senior_admin"]:
-            raise HTTPException(403, "SENIOR_ADMIN may discipline only lower-ranked staff")
+        if not can_discipline_staff(actor_rank, target_rank):
+            raise HTTPException(403, "Actor cannot discipline this staff rank")
         if data.action == "suspension" and data.duration_seconds < 300:
             raise HTTPException(422, "A suspension must last at least five minutes")
         if data.action == "warning" and data.duration_seconds != 0:
