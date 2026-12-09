@@ -1262,7 +1262,7 @@ def list_jobs():
 
 @app.post("/jobs/accept")
 def accept_job(data: JobIn, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
-    allowed = {"delivery_driver":"Delivery Driver", "taxi_driver":"Taxi Driver", "mechanic":"Mechanic", "trucker":"Trucker", "farmer":"Farmer"}
+    allowed = {"delivery_driver":"Delivery Driver", "taxi_driver":"Taxi Driver", "mechanic":"Mechanic", "trucker":"Trucker", "farmer":"Farmer", "quick_delivery":"Delivery Driver", "quick_taxi":"Taxi Driver", "quick_mechanic":"Mechanic"}
     if data.job_id not in allowed: raise HTTPException(400, "Unknown job")
     profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
     if not profile: raise HTTPException(404, "Profile missing")
@@ -2001,7 +2001,9 @@ ITEM_CATALOG = {
     "toolbox": ("صندوق أدوات", 120), "bread": ("خبز", 12)
 }
 FACTION_CATALOG = {"police", "army", "republican_guard", "ems", "government", "mechanic", "taxi", "media", "gang"}
-JOB_REWARDS = {"delivery_driver": (100, 180), "taxi_driver": (90, 160), "mechanic": (120, 220), "trucker": (180, 300), "farmer": (80, 140)}
+JOB_REWARDS = {"delivery_driver": (100, 180), "taxi_driver": (90, 160), "mechanic": (120, 220), "trucker": (180, 300), "farmer": (80, 140),
+               "quick_delivery": (850, 850), "quick_mechanic": (1100, 1100), "quick_taxi": (700, 700)}
+JOB_XP_REWARDS = {"quick_delivery": 90, "quick_mechanic": 120, "quick_taxi": 75}
 
 @app.post("/jobs/start")
 def start_job(account: Account = Depends(current_account), db: Session = Depends(db_dep)):
@@ -2025,13 +2027,14 @@ def complete_job(data: JobCompleteIn, account: Account = Depends(current_account
     low, high = JOB_REWARDS.get(run.job_id, (50, 80))
     reward = low + (account.id * 17 + run.id * 13) % (high - low + 1)
     profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
-    profile.cash += reward; profile.xp += max(5, reward // 10)
+    xp_reward = JOB_XP_REWARDS.get(run.job_id, max(5, reward // 10))
+    profile.cash += reward; profile.xp += xp_reward
     run.status, run.completed_at, run.reward = "completed", int(time.time()), reward
     db.add(WalletTransaction(account_id=account.id, amount=reward, kind="job_reward", reason=run.job_id))
     progression_result = _v64_progression["record_contract_completion"](db, account.id, run.id)
     db.commit()
-    return {"success":True,"reward":reward,"cash":profile.cash,"xp":profile.xp,
-            "progression":progression_result}
+    return {"success":True,"reward":reward,"xp_reward":xp_reward,
+            "cash":profile.cash,"xp":profile.xp,"progression":progression_result}
 
 @app.post("/jobs/abandon")
 def abandon_job(data: JobCompleteIn, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
