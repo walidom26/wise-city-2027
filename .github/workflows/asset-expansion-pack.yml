@@ -84,7 +84,7 @@ jobs:
               "new_total_downloaded_asset_files": len(mint_models) + len(model_payload_files) + len(texture_files),
               "verified_static_role_npc_models": len(role_models),
               "existing_project_asset_counts": counts,
-              "license": "Poly Haven assets are CC0; role NPC batch is CC0. Existing packs retain their included licenses.",
+              "license": "Mint catalog and Poly Haven assets are CC0-1.0/CC0; role NPC batch is CC0. Existing packs retain their included licenses.",
               "limitations": [
                   "Poly Haven assets are static props/models, not a complete animated character or vehicle fleet.",
                   "Role NPC batch models are static posed meshes, not rigged or animated.",
@@ -99,8 +99,9 @@ jobs:
               raise SystemExit(f"Only {len(mint_models)} Mint CC0 GLB models downloaded; expected at least 900.")
           if len(texture_files) < 400:
               raise SystemExit(f"Only {len(texture_files)} PBR texture maps downloaded; expected at least 400.")
-          if len(model_payload_files) + len(texture_files) < 1000:
-              raise SystemExit(f"Only {len(model_payload_files) + len(texture_files)} actual asset payload files downloaded; expected at least 1000.")
+          total_payload_files = len(mint_models) + len(model_payload_files) + len(texture_files)
+          if total_payload_files < 1000:
+              raise SystemExit(f"Only {total_payload_files} actual asset payload files downloaded; expected at least 1000.")
           if len(gltf_files) < 50:
               raise SystemExit(f"Only {len(gltf_files)} Poly Haven GLTF/GLB files downloaded; expected at least 50.")
           if len(role_models) < 8:
