@@ -36,9 +36,10 @@ def install(engine):
             rating_average REAL NOT NULL, rating_points REAL NOT NULL,
             archived_at INTEGER NOT NULL, PRIMARY KEY(month_key, account_id))""",
     ]
+    auto_id = "INTEGER PRIMARY KEY AUTOINCREMENT" if engine.dialect.name == "sqlite" else "BIGSERIAL PRIMARY KEY"
     with engine.begin() as conn:
         for statement in ddl:
-            conn.execute(text(statement))
+            conn.execute(text(statement.replace("INTEGER PRIMARY KEY AUTOINCREMENT", auto_id)))
 
 def register_admin_v27(app, engine, current_account, db_dep):
     install(engine)
