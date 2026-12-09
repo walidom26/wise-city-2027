@@ -68,7 +68,7 @@ func build_world() -> void:
 	_create_complete_city()
 	_create_instanced_props()
 	_flush_geometry(false)
-	print("[WISE METRO] world=single_continuous_city mainland=%s airport_island=%s bridge_m=980 port=west neighborhoods=%d buildings=%d roads=%d" % [
+	print("[WISE METRO] world=single_continuous_city mainland=%s airport_island=%s bridge_m=1040 port=west neighborhoods=%d buildings=%d roads=%d" % [
 		str(MAINLAND_SIZE), str(AIRPORT_ISLAND_SIZE),
 		CITY_NEIGHBORHOOD_COUNT * CITY_NEIGHBORHOOD_COUNT, _building_count, _road_records.size()])
 
@@ -184,9 +184,8 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 			var yaw := float(posmod(row * 3 + col + lot_row * 2 + lot_col, 4)) * PI * 0.5
 			var building := _add_city_asset(str(tower_assets[pick]), lot, yaw, scale_value)
 			if building != null:
-				_building_count += 1
 				building.add_to_group("wise_metro_buildings")
-				building.set_meta("land_use", "central_business" if is_core else ("waterfront" if is_waterfront else ("port_industrial" if is_port else "mixed_urban"))))
+				building.set_meta("land_use", "central_business" if is_core else ("waterfront" if is_waterfront else ("port_industrial" if is_port else "mixed_urban")))
 				building.set_meta("neighborhood", neighborhood_name)
 			if lot_col < 3:
 				_add_box(CONCRETE, Vector3(lot.x + 27.0, -0.02, lot.z + 25.0), Vector3(3.0, 0.12, 42.0))
@@ -230,7 +229,7 @@ func get_world_summary() -> Dictionary:
 		"airport_island_center": AIRPORT_ISLAND_CENTER,
 		"airport_island_size_m": AIRPORT_ISLAND_SIZE,
 		"airport_bridge_name": "جسر المطار البحري الطويل",
-		"airport_bridge_approx_length_m": 980.0,
+		"airport_bridge_approx_length_m": 1040.0,
 		"port_center": PORT_COMPLEX_CENTER,
 		"port_side": "west_opposite_airport",
 		"roads": _road_records.duplicate(true),
@@ -416,6 +415,8 @@ func _add_city_asset(relative_path: String, position: Vector3, yaw: float = 0.0,
 		blocker_shape.position = Vector3(0.0, bounds.size.y * 0.5, 0.0)
 		blocker.add_child(blocker_shape)
 		anchor.add_child(blocker)
+	if relative_path.begins_with("external/cc0_buildings/"):
+		_building_count += 1
 	return anchor
 
 
