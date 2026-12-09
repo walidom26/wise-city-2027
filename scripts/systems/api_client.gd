@@ -87,6 +87,10 @@ func complete_job() -> Error:
     if active_job_run_id <= 0: return ERR_DOES_NOT_EXIST
     return _send("complete_job", "/jobs/complete", HTTPClient.METHOD_POST, {"run_id":active_job_run_id}, true)
 
+func abandon_job() -> Error:
+    if active_job_run_id <= 0: return ERR_DOES_NOT_EXIST
+    return _send("abandon_job", "/jobs/abandon", HTTPClient.METHOD_POST, {"run_id":active_job_run_id}, true)
+
 func fetch_needs() -> Error:
     return _send("needs", "/needs", HTTPClient.METHOD_GET, {}, true)
 
@@ -732,6 +736,8 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
         _save_config()
     if success and _pending_operation == "start_job":
         active_job_run_id = int(payload.get("run_id", 0))
+    if success and _pending_operation in ["complete_job", "abandon_job"]:
+        active_job_run_id = 0
     if success and _pending_operation == "v22_start_job":
         active_v22_job_run_id = int(payload.get("run_id", 0))
         active_v22_job_stage = 0
