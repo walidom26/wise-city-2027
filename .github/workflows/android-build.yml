@@ -144,8 +144,10 @@ jobs:
           fi
           mkdir -p build/android-preflight
           "$AAPT" dump badging "$GITHUB_WORKSPACE/wise_city_rp.apk" | tee build/android-preflight/badging.txt
-          grep -q "^package: name='" build/android-preflight/badging.txt
-          grep -q "^sdkVersion:'" build/android-preflight/badging.txt
+          grep -q "^package: name='com.wisecity.rp' versionCode='63' versionName='0.63.0'" build/android-preflight/badging.txt
+          grep -q "^sdkVersion:'24'" build/android-preflight/badging.txt
+          grep -q "^targetSdkVersion:'35'" build/android-preflight/badging.txt
+          grep -q "^native-code:.*'arm64-v8a'" build/android-preflight/badging.txt
           "$ZIPALIGN" -c -v 4 "$GITHUB_WORKSPACE/wise_city_rp.apk" | tee build/android-preflight/zipalign.txt
           "$APKSIGNER" verify --verbose "$GITHUB_WORKSPACE/wise_city_rp.apk" > build/android-preflight/signature.txt 2>&1
           {
