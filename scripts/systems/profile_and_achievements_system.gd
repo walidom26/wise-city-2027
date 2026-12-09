@@ -41,12 +41,21 @@ func apply_server_progression(snapshot: Dictionary) -> void:
             if server_stats.has(key):
                 statistics[key] = int(server_stats[key])
                 statistic_changed.emit(key, int(statistics[key]))
+    var previous_unlocked := unlocked.duplicate()
     var server_achievements: Variant = snapshot.get("achievements", [])
     if server_achievements is Array:
         unlocked.clear()
         for item in server_achievements:
             if item is Dictionary:
-                unlocked.append(str(item.get("id", "")))
+                var achievement_id := str(item.get("id", ""))
+                unlocked.append(achievement_id)
+                if not previous_unlocked.has(achievement_id):
+                    var spec: Dictionary = {}
+                    for candidate in ACHIEVEMENTS:
+                        if str(candidate.id) == achievement_id:
+                            spec = candidate
+                            break
+                    achievement_unlocked.emit(achievement_id, str(spec.get("title", achievement_id)), int(item.get("reward_cash", 0)), int(item.get("reward_xp", 0)))
     selected_title = str(snapshot.get("selected_title", selected_title))
     _profile["reputation"] = int(snapshot.get("reputation", _profile.get("reputation", 0)))
     WantedReputationSystem.apply_server_status({
@@ -57,12 +66,12 @@ func apply_server_progression(snapshot: Dictionary) -> void:
     profile_updated.emit(get_profile_snapshot())
 
 func _on_contract_completed(_contract_id: String, _reward_cash: int, _reward_xp: int) -> void:
-    record_stat("contracts_completed", 1)
+    # Server has already committed the job run, statistic and any one-time rewards.
+    ApiClient.fetch_progression()
 
 func _on_reputation_changed(score: int, _reason: String) -> void:
     statistics["reputation"] = score
     statistic_changed.emit("reputation", score)
-    _evaluate_achievements("reputation")
     profile_updated.emit(get_profile_snapshot())
 
 func record_stat(key: String, increment: int = 1) -> void:
@@ -101,12 +110,6 @@ func set_title(achievement_id: String) -> bool:
 func get_profile_snapshot() -> Dictionary:
     return {"profile":_profile.duplicate(true),"statistics":statistics.duplicate(true),"unlocked":unlocked.duplicate(),"selected_title":selected_title}
 
-func _evaluate_achievements(changed_stat: String) -> void:
-    for item in ACHIEVEMENTS:
-        var achievement_id := str(item.id)
-        if str(item.stat) != changed_stat or unlocked.has(achievement_id):
-            continue
-        if int(statistics[changed_stat]) >= int(item.target):
-            unlocked.append(achievement_id)
-            achievement_unlocked.emit(achievement_id, str(item.title), int(item.cash), int(item.xp))
-            reward_sync_required.emit(achievement_id, int(item.cash), int(item.xp))
+func _evaluate_achievements(_changed_stat: String) -> void:
+    # Achievement thresholds and rewards are server-authoritative.
+    pass
