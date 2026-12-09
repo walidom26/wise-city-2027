@@ -270,3 +270,7 @@ func _on_room_failed(error: String) -> void:
         _mic_player.stop()
     _set_speaking(false)
     radio_state_changed.emit("error", "فشل اتصال اللاسلكي: " + error)
+
+func _notification(what: int) -> void:
+    if (what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST) and microphone_open and connected:
+        set_microphone_open(false)
