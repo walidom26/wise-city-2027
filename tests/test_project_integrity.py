@@ -554,3 +554,10 @@ require('&"player_trade":' in main_gd and 'personal_garage_dashboard.call("_togg
 require("TheatreStageInteraction" in main_gd and '"bar_stage"' in main_gd, "theatre stage has a yellow interactive emote zone")
 require("vehicle_sale_confirm" in main_gd and "ApiClient.create_vehicle_sale_offer" in main_gd, "vehicle trade workflow retains server-confirmed ownership transfer")
 print("WISE CITY commerce interaction integrity checks passed.")
+
+
+# Nearby interaction permissions refresh immediately when authoritative membership changes.
+registry_source = (ROOT / "scripts/systems/interaction_zone_registry.gd").read_text(encoding="utf-8")
+require("PermissionManager.profile_changed.connect(_on_permission_profile_changed)" in registry_source, "interaction HUD subscribes to server permission profile updates")
+require("func _on_permission_profile_changed(_profile: PlayerData)" in registry_source and "_refresh_hud()" in registry_source, "nearby interaction button refreshes after faction/rank updates")
+print("WISE CITY live permission HUD refresh integrity checks passed.")
