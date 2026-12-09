@@ -19,6 +19,7 @@ const PBR_TEXTURE_ROOT := "res://assets/textures/pbr/"
 const POLICE_HEADQUARTERS = preload("res://scripts/police_headquarters.gd")
 const ARMY_HEADQUARTERS = preload("res://scripts/army_headquarters.gd")
 const GUARD_FACILITIES = preload("res://scripts/republican_guard_facilities.gd")
+const FACTION_INTERIOR_FURNITURE = preload("res://scripts/systems/faction_interior_furniture.gd")
 const EMS_HOSPITAL = preload("res://scripts/systems/ems_hospital.gd")
 const USER_MATERIAL_FITTER = preload("res://scripts/user_material_fitter.gd")
 const MECHANIC_TAXI_SERVICES = preload("res://scripts/systems/mechanic_taxi.gd")
@@ -3920,7 +3921,7 @@ func _build_hospital_interior(o: Vector3) -> void:
     _interior_box("Hospital_ReceptionScreen",o+Vector3(0,2.2,-12.7),Vector3(9,1.25,0.1),teal)
     _add_fitted_user_material("hospital/curved_reception_desk",o+Vector3(-11.8,0,-5.3),Vector3(4.2,2.4,2.0))
     _interior_collision_box("Hospital_TriageCounterCollider",o+Vector3(-11.8,0.6,-5.3),Vector3(3.4,1.2,1),teal)
-    _add_fitted_user_material("hospital/waiting_chairs",o+Vector3(0,0,5),Vector3(14,2.2,3.6))
+    FACTION_INTERIOR_FURNITURE.decorate_hospital_waiting(interior_root, o)
     for x in [-11,-8,8,11]:
         _interior_collision_box("Hospital_WaitingSeatCollider",o+Vector3(x,0.48,5),Vector3(2.4,0.9,0.75),blue)
     # Room partitions leave door-width gaps so the player can walk to every treatment area.
@@ -3974,6 +3975,7 @@ func _build_hospital_interior(o: Vector3) -> void:
     title.font_size = 26
     title.modulate = Color(0.82,0.95,0.94)
     interior_root.add_child(title)
+    FACTION_INTERIOR_FURNITURE.decorate_faction(interior_root, "ems", o)
     hospital_floor = 1
     hospital_points = [
         {"name":"مرآب سيارات الإسعاف","pos":o+Vector3(-3.5,-4.7,-7),"action":"ambulance_bay","floor":0},
