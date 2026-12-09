@@ -23,3 +23,6 @@
 - الفهرس والمصادر: https://github.com/Mcamento8/open-game-sfx-index
 - إثبات الترخيص: https://github.com/Mcamento8/open-game-sfx-index/blob/main/ATTRIBUTION.md
 - جميع الحزم المختارة مدرجة CC0-1.0 في تدقيق المصدر.
+
+## فحص الاستيراد
+يتم تنفيذ الدفعة آلياً عند تحديث هذا الفرع أو فتح/تحديث طلب الدمج، ويظل العدد النهائي معلقاً حتى يكتمل سجل V57.
