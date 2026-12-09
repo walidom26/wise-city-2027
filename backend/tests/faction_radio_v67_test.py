@@ -77,6 +77,18 @@ def main() -> None:
                                        json={"channel_id": "faction:ems"})
     assert denied_other_faction.status_code == 403, denied_other_faction.text
 
+    # If legacy records ever contain both membership types, faction membership
+    # remains the single radio identity; the account cannot also use the gang room.
+    with SessionLocal() as db:
+        db.add(FactionMembership(account_id=gang_leader_id, faction_id="ems", rank=1, on_duty=False))
+        db.commit()
+    dual_channels = client.get("/v67/radio/channels", headers=auth(gang_leader_token))
+    assert dual_channels.status_code == 200, dual_channels.text
+    assert [item["id"] for item in dual_channels.json()["channels"]] == ["faction:ems"]
+    denied_dual_gang = client.post("/v67/radio/token", headers=auth(gang_leader_token),
+                                   json={"channel_id": f"gang:{gang_id}"})
+    assert denied_dual_gang.status_code == 403, denied_dual_gang.text
+
     # A gang member sees and can enter only the exact gang they joined.
     gang_channels = client.get("/v67/radio/channels", headers=auth(gang_member_token))
     assert gang_channels.status_code == 200, gang_channels.text
