@@ -1,6 +1,4 @@
 extends Control
-## Lightweight, touch-expandable world map for WISE CITY RP.
-## Coordinates and road geometry match scripts/world_expansion.gd.
 const WORLD_MIN_X := -570.0
 const WORLD_MAX_X := 570.0
 const WORLD_MIN_Z := -520.0
@@ -22,28 +20,24 @@ const DISTRICTS := [
 var _player_position := Vector3.ZERO
 var _player_yaw := 0.0
 var _expanded := false
-
 func _ready() -> void:
     name = "WorldMapOverlay"
     z_index = 80
     mouse_filter = Control.MOUSE_FILTER_STOP
     _apply_layout()
     queue_redraw()
-
 func set_world_roads(records: Array) -> void:
     _world_roads.clear()
     for record in records:
         if record is Dictionary and record.has("from") and record.has("to"):
             _world_roads.append(record)
     queue_redraw()
-
 func set_world_regions(records: Array) -> void:
     _world_regions.clear()
     for record in records:
         if record is Dictionary and record.has("center") and record.has("title"):
             _world_regions.append(record)
     queue_redraw()
-
 func set_player_state(position: Vector3, yaw: float) -> void:
     var moved := _player_position.distance_squared_to(position) >= 0.36
     var turned := absf(wrapf(yaw - _player_yaw, -PI, PI)) >= 0.035
@@ -51,7 +45,6 @@ func set_player_state(position: Vector3, yaw: float) -> void:
         _player_position = position
         _player_yaw = yaw
         queue_redraw()
-
 func _apply_layout() -> void:
     set_anchors_preset(Control.PRESET_TOP_RIGHT)
     var side := 220.0 if _expanded else 166.0
@@ -61,7 +54,6 @@ func _apply_layout() -> void:
     offset_bottom = 12.0 + side
     custom_minimum_size = Vector2(side, side)
     size = Vector2(side, side)
-
 func _gui_input(event: InputEvent) -> void:
     var activate := false
     if event is InputEventScreenTouch and event.pressed:
@@ -73,13 +65,11 @@ func _gui_input(event: InputEvent) -> void:
         _apply_layout()
         queue_redraw()
         accept_event()
-
 func _world_to_map(position: Vector3, rect: Rect2) -> Vector2:
     var usable := rect.size - Vector2(MAP_MARGIN * 2.0, MAP_MARGIN * 2.0)
     var nx := clampf((position.x - WORLD_MIN_X) / (WORLD_MAX_X - WORLD_MIN_X), 0.0, 1.0)
     var nz := clampf((position.z - WORLD_MIN_Z) / (WORLD_MAX_Z - WORLD_MIN_Z), 0.0, 1.0)
     return rect.position + Vector2(MAP_MARGIN + nx * usable.x, MAP_MARGIN + (1.0 - nz) * usable.y)
-
 func _draw() -> void:
     var bounds := Rect2(Vector2.ZERO, size)
     draw_rect(bounds, Color(0.025,0.045,0.055,0.96), true)
@@ -88,8 +78,9 @@ func _draw() -> void:
     draw_rect(inner, Color(0.035,0.065,0.075,0.94), true)
     draw_string(get_theme_default_font(), Vector2(12,17), "خريطة المدينة  •  اضغط للتكبير", HORIZONTAL_ALIGNMENT_LEFT, size.x - 20, 10, Color(0.94,0.91,0.78))
     for fraction in [0.25,0.5,0.75]:
-        var gx := inner.position.x + inner.size.x * fraction
-        var gy := inner.position.y + inner.size.y * fraction
+        var grid_fraction: float = float(fraction)
+        var gx: float = inner.position.x + inner.size.x * grid_fraction
+        var gy: float = inner.position.y + inner.size.y * grid_fraction
         draw_line(Vector2(gx,inner.position.y),Vector2(gx,inner.end.y),Color(0.22,0.34,0.36,0.35),1.0)
         draw_line(Vector2(inner.position.x,gy),Vector2(inner.end.x,gy),Color(0.22,0.34,0.36,0.35),1.0)
     for road in _world_roads:
