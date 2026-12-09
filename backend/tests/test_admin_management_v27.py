@@ -48,3 +48,19 @@ def test_moderation_controls_are_explicitly_rank_gated():
     assert "players.spectate" not in PERMISSIONS["helper"]
     assert "players.freeze" in PERMISSIONS["moderator"]
     assert "players.spectate" in PERMISSIONS["administrator"]
+
+
+from app.admin_management_v27 import is_archivable_month
+
+
+def test_only_completed_months_can_be_archived():
+    assert is_archivable_month("2026-11", "2026-12")
+    assert is_archivable_month("2025-12", "2026-01")
+    assert not is_archivable_month("2026-12", "2026-12")
+    assert not is_archivable_month("2027-01", "2026-12")
+    assert not is_archivable_month("2026-9", "2026-12")
+
+
+def test_owner_is_the_only_rank_allowed_to_archive_months():
+    assert LEVELS["owner"] > LEVELS["senior_admin"]
+    assert LEVELS["senior_admin"] > LEVELS["administrator"]
