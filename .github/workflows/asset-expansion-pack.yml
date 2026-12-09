@@ -1,0 +1,118 @@
+name: Build CC0 City Asset Expansion Pack
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/assets/download_polyhaven_batch.py"
+      - "tools/fetch_cc0_role_npc_batch.py"
+      - ".github/workflows/asset-expansion-pack.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wise-city-cc0-asset-pack-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: Collect and validate CC0 city asset batch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - name: Checkout project and licensed source assets
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download 100 curated Poly Haven models
+        run: python tools/assets/download_polyhaven_batch.py --limit 100 --min-score 5
+
+      - name: Fetch verified CC0 role NPC batch
+        run: python tools/fetch_cc0_role_npc_batch.py
+
+      - name: Validate expansion payload and write category report
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path(".")
+          poly = root / "assets/models/external/polyhaven"
+          model_folders = sorted(p for p in poly.iterdir() if p.is_dir()) if poly.exists() else []
+          gltf_files = [p for p in poly.rglob("*") if p.is_file() and p.suffix.lower() in {".gltf", ".glb"}]
+          role = root / "assets/models/role_npcs"
+          role_models = [p for p in role.glob("*.glb") if p.is_file()]
+          category_paths = {
+              "rigged_character_base_and_hair": root / "assets/models/characters/charactercreator_cc0",
+              "clothing_meshes": root / "assets/models/clothing/charactercreator_cc0",
+              "vehicle_models": root / "assets/models/vehicles",
+              "interior_furniture": root / "assets/models/user_pack/vinish_interior_furniture",
+              "civilian_character_pack": root / "assets/models/user_pack/vinish_casual_people",
+              "vehicle_audio": root / "assets/audio/vehicles",
+              "world_audio": root / "assets/audio/world",
+              "pbr_textures": root / "assets/textures/pbr",
+          }
+          valid_ext = {".glb", ".gltf", ".fbx", ".obj", ".png", ".jpg", ".jpeg", ".webp", ".wav", ".ogg"}
+          counts = {name: sum(1 for p in path.rglob("*") if p.is_file() and p.suffix.lower() in valid_ext) if path.exists() else 0 for name, path in category_paths.items()}
+          report = {
+              "schema": "wise-city-cc0-expansion-pack-v1",
+              "new_polyhaven_model_folders": len(model_folders),
+              "new_polyhaven_gltf_files": len(gltf_files),
+              "verified_static_role_npc_models": len(role_models),
+              "existing_project_asset_counts": counts,
+              "license": "Poly Haven assets are CC0; role NPC batch is CC0. Existing packs retain their included licenses.",
+              "limitations": [
+                  "Poly Haven assets are static props/models, not a complete animated character or vehicle fleet.",
+                  "Role NPC batch models are static posed meshes, not rigged or animated.",
+                  "CharacterCreator rig and clothing assets require in-engine retarget and visual review.",
+                  "Gameplay placement and Android device performance require separate runtime validation."
+              ]
+          }
+          Path("build").mkdir(exist_ok=True)
+          Path("build/cc0-asset-expansion-report.json").write_text(json.dumps(report, indent=2) + "\n")
+          print(json.dumps(report, indent=2))
+          if len(gltf_files) < 50:
+              raise SystemExit(f"Only {len(gltf_files)} Poly Haven GLTF/GLB files downloaded; expected at least 50.")
+          if len(role_models) < 8:
+              raise SystemExit(f"Only {len(role_models)} role NPCs validated; expected at least 8.")
+          PY
+
+      - name: Package new CC0 models and existing character, vehicle, furniture and audio assets
+        run: |
+          set -euo pipefail
+          mkdir -p build/wise-city-asset-expansion
+          cp -a assets/models/external/polyhaven build/wise-city-asset-expansion/
+          cp -a assets/models/role_npcs build/wise-city-asset-expansion/
+          cp -a assets/models/characters/charactercreator_cc0 build/wise-city-asset-expansion/
+          cp -a assets/models/clothing/charactercreator_cc0 build/wise-city-asset-expansion/
+          cp -a assets/models/vehicles build/wise-city-asset-expansion/
+          cp -a assets/models/user_pack/vinish_interior_furniture build/wise-city-asset-expansion/
+          cp -a assets/models/user_pack/vinish_casual_people build/wise-city-asset-expansion/
+          cp -a assets/audio build/wise-city-asset-expansion/
+          if [ -d assets/textures/pbr ]; then cp -a assets/textures/pbr build/wise-city-asset-expansion/; fi
+          cp build/cc0-asset-expansion-report.json build/wise-city-asset-expansion/
+          du -sh build/wise-city-asset-expansion
+
+      - name: Upload downloadable asset expansion pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-cc0-city-asset-expansion
+          path: build/wise-city-asset-expansion/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 30
+
+      - name: Upload machine-readable asset report
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-cc0-asset-expansion-report
+          path: build/cc0-asset-expansion-report.json
+          if-no-files-found: error
+          retention-days: 30
