@@ -5,17 +5,25 @@ on:
     paths:
       - ".github/workflows/audio-asset-batch-v57.yml"
       - "scripts/audio/import_audio_batch_v57.py"
+  pull_request:
+    branches: [assets/audio-world-batch-v56]
+    types: [opened, reopened, synchronize]
+    paths:
+      - ".github/workflows/audio-asset-batch-v57.yml"
+      - "scripts/audio/import_audio_batch_v57.py"
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
   download-audio:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout V57 branch with LFS
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.head_ref || github.ref_name }}
           lfs: true
           token: ${{ secrets.GITHUB_TOKEN }}
       - name: Prepare Git LFS
