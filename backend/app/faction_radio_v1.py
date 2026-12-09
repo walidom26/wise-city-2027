@@ -12,6 +12,7 @@ from fastapi import Depends, HTTPException
 
 def register_radio_v1(app, deps: dict) -> None:
     Account = deps["Account"]
+    Profile = deps["Profile"]
     FactionMembership = deps["FactionMembership"]
     current_account = deps["current_account"]
     db_dep = deps["db_dep"]
@@ -67,12 +68,15 @@ def register_radio_v1(app, deps: dict) -> None:
         secret = os.getenv("LIVEKIT_API_SECRET", "").strip()
         if not public_url or not key or not secret or key.startswith("CHANGE_THIS") or secret.startswith("CHANGE_THIS"):
             raise HTTPException(503, "خدمة الصوت LiveKit غير مهيأة؛ لم يتم فتح قناة وهمية.")
+        profile = db.execute(__import__("sqlalchemy").select(Profile).where(Profile.account_id == account.id)).scalar_one_or_none()
+        display_name = (profile.display_name if profile else "") or f"Player {account.id}"
         # A short token lifetime limits the window after a membership change.
         room = voice_room_name("radio-" + kind + "-" + identity)
         now = int(time.time())
         token = make_hs256_jwt({
             "iss": key,
             "sub": str(account.id),
+            "name": display_name,
             "nbf": now - 5,
             "exp": now + 180,
             "video": {
