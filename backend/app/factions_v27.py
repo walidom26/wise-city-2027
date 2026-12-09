@@ -68,7 +68,12 @@ FACILITIES = {
   {"id":"editor_office","name":"مكتب رئيس التحرير","floor":2,"min_rank":5}]},
  "gang":{"name":"مقر العصابة / المخبأ","site":"مناطق النفوذ والأحياء الصناعية","rooms":[
   {"id":"safehouse_lobby","name":"مدخل المخبأ","floor":0,"min_rank":1,"public":True},
-  {"id":"crew_room","name":"غرفة أفراد العصابة","floor":0,"min_rank":1},
+  {"id":"crew_room","name":"غرفة أفراد العصابة العامة","floor":0,"min_rank":1},
+  {"id":"crew_room_01","name":"مقر العصابة 01 — غرفة الأعضاء","floor":0,"min_rank":1},
+  {"id":"crew_room_02","name":"مقر العصابة 02 — غرفة الأعضاء","floor":0,"min_rank":1},
+  {"id":"crew_room_03","name":"مقر العصابة 03 — غرفة الأعضاء","floor":0,"min_rank":1},
+  {"id":"crew_room_04","name":"مقر العصابة 04 — غرفة الأعضاء","floor":0,"min_rank":1},
+  {"id":"crew_room_05","name":"مقر العصابة 05 — غرفة الأعضاء","floor":0,"min_rank":1},
   {"id":"garage","name":"مرآب العصابة","floor":0,"min_rank":1},
   {"id":"planning_room","name":"غرفة التخطيط","floor":1,"min_rank":3},
   {"id":"leader_room","name":"مكتب قائد العصابة","floor":1,"min_rank":6}]}
@@ -224,6 +229,22 @@ def register_v27(app, engine, Account, current_account, db_dep, ns):
       if not facility: raise HTTPException(404,"مقر الفصيل غير موجود")
       room=next((r for r in facility["rooms"] if r["id"]==data.room_id),None)
       if not room: raise HTTPException(404,"الغرفة غير موجودة في هذا المقر")
+      if data.faction_id=="gang" and data.room_id.startswith("crew_room_"):
+        try:
+          requested_slot=int(data.room_id.rsplit("_",1)[1])
+        except (ValueError,IndexError):
+          raise HTTPException(400,"معرّف مقر العصابة غير صالح")
+        membership=db.execute(text(
+          "SELECT g.id AS gang_id FROM v24_gang_members m "
+          "JOIN v24_gangs g ON g.id=m.gang_id "
+          "WHERE m.account_id=:aid AND m.active=1 LIMIT 1"
+        ),{"aid":account.id}).mappings().first()
+        if not membership:
+          return {"allowed":False,"faction_id":"gang","room_id":data.room_id,"reason":"active_gang_membership_required"}
+        assigned_slot=((int(membership["gang_id"])-1)%5)+1
+        if requested_slot!=assigned_slot:
+          return {"allowed":False,"faction_id":"gang","room_id":data.room_id,"reason":"different_gang_headquarters"}
+        return {"allowed":True,"faction_id":"gang","room_id":data.room_id,"reason":"gang_owned_headquarters"}
       if room.get("public",False):
         return {"allowed":True,"faction_id":data.faction_id,"room_id":data.room_id,"reason":"public_access"}
       actor=task_actor(account,db)
