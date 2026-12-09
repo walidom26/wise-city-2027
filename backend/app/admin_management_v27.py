@@ -13,6 +13,11 @@ RANK_MINUTES = {
 ACTIVE_HEARTBEAT_SECONDS = 90
 MIN_TOP_RATED_SECONDS = 3600
 
+def is_archivable_month(selected, current):
+    """Only strictly past YYYY-MM periods may be archived."""
+    return len(selected) == 7 and selected < current
+
+
 def install(engine):
     ddl = [
         """CREATE TABLE IF NOT EXISTS v27_admin_duty (
@@ -187,7 +192,7 @@ def register_admin_v27(app, engine, current_account, db_dep):
         if rank != "owner":
             raise HTTPException(403, "Only OWNER can archive a monthly cycle")
         selected = validate_month(month or previous_month_key())
-        if selected >= month_key():
+        if not is_archivable_month(selected, month_key()):
             raise HTTPException(409, "The current or a future month cannot be archived")
         existing = db.execute(text("SELECT COUNT(*) FROM v27_admin_month_archive WHERE month_key=:m"), {"m":selected}).scalar() or 0
         if existing:
