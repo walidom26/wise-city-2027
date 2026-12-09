@@ -37,7 +37,7 @@ RANK_ONE_UNITS = {
     "army": "infantry",
     "republican_guard": "ceremonial",
 }
-# Coordinates are tied to the actual generated headquarters interiors (origin 0,-150,0).
+# Coordinates match isolated generated HQ interiors: police -150, army -300, guard -450, EMS -600 on the Y axis.
 # A checkpoint is accepted only when the authenticated player's live world socket is nearby.
 TOURS = {
     "police": {
