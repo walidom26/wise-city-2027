@@ -411,7 +411,7 @@ func _issue_staff_discipline() -> void:
     var reason := discipline_reason_input.text.strip_edges()
     var action := str(discipline_action_select.get_item_metadata(discipline_action_select.selected))
     var hours := int(discipline_duration_input.text.strip_edges())
-    if target <= 0 or target == ApiClient.account_id or reason.length() < 10 or action.is_empty():
+    if target <= 0 or reason.length() < 10 or action.is_empty():
         _set_status("تحقق من رقم الحساب ونوع الإجراء والسبب، ولا تعاقب حسابك", true)
         return
     if action == "suspension" and (hours < 1 or hours > 720):
