@@ -116,3 +116,5 @@ def main():
     if report["downloaded_models"]<450:
         raise SystemExit("World detail intake below 450 validated GLBs.")
 if __name__=="__main__": main()
+
+# The workflow validates this intake independently before packaging the expanded asset bundle.
