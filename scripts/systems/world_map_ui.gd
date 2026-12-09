@@ -12,7 +12,7 @@ class MapCanvas extends Control:
 	func _draw() -> void:
 		if controller == null:
 			return
-		var full: bool = controller.full_map_open
+		var full: bool = bool(controller.get("full_map_open"))
 		var bounds := Rect2(Vector2.ZERO, size)
 		draw_rect(bounds, Color(0.025, 0.045, 0.060, 0.97), true)
 		draw_rect(bounds, Color(0.35, 0.62, 0.66, 0.95), false, 2.0)
@@ -22,11 +22,11 @@ class MapCanvas extends Control:
 			draw_line(Vector2(x, 0), Vector2(x, size.y), Color(0.18, 0.28, 0.31, 0.35), 1.0)
 			draw_line(Vector2(0, y), Vector2(size.x, y), Color(0.18, 0.28, 0.31, 0.35), 1.0)
 		# Roads are read from the same route records used by vehicle collision.
-		for route in controller.routes:
+		for route in controller.get("routes"):
 			if not route.has("from") or not route.has("to"):
 				continue
-			var a: Vector2 = controller.world_to_map(route["from"], size)
-			var b: Vector2 = controller.world_to_map(route["to"], size)
+			var a: Vector2 = controller.call("world_to_map", route["from"], size)
+			var b: Vector2 = controller.call("world_to_map", route["to"], size)
 			var road_type := str(route.get("type", "local"))
 			var road_color := Color(0.34, 0.42, 0.45, 0.88)
 			var road_width := 1.5
@@ -57,11 +57,11 @@ class MapCanvas extends Control:
 				["المركز المالي الشرقي", Vector3(610, 0, 100)]
 			]
 			for district in districts:
-				var district_point: Vector2 = controller.world_to_map(district[1], size)
+				var district_point: Vector2 = controller.call("world_to_map", district[1], size)
 				draw_string(ThemeDB.fallback_font, district_point + Vector2(4, -9), district[0],
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.73, 0.87, 0.86, 0.92))
-		for location in controller.locations:
-			var location_point: Vector2 = controller.world_to_map(controller.location_position(location), size)
+		for location in controller.get("locations"):
+			var location_point: Vector2 = controller.call("world_to_map", controller.call("location_position", location), size)
 			var kind := str(location.get("type", "public"))
 			var marker_color := Color(0.37, 0.80, 0.70)
 			if kind in ["faction", "military"]:
@@ -77,10 +77,10 @@ class MapCanvas extends Control:
 			if full:
 				draw_string(ThemeDB.fallback_font, location_point + Vector2(7, 4), str(location.get("name_ar", "")),
 					HORIZONTAL_ALIGNMENT_LEFT, 180, 12, Color(0.96, 0.96, 0.91))
-		if not controller.waypoint.is_empty():
-			var target := controller.location_position(controller.waypoint)
-			var target_point: Vector2 = controller.world_to_map(target, size)
-			var waypoint_origin: Vector2 = controller.world_to_map(controller.player_position(), size)
+		if not (controller.get("waypoint") as Dictionary).is_empty():
+			var target := controller.call("location_position", controller.get("waypoint"))
+			var target_point: Vector2 = controller.call("world_to_map", target, size)
+			var waypoint_origin: Vector2 = controller.call("world_to_map", controller.call("player_position"), size)
 			draw_line(waypoint_origin, target_point, Color(0.25, 0.92, 0.76, 0.95), 2.5 if full else 1.7, true)
 			draw_circle(target_point, 8.0 if full else 5.0, Color(0.15, 0.95, 0.72, 0.95))
 		var player_point: Vector2 = controller.world_to_map(controller.player_position(), size)
@@ -91,10 +91,10 @@ class MapCanvas extends Control:
 				"شمال ↑   •   اضغط على موقع لتحديد وجهتك", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.82, 0.90, 0.91))
 
 	func _gui_input(event: InputEvent) -> void:
-		if controller == null or not controller.full_map_open:
+		if controller == null or not bool(controller.get("full_map_open")):
 			return
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			controller.select_location_at(event.position, size)
+			controller.call("select_location_at", event.position, size)
 			accept_event()
 		elif event is InputEventScreenTouch and event.pressed:
 			controller.select_location_at(event.position, size)
