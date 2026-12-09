@@ -646,6 +646,35 @@
         0,
         155
       ]
+    },
+    {
+      "id": "football_stadium",
+      "name_ar": "الملعب الرئيسي",
+      "role": "Stadium",
+      "district": "منطقة الترفيه والرياضة",
+      "position": [
+        235,
+        0,
+        250
+      ],
+      "category": "sports",
+      "models": [],
+      "features": [
+        "ملعب كرة قدم",
+        "مدرجات الجمهور",
+        "بوابات دخول",
+        "مرافق اللاعبين"
+      ],
+      "building_position": [
+        235,
+        0,
+        250
+      ],
+      "entry_position": [
+        235,
+        0,
+        205
+      ]
     }
   ]
 }
