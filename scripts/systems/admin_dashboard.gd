@@ -38,6 +38,7 @@ var staff_role_select: OptionButton
 var staff_manage_row: Control
 var staff_tab_button: Button
 var audit_tab_button: Button
+var archive_month_button: Button
 var appeal_id_input: LineEdit
 var appeal_reason_input: LineEdit
 var appeal_review_controls: Control
@@ -144,6 +145,9 @@ func _build() -> void:
     staff_tab_button = _button("فريق الإدارة", func(): _load_staff())
     tabs.add_child(staff_tab_button)
     tabs.add_child(_button("تقييمات وساعات الإداريين", func(): _load_monthly()))
+    archive_month_button = _button("إغلاق وأرشفة الشهر السابق", func(): _archive_previous_month())
+    tabs.add_child(archive_month_button)
+    tabs.add_child(_button("الأرشيف الشهري", func(): _load_monthly_archive()))
     supervision_box = PanelContainer.new()
     supervision_box.add_theme_stylebox_override("panel", _style(CARD))
     root.add_child(supervision_box)
@@ -443,6 +447,20 @@ func _load_monthly() -> void:
     var err := V25AdminService.monthly_metrics()
     if err != OK: _set_status("تعذر تحميل تقييمات وساعات الإداريين: " + str(err), true)
 
+func _archive_previous_month() -> void:
+    if admin_role_name != "owner":
+        _set_status("أرشفة الشهر السابق متاحة للمالك فقط", true)
+        return
+    var err := V25AdminService.archive_month()
+    if err != OK: _set_status("تعذر أرشفة الشهر السابق: " + str(err), true)
+
+func _load_monthly_archive() -> void:
+    if admin_role_name == "faction_supervisor":
+        _set_status("مشرف الفصيل لا يملك صلاحية تقارير الإدارة العامة", true)
+        return
+    var err := V25AdminService.archived_months()
+    if err != OK: _set_status("تعذر تحميل الأرشيف الشهري: " + str(err), true)
+
 func _start_duty() -> void:
     var err := V25AdminService.duty_start()
     if err != OK: _set_status("تعذر بدء المناوبة: " + str(err), true)
@@ -519,6 +537,12 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
     if operation == "v27_admin_monthly":
         _show("تقرير التقييمات والساعات الشهرية", payload)
         return
+    if operation == "v27_admin_archive":
+        _show("أُغلق الشهر السابق وحُفظ الأرشيف النهائي", payload)
+        return
+    if operation == "v27_admin_archives":
+        _show("أرشيف أداء الإدارة الشهري", payload)
+        return
     if operation == "v25_confirm":
         confirmation_token = str(payload.get("confirmation_token", ""))
         if confirmation_token.is_empty(): _set_status("لم يعط الخادم رمز تأكيد", true); return
@@ -551,6 +575,7 @@ func _apply_permissions() -> void:
     staff_tab_button.visible = staff_panel.visible
     staff_manage_row.visible = _has_permission("roles.manage")
     audit_tab_button.visible = _has_permission("audit.read")
+    archive_month_button.visible = admin_role_name == "owner"
     ticket_claim_button.visible = _has_permission("tickets.assign_self") or _has_permission("tickets.assign")
     ticket_assign_button.visible = _has_permission("tickets.assign")
     ticket_admin_input.visible = _has_permission("tickets.assign")
