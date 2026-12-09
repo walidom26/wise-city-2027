@@ -12,11 +12,11 @@ PERMISSIONS = {
     # HELPER: support and basic moderation, deliberately no ban permission.
     "helper": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "vehicles.repair", "tickets.read", "tickets.reply", "tickets.assign_self", "reports.read", "appeals.read"},
     # MODERATOR: helper plus temporary bans (duration capped in action handler), vehicle and freecam controls.
-    "moderator": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.freeze", "players.spectate", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.supervisors.read", "appeals.read", "appeals.review"},
+    "moderator": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.freeze", "players.spectate", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.supervisors.read", "roles.read", "audit.read", "appeals.read", "appeals.review"},
     # ADMINISTRATOR: unrestricted ban duration and broader moderation.
-    "administrator": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.freeze", "players.spectate", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.manage", "economy.manage", "announcements.create", "events.manage", "factions.supervisors.manage", "appeals.read", "appeals.review"},
+    "administrator": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.freeze", "players.spectate", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.manage", "economy.manage", "announcements.create", "events.manage", "factions.supervisors.manage", "roles.read", "audit.read", "appeals.read", "appeals.review"},
     "faction_supervisor": {"factions.supervise"},
-    "senior_admin": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.freeze", "players.spectate", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.manage", "economy.manage", "announcements.create", "notifications.send", "events.manage", "roles.manage", "factions.supervisors.manage", "appeals.read", "appeals.review"},
+    "senior_admin": {"players.read", "players.warn", "players.mute", "players.jail", "players.teleport", "players.bring", "players.freeze", "players.spectate", "players.kick", "players.ban", "players.pardon", "vehicles.repair", "vehicles.manage", "tickets.read", "tickets.reply", "tickets.assign", "reports.read", "admin.freecam", "factions.manage", "economy.manage", "announcements.create", "notifications.send", "events.manage", "roles.manage", "roles.read", "audit.read", "factions.supervisors.manage", "appeals.read", "appeals.review"},
     "owner": {"*"},
 }
 SENSITIVE = {"players.teleport", "players.bring", "players.kick", "players.jail", "players.ban", "players.pardon", "roles.manage", "economy.manage"}
@@ -24,6 +24,11 @@ SENSITIVE = {"players.teleport", "players.bring", "players.kick", "players.jail"
 def normalize_admin_role(value):
     """Return a recognized administrative role, never promote ordinary players to HELPER."""
     return value if value in LEVELS else None
+
+
+def can_manage_admin_role(actor_level, target_level, requested_level, is_self=False):
+    """Only a strictly higher-ranked admin may change a lower-ranked staff member."""
+    return (not is_self and actor_level > target_level and actor_level > requested_level)
 
 def install(engine):
     ddl = [
@@ -268,11 +273,22 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         active_supervision = one(db,"SELECT account_id FROM v28_faction_supervisors WHERE account_id=:a AND active=1",a=target.id)
         if active_supervision:
             raise HTTPException(409,"Remove the active faction supervisor assignment before changing this administrator role")
-        if LEVELS[data.level]>=level(db,account) and target.id!=account.id: raise HTTPException(403,"Cannot grant an equal or higher level")
+        actor_role = role(db,account.id) or base_role(account)
+        target_role = role(db,target.id) or base_role(target)
+        if not can_manage_admin_role(LEVELS.get(actor_role,0), LEVELS.get(target_role,0), LEVELS[data.level], target.id == account.id):
+            raise HTTPException(403,"Only a higher-ranking administrator can change a lower-ranking staff member; self-role changes are forbidden")
         db.execute(text("INSERT INTO v25_admin_roles(account_id,level,assigned_by,reason,updated_at) VALUES(:a,:l,:b,:r,:t) ON CONFLICT(account_id) DO UPDATE SET level=:l,assigned_by=:b,reason=:r,active=1,updated_at=:t"),{"a":target.id,"l":data.level,"b":account.id,"r":data.reason,"t":now()}); audit(db,account.id,target.id,"role.set",data.reason,"{}",data.level); db.commit(); return {"success":True,"account_id":target.id,"level":data.level}
     @router.get("/admin/audit")
-    def admin_audit(limit:int=200,account=Depends(current_account),db=Depends(db_dep)):
-        require(db,account,"players.read"); return [dict(x) for x in many(db,"SELECT * FROM v25_audit ORDER BY id DESC LIMIT :l",l=max(1,min(limit,500)))]
+    def admin_audit(limit:int=200,before_id:int=0,account=Depends(current_account),db=Depends(db_dep)):
+        require(db,account,"audit.read")
+        return [dict(x) for x in many(db,"SELECT * FROM v25_audit WHERE (:b=0 OR id<:b) ORDER BY id DESC LIMIT :l",b=max(0,before_id),l=max(1,min(limit,500)))]
+    @router.get("/admin/roles")
+    def admin_roles(account=Depends(current_account),db=Depends(db_dep)):
+        require(db,account,"roles.read")
+        rows=many(db,"""SELECT r.account_id,COALESCE(p.display_name,'') display_name,r.level,r.assigned_by,r.reason,r.updated_at
+            FROM v25_admin_roles r LEFT JOIN profiles p ON p.account_id=r.account_id
+            WHERE r.active=1 ORDER BY CASE r.level WHEN 'owner' THEN 0 WHEN 'senior_admin' THEN 1 WHEN 'administrator' THEN 2 WHEN 'moderator' THEN 3 ELSE 4 END,r.account_id""")
+        return {"staff":[dict(x) for x in rows]}
     @router.post("/admin/announcements")
     def announcement(data:AnnouncementIn,account=Depends(current_account),db=Depends(db_dep)):
         require(db,account,"announcements.create"); r=db.execute(text("INSERT INTO v25_announcements(admin_id,title,body,audience,created_at) VALUES(:a,:t,:b,:u,:x) RETURNING id"),{"a":account.id,"t":data.title,"b":data.body,"u":data.audience,"x":now()}).first(); audit(db,account.id,None,"announcement.create",data.title); db.commit(); return {"announcement_id":r[0] if r else 0}
