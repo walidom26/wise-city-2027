@@ -2028,8 +2028,10 @@ def complete_job(data: JobCompleteIn, account: Account = Depends(current_account
     profile.cash += reward; profile.xp += max(5, reward // 10)
     run.status, run.completed_at, run.reward = "completed", int(time.time()), reward
     db.add(WalletTransaction(account_id=account.id, amount=reward, kind="job_reward", reason=run.job_id))
+    progression_result = _v64_progression["record_contract_completion"](db, account.id, run.id)
     db.commit()
-    return {"success":True,"reward":reward,"cash":profile.cash,"xp":profile.xp}
+    return {"success":True,"reward":reward,"cash":profile.cash,"xp":profile.xp,
+            "progression":progression_result}
 
 @app.post("/jobs/abandon")
 def abandon_job(data: JobCompleteIn, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
@@ -3395,7 +3397,13 @@ def police_update_wanted(data: WantedUpdateIn, actor: Account = Depends(current_
             raise HTTPException(403, "Guard jurisdiction requires a serious offense for faction personnel")
     elif actor_faction != "police":
         raise HTTPException(403, "Police wanted-list authority required")
+    previous_wanted = int(profile.wanted)
     profile.wanted = data.level
+    if data.level > previous_wanted:
+        _v64_progression["record_offence"](
+            db, target.id, actor.id, "wanted_status", data.reason,
+            max(1, min(5, data.level - previous_wanted)),
+        )
     db.add(FactionActionLog(account_id=actor.id, faction_id=member.faction_id, action_key="wanted.update", target_account_id=target.id, details=f"level={data.level}; {data.reason}"))
     db.commit()
     return {"success":True,"target_account_id":target.id,"wanted_level":profile.wanted}
@@ -4661,3 +4669,12 @@ register_v52(app, {"Base": Base, "engine": engine, "Account": Account, "Profile"
                    "WalletTransaction": WalletTransaction, "OwnedVehicle": OwnedVehicle,
                    "PlayerState": PlayerState, "current_account": current_account,
                    "admin_account": admin_account, "db_dep": db_dep})
+
+
+# V64 persistent progression: created after all legacy models are registered.
+from app.v64_progression import register_v64
+_v64_progression = register_v64(app, {
+    "Base": Base, "engine": engine, "Account": Account, "Profile": Profile,
+    "WalletTransaction": WalletTransaction, "current_account": current_account,
+    "db_dep": db_dep,
+})
