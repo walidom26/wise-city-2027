@@ -82,3 +82,10 @@ func appeals() -> Error:
 func review_appeal(appeal_id: int, status: String, reason: String) -> Error:
     return ApiClient._send("v29_appeal_review", "/v25/admin/appeals/" + str(appeal_id), HTTPClient.METHOD_PATCH, {"status":status,"reason":reason}, true)
 
+
+func create_staff_complaint(subject_account_id: int, category: String, description: String) -> Error:
+    return ApiClient._send("v27_staff_complaint_create", "/v27/admin/complaints", HTTPClient.METHOD_POST, {"subject_account_id":subject_account_id,"category":category,"description":description}, true)
+func staff_complaints() -> Error:
+    return ApiClient._send("v27_staff_complaints", "/v27/admin/complaints", HTTPClient.METHOD_GET, {}, true)
+func review_staff_complaint(complaint_id: int, status: String, reason: String) -> Error:
+    return ApiClient._send("v27_staff_complaint_review", "/v27/admin/complaints/" + str(complaint_id), HTTPClient.METHOD_PATCH, {"status":status,"reason":reason}, true)
