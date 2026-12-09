@@ -3,45 +3,115 @@ extends Node
 signal voice_state_changed(state: String, message: String)
 signal speaking_changed(account_id: int, speaking: bool)
 
+const SAMPLE_RATE := 48000
+const FRAME_SAMPLES := 480
+const MIC_BUS := "Mic"
+
 var active_recruitment_id := 0
 var active_room := ""
 var voice_connected := false
 var microphone_enabled := false
-var _voice_client: Object
+
+var _room: Object
+var _audio_source: Object
+var _audio_track: Object
+var _mic_player: AudioStreamPlayer
+var _mic_capture: AudioEffectCapture
+var _audio_processor: Object
+var _mic_queue := PackedFloat32Array()
+var _remote_audio: Array[Dictionary] = []
+var _speaking := false
+var _activity_clock := 0.0
 
 func _ready() -> void:
     if not ApiClient.request_finished.is_connected(_on_api_request_finished):
         ApiClient.request_finished.connect(_on_api_request_finished)
 
+func _process(delta: float) -> void:
+    if microphone_enabled and voice_connected and is_instance_valid(_mic_capture) and _audio_source != null:
+        var stereo: PackedVector2Array = _mic_capture.get_buffer(FRAME_SAMPLES)
+        for sample in stereo:
+            _mic_queue.append((sample.x + sample.y) * 0.5)
+        while _mic_queue.size() >= FRAME_SAMPLES:
+            var frame := PackedFloat32Array()
+            frame.resize(FRAME_SAMPLES)
+            for index in range(FRAME_SAMPLES):
+                frame[index] = _mic_queue[index]
+            _mic_queue = _mic_queue.slice(FRAME_SAMPLES)
+            _publish_microphone_frame(frame)
+    for stream_data in _remote_audio:
+        var stream: Object = stream_data.get("stream")
+        var playback: AudioStreamGeneratorPlayback = stream_data.get("playback")
+        if stream != null and is_instance_valid(playback):
+            stream.call("poll", playback)
+    _activity_clock += delta
+
 func join_interview(recruitment_id: int) -> void:
     if recruitment_id <= 0:
         voice_state_changed.emit("error", "رقم المقابلة غير صالح.")
         return
+    if OS.has_feature("android") and not OS.get_granted_permissions().has("android.permission.RECORD_AUDIO"):
+        OS.request_permissions()
+        voice_state_changed.emit("permission", "اسمح باستخدام الميكروفون ثم اضغط الانضمام مرة أخرى.")
+        return
+    if not ClassDB.class_exists("LiveKitRoom") or not ClassDB.class_exists("LiveKitAudioSource"):
+        voice_state_changed.emit("unavailable", "إضافة Godot LiveKit غير موجودة في نسخة اللعبة.")
+        return
+    leave_interview()
     active_recruitment_id = recruitment_id
-    voice_connected = false
-    microphone_enabled = false
-    voice_state_changed.emit("connecting", "جارٍ طلب رمز قناة المقابلة الصوتية...")
+    voice_state_changed.emit("connecting", "جارٍ طلب رمز غرفة المقابلة...")
     ApiClient.fetch_faction_interview_voice_token(recruitment_id)
 
 func set_microphone_enabled(enabled: bool) -> void:
-    if not voice_connected or _voice_client == null:
+    if not voice_connected or _audio_track == null:
         voice_state_changed.emit("error", "لا توجد قناة صوتية متصلة.")
         return
-    if not _voice_client.has_method("set_microphone_enabled"):
-        voice_state_changed.emit("error", "إضافة LiveKit لا تدعم التحكم بالميكروفون.")
-        return
-    _voice_client.call("set_microphone_enabled", enabled)
     microphone_enabled = enabled
-    voice_state_changed.emit("connected" if enabled else "muted", "الميكروفون مفتوح." if enabled else "الميكروفون مكتوم.")
+    _mic_queue.clear()
+    if enabled:
+        if is_instance_valid(_mic_player) and not _mic_player.playing:
+            _mic_player.play()
+        if _audio_track.has_method("unmute"):
+            _audio_track.call("unmute")
+        voice_state_changed.emit("connected", "الميكروفون مفتوح — يمكنك التحدث.")
+    else:
+        if is_instance_valid(_mic_player):
+            _mic_player.stop()
+        if _audio_track.has_method("mute"):
+            _audio_track.call("mute")
+        _set_speaking(false)
+        voice_state_changed.emit("muted", "الميكروفون مكتوم.")
 
 func leave_interview() -> void:
-    if _voice_client != null and _voice_client.has_method("leave_room"):
-        _voice_client.call("leave_room")
+    set_microphone_enabled(false) if voice_connected else null
+    _set_speaking(false)
+    for stream_data in _remote_audio:
+        var stream: Object = stream_data.get("stream")
+        var player: AudioStreamPlayer = stream_data.get("player")
+        if stream != null and stream.has_method("close"):
+            stream.call("close")
+        if is_instance_valid(player):
+            player.stop()
+            player.queue_free()
+    _remote_audio.clear()
+    if is_instance_valid(_mic_player):
+        _mic_player.stop()
+        _mic_player.queue_free()
+    _mic_player = null
+    _mic_capture = null
+    _audio_source = null
+    _audio_track = null
+    _audio_processor = null
+    if _room != null:
+        if _room.has_method("disconnect_from_room"):
+            _room.call("disconnect_from_room")
+        if is_instance_valid(_room):
+            _room.free()
+    _room = null
     voice_connected = false
     microphone_enabled = false
     active_room = ""
     active_recruitment_id = 0
-    _voice_client = null
     voice_state_changed.emit("disconnected", "غادرت غرفة المقابلة.")
 
 func _on_api_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
@@ -50,26 +120,111 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
     if not success:
         voice_state_changed.emit("error", str(payload.get("detail", "تعذر الحصول على رمز الصوت.")))
         return
-    if not Engine.has_singleton("LiveKitVoiceClient"):
-        voice_state_changed.emit("unavailable", "رمز LiveKit جاهز، لكن إضافة LiveKit الأصلية للصوت والميكروفون غير مثبتة في هذا الإصدار.")
-        return
-    _voice_client = Engine.get_singleton("LiveKitVoiceClient")
-    if not _voice_client.has_method("join_room") or not _voice_client.has_method("set_microphone_enabled"):
-        _voice_client = null
-        voice_state_changed.emit("unavailable", "إضافة LiveKit الأصلية موجودة لكن واجهة الاتصال المطلوبة غير مكتملة.")
+    if not ClassDB.class_exists("LiveKitRoom"):
+        voice_state_changed.emit("unavailable", "إضافة Godot LiveKit غير محملة؛ لم يتم الادعاء بوجود اتصال صوتي.")
         return
     active_room = str(payload.get("room", ""))
-    var result: Variant = _voice_client.call("join_room", str(payload.get("url", "")), str(payload.get("token", "")), active_room)
-    if result is bool and not result:
-        _voice_client = null
-        voice_state_changed.emit("error", "فشل الاتصال بغرفة LiveKit.")
+    _room = ClassDB.instantiate("LiveKitRoom")
+    if _room == null:
+        voice_state_changed.emit("error", "تعذر إنشاء غرفة LiveKit.")
         return
-    voice_connected = true
-    voice_state_changed.emit("connected", "اتصلت بغرفة المقابلة. افتح الميكروفون لبدء الحديث.")
-    if _voice_client.has_signal("speaking_changed"):
-        var callback := Callable(self, "_on_native_speaking_changed")
-        if not _voice_client.is_connected("speaking_changed", callback):
-            _voice_client.connect("speaking_changed", callback)
+    _room.connect("connected", Callable(self, "_on_room_connected"))
+    _room.connect("disconnected", Callable(self, "_on_room_disconnected"))
+    _room.connect("connection_failed", Callable(self, "_on_room_connection_failed"))
+    _room.connect("track_subscribed", Callable(self, "_on_track_subscribed"))
+    _room.connect("data_received", Callable(self, "_on_room_data_received"))
+    var started: bool = bool(_room.call("connect_to_room", str(payload.get("url", "")),
+        str(payload.get("token", "")), {"auto_subscribe": true, "auto_reconnect": true}))
+    if not started:
+        voice_state_changed.emit("error", "تعذر بدء اتصال LiveKit.")
 
-func _on_native_speaking_changed(account_id: int, speaking: bool) -> void:
-    speaking_changed.emit(account_id, speaking)
+func _on_room_connected() -> void:
+    voice_connected = true
+    _audio_source = ClassDB.class_call_static("LiveKitAudioSource", "create", SAMPLE_RATE, 1, 200)
+    _audio_track = ClassDB.class_call_static("LiveKitLocalAudioTrack", "create", "interview_microphone", _audio_source)
+    if _audio_source == null or _audio_track == null:
+        voice_connected = false
+        voice_state_changed.emit("error", "تعذر تجهيز مسار الميكروفون.")
+        return
+    var local_participant: Object = _room.call("get_local_participant")
+    local_participant.call("publish_track", _audio_track, {})
+    _setup_microphone_capture()
+    voice_state_changed.emit("connected", "اتصلت بغرفة المقابلة. اضغط فتح الميكروفون للتحدث.")
+
+func _setup_microphone_capture() -> void:
+    var bus_index := AudioServer.get_bus_index(MIC_BUS)
+    if bus_index < 0 or AudioServer.get_bus_effect_count(bus_index) == 0:
+        voice_state_changed.emit("error", "مسار التقاط الميكروفون غير مهيأ في Audio Bus.")
+        return
+    _mic_capture = AudioServer.get_bus_effect(bus_index, 0) as AudioEffectCapture
+    if _mic_capture == null:
+        voice_state_changed.emit("error", "AudioEffectCapture غير موجود على ناقل الميكروفون.")
+        return
+    _mic_player = AudioStreamPlayer.new()
+    _mic_player.name = "LiveKitMicrophoneInput"
+    _mic_player.stream = AudioStreamMicrophone.new()
+    _mic_player.bus = MIC_BUS
+    add_child(_mic_player)
+    if ClassDB.class_exists("LiveKitAudioProcessingModule"):
+        _audio_processor = ClassDB.class_call_static("LiveKitAudioProcessingModule", "create",
+            {"noise_suppression": true, "high_pass_filter": true, "auto_gain_control": true})
+
+func _publish_microphone_frame(frame: PackedFloat32Array) -> void:
+    var rms := 0.0
+    for sample in frame:
+        rms += sample * sample
+    rms = sqrt(rms / float(frame.size()))
+    var now_speaking := rms > 0.012
+    if now_speaking != _speaking:
+        _set_speaking(now_speaking)
+    var outgoing := frame
+    if _audio_processor != null:
+        outgoing = _audio_processor.call("process_stream", frame, SAMPLE_RATE, 1)
+        if outgoing.is_empty():
+            return
+    _audio_source.call("capture_frame", outgoing, SAMPLE_RATE, 1, outgoing.size())
+
+func _set_speaking(speaking: bool) -> void:
+    if _speaking == speaking:
+        return
+    _speaking = speaking
+    if _room != null and voice_connected:
+        var local_participant: Object = _room.call("get_local_participant")
+        var data := JSON.stringify({"speaking": speaking}).to_utf8_buffer()
+        local_participant.call("publish_data", data, true, PackedStringArray(), "voice_activity")
+
+func _on_room_data_received(data: PackedByteArray, participant: Object, _kind: int, topic: String) -> void:
+    if topic != "voice_activity":
+        return
+    var parsed: Variant = JSON.parse_string(data.get_string_from_utf8())
+    if parsed is Dictionary:
+        var account_id := int(participant.call("get_identity"))
+        speaking_changed.emit(account_id, bool(parsed.get("speaking", false)))
+
+func _on_track_subscribed(track: Object, _publication: Object, participant: Object) -> void:
+    if int(track.call("get_kind")) != 1 or not ClassDB.class_exists("LiveKitAudioStream"):
+        return
+    var audio_stream: Object = ClassDB.class_call_static("LiveKitAudioStream", "from_track", track)
+    if audio_stream == null:
+        return
+    var generator := AudioStreamGenerator.new()
+    generator.mix_rate = int(audio_stream.call("get_sample_rate"))
+    generator.buffer_length = 0.25
+    var player := AudioStreamPlayer.new()
+    player.name = "InterviewAudio_" + str(participant.call("get_identity"))
+    player.stream = generator
+    add_child(player)
+    player.play()
+    var playback := player.get_stream_playback() as AudioStreamGeneratorPlayback
+    _remote_audio.append({"stream": audio_stream, "player": player, "playback": playback})
+
+func _on_room_disconnected() -> void:
+    voice_connected = false
+    microphone_enabled = false
+    voice_state_changed.emit("disconnected", "انقطع اتصال غرفة المقابلة.")
+
+func _on_room_connection_failed(error: String) -> void:
+    voice_connected = false
+    microphone_enabled = false
+    voice_state_changed.emit("error", "فشل اتصال LiveKit: " + error)
+
