@@ -65,7 +65,7 @@ func request_custody(minutes: int, reason: String, target_account_id: int, priso
         if minutes < GUARD_MINIMUM_CUSTODY_MINUTES:
             jurisdiction_denied.emit("الحد الأدنى لاحتجاز الحرس الجمهوري ساعتان.")
             return ERR_INVALID_PARAMETER
-    var err := ApiClient.police_transfer_to_custody(target_account_id, prison_type, reason.strip_edges(), minutes)
+    var err: Error = ApiClient.police_transfer_to_custody(target_account_id, prison_type, reason.strip_edges(), minutes)
     if err != OK:
         return err
     custody_requested.emit(minutes, reason.strip_edges(), target_account_id, prison_type)
@@ -75,7 +75,7 @@ func request_custody(minutes: int, reason: String, target_account_id: int, priso
 func request_wanted_update(target_account_id: int, level: int, reason: String) -> Error:
     if target_account_id <= 0 or level < 0 or level > 5 or reason.strip_edges().length() < 5:
         return ERR_INVALID_PARAMETER
-    var err := ApiClient.police_update_wanted(target_account_id, level, reason.strip_edges())
+    var err: Error = ApiClient.police_update_wanted(target_account_id, level, reason.strip_edges())
     if err == OK:
         server_sync_required.emit("wanted_update", {"target_account_id":target_account_id,"level":level,"reason":reason.strip_edges()})
     return err
