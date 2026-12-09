@@ -1,0 +1,30 @@
+from app.v25_admin import LEVELS, PERMISSIONS, can_manage_admin_role
+
+
+def test_staff_cannot_change_their_own_role():
+    assert not can_manage_admin_role(LEVELS["owner"], LEVELS["owner"], LEVELS["helper"], True)
+    assert not can_manage_admin_role(LEVELS["senior_admin"], LEVELS["senior_admin"], LEVELS["owner"], True)
+
+
+def test_only_higher_rank_can_change_lower_rank_staff():
+    assert can_manage_admin_role(LEVELS["owner"], LEVELS["senior_admin"], LEVELS["administrator"])
+    assert can_manage_admin_role(LEVELS["senior_admin"], LEVELS["moderator"], LEVELS["helper"])
+    assert not can_manage_admin_role(LEVELS["administrator"], LEVELS["senior_admin"], LEVELS["helper"])
+    assert not can_manage_admin_role(LEVELS["moderator"], LEVELS["moderator"], LEVELS["helper"])
+
+
+def test_staff_roster_and_audit_are_not_available_to_helpers_or_faction_supervisors():
+    for role in ("helper", "faction_supervisor"):
+        assert "roles.read" not in PERMISSIONS[role]
+        assert "audit.read" not in PERMISSIONS[role]
+
+
+def test_moderators_can_read_but_not_manage_staff_roles():
+    assert "roles.read" in PERMISSIONS["moderator"]
+    assert "roles.manage" not in PERMISSIONS["moderator"]
+    assert "audit.read" in PERMISSIONS["moderator"]
+
+
+def test_senior_admin_can_manage_roles_but_not_promote_to_owner():
+    assert "roles.manage" in PERMISSIONS["senior_admin"]
+    assert not can_manage_admin_role(LEVELS["senior_admin"], LEVELS["helper"], LEVELS["owner"])
