@@ -3,7 +3,7 @@ extends Node
 signal wanted_changed(level: int, reason: String)
 signal reputation_changed(score: int, reason: String)
 signal offence_recorded(record: Dictionary)
-signal custody_requested(minutes: int, reason: String, target_account_id: int)
+signal custody_requested(minutes: int, reason: String, target_account_id: int, prison_type: String)
 signal custody_state_changed(until_unix: int, remaining_seconds: int)
 signal jurisdiction_denied(message: String)
 signal server_sync_required(operation: String, payload: Dictionary)
@@ -44,16 +44,33 @@ func apply_server_status(snapshot: Dictionary) -> void:
     reputation_changed.emit(reputation, "تحديث الخادم")
     _emit_custody_remaining()
 
-func request_custody(minutes: int, reason: String, target_account_id: int) -> Error:
-    if not CUSTODY_MINUTES.has(minutes) or reason.strip_edges().length() < 5 or target_account_id <= 0:
+func request_custody(minutes: int, reason: String, target_account_id: int, prison_type: String = "civilian") -> Error:
+    if not CUSTODY_MINUTES.has(minutes) or reason.strip_edges().length() < 5 or target_account_id <= 0 or not ["civilian","government"].has(prison_type):
         return ERR_INVALID_PARAMETER
     var faction := PermissionManager.profile.faction_id if PermissionManager.profile != null else "civilian"
     if not ["police","republican_guard"].has(faction):
         jurisdiction_denied.emit("لا تملك صلاحية تنفيذ الاحتجاز.")
         return ERR_UNAUTHORIZED
-    custody_requested.emit(minutes, reason.strip_edges(), target_account_id)
-    server_sync_required.emit("custody", {"minutes":minutes,"reason":reason.strip_edges(),"target_account_id":target_account_id,"actor_faction":faction})
+    if faction == "police" and prison_type != "civilian":
+        jurisdiction_denied.emit("الشرطة تستخدم مركز الاحتجاز المدني.")
+        return ERR_UNAUTHORIZED
+    if faction == "republican_guard":
+        jurisdiction_denied.emit("احتجاز الحرس الجمهوري يخضع لمدة دنيا قدرها ساعتان؛ لا تستخدم مدد الشرطة القصيرة.")
+        return ERR_UNAVAILABLE
+    var err := ApiClient.police_transfer_to_custody(target_account_id, prison_type, reason.strip_edges(), minutes)
+    if err != OK:
+        return err
+    custody_requested.emit(minutes, reason.strip_edges(), target_account_id, prison_type)
+    server_sync_required.emit("custody", {"minutes":minutes,"reason":reason.strip_edges(),"target_account_id":target_account_id,"actor_faction":faction,"prison_type":prison_type})
     return OK
+
+func request_wanted_update(target_account_id: int, level: int, reason: String) -> Error:
+    if target_account_id <= 0 or level < 0 or level > 5 or reason.strip_edges().length() < 5:
+        return ERR_INVALID_PARAMETER
+    var err := ApiClient.police_update_wanted(target_account_id, level, reason.strip_edges())
+    if err == OK:
+        server_sync_required.emit("wanted_update", {"target_account_id":target_account_id,"level":level,"reason":reason.strip_edges()})
+    return err
 
 func _process(_delta: float) -> void:
     if custody_until_unix > 0:
