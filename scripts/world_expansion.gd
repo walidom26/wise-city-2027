@@ -1723,7 +1723,11 @@ func _ensure_region_area(title: String, category: String, zone_type: String, cen
 	area.monitorable = true
 	area.add_to_group("world_zone")
 	if zone_type == "gang":
-		area.add_to_group("gang_territory")
+		area.add_to_group("gang_territory") # Backward-compatible query group.
+		area.add_to_group("capture_territory")
+		area.set_meta("participation_scope", "all_players")
+		area.set_meta("eligible_factions", WiseTerritoryRules.PARTICIPATING_FACTIONS)
+		area.set_meta("capture_mode", "shared_public_event")
 	area.set_meta("zone_title", title)
 	area.set_meta("zone_type", zone_type)
 	if not zone_id.is_empty():
