@@ -17,6 +17,21 @@ var unlocked: Array[String] = []
 var selected_title := ""
 var _profile := {"display_name":"Citizen","level":1,"xp":0,"cash":0,"joined_at":0}
 
+func _ready() -> void:
+    if not ContractSystem.contract_completed.is_connected(_on_contract_completed):
+        ContractSystem.contract_completed.connect(_on_contract_completed)
+    if not WantedReputationSystem.reputation_changed.is_connected(_on_reputation_changed):
+        WantedReputationSystem.reputation_changed.connect(_on_reputation_changed)
+
+func _on_contract_completed(_contract_id: String, _reward_cash: int, _reward_xp: int) -> void:
+    record_stat("contracts_completed", 1)
+
+func _on_reputation_changed(score: int, _reason: String) -> void:
+    statistics["reputation"] = score
+    statistic_changed.emit("reputation", score)
+    _evaluate_achievements("reputation")
+    profile_updated.emit(get_profile_snapshot())
+
 func record_stat(key: String, increment: int = 1) -> void:
     if not statistics.has(key) or increment <= 0:
         return
