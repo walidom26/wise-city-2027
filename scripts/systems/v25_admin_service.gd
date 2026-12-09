@@ -47,3 +47,6 @@ func remove_faction_leader(account_id: int, reason: String) -> Error:
     return ApiClient._send("v28_remove_faction_leader", "/v28/faction-supervision/leader", HTTPClient.METHOD_DELETE, {"account_id":account_id,"reason":reason}, true)
 func faction_supervision_scope() -> Error:
     return ApiClient._send("v28_faction_scope", "/v28/faction-supervision/my-faction", HTTPClient.METHOD_GET, {}, true)
+
+func remove_faction_supervisor(account_id: int, reason: String) -> Error:
+    return ApiClient._send("v28_remove_supervisor", "/v28/faction-supervision/remove-supervisor", HTTPClient.METHOD_POST, {"account_id":account_id,"reason":reason}, true)
