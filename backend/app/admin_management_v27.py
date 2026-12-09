@@ -91,6 +91,12 @@ def register_admin_v27(app, engine, current_account, db_dep):
         rank = row["level"] if row else account.role
         if rank not in RANK_MINUTES:
             raise HTTPException(403, "Administrator access required")
+        suspended = db.execute(text("""SELECT id FROM v27_admin_discipline
+            WHERE target_account_id=:a AND action='suspension' AND status='active'
+            AND (ends_at IS NULL OR ends_at>:t) ORDER BY id DESC LIMIT 1"""),
+            {"a":account.id,"t":now()}).first()
+        if suspended:
+            raise HTTPException(403, "Administrative access is temporarily suspended")
         return rank
     def metrics_role_for(db, account):
         rank = role_for(db, account)
