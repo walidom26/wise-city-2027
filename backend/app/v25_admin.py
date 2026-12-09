@@ -30,6 +30,17 @@ def can_manage_admin_role(actor_level, target_level, requested_level, is_self=Fa
     """Only a strictly higher-ranked admin may change a lower-ranked staff member."""
     return (not is_self and actor_level > target_level and actor_level > requested_level)
 
+def can_target_admin_account(actor_role, target_role):
+    """Staff-targeted moderation requires a strictly higher rank; OWNER is protected."""
+    actor_level = LEVELS.get(actor_role, 0)
+    target_level = LEVELS.get(target_role, 0)
+    if target_role == "owner":
+        return False
+    if target_level == 0:
+        return actor_level > 0
+    return actor_level > target_level
+
+
 def install(engine):
     ddl = [
     "CREATE TABLE IF NOT EXISTS v25_admin_roles (account_id INTEGER PRIMARY KEY, level VARCHAR(24) NOT NULL, assigned_by INTEGER, reason VARCHAR(300) NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, updated_at INTEGER NOT NULL)",
@@ -120,6 +131,9 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
     @router.post("/admin/players/{target_id}/action")
     def action(target_id:int,data:ActionIn,account=Depends(current_account),db=Depends(db_dep)):
         perm={"warn":"players.warn","mute":"players.mute","unmute":"players.mute","freeze":"players.freeze","unfreeze":"players.freeze","spectate":"players.spectate","unspectate":"players.spectate","teleport":"players.teleport","bring":"players.bring","eject_vehicle":"vehicles.manage","repair_vehicle":"vehicles.repair","jail":"players.jail","kick":"players.kick","ban":"players.ban","pardon":"players.pardon"}[data.action]; admin_level = require(db,account,perm); target=account_or_404(db,target_id)
+        target_admin_role = role(db,target_id) or base_role(target)
+        if not can_target_admin_account(admin_level, target_admin_role):
+            raise HTTPException(403,"You cannot moderate a staff member at an equal or higher rank; OWNER accounts are protected")
         if data.action == "ban" and admin_level == "moderator" and (data.duration_seconds <= 0 or data.duration_seconds > 7 * 86400):
             raise HTTPException(403, "MODERATOR ban limit is 7 days; permanent or longer bans require ADMINISTRATOR")
         if data.action == "ban" and admin_level in ("administrator", "senior_admin", "owner") and data.duration_seconds > 31536000:
