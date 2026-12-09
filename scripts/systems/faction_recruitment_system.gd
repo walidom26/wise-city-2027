@@ -104,6 +104,10 @@ func update_local_position(world_position: Vector3, interior_role: String, delta
             return
 
 func _on_api_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
+    if operation in ["login", "register"] and success:
+        ApiClient.fetch_faction_recruitment_config()
+        ApiClient.fetch_my_faction_recruitment()
+        return
     if operation not in [
         "faction_recruitment_config", "faction_recruitment_sign", "faction_recruitment_me",
         "faction_recruitment_tour", "faction_recruitment_board", "faction_interviewer_assign",
