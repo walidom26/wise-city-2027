@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets" / "textures" / "external" / "polyhaven"
 UA = "WISE-CITY-RP-Asset-Intake/1.0 (Godot 4 project)"
 TERMS = {
-    "concrete": 10, "asphalt": 12, "road": 12, "sidewalk": 12, "pavement": 11,
+    "interior": 13, "indoor": 12, "bathroom": 12, "kitchen": 12, "bedroom": 11, "living room": 11, "office": 11, "wallpaper": 11, "plaster": 11, "ceiling": 10, "floor": 10, "carpet": 11, "parquet": 12, "wood floor": 12, "tile": 11, "tiles": 11, "marble": 10, "granite": 9, "concrete": 9, "asphalt": 5, "road": 5, "sidewalk": 5, "pavement": 5,
     "brick": 10, "plaster": 10, "wall": 8, "floor": 8, "tile": 9, "tiles": 9,
     "stone": 8, "granite": 8, "marble": 8, "gravel": 9, "curb": 10,
     "metal": 8, "steel": 9, "aluminium": 7, "aluminum": 7, "rust": 8,
