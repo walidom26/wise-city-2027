@@ -651,3 +651,7 @@ require('fetch_progression()' in api_source and 'fetch_needs()' in vitals_source
 require('get_remaining_seconds()' in contract_source, "contract HUD uses a public countdown accessor")
 require('VitalsVehicleSystem.set_vehicle_snapshot' in main_gd_source, "vehicle spawn, telemetry and damage update the gameplay vehicle state")
 require('gameplay_panel.call("configure", self)' in main_gd_source, "mobile gameplay panel is configured against the live world")
+require('Police custody duration must be 5, 10 or 20 minutes' in backend_source, "server restricts Police custody to 5, 10 or 20 minutes")
+require('data.duration_minutes < 120' in backend_source, "server enforces the Republican Guard two-hour minimum")
+require('server_offences' in wanted_source and '"offences": snapshot.get("offences", [])' in achievement_source, "offence history hydrates from persistent server records")
+require('var _request_queue: Array[Dictionary]' in api_source, "REST requests are queued instead of discarded when HTTPRequest is busy")
