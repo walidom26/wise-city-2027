@@ -7,6 +7,7 @@ on:
       - "tools/assets/download_polyhaven_batch.py"
       - "tools/fetch_cc0_role_npc_batch.py"
       - "tools/assets/download_polyhaven_textures.py"
+      - "tools/assets/download_mint_cc0_interiors.py"
       - ".github/workflows/asset-expansion-pack.yml"
   workflow_dispatch:
 
@@ -33,6 +34,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Download 1,000 curated CC0 building, interior and city GLB models
+        run: python tools/assets/download_mint_cc0_interiors.py
+
       - name: Download up to 250 curated Poly Haven models
         run: python tools/assets/download_polyhaven_batch.py --limit 250 --min-score 2
 
@@ -51,6 +55,8 @@ jobs:
           poly = root / "assets/models/external/polyhaven"
           model_folders = sorted(p for p in poly.iterdir() if p.is_dir()) if poly.exists() else []
           gltf_files = [p for p in poly.rglob("*") if p.is_file() and p.suffix.lower() in {".gltf", ".glb"}]
+          mint_root = root / "assets/models/external/mint_cc0"
+          mint_models = [p for p in mint_root.rglob("*.glb") if p.is_file()] if mint_root.exists() else []
           texture_root = root / "assets/textures/external/polyhaven"
           texture_files = [p for p in texture_root.rglob("*") if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".tif", ".tiff"}] if texture_root.exists() else []
           model_payload_files = [p for p in poly.rglob("*") if p.is_file() and p.name != "intake_manifest.json"]
@@ -70,6 +76,7 @@ jobs:
           counts = {name: sum(1 for p in path.rglob("*") if p.is_file() and p.suffix.lower() in valid_ext) if path.exists() else 0 for name, path in category_paths.items()}
           report = {
               "schema": "wise-city-cc0-expansion-pack-v1",
+              "new_mint_cc0_glb_models": len(mint_models),
               "new_polyhaven_model_folders": len(model_folders),
               "new_polyhaven_gltf_files": len(gltf_files),
               "new_polyhaven_model_payload_files": len(model_payload_files),
@@ -88,6 +95,8 @@ jobs:
           Path("build").mkdir(exist_ok=True)
           Path("build/cc0-asset-expansion-report.json").write_text(json.dumps(report, indent=2) + "\n")
           print(json.dumps(report, indent=2))
+          if len(mint_models) < 900:
+              raise SystemExit(f"Only {len(mint_models)} Mint CC0 GLB models downloaded; expected at least 900.")
           if len(texture_files) < 400:
               raise SystemExit(f"Only {len(texture_files)} PBR texture maps downloaded; expected at least 400.")
           if len(model_payload_files) + len(texture_files) < 1000:
@@ -102,6 +111,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/wise-city-asset-expansion
+          cp -a assets/models/external/mint_cc0 build/wise-city-asset-expansion/
           cp -a assets/models/external/polyhaven build/wise-city-asset-expansion/
           cp -a assets/textures/external/polyhaven build/wise-city-asset-expansion/
           cp -a assets/models/role_npcs build/wise-city-asset-expansion/
