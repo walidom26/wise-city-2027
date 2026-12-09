@@ -198,6 +198,57 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         row=one(db,"SELECT * FROM v25_tickets WHERE id=:i AND requester_id=:a",i=ticket_id,a=account.id)
         if not row or row["status"]!="closed": raise HTTPException(400,"Only requester can rate a closed ticket")
         db.execute(text("UPDATE v25_tickets SET rating=:r,updated_at=:t WHERE id=:i"),{"r":data.rating,"t":now(),"i":ticket_id}); audit(db,account.id,None,"ticket.rating",str(data.rating)); db.commit(); return {"success":True,"rating":data.rating}
+    @router.post("/appeals")
+    def create_appeal(data:AppealIn,account=Depends(current_account),db=Depends(db_dep)):
+        punishment = one(db,"SELECT id,action,reason,expires_at,active FROM punishments WHERE id=:i AND target_account_id=:a",i=data.punishment_id,a=account.id)
+        if not punishment:
+            raise HTTPException(404,"Punishment not found for this account")
+        if not punishment["active"]:
+            raise HTTPException(409,"Only active punishments can be appealed")
+        existing = one(db,"SELECT id,status FROM v25_appeals WHERE punishment_id=:i",i=data.punishment_id)
+        if existing:
+            raise HTTPException(409,"An appeal for this punishment already exists")
+        stamp=now()
+        result=db.execute(text("""INSERT INTO v25_appeals(punishment_id,requester_id,reason,status,created_at,updated_at)
+            VALUES(:p,:a,:r,'open',:t,:t) RETURNING id"""),{"p":data.punishment_id,"a":account.id,"r":data.reason.strip(),"t":stamp}).first()
+        db.commit()
+        return {"success":True,"appeal_id":result[0] if result else 0,"status":"open"}
+    @router.get("/appeals")
+    def list_appeals(account=Depends(current_account),db=Depends(db_dep)):
+        admin_role=role(db,account.id) or base_role(account)
+        if admin_role in LEVELS:
+            require(db,account,"appeals.read")
+            rows=many(db,"""SELECT e.*,p.action punishment_action,p.reason punishment_reason,p.expires_at,p.active
+                FROM v25_appeals e JOIN punishments p ON p.id=e.punishment_id
+                ORDER BY CASE WHEN e.status='open' THEN 0 ELSE 1 END,e.created_at DESC LIMIT 300""")
+        else:
+            rows=many(db,"""SELECT e.*,p.action punishment_action,p.reason punishment_reason,p.expires_at,p.active
+                FROM v25_appeals e JOIN punishments p ON p.id=e.punishment_id
+                WHERE e.requester_id=:a ORDER BY e.created_at DESC LIMIT 100""",a=account.id)
+        return {"appeals":[dict(x) for x in rows]}
+    @router.patch("/admin/appeals/{appeal_id}")
+    def review_appeal(appeal_id:int,data:AppealReviewIn,account=Depends(current_account),db=Depends(db_dep)):
+        require(db,account,"appeals.review")
+        appeal=one(db,"SELECT * FROM v25_appeals WHERE id=:i",i=appeal_id)
+        if not appeal:
+            raise HTTPException(404,"Appeal not found")
+        if appeal["status"]!="open":
+            raise HTTPException(409,"This appeal has already been reviewed")
+        punishment=one(db,"SELECT id,action,active FROM punishments WHERE id=:i AND target_account_id=:a",i=appeal["punishment_id"],a=appeal["requester_id"])
+        if not punishment:
+            raise HTTPException(409,"Linked punishment record is missing")
+        if data.status=="approved" and punishment["active"]:
+            db.execute(text("UPDATE punishments SET active=0 WHERE id=:i"),{"i":punishment["id"]})
+            if punishment["action"]=="jail":
+                profile=db.get(Profile,appeal["requester_id"])
+                if profile:
+                    profile.jail_until=now()
+        stamp=now()
+        db.execute(text("""UPDATE v25_appeals SET status=:s,reviewer_id=:r,decision_reason=:d,updated_at=:t
+            WHERE id=:i AND status='open'"""),{"s":data.status,"r":account.id,"d":data.reason.strip(),"t":stamp,"i":appeal_id})
+        audit(db,account.id,appeal["requester_id"],"appeal."+data.status,data.reason.strip(),str(punishment),str(appeal["punishment_id"]))
+        db.commit()
+        return {"success":True,"appeal_id":appeal_id,"status":data.status,"punishment_revoked":data.status=="approved" and bool(punishment["active"])}
     @router.post("/reports")
     def report(data:ReportIn,account=Depends(current_account),db=Depends(db_dep)):
         r=db.execute(text("INSERT INTO v25_reports(reporter_id,target_id,category,description,created_at,updated_at) VALUES(:a,:t,:c,:d,:x,:x) RETURNING id"),{"a":account.id,"t":data.target_id,"c":data.category,"d":data.description,"x":now()}).first(); audit(db,account.id,data.target_id,"report.create",data.description); db.commit(); return {"report_id":r[0] if r else 0,"status":"open"}
