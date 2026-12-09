@@ -16,36 +16,8 @@ const ROOF := "roof"
 const ROAD_MEDIAN_PATH := "res://assets/models/roads/median-barrier-glare-screen.glb"
 const CITY_MODEL_ROOT := "res://assets/models/"
 const USER_MATERIAL_FITTER := preload("res://scripts/user_material_fitter.gd")
-const STREAM_LOAD_RADIUS := 275.0
-const STREAM_UNLOAD_RADIUS := 345.0
-const STREAM_UPDATE_INTERVAL := 0.35
-const SECTOR_CENTERS := {
-	"harbor_north": Vector3(-480, 0, -480),
-	"metro_0_1": Vector3(-240, 0, -480),
-	"metro_0_2": Vector3(0, 0, -480),
-	"metro_0_3": Vector3(240, 0, -480),
-	"metro_0_4": Vector3(480, 0, -480),
-	"metro_1_0": Vector3(-480, 0, -240),
-	"metro_1_1": Vector3(-240, 0, -240),
-	"metro_1_2": Vector3(0, 0, -240),
-	"metro_1_3": Vector3(240, 0, -240),
-	"metro_1_4": Vector3(480, 0, -240),
-	"metro_2_0": Vector3(-480, 0, 0),
-	"metro_2_1": Vector3(-240, 0, 0),
-	"metro_2_2": Vector3(0, 0, 0),
-	"metro_2_3": Vector3(240, 0, 0),
-	"metro_2_4": Vector3(480, 0, 0),
-	"metro_3_0": Vector3(-480, 0, 240),
-	"metro_3_1": Vector3(-240, 0, 240),
-	"metro_3_2": Vector3(0, 0, 240),
-	"metro_3_3": Vector3(240, 0, 240),
-	"metro_3_4": Vector3(480, 0, 240),
-	"metro_4_0": Vector3(-480, 0, 480),
-	"metro_4_1": Vector3(-240, 0, 480),
-	"metro_4_2": Vector3(0, 0, 480),
-	"metro_4_3": Vector3(240, 0, 480),
-	"metro_4_4": Vector3(480, 0, 480),
-}
+const CITY_NEIGHBORHOOD_SPACING := 240.0
+const CITY_NEIGHBORHOOD_COUNT := 5
 
 var _materials: Dictionary = {}
 var _visual_tools: Dictionary = {}
@@ -64,18 +36,15 @@ var _night_lighting_enabled := false
 var _building_count := 0
 var _building_catalog: Dictionary = {}
 var _region_areas: Dictionary = {}
-var _sector_roots: Dictionary = {}
-var _active_sector_id := ""
-var _stream_focus := Vector3.ZERO
-var _stream_timer := 0.0
-var _stream_load_count := 0
-var _stream_unload_count := 0
+var _active_neighborhood_id := ""
 var _city_asset_scenes: Dictionary = {}
 var _costa_vista_scenes: Dictionary = {}
 var _city_asset_serial := 0
 
 
 func build_world() -> void:
+	# One unified metropolitan world. All streets, buildings and public spaces
+	# are created into the same world root; no separate maps are streamed.
 	_rng.seed = 261126
 	add_to_group("world_expansion")
 	_setup_materials()
@@ -87,96 +56,42 @@ func build_world() -> void:
 	_flush_geometry(true)
 	_create_road_collision()
 	_register_region_catalog()
-	_update_loaded_sectors(true)
-	print("[WorldExpansion] roads=%d regions=%d buildings=%d road_faces=%d" % [
-		_road_records.size(), _region_records.size(), _building_count, _road_faces.size() / 3])
-	print("[WorldExpansion] streamed sectors=%d/%d load_radius=%.0fm unload_radius=%.0fm" % [
-		_sector_roots.size(), SECTOR_CENTERS.size(), STREAM_LOAD_RADIUS, STREAM_UNLOAD_RADIUS])
+	_create_complete_city()
+	_create_instanced_props()
+	_flush_geometry(false)
+	print("[WISE METRO] world=single_continuous_city neighborhoods=%d buildings=%d roads=%d" % [
+		CITY_NEIGHBORHOOD_COUNT * CITY_NEIGHBORHOOD_COUNT, _building_count, _road_records.size()])
 
 
-func _process(delta: float) -> void:
-	_stream_timer += delta
-	if _stream_timer >= STREAM_UPDATE_INTERVAL:
-		_stream_timer = 0.0
-		_update_loaded_sectors(false)
+func _create_complete_city() -> void:
+	var neighborhood_names := [
+		["West Harbor", "Portside", "Waterfront", "Marina", "Coastal Promenade"],
+		["Warehouse Quarter", "Arts District", "Old Market", "Civic Center", "Museum Mile"],
+		["West Downtown", "Financial District", "Central Business", "Grand Avenue", "East Downtown"],
+		["University Quarter", "Midtown", "Garden District", "Residential Heights", "Eastside"],
+		["South Beach", "South Park", "Stadium Quarter", "Airport Boulevard", "Airport City"]
+	]
+	for row in range(CITY_NEIGHBORHOOD_COUNT):
+		for col in range(CITY_NEIGHBORHOOD_COUNT):
+			var center := Vector3((float(col) - 2.0) * CITY_NEIGHBORHOOD_SPACING, 0.0,
+				(float(row) - 2.0) * CITY_NEIGHBORHOOD_SPACING)
+			_create_city_neighborhood(center, str(neighborhood_names[row][col]), row, col)
+	_building_count = _building_catalog.size()
 
 
-## Called by the game root with the active walking/vehicle position.
-func set_stream_focus(position: Vector3) -> void:
-	_stream_focus = position
-
-
-func force_stream_refresh() -> void:
-	_update_loaded_sectors(true)
-
-
-## Test hook: generate every district once so total geometry/collision coverage can be checked.
-func debug_load_all_sectors() -> void:
-	for sector_id in SECTOR_CENTERS:
-		if not _sector_roots.has(sector_id):
-			_build_sector(str(sector_id))
-
-
-func debug_focus_at(position: Vector3) -> void:
-	_stream_focus = position
-	_update_loaded_sectors(true)
-
-
-func get_streaming_summary() -> Dictionary:
-	return {"available": SECTOR_CENTERS.size(), "loaded": _sector_roots.keys(),
-		"load_count": _stream_load_count, "unload_count": _stream_unload_count,
-		"load_radius": STREAM_LOAD_RADIUS, "unload_radius": STREAM_UNLOAD_RADIUS,
-		"focus": _stream_focus}
-
-
-func _update_loaded_sectors(force: bool) -> void:
-	for key in SECTOR_CENTERS:
-		var sector_id := str(key)
-		var center: Vector3 = SECTOR_CENTERS[key]
-		var distance := Vector2(_stream_focus.x - center.x, _stream_focus.z - center.z).length()
-		if _sector_roots.has(sector_id):
-			if distance > STREAM_UNLOAD_RADIUS:
-				_unload_sector(sector_id)
-		elif distance <= STREAM_LOAD_RADIUS:
-			_build_sector(sector_id)
-
-
-func _build_sector(sector_id: String) -> void:
-	if _sector_roots.has(sector_id) or not SECTOR_CENTERS.has(sector_id):
-		return
-	var root := Node3D.new()
-	root.name = "MetroBlock_%s" % sector_id
-	root.set_meta("stream_sector_id", sector_id)
-	add_child(root)
-	var first_generated_child := get_child_count()
-	_active_sector_id = sector_id
+func _create_city_neighborhood(center: Vector3, neighborhood_name: String, row: int, col: int) -> void:
+	_active_neighborhood_id = neighborhood_name
 	_visual_tools.clear()
 	_tree_trunks.clear()
 	_tree_crowns.clear()
 	_lamp_posts.clear()
 	_lamp_heads.clear()
-	_create_metro_neighborhood(sector_id)
-	_create_instanced_props()
-	_flush_geometry(false)
-	var generated: Array[Node] = []
-	for i in range(first_generated_child, get_child_count()):
-		var child := get_child(i)
-		if child is Area3D:
-			continue
-		generated.append(child)
-	for child in generated:
-		remove_child(child)
-		root.add_child(child)
-	_sector_roots[sector_id] = root
-	_active_sector_id = ""
-	_building_count = _building_catalog.size()
-	_stream_load_count += 1
-	print("[WISE METRO] loaded block=%s nodes=%d buildings=%d" % [sector_id, root.get_child_count(), _building_count])
+	_create_neighborhood_buildings(center, neighborhood_name, row, col)
+	_create_neighborhood_furniture(center, neighborhood_name, row, col)
+	_active_neighborhood_id = ""
 
 
-func _create_metro_neighborhood(sector_id: String) -> void:
-	var center: Vector3 = SECTOR_CENTERS[sector_id]
-	var seed_value := absi(hash(sector_id))
+func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, row: int, col: int) -> void:
 	var tower_assets := [
 		"external/cc0_buildings/glass_skyscraper_tower.glb",
 		"external/cc0_buildings/art_deco_skyscraper.glb",
@@ -199,98 +114,51 @@ func _create_metro_neighborhood(sector_id: String) -> void:
 		"external/cc0_buildings/industrial_metal_warehouse.glb",
 		"external/cc0_buildings/baseball_stadium.glb"
 	]
-	var is_core := absf(center.x) < 1.0 and absf(center.z) < 1.0
-	var is_waterfront := sector_id.begins_with("metro_0_") or sector_id == "harbor_north"
-	# Every block has the same continuous city fabric; only land use and skyline density vary.
-	for row in range(4):
-		for col in range(4):
-			var lot := Vector3(center.x - 82.0 + float(col) * 54.0, 0.0,
-				center.z - 82.0 + float(row) * 54.0)
-			var pick := (seed_value + row * 7 + col * 11) % tower_assets.size()
-			var asset := str(tower_assets[pick])
-			var scale_value := 0.58
+	var is_core := row == 2 and col == 2
+	var is_waterfront := row == 0
+	var is_airport := row == 4 and col >= 3
+	for lot_row in range(4):
+		for lot_col in range(4):
+			var lot := Vector3(center.x - 82.0 + float(lot_col) * 54.0, 0.0,
+				center.z - 82.0 + float(lot_row) * 54.0)
+			var pick := posmod(row * 97 + col * 43 + lot_row * 7 + lot_col * 11, tower_assets.size())
+			var scale_value := 0.56
 			if is_core:
-				scale_value = 0.78 if (row + col) % 3 == 0 else 0.64
-			elif (seed_value + row + col) % 4 == 0:
-				scale_value = 0.68
-			elif (seed_value + row + col) % 4 == 1:
-				scale_value = 0.52
-			var yaw := float(((seed_value + row * 3 + col) % 4)) * PI * 0.5
-			var building := _add_city_asset(asset, lot, yaw, scale_value)
+				scale_value = 0.82 if (lot_row + lot_col) % 3 == 0 else 0.68
+			elif is_waterfront:
+				scale_value = 0.48 if (lot_row + lot_col) % 2 == 0 else 0.58
+			elif is_airport:
+				scale_value = 0.50
+			elif (row + col + lot_row + lot_col) % 4 == 0:
+				scale_value = 0.66
+			var yaw := float(posmod(row * 3 + col + lot_row * 2 + lot_col, 4)) * PI * 0.5
+			var building := _add_city_asset(str(tower_assets[pick]), lot, yaw, scale_value)
 			if building != null:
 				building.add_to_group("wise_metro_buildings")
-				building.set_meta("land_use", "central_business" if is_core else ("waterfront" if is_waterfront else "mixed_urban"))
-				building.set_meta("metro_block", sector_id)
-			# Mid-block service lanes and paved courtyards keep the grid walkable.
-			if col < 3:
+				building.set_meta("land_use", "central_business" if is_core else ("waterfront" if is_waterfront else ("airport_commercial" if is_airport else "mixed_urban")))
+				building.set_meta("neighborhood", neighborhood_name)
+			if lot_col < 3:
 				_add_box(CONCRETE, Vector3(lot.x + 27.0, -0.02, lot.z + 25.0), Vector3(3.0, 0.12, 42.0))
-	# Green plazas are integrated into the urban grid, not separate biome islands.
-	if (seed_value % 3) == 0:
-		_ground_patch("MetroPocketPark_%s" % sector_id, center + Vector3(0, -0.03, 0), Vector2(30, 30), GRASS)
+	if is_core:
+		_add_city_asset("external/cc0_buildings/domed_government_capitol.glb", center + Vector3(0,0,-112), 0.0, 0.82)
+		_add_city_asset("external/cc0_buildings/neoclassical_bank_building.glb", center + Vector3(112,0,0), 0.0, 0.76)
+	elif row == 1 and col == 2:
+		_add_city_asset("external/cc0_buildings/hospital_building.glb", center + Vector3(0,0,-112), 0.0, 0.76)
+	elif row == 3 and col == 2:
+		_add_city_asset("external/cc0_buildings/brick_train_station.glb", center + Vector3(0,0,-112), 0.0, 0.72)
+	elif is_airport:
+		_add_city_asset("external/cc0_buildings/airport_terminal_building.glb", center + Vector3(0,0,-112), 0.0, 0.72)
+
+
+func _create_neighborhood_furniture(center: Vector3, neighborhood_name: String, row: int, col: int) -> void:
+	if (row + col) % 3 == 0:
+		_ground_patch("UrbanPark_%s" % neighborhood_name.replace(" ", "_"), center + Vector3(0, -0.03, 0), Vector2(30, 30), GRASS)
 		for offset in [Vector3(-9,0,-8), Vector3(9,0,-8), Vector3(-9,0,8), Vector3(9,0,8)]:
 			_add_tree(center + offset, 0.78)
-	# Street furniture, bus stops and street lighting at block edges.
 	for offset in [Vector3(-105,0,-96), Vector3(105,0,-96), Vector3(-105,0,96), Vector3(105,0,96)]:
 		_add_lamp(center + offset)
 	for offset in [Vector3(-104,0,0), Vector3(104,0,0)]:
 		_add_city_asset("props/city_furniture/transit/bus-stop.glb", center + offset, PI * 0.5, 0.9)
-	# One named urban landmark per neighborhood, never a desert, snow or mountain outpost.
-	if sector_id == "metro_2_2":
-		_add_city_asset("external/cc0_buildings/domed_government_capitol.glb", center + Vector3(0,0,-112), 0.0, 0.78)
-	elif sector_id == "metro_2_3":
-		_add_city_asset("external/cc0_buildings/neoclassical_bank_building.glb", center + Vector3(0,0,-112), 0.0, 0.72)
-	elif sector_id == "metro_1_2":
-		_add_city_asset("external/cc0_buildings/hospital_building.glb", center + Vector3(0,0,-112), 0.0, 0.76)
-	elif sector_id == "metro_3_2":
-		_add_city_asset("external/cc0_buildings/brick_train_station.glb", center + Vector3(0,0,-112), 0.0, 0.72)
-	elif sector_id == "metro_4_2":
-		_add_city_asset("external/cc0_buildings/airport_terminal_building.glb", center + Vector3(0,0,-112), 0.0, 0.72)
-
-
-func _add_sector_safety_markers(sector_id: String) -> void:
-	match sector_id:
-		"downtown":
-			_add_region("ساحة البلدية ومركز الشرطة", "منطقة آمنة", "safe", Vector3(6,0,16), Vector3(92,8,84), Color(0.26,0.84,0.55))
-			_add_region("الساحة التجارية", "منطقة عامة", "public", Vector3(52,0,-21), Vector3(110,9,72), Color(0.14,0.78,0.79))
-		"port_industry":
-			_add_region("ممر الميناء الصناعي", "منطقة خطرة", "danger", Vector3(-298,0,-82), Vector3(112,10,76), Color(0.93,0.46,0.24))
-		"old_town":
-			_add_region("الحي الشعبي الغربي", "منطقة عامة", "public", Vector3(-202,0,116), Vector3(120,9,88), Color(0.86,0.65,0.37))
-		"rich_quarter":
-			_add_region("أحياء الواحة الراقية", "منطقة آمنة", "safe", Vector3(180,0,117), Vector3(115,9,88), Color(0.26,0.84,0.55))
-
-
-func _unload_sector(sector_id: String) -> void:
-	var root: Node3D = _sector_roots.get(sector_id)
-	if not is_instance_valid(root):
-		_sector_roots.erase(sector_id)
-		return
-	root.queue_free()
-	_sector_roots.erase(sector_id)
-	_stream_unload_count += 1
-	print("[WorldExpansion] unloaded sector=%s" % sector_id)
-
-
-func _sector_for_position(position: Vector3) -> String:
-	var nearest := "downtown"
-	var best_distance := INF
-	for key in SECTOR_CENTERS:
-		var center: Vector3 = SECTOR_CENTERS[key]
-		var distance := Vector2(position.x - center.x, position.z - center.z).length()
-		if distance < best_distance:
-			best_distance = distance
-			nearest = str(key)
-	return nearest
-
-
-func is_slippery(position: Vector3) -> bool:
-	return position.z < -270.0 and position.z > -485.0 and absf(position.x) < 31.0
-
-
-func get_world_summary() -> Dictionary:
-	return {"roads": _road_records.duplicate(true), "regions": _region_records.duplicate(true),
-		"buildings": _building_count, "road_triangles": _road_faces.size() / 3,
-		"sectors": get_streaming_summary()}
 
 
 func _setup_materials() -> void:
@@ -1569,7 +1437,7 @@ func _add_lamp(pos: Vector3) -> void:
 	var basis := Basis.IDENTITY
 	_lamp_posts.append(Transform3D(basis.scaled(Vector3(0.14, height, 0.14)), pos + Vector3(0, height * 0.5, 0)))
 	_lamp_heads.append(Transform3D(basis.scaled(Vector3(0.72, 0.12, 0.36)), pos + Vector3(0.42, height - 0.08, 0)))
-	# Real local light sources are created only for streamed sectors. Shadows stay
+	# Real local light sources are created for the unified city. Shadows stay
 	# disabled and the short radius keeps the night scene affordable on Android.
 	var glow := OmniLight3D.new()
 	glow.name = "StreetLampGlow"
