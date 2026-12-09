@@ -123,7 +123,7 @@ class CityVenueTests(unittest.TestCase):
         self.assertIn("func _create_gang_district", self.world)
         self.assertIn("GangDistrictRedOverlay", self.world)
         self.assertIn("func _create_capture_arena", self.world)
-        self.assertIn('Vector3(340, 0, -425)', self.world)
+        self.assertIn('Vector3(285, 0, -425)', self.world)
         self.assertIn('Vector3(92, 0, -78)', self.world)
         self.assertIn("USER_MATERIAL_FITTER.create_fitted", self.world)
         for placeholder in ['_make_landmark("CAR MARKET"', '_make_landmark("WISE THEATRE"',
@@ -135,7 +135,7 @@ class CityVenueTests(unittest.TestCase):
         self.assertIn("live_world.by_account.get(account.id)", self.backend)
         self.assertIn("half_width, half_depth = GANG_TERRITORY_CAPTURE_POINTS[territory_key]", self.backend)
         self.assertIn("abs(float(pose[0]) - center_x) > half_width", self.backend)
-        self.assertIn('"desert_relay": (340.0, -425.0, 55.0, 55.0)', self.backend)
+        self.assertIn('"desert_relay": (285.0, -425.0, 55.0, 55.0)', self.backend)
         self.assertIn('different_gang_headquarters', (ROOT / "backend/app/factions_v27.py").read_text(encoding="utf-8"))
         self.assertIn('crew_room_%02d" % gang_slot', self.main)
         self.assertIn('"north_market": (92.0, -78.0, 54.0, 54.0)', self.backend)
