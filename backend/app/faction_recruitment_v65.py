@@ -198,7 +198,7 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
                 "color": {"police": "#0088FF", "ems": "#FF1744", "army": "#00C853", "republican_guard": "#2B303A"}[faction],
                 "checkpoints": [{"id": key, **value} for key, value in TOURS[faction].items()],
             } for faction in FACTIONS
-        }, "voice_provider": "LiveKit WebRTC", "voice_configured": bool(configured_livekit_public_url())}
+        }, "voice_provider": "LiveKit WebRTC", "voice_configured": bool(configured_livekit_public_url()),\n            "authority_ranks": {"12": "النائب الثاني", "13": "النائب الأول", "14": "قائد الفصيل"},\n            "interviewer_appointment": "rank_14_leader_only"}
 
     @app.post("/factions/recruitment/sign")
     def recruitment_sign(data: dict, account=Depends(current_account), db=Depends(db_dep)):
@@ -383,7 +383,7 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
             raise HTTPException(409, "الحساب عضو بالفعل في فصيل.")
         if row.faction_id == "republican_guard" and db.get(GuardPermanentExclusion, account.id):
             raise HTTPException(403, "الإقصاء الدائم يمنع الانضمام إلى الحرس الجمهوري.")
-        membership = FactionMembership(account_id=account.id, faction_id=row.faction_id, rank=1, on_duty=False)
+        membership = FactionMembership(account_id=account.id, faction_id=row.faction_id, rank=1, on_duty=True)
         db.add(membership)
         profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
         if profile:
