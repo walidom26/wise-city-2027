@@ -383,15 +383,15 @@ def register_v65(app: FastAPI, ctx: dict) -> None:
         public_url = configured_livekit_public_url()
         if not public_url:
             raise HTTPException(503, "خدمة LiveKit غير مهيأة على الخادم؛ لم يتم فتح قناة صوتية وهمية.")
+        token = livekit_access_token(account.id, row.interview_room)
         row.voice_token_issued_at = int(time.time())
         participants = json.loads(row.voice_participants_json or "[]")
         if account.id not in participants:
             participants.append(account.id)
         row.voice_participants_json = json.dumps(participants)
         db.commit()
-        return {"token": livekit_access_token(account.id, row.interview_room),
-            "room": row.interview_room, "url": public_url, "transport": "WebRTC",
-            "expires_in": 3600, "voice_provider": "LiveKit"}
+        return {"token": token, "room": row.interview_room, "url": public_url,
+            "transport": "WebRTC", "expires_in": 3600, "voice_provider": "LiveKit"}
 
     @app.post("/factions/recruitment/interview/result")
     def recruitment_interview_result(data: InterviewResultIn, account=Depends(current_account), db=Depends(db_dep)):
