@@ -72,3 +72,5 @@ manifest={"schema":"wise-city-audio-v58","license":"CC0-1.0",
 print(f"V58: {len(records)} unique audio files downloaded; {len(failures)} failures.")
 for f in failures: print("FAILED",f["name"],f["error"])
 if len(records)<20: raise SystemExit("Too few valid downloads; refusing success.")
+
+# Run identifier: V58 PR import workflow enabled on base branch.
