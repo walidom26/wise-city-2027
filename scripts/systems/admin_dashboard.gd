@@ -39,6 +39,11 @@ var staff_manage_row: Control
 var staff_tab_button: Button
 var audit_tab_button: Button
 var archive_month_button: Button
+var discipline_target_input: LineEdit
+var discipline_reason_input: LineEdit
+var discipline_duration_input: LineEdit
+var discipline_action_select: OptionButton
+var discipline_controls: Control
 var appeal_id_input: LineEdit
 var appeal_reason_input: LineEdit
 var appeal_review_controls: Control
@@ -293,6 +298,28 @@ func _build() -> void:
     staff_reason_input = _line("سبب التعيين أو تغيير الرتبة")
     staff_content.add_child(staff_reason_input)
     staff_content.add_child(_button("عرض قائمة فريق الإدارة", func(): _load_staff()))
+    discipline_controls = VBoxContainer.new()
+    staff_content.add_child(discipline_controls)
+    discipline_controls.add_child(_label("الرقابة والانضباط الإداري — صلاحية الإدارة العليا", 15, GOLD))
+    discipline_controls.add_child(_label("الإنذار يُسجل في الملف. الإيقاف يعلّق جميع صلاحيات الإدارة حتى انتهاء المدة. لا يمكن معاقبة حساب OWNER.", 12, MUTED))
+    discipline_target_input = _line("رقم حساب الإداري المخالف")
+    discipline_controls.add_child(discipline_target_input)
+    discipline_action_select = OptionButton.new()
+    discipline_action_select.add_item("اختر نوع الإجراء")
+    discipline_action_select.set_item_metadata(0, "")
+    discipline_action_select.add_item("إنذار رسمي")
+    discipline_action_select.set_item_metadata(1, "warning")
+    discipline_action_select.add_item("إيقاف صلاحيات مؤقت")
+    discipline_action_select.set_item_metadata(2, "suspension")
+    discipline_controls.add_child(discipline_action_select)
+    discipline_duration_input = _line("مدة الإيقاف بالساعات (من 1 إلى 720)")
+    discipline_duration_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    discipline_controls.add_child(discipline_duration_input)
+    discipline_reason_input = _line("أسباب المخالفة والأدلة المختصرة (10 أحرف على الأقل)")
+    staff_content.add_child(discipline_reason_input)
+    discipline_controls.add_child(_button("تسجيل الإنذار / إيقاف الصلاحيات", func(): _issue_staff_discipline(), true))
+    discipline_controls.add_child(_button("عرض سجل المخالفات الإدارية", func(): _load_staff_discipline()))
+
     var search_box := HBoxContainer.new()
     player_search_row = search_box
     root.add_child(search_box)
@@ -375,6 +402,32 @@ func _set_staff_role() -> void:
         return
     var err := V25AdminService.set_admin_role(aid, level_name, reason)
     if err != OK: _set_status("تعذر تغيير رتبة الإداري: " + str(err), true)
+
+func _issue_staff_discipline() -> void:
+    if admin_role_name not in ["senior_admin", "owner"]:
+        _set_status("الانضباط الإداري متاح للإداري الأول والمالك فقط", true)
+        return
+    var target := int(discipline_target_input.text.strip_edges())
+    var reason := discipline_reason_input.text.strip_edges()
+    var action := str(discipline_action_select.get_item_metadata(discipline_action_select.selected))
+    var hours := int(discipline_duration_input.text.strip_edges())
+    if target <= 0 or target == ApiClient.account_id or reason.length() < 10 or action.is_empty():
+        _set_status("تحقق من رقم الحساب ونوع الإجراء والسبب، ولا تعاقب حسابك", true)
+        return
+    if action == "suspension" and (hours < 1 or hours > 720):
+        _set_status("مدة الإيقاف يجب أن تكون بين ساعة و720 ساعة", true)
+        return
+    if action == "warning":
+        hours = 0
+    var err := V25AdminService.staff_discipline(target, action, reason, hours * 3600)
+    if err != OK: _set_status("تعذر تسجيل الإجراء الإداري: " + str(err), true)
+
+func _load_staff_discipline() -> void:
+    if admin_role_name not in ["senior_admin", "owner"]:
+        _set_status("لا تملك صلاحية سجل الانضباط الإداري", true)
+        return
+    var err := V25AdminService.staff_discipline_cases()
+    if err != OK: _set_status("تعذر تحميل سجل الانضباط: " + str(err), true)
 
 func _load_appeals() -> void:
     var err := V25AdminService.appeals()
@@ -543,6 +596,12 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
     if operation == "v27_admin_archives":
         _show("أرشيف أداء الإدارة الشهري", payload)
         return
+    if operation == "v27_staff_discipline":
+        _show("تم تسجيل إجراء الانضباط الإداري", payload)
+        return
+    if operation == "v27_staff_discipline_list":
+        _show("سجل المخالفات والإجراءات الإدارية", payload)
+        return
     if operation == "v25_confirm":
         confirmation_token = str(payload.get("confirmation_token", ""))
         if confirmation_token.is_empty(): _set_status("لم يعط الخادم رمز تأكيد", true); return
@@ -576,6 +635,7 @@ func _apply_permissions() -> void:
     staff_manage_row.visible = _has_permission("roles.manage")
     audit_tab_button.visible = _has_permission("audit.read")
     archive_month_button.visible = admin_role_name == "owner"
+    discipline_controls.visible = admin_role_name in ["senior_admin", "owner"]
     ticket_claim_button.visible = _has_permission("tickets.assign_self") or _has_permission("tickets.assign")
     ticket_assign_button.visible = _has_permission("tickets.assign")
     ticket_admin_input.visible = _has_permission("tickets.assign")
