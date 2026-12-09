@@ -599,7 +599,7 @@ func send_world_input(axis: Vector2, running: bool, animation_state: String = ""
     _world_seq += 1
     var bounded := axis.limit_length(1.0)
     var state := animation_state.strip_edges().to_lower()
-    if state not in ["idle", "walk", "run", "sit", "stand", "interact", "work", "combat", "fall", "down"]:
+    if state not in ["idle", "walk", "run", "sit", "stand", "interact", "work", "combat", "fall", "down", "greet", "wave", "salute", "dance", "clap", "hands_up", "point", "phone", "cuffed"]:
         state = "run" if running and bounded.length() > 0.01 else ("walk" if bounded.length() > 0.01 else "idle")
     _world_socket.send_text(JSON.stringify({"type":"input","seq":_world_seq,"x":bounded.x,"z":bounded.y,"run":running,"animation_state":state}))
 

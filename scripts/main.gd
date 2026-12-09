@@ -27,6 +27,7 @@ const CHALLENGE_COURSE_SCRIPT = preload("res://scripts/systems/challenge_course_
 const RACING_DASHBOARD = preload("res://scripts/systems/racing_dashboard.gd")
 const VEHICLE_DEALERSHIP_DASHBOARD = preload("res://scripts/systems/vehicle_dealership_dashboard.gd")
 const PERSONAL_GARAGE_DASHBOARD = preload("res://scripts/systems/personal_garage_dashboard.gd")
+const LAW_ENFORCEMENT_DASHBOARD = preload("res://scripts/systems/law_enforcement_dashboard.gd")
 
 var player: CharacterBody3D
 var vehicle: CharacterBody3D
@@ -142,6 +143,10 @@ var mechanic_taxi_services: CanvasLayer
 var racing_dashboard: CanvasLayer
 var vehicle_dealership_dashboard: CanvasLayer
 var personal_garage_dashboard: CanvasLayer
+var law_enforcement_dashboard: CanvasLayer
+var active_emote_state := ""
+var active_emote_remaining := 0.0
+var is_handcuffed := false
 var hospital_points: Array[Dictionary] = []
 var nearest_hospital_point := -1
 var hospital_floor := 0
@@ -218,6 +223,9 @@ func _ready() -> void:
     add_child(admin_dashboard)
     v26_social_dashboard = V26_SOCIAL_DASHBOARD.new()
     add_child(v26_social_dashboard)
+    law_enforcement_dashboard = LAW_ENFORCEMENT_DASHBOARD.new()
+    law_enforcement_dashboard.name = "LawEnforcementDashboard"
+    add_child(law_enforcement_dashboard)
     player.add_to_group("player")
     _refresh_player_uniform()
     # Applied after the HUD exists so every overlay layer is included.
@@ -1110,6 +1118,8 @@ func _build_rp_menu(root: Control) -> void:
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     column.add_child(heading)
     _menu_item(column, "الملف الشخصي / الحفظ", "profile")
+    _menu_item(column, "الشرطة والحرس: الكلبشات والمطلوبون والسجن", "law_enforcement")
+    _menu_item(column, "التحيات والرقص والحركات", "emotes")
     _menu_item(column, "الخريطة والمواقع", "map")
     _menu_item(column, "الوظائف المدنية", "jobs")
     _menu_item(column, "سباقات السيارات والتحديات", "car_racing")
@@ -1149,6 +1159,76 @@ func _build_rp_menu(root: Control) -> void:
         else:
             panel.visible = not panel.visible
     )
+
+
+func _show_emote_window() -> void:
+    if is_handcuffed:
+        _set_status("لا يمكنك تنفيذ التحيات أو الرقص وأنت مكبّل.")
+        return
+    if in_vehicle:
+        _set_status("اخرج من المركبة قبل تنفيذ الحركة.")
+        return
+    var window := Window.new()
+    window.title = "التحيات والحركات"
+    window.size = Vector2i(340, 520)
+    window.unresizable = true
+    add_child(window)
+    var scroll := ScrollContainer.new()
+    scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    window.add_child(scroll)
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 8)
+    column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(column)
+    var intro := Label.new()
+    intro.text = "اختر حركة. تظهر للاعبين القريبين عبر مزامنة العالم."
+    intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(intro)
+    var actions := [
+        ["تحية ودية", "greet", 3.0],
+        ["تلويح باليد", "wave", 4.0],
+        ["تحية عسكرية", "salute", 3.0],
+        ["رقص", "dance", 6.0],
+        ["تصفيق", "clap", 4.0],
+        ["رفع اليدين", "hands_up", 5.0],
+        ["الإشارة إلى الأمام", "point", 3.0],
+        ["استخدام الهاتف", "phone", 5.0],
+        ["الجلوس", "sit", 8.0]
+    ]
+    for item in actions:
+        var action_button := Button.new()
+        action_button.text = str(item[0])
+        action_button.custom_minimum_size = Vector2(280, 42)
+        var state := str(item[1])
+        var duration := float(item[2])
+        action_button.pressed.connect(func():
+            _play_emote(state, duration)
+            window.hide()
+        )
+        column.add_child(action_button)
+    var close_button := Button.new()
+    close_button.text = "إغلاق"
+    close_button.pressed.connect(window.hide)
+    column.add_child(close_button)
+    window.popup_centered()
+
+func _play_emote(state: String, duration: float) -> void:
+    if is_handcuffed or in_vehicle or not is_instance_valid(player):
+        _set_status("هذه الحركة غير متاحة في وضعك الحالي.")
+        return
+    if move_input.length() > 0.05 or Vector2(player.velocity.x, player.velocity.z).length() > 0.65:
+        _set_status("توقف عن الحركة أولاً لتنفيذ التحية.")
+        return
+    var allowed := ["greet", "wave", "salute", "dance", "clap", "hands_up", "point", "phone", "sit"]
+    if not state in allowed:
+        return
+    active_emote_state = state
+    active_emote_remaining = clampf(duration, 1.0, 12.0)
+    var visual := player.get_node_or_null("CharacterVisual")
+    if visual and visual.has_method("set_animation_state"):
+        visual.call("set_animation_state", state)
+    ApiClient.send_world_input(Vector2.ZERO, false, state)
+    _set_status("تم تشغيل الحركة: " + state + " — أوقفها بالحركة أو انتظر انتهاءها.")
 
 func _build_vehicle_panel(root: Control) -> void:
     vehicle_panel = PanelContainer.new()
@@ -2170,6 +2250,10 @@ func _handle_menu(action: String) -> void:
         "vehicle_panel":
             if is_instance_valid(vehicle_panel):
                 vehicle_panel.visible = not vehicle_panel.visible
+        "law_enforcement":
+            if is_instance_valid(law_enforcement_dashboard):
+                law_enforcement_dashboard.toggle_panel()
+        "emotes": _show_emote_window()
         "profile":
             GameCore.profile.last_spawn = [player.global_position.x, player.global_position.y, player.global_position.z]
             var saved := GameCore.save_local()
@@ -3997,9 +4081,14 @@ func _process(delta: float) -> void:
     move_input = Vector2(float(held_right) - float(held_left), float(held_back) - float(held_forward))
     if is_instance_valid(player):
         var sync_target: Node3D = vehicle if in_vehicle else player
+        active_emote_remaining = maxf(0.0, active_emote_remaining - delta)
+        if move_input.length() > 0.05 or in_vehicle:
+            active_emote_state = ""
+            active_emote_remaining = 0.0
         if not in_vehicle:
-            var local_animation_state := "run" if bool(player.get("is_sprinting")) and move_input.length() > 0.01 else ("walk" if move_input.length() > 0.01 else "idle")
-            ApiClient.send_world_input(move_input, run_held, local_animation_state)
+            var locomotion_state := "run" if bool(player.get("is_sprinting")) and move_input.length() > 0.01 else ("walk" if move_input.length() > 0.01 else "idle")
+            var local_animation_state := "cuffed" if is_handcuffed else (active_emote_state if active_emote_remaining > 0.0 else locomotion_state)
+            ApiClient.send_world_input(Vector2.ZERO if is_handcuffed else move_input, false if is_handcuffed else run_held, local_animation_state)
         else:
             ApiClient.send_world_position(sync_target.global_position, sync_target.rotation.y)
     _update_remote_players(delta)
@@ -4009,7 +4098,9 @@ func _process(delta: float) -> void:
         if character_visual.has_method("set_surface_alignment"):
             character_visual.call("set_surface_alignment", player.get_floor_normal())
         if character_visual.has_method("set_animation_state"):
-            character_visual.call("set_animation_state", "run" if bool(player.get("is_sprinting")) and player.velocity.length() > 0.2 else ("walk" if player.velocity.length() > 0.2 else "idle"))
+            var visual_locomotion := "run" if bool(player.get("is_sprinting")) and player.velocity.length() > 0.2 else ("walk" if player.velocity.length() > 0.2 else "idle")
+            var visual_state := "cuffed" if is_handcuffed else (active_emote_state if active_emote_remaining > 0.0 else visual_locomotion)
+            character_visual.call("set_animation_state", visual_state)
     if interior_active and active_interior_name == "مركز الشرطة":
         _update_police_hq_prompt()
     elif interior_active and active_interior_name == "القاعدة العسكرية الرئيسية":
@@ -4099,7 +4190,8 @@ func _update_remote_players(delta: float) -> void:
             character.call("set_motion", estimated_speed, true)
             if character.has_method("set_animation_state"):
                 var explicit_state := str(remote.get_meta("remote_animation_state", ""))
-                character.call("set_animation_state", explicit_state if explicit_state in ["idle", "walk", "run", "sit", "stand", "interact", "work", "combat", "fall", "down"] else ("run" if estimated_speed > 5.4 else ("walk" if estimated_speed > 0.15 else "idle")))
+                var supported_states := ["idle", "walk", "run", "sit", "stand", "interact", "work", "combat", "fall", "down", "greet", "wave", "salute", "dance", "clap", "hands_up", "point", "phone", "cuffed"]
+                character.call("set_animation_state", explicit_state if explicit_state in supported_states else ("run" if estimated_speed > 5.4 else ("walk" if estimated_speed > 0.15 else "idle")))
             if character.has_method("set_lod_distance") and is_instance_valid(player):
                 character.call("set_lod_distance", remote.global_position.distance_to(player.global_position))
 
@@ -4112,11 +4204,15 @@ func _on_world_player_left(account_id: int) -> void:
 
 func _on_world_protocol_notice(kind: String, payload: Dictionary) -> void:
     if kind == "restraint_update":
-        if bool(payload.get("restrained", false)):
+        is_handcuffed = bool(payload.get("restrained", false))
+        active_emote_state = "cuffed" if is_handcuffed else ""
+        active_emote_remaining = 0.0
+        if is_handcuffed:
             _set_status("تم تقييد شخصيتك بالأصفاد. لا يمكنك الحركة حتى فكها.")
         else:
             _set_status("تم فك الأصفاد. يمكنك الحركة مجدداً.")
     elif kind == "input_rejected" and str(payload.get("reason", "")) == "restrained":
+        is_handcuffed = true
         _set_status("حركتك موقوفة بسبب الأصفاد. اطلب من الضابط فكها.")
 
 

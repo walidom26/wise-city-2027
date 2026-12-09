@@ -787,7 +787,7 @@ func set_motion(speed: float, is_grounded: bool = true) -> void:
 
 func set_animation_state(state: String) -> void:
     var requested := state.strip_edges().to_lower()
-    if requested in ["idle", "walk", "run", "sit", "stand", "interact", "work", "combat", "fall", "down"]:
+    if requested in ["idle", "walk", "run", "sit", "stand", "interact", "work", "combat", "fall", "down", "greet", "wave", "salute", "dance", "clap", "hands_up", "point", "phone", "cuffed"]:
         animation_state = requested
 
 func set_surface_alignment(normal: Vector3) -> void:
@@ -858,6 +858,36 @@ func _process(delta: float) -> void:
     _set_bone_rotation("LeftLowerArm", 0.12 * motion_amount)
     _set_bone_rotation("RightLowerArm", 0.12 * motion_amount)
     _set_bone_rotation("Spine", sin(animation_clock * 0.5) * 0.025)
+    match animation_state:
+        "greet", "wave":
+            _set_bone_rotation("RightUpperArm", -1.35)
+            _set_bone_rotation("RightLowerArm", -0.55 + sin(animation_clock * 3.0) * 0.22)
+        "salute":
+            _set_bone_rotation("RightUpperArm", -1.15)
+            _set_bone_rotation("RightLowerArm", -0.95)
+        "dance":
+            _set_bone_rotation("LeftUpperArm", sin(animation_clock * 2.0) * 0.75 - 0.35)
+            _set_bone_rotation("RightUpperArm", -sin(animation_clock * 2.0) * 0.75 - 0.35)
+            _set_bone_rotation("Spine", sin(animation_clock * 2.0) * 0.12)
+        "clap":
+            _set_bone_rotation("LeftUpperArm", -0.72 + sin(animation_clock * 5.0) * 0.12)
+            _set_bone_rotation("RightUpperArm", -0.72 - sin(animation_clock * 5.0) * 0.12)
+        "hands_up":
+            _set_bone_rotation("LeftUpperArm", -2.1)
+            _set_bone_rotation("RightUpperArm", -2.1)
+            _set_bone_rotation("LeftLowerArm", -0.35)
+            _set_bone_rotation("RightLowerArm", -0.35)
+        "point":
+            _set_bone_rotation("RightUpperArm", -1.25)
+            _set_bone_rotation("RightLowerArm", -0.08)
+        "phone":
+            _set_bone_rotation("RightUpperArm", -0.95)
+            _set_bone_rotation("RightLowerArm", -0.72)
+        "cuffed":
+            _set_bone_rotation("LeftUpperArm", 0.65)
+            _set_bone_rotation("RightUpperArm", -0.65)
+            _set_bone_rotation("LeftLowerArm", 0.75)
+            _set_bone_rotation("RightLowerArm", 0.75)
     if not grounded:
         _set_bone_rotation("LeftUpperLeg", -0.22)
         _set_bone_rotation("RightUpperLeg", -0.22)
@@ -966,6 +996,41 @@ func _animate_external_rig(delta: float) -> void:
         _set_external_bone("left_hand", 0.0)
         _set_external_bone("right_hand", 0.0)
     _set_external_bone("head", sin(animation_clock * 0.35) * (0.018 if active_motion > 0.0 else 0.008))
+    match animation_state:
+        "greet", "wave":
+            _set_external_bone("right_arm", -1.35)
+            _set_external_bone("right_forearm", -0.55 + sin(animation_clock * 3.0) * 0.22)
+            _set_external_bone("left_arm", 0.04)
+        "salute":
+            _set_external_bone("right_arm", -1.15)
+            _set_external_bone("right_forearm", -0.95)
+        "dance":
+            _set_external_bone("left_arm", sin(animation_clock * 2.0) * 0.75 - 0.35)
+            _set_external_bone("right_arm", -sin(animation_clock * 2.0) * 0.75 - 0.35)
+            _set_external_bone("left_leg", sin(animation_clock * 2.0) * 0.22)
+            _set_external_bone("right_leg", -sin(animation_clock * 2.0) * 0.22)
+            _set_external_bone("spine", sin(animation_clock * 2.0) * 0.12)
+        "clap":
+            _set_external_bone("left_arm", -0.72 + sin(animation_clock * 5.0) * 0.12)
+            _set_external_bone("right_arm", -0.72 - sin(animation_clock * 5.0) * 0.12)
+            _set_external_bone("left_forearm", -0.45)
+            _set_external_bone("right_forearm", -0.45)
+        "hands_up":
+            _set_external_bone("left_arm", -2.1)
+            _set_external_bone("right_arm", -2.1)
+            _set_external_bone("left_forearm", -0.35)
+            _set_external_bone("right_forearm", -0.35)
+        "point":
+            _set_external_bone("right_arm", -1.25)
+            _set_external_bone("right_forearm", -0.08)
+        "phone":
+            _set_external_bone("right_arm", -0.95)
+            _set_external_bone("right_forearm", -0.72)
+        "cuffed":
+            _set_external_bone("left_arm", 0.65)
+            _set_external_bone("right_arm", -0.65)
+            _set_external_bone("left_forearm", 0.75)
+            _set_external_bone("right_forearm", 0.75)
 
 func _set_external_bone(key: String, angle: float) -> void:
     var bone_index := int(external_bones.get(key, -1))

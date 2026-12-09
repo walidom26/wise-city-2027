@@ -429,3 +429,17 @@ shell_block = experience_ui_source.split("func _build_shell() -> void:", 1)[1].s
 require("_build_loading_overlay()" in shell_block and shell_block.find("scroll.add_child(_body)") < shell_block.find("_build_loading_overlay()"), "connection overlay is layered above the onboarding shell")
 loading_block = experience_ui_source.split("func _build_loading_overlay() -> void:", 1)[1].split("\nfunc _operation_title", 1)[0]
 require("logo_stage.add_child(logo)" in loading_block and "logo_stage.add_child(_loading_ring)" in loading_block and "_loading_ring_tween = create_tween().set_loops()" in experience_ui_source, "loading logo is surrounded by an animated orbital ring")
+
+
+# V67: connected player-facing custody controls and synchronized social emotes.
+for rel in ["scripts/systems/law_enforcement_dashboard.gd"]:
+    require((ROOT / rel).is_file(), f"V67 gameplay UI exists: {rel}")
+law_ui = (ROOT / "scripts/systems/law_enforcement_dashboard.gd").read_text(encoding="utf-8")
+for method in ["police_set_restraint", "update_police_wanted", "transfer_player_to_custody", "fetch_custody_status"]:
+    require(f"ApiClient.{method}" in law_ui, f"V67 custody UI calls server API: {method}")
+for state in ["greet", "wave", "salute", "dance", "clap", "hands_up", "point", "phone", "cuffed"]:
+    require(f'"{state}"' in (ROOT / "scripts/character_visual.gd").read_text(encoding="utf-8"), f"V67 character animation state exists: {state}")
+require('"الشرطة والحرس: الكلبشات والمطلوبون والسجن"' in main_gd, "V67 custody dashboard is reachable from the in-game phone")
+require('"التحيات والرقص والحركات"' in main_gd, "V67 emote menu is reachable from the in-game phone")
+require("allowed_animation = {" in backend_source and '"dance"' in backend_source, "V67 server relays validated social animation states")
+print("V67 custody and emote integration static checks passed; Godot device animation quality still requires runtime validation.")
