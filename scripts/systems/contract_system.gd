@@ -8,9 +8,9 @@ signal contract_failed(contract_id: String, reason: String)
 signal contract_error(message: String)
 
 const BOARD := [
-    {"id":"courier_01","title":"توصيل عاجل","description":"أوصل الطرد إلى نقطة التسليم.","duration":900,"cash":850,"xp":90,"job_id":"delivery_driver"},
-    {"id":"mechanic_01","title":"مساعدة ميكانيكي","description":"أكمل مهمة صيانة مركبة.","duration":1200,"cash":1100,"xp":120,"job_id":"mechanic"},
-    {"id":"taxi_01","title":"رحلة أجرة","description":"أكمل رحلة نقل راكب.","duration":720,"cash":700,"xp":75,"job_id":"taxi_driver"}
+    {"id":"courier_01","title":"توصيل عاجل","description":"أوصل الطرد إلى نقطة التسليم.","duration":900,"cash":850,"xp":90,"job_id":"quick_delivery"},
+    {"id":"mechanic_01","title":"مساعدة ميكانيكي","description":"أكمل مهمة صيانة مركبة.","duration":1200,"cash":1100,"xp":120,"job_id":"quick_mechanic"},
+    {"id":"taxi_01","title":"رحلة أجرة","description":"أكمل رحلة نقل راكب.","duration":720,"cash":700,"xp":75,"job_id":"quick_taxi"}
 ]
 var active_contract: Dictionary = {}
 var _remaining := 0.0
@@ -116,7 +116,7 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             var done := active_contract.duplicate(true)
             active_contract.clear()
             _remaining = 0.0
-            contract_completed.emit(str(done.id), int(payload.get("reward", done.cash)), int(payload.get("xp", done.xp)))
+            contract_completed.emit(str(done.id), int(payload.get("reward", done.cash)), int(payload.get("xp_reward", done.xp)))
             contracts_updated.emit(get_board())
         else:
             contract_error.emit(str(payload.get("detail", "رفض الخادم إكمال العقد.")))
