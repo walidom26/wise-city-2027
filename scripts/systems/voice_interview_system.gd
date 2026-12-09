@@ -437,6 +437,7 @@ func _on_room_connection_failed(error: String, room: Object) -> void:
         return
     voice_connected = false
     microphone_enabled = false
+    _cleanup_remote_audio("main")
     if _audio_track != null and _audio_track.has_method("mute"):
         _audio_track.call("mute")
     _refresh_microphone_capture()
@@ -462,6 +463,7 @@ func _on_radio_room_connection_failed(error: String, room: Object) -> void:
         return
     radio_voice_connected = false
     radio_microphone_enabled = false
+    _cleanup_remote_audio("radio")
     if _radio_audio_track != null and _radio_audio_track.has_method("mute"):
         _radio_audio_track.call("mute")
     _refresh_microphone_capture()
