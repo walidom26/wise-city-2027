@@ -3196,6 +3196,18 @@ def list_territories(db:Session=Depends(db_dep)):
         db.add_all(missing)
         db.commit()
         rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
+    # Refresh labels for the three relocated arenas without resetting ownership or influence.
+    current_labels = {key: name for key, name in defaults}
+    labels_changed = False
+    for row in rows:
+        expected_name = current_labels.get(row.territory_key)
+        if expected_name and row.display_name != expected_name:
+            row.display_name = expected_name
+            db.add(row)
+            labels_changed = True
+    if labels_changed:
+        db.commit()
+        rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
     return [{"id":r.id,"key":r.territory_key,"name":r.display_name,"gang":r.controlling_gang,"influence":r.influence} for r in rows]
 
 @app.patch("/admin/gangs/territories/{territory_id}")
