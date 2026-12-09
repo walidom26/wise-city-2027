@@ -785,6 +785,8 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
     var completed_operation := _pending_operation
     _pending_operation = ""
     request_finished.emit(completed_operation, success, payload)
+    if success and completed_operation in ["login", "register"]:
+        fetch_progression()
 
 
 # V50: authenticated city challenge league and server-timed checkpoint runs.
