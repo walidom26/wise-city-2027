@@ -171,6 +171,11 @@ func set_microphone_open(enabled: bool) -> void:
     if not connected or _audio_track == null:
         radio_state_changed.emit("error", "اتصل باللاسلكي أولاً.")
         return
+    if enabled:
+        if VoiceChatSystem.microphone_open:
+            VoiceChatSystem.set_microphone_open(false)
+        if VoiceInterviewSystem.microphone_enabled:
+            VoiceInterviewSystem.set_microphone_enabled(false)
     microphone_open = enabled
     _mic_queue.clear()
     if enabled:
