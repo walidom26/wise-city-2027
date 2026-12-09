@@ -107,6 +107,7 @@ var locations: Array = []
 var waypoint: Dictionary = {}
 var full_map_open := false
 var _refresh_elapsed := 0.0
+var _last_viewport_size := Vector2.ZERO
 var map_canvas: MapCanvas
 var dim_layer: ColorRect
 var map_button: Button
@@ -256,6 +257,10 @@ func _update_destination_text() -> void:
 
 
 func _process(delta: float) -> void:
+	var current_size := get_viewport().get_visible_rect().size
+	if current_size != _last_viewport_size:
+		_last_viewport_size = current_size
+		_layout_interface()
 	_refresh_elapsed += delta
 	if _refresh_elapsed < 0.2:
 		return
