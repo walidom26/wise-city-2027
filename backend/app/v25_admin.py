@@ -75,7 +75,7 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
     class ActionIn(BaseModel): action:str=Field(pattern="^(warn|mute|unmute|freeze|unfreeze|spectate|unspectate|teleport|bring|eject_vehicle|repair_vehicle|jail|kick|ban|pardon)$"); reason:str=Field(min_length=5,max_length=500); duration_seconds:int=Field(default=0,ge=0,le=31536000); confirmation_token:str=Field(default="",max_length=96); x:float=Field(default=0,ge=-10000,le=10000); y:float=Field(default=0,ge=-1000,le=10000); z:float=Field(default=0,ge=-10000,le=10000)
     class TicketIn(BaseModel): category:str=Field(pattern="^(technical|gameplay|report|billing|appeal|other)$"); subject:str=Field(min_length=3,max_length=120); body:str=Field(min_length=5,max_length=2000)
     class MessageIn(BaseModel): body:str=Field(min_length=1,max_length=2000)
-    class AssignIn(BaseModel): admin_id:int=Field(gt=0)
+    class AssignIn(BaseModel): admin_id:int=Field(default=0,ge=0)
     class StatusIn(BaseModel): status:str=Field(pattern="^(open|in_progress|waiting_player|closed)$")
     class RatingIn(BaseModel): rating:int=Field(ge=1,le=5)
     class ReportIn(BaseModel): target_id:Optional[int]=Field(default=None,gt=0); category:str=Field(min_length=2,max_length=32); description:str=Field(min_length=5,max_length=1000)
@@ -165,7 +165,20 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         audit(db,account.id,row["requester_id"],"ticket.message",data.body); db.commit(); return {"success":True}
     @router.patch("/tickets/{ticket_id}/assign")
     def assign(ticket_id:int,data:AssignIn,account=Depends(current_account),db=Depends(db_dep)):
-        require(db,account,"tickets.assign"); one(db,"SELECT account_id FROM v25_admin_roles WHERE account_id=:a AND active=1",a=data.admin_id) or (_ for _ in ()).throw(HTTPException(400,"Target is not a V25 admin")); db.execute(text("UPDATE v25_tickets SET assigned_admin_id=:a,status='in_progress',updated_at=:t WHERE id=:i"),{"a":data.admin_id,"t":now(),"i":ticket_id}); audit(db,account.id,None,"ticket.assign",str(data.admin_id)); db.commit(); return {"success":True,"assigned_admin_id":data.admin_id}
+        ticket_row = one(db,"SELECT * FROM v25_tickets WHERE id=:i",i=ticket_id)
+        if not ticket_row: raise HTTPException(404,"Ticket not found")
+        target_admin_id = data.admin_id or account.id
+        if target_admin_id == account.id:
+            require(db,account,"tickets.assign_self")
+            if ticket_row["assigned_admin_id"] not in (None, account.id):
+                raise HTTPException(409,"Ticket is already assigned to another administrator")
+        else:
+            require(db,account,"tickets.assign")
+            one(db,"SELECT account_id FROM v25_admin_roles WHERE account_id=:a AND active=1",a=target_admin_id) or (_ for _ in ()).throw(HTTPException(400,"Target is not a V25 admin"))
+        db.execute(text("UPDATE v25_tickets SET assigned_admin_id=:a,status='in_progress',updated_at=:t WHERE id=:i"),{"a":target_admin_id,"t":now(),"i":ticket_id})
+        audit(db,account.id,ticket_row["requester_id"],"ticket.assign",str(target_admin_id))
+        db.commit()
+        return {"success":True,"assigned_admin_id":target_admin_id,"claimed_by_self":target_admin_id == account.id}
     @router.patch("/tickets/{ticket_id}/status")
     def status(ticket_id:int,data:StatusIn,account=Depends(current_account),db=Depends(db_dep)):
         row=one(db,"SELECT * FROM v25_tickets WHERE id=:i",i=ticket_id)
