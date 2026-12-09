@@ -78,7 +78,7 @@ func cancel_contract() -> void:
         contract_error.emit("لم يؤكد الخادم بدء المهمة بعد؛ انتظر لحظة ثم أعد المحاولة.")
         return
     _cancel_pending = true
-    var err := ApiClient.abandon_job()
+    var err: Error := ApiClient.abandon_job()
     if err != OK:
         _cancel_pending = false
         contract_error.emit("تعذر إرسال إلغاء العقد: " + error_string(err))
