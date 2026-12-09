@@ -453,6 +453,19 @@ def register_admin_v27(app, engine, current_account, db_dep):
         db.commit()
         return {"success":True,"ended_at":stamp,"active_seconds":total}
 
+    @router.get("/rating-eligible")
+    def rating_eligible_tickets(account=Depends(current_account), db=Depends(db_dep)):
+        rows = db.execute(text("""SELECT t.id ticket_id,t.subject,t.assigned_admin_id,
+            COALESCE(p.display_name,'') admin_name,t.updated_at
+            FROM v25_tickets t
+            LEFT JOIN profiles p ON p.account_id=t.assigned_admin_id
+            WHERE t.requester_id=:requester AND t.status='closed'
+            AND t.assigned_admin_id IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM v27_admin_ratings r
+                WHERE r.ticket_id=t.id AND r.rater_id=:requester)
+            ORDER BY t.updated_at DESC LIMIT 100"""), {"requester":account.id}).mappings().all()
+        return {"tickets":[dict(row) for row in rows]}
+
     @router.post("/ratings")
     def rate_admin(data: RatingIn, account=Depends(current_account), db=Depends(db_dep)):
         ticket = db.execute(text("""SELECT id,requester_id,assigned_admin_id,status
