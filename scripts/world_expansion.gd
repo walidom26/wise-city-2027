@@ -808,9 +808,11 @@ func _register_region_catalog() -> void:
 		["المستشفى المركزي", "منطقة آمنة", "safe", Vector3(0,0,-180), Vector3(90,12,75), Color(0.26,0.84,0.55), ""],
 		["ميناء وايز التجاري", "منطقة خطرة", "danger", PORT_COMPLEX_CENTER, Vector3(620,14,1100), Color(0.93,0.46,0.24), ""],
 		["مطار وايز الدولي", "منطقة عامة", "public", AIRPORT_ISLAND_CENTER, Vector3(900,14,1050), Color(0.32,0.77,0.88), ""],
-		["منطقة السيطرة الغربية", "منطقة استيلاء العصابات ١", "gang", Vector3(-650,0,0), Vector3(130,9,130), Color(0.92,0.29,0.25), "harbor_yard"],
-		["منطقة السيطرة الشرقية", "منطقة استيلاء العصابات ٢", "gang", Vector3(650,0,0), Vector3(130,9,130), Color(0.88,0.28,0.22), "eastside_turf"],
-		["منطقة السيطرة الجنوبية", "منطقة استيلاء العصابات ٣", "gang", Vector3(0,0,650), Vector3(130,9,130), Color(0.90,0.25,0.23), "north_market"]
+		["منطقة السيطرة الغربية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(-650,0,0), Vector3(130,9,130), Color(0.92,0.29,0.25), "harbor_yard"],
+		["منطقة السيطرة الشرقية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(650,0,0), Vector3(130,9,130), Color(0.88,0.28,0.22), "eastside_turf"],
+		["منطقة السيطرة الجنوبية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(0,0,650), Vector3(130,9,130), Color(0.90,0.25,0.23), "north_market"],
+		["سوق الحي الشمالي الغربي", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(-650,0,-650), Vector3(130,9,130), Color(0.86,0.24,0.22), "west_market"],
+		["مستودع السكك الجنوبي الشرقي", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(650,0,650), Vector3(130,9,130), Color(0.84,0.22,0.20), "rail_depot"]
 	]
 	for entry in entries:
 		_ensure_region_area(str(entry[0]), str(entry[1]), str(entry[2]), entry[3], entry[4], str(entry[6]))
@@ -827,7 +829,15 @@ func _ensure_region_area(title: String, category: String, zone_type: String, cen
 	area.monitorable = true
 	area.add_to_group("world_zone")
 	if zone_type == "gang":
-		area.add_to_group("gang_territory")
+		area.add_to_group("gang_territory") # Backward-compatible query group.
+		area.add_to_group("capture_territory")
+		area.set_meta("entry_scope", WiseTerritoryRules.ENTRY_SCOPE)
+		area.set_meta("combat_allowed", WiseTerritoryRules.COMBAT_ALLOWED)
+		area.set_meta("capture_eligible_faction", WiseTerritoryRules.CAPTURE_ELIGIBLE_FACTION)
+		area.set_meta("capture_mode", WiseTerritoryRules.CAPTURE_MODE)
+		area.set_meta("owner_payout", WiseTerritoryRules.owner_payout())
+		area.set_meta("ownership_model", "gang_id")
+		_create_capture_territory_boundary(area, extent)
 	area.set_meta("zone_title", title)
 	area.set_meta("zone_type", zone_type)
 	if not zone_id.is_empty():
@@ -842,6 +852,39 @@ func _ensure_region_area(title: String, category: String, zone_type: String, cen
 	_region_records.append({"title": title, "category": category, "type": zone_type,
 		"id": zone_id, "center": center, "extent": extent})
 
+
+func _create_capture_territory_boundary(area: Area3D, extent: Vector3) -> void:
+	## Visible square perimeter; the authoritative capture volume remains queryable.
+	var boundary := Node3D.new()
+	boundary.name = "CaptureTerritorySquareBoundary"
+	boundary.add_to_group("capture_territory_boundary")
+	boundary.set_meta("boundary_shape", "square")
+	boundary.set_meta("world_width", extent.x)
+	boundary.set_meta("world_depth", extent.z)
+	area.add_child(boundary)
+	var line_material := _colored_material(Color(0.92, 0.16, 0.12, 1.0), 0.05, 0.38)
+	line_material.emission_enabled = true
+	line_material.emission = Color(0.75, 0.035, 0.02, 1.0)
+	var thickness := 0.72
+	var height := 0.22
+	var half_x := extent.x * 0.5
+	var half_z := extent.z * 0.5
+	var edges := [
+		{"name": "North", "size": Vector3(extent.x + thickness, height, thickness), "position": Vector3(0, 0.20, -half_z)},
+		{"name": "South", "size": Vector3(extent.x + thickness, height, thickness), "position": Vector3(0, 0.20, half_z)},
+		{"name": "East", "size": Vector3(thickness, height, extent.z + thickness), "position": Vector3(half_x, 0.20, 0)},
+		{"name": "West", "size": Vector3(thickness, height, extent.z + thickness), "position": Vector3(-half_x, 0.20, 0)}
+	]
+	for edge in edges:
+		var marker := MeshInstance3D.new()
+		marker.name = "Boundary%s" % edge["name"]
+		var mesh := BoxMesh.new()
+		mesh.size = edge["size"]
+		marker.mesh = mesh
+		marker.position = edge["position"]
+		marker.material_override = line_material
+		marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		boundary.add_child(marker)
 
 func _add_region(title: String, category: String, zone_type: String, center: Vector3, extent: Vector3, color: Color, zone_id: String = "") -> void:
 	_ensure_region_area(title, category, zone_type, center, extent, zone_id)
