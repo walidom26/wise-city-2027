@@ -40,6 +40,14 @@ def install(engine):
             UNIQUE(ticket_id, rater_id))""",
         """CREATE INDEX IF NOT EXISTS ix_v27_rating_month_admin
             ON v27_admin_ratings(month_key, admin_id)""",
+        """CREATE TABLE IF NOT EXISTS v27_admin_discipline (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, target_account_id INTEGER NOT NULL,
+            issuer_account_id INTEGER NOT NULL, action VARCHAR(20) NOT NULL,
+            reason VARCHAR(1000) NOT NULL, starts_at INTEGER NOT NULL,
+            ends_at INTEGER, status VARCHAR(20) NOT NULL DEFAULT 'active',
+            created_at INTEGER NOT NULL)""",
+        """CREATE INDEX IF NOT EXISTS ix_v27_discipline_target
+            ON v27_admin_discipline(target_account_id, status, ends_at)""",
         """CREATE TABLE IF NOT EXISTS v27_admin_month_archive (
             month_key VARCHAR(7) NOT NULL, account_id INTEGER NOT NULL,
             rank VARCHAR(32) NOT NULL, active_seconds INTEGER NOT NULL,
@@ -93,14 +101,79 @@ def register_admin_v27(app, engine, current_account, db_dep):
                 if 0 <= gap <= ACTIVE_HEARTBEAT_SECONDS:
                     total += gap
         return total
-    class RatingIn(BaseModel):
+    class DisciplineIn(BaseModel):
+        target_account_id: int = Field(gt=0)
+        action: str = Field(pattern="^(warning|suspension)$")
+        reason: str = Field(min_length=10, max_length=1000)
+        duration_seconds: int = Field(default=0, ge=0, le=2592000)
+    def discipline_actor_rank(db, account):
+        rank = role_for(db, account)
+        if rank not in ("senior_admin", "owner"):
+            raise HTTPException(403, "Only SENIOR_ADMIN or OWNER can manage staff discipline")
+        return rank
+    def active_discipline(db, target_id):
+        return db.execute(text("""SELECT id,action,reason,ends_at FROM v27_admin_discipline
+            WHERE target_account_id=:a AND action='suspension' AND status='active'
+            AND (ends_at IS NULL OR ends_at>:t) ORDER BY id DESC LIMIT 1"""),
+            {"a":target_id,"t":now()}).mappings().first()
+\n    class RatingIn(BaseModel):
         admin_id: int = Field(gt=0)
         service: int = Field(ge=1, le=5)
         performance: int = Field(ge=1, le=5)
         discipline: int = Field(ge=1, le=5)
         ticket_id: int = Field(gt=0)
         note: str = Field(default="", max_length=500)
-    @router.post("/duty/start")
+    @router.post("/discipline")
+    def issue_discipline(data: DisciplineIn, account=Depends(current_account), db=Depends(db_dep)):
+        actor_rank = discipline_actor_rank(db, account)
+        if data.target_account_id == account.id:
+            raise HTTPException(400, "Self-discipline records are not allowed")
+        target = db.execute(text("""SELECT a.id,COALESCE(r.level,a.role) rank
+            FROM accounts a LEFT JOIN v25_admin_roles r ON r.account_id=a.id AND r.active=1
+            WHERE a.id=:id"""), {"id":data.target_account_id}).mappings().first()
+        if not target:
+            raise HTTPException(404, "Staff account not found")
+        target_rank = target["rank"]
+        rank_order = {"helper":1,"moderator":2,"administrator":3,"faction_supervisor":4,"senior_admin":5,"owner":6}
+        if target_rank not in rank_order:
+            raise HTTPException(409, "Target is not an active staff member")
+        if target_rank == "owner":
+            raise HTTPException(403, "The OWNER account is protected from staff discipline")
+        if actor_rank == "senior_admin" and rank_order[target_rank] >= rank_order["senior_admin"]:
+            raise HTTPException(403, "SENIOR_ADMIN may discipline only lower-ranked staff")
+        if data.action == "suspension" and data.duration_seconds < 300:
+            raise HTTPException(422, "A suspension must last at least five minutes")
+        if data.action == "warning" and data.duration_seconds != 0:
+            raise HTTPException(422, "Warnings do not have a duration")
+        if data.action == "suspension" and active_discipline(db, data.target_account_id):
+            raise HTTPException(409, "Staff member already has an active suspension")
+        stamp = now()
+        ends = stamp + data.duration_seconds if data.action == "suspension" else None
+        result = db.execute(text("""INSERT INTO v27_admin_discipline
+            (target_account_id,issuer_account_id,action,reason,starts_at,ends_at,status,created_at)
+            VALUES(:target,:issuer,:action,:reason,:start,:end,'active',:created) RETURNING id"""),
+            {"target":data.target_account_id,"issuer":account.id,"action":data.action,
+             "reason":data.reason.strip(),"start":stamp,"end":ends,"created":stamp}).first()
+        db.execute(text("""INSERT INTO v25_audit(admin_id,target_id,action,reason,before_json,after_json,created_at)
+            VALUES(:a,:t,:o,:r,:b,:f,:x)"""),
+            {"a":account.id,"t":data.target_account_id,"o":"staff."+data.action,
+             "r":data.reason.strip()[:500],"b":"{}",
+             "f":'{"action":"'+data.action+'","ends_at":'+(str(ends) if ends is not None else "null")+'}',"x":stamp})
+        db.commit()
+        return {"success":True,"case_id":result[0],"action":data.action,"target_account_id":data.target_account_id,"ends_at":ends}
+    @router.get("/discipline")
+    def list_discipline(account=Depends(current_account), db=Depends(db_dep), target_account_id: int = 0):
+        discipline_actor_rank(db, account)
+        rows = db.execute(text("""SELECT d.id,d.target_account_id,d.issuer_account_id,d.action,d.reason,
+            d.starts_at,d.ends_at,d.status,d.created_at,COALESCE(t.display_name,'') target_name,
+            COALESCE(i.display_name,'') issuer_name
+            FROM v27_admin_discipline d
+            LEFT JOIN profiles t ON t.account_id=d.target_account_id
+            LEFT JOIN profiles i ON i.account_id=d.issuer_account_id
+            WHERE (:target=0 OR d.target_account_id=:target)
+            ORDER BY d.id DESC LIMIT 500"""), {"target":target_account_id}).mappings().all()
+        return {"cases":[dict(row) for row in rows]}
+\n    @router.post("/duty/start")
     def duty_start(account=Depends(current_account), db=Depends(db_dep)):
         role_for(db, account)
         month = month_key()
