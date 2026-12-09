@@ -1149,6 +1149,7 @@ func _build_hud() -> void:
     _button(root, "فرامل", Vector2(-154, -150), Vector2(132, 58), "brake")
     _button(root, "فرملة يد", Vector2(-154, -218), Vector2(132, 58), "handbrake")
     _button(root, "أضواء", Vector2(-154, -286), Vector2(132, 58), "lights")
+    _button(root, "🎙 اضغط للتحدث", Vector2(-174, -360), Vector2(154, 58), "voice")
     _build_rp_menu(root)
     _build_vehicle_panel(root)
     _build_online_panel(root)
@@ -2850,6 +2851,11 @@ func _action(action: String, pressed: bool) -> void:
         "lights":
             if pressed:
                 _toggle_headlights()
+        "voice":
+            VoiceInterviewSystem.set_world_push_to_talk(pressed)
+            var voice_button: Button = touch_buttons.get("voice")
+            if is_instance_valid(voice_button):
+                voice_button.text = "🎙 تتحدث الآن" if pressed else "🎙 اضغط للتحدث"
 
 func _toggle_headlights() -> void:
     var new_state := false
