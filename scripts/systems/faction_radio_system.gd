@@ -143,10 +143,10 @@ func _on_room_connected() -> void:
         radio_state_changed.emit("error", "تعذر تجهيز الميكروفون؛ لن يتم فتح اللاسلكي.")
         leave_radio()
         return
-    var participant: Object = _room.call("get_local_participant")
-    participant.call("publish_track", _audio_track, {})
     if _audio_track.has_method("mute"):
         _audio_track.call("mute")
+    var participant: Object = _room.call("get_local_participant")
+    participant.call("publish_track", _audio_track, {})
     connected = true
     microphone_open = false
     _renew_clock = 0.0
