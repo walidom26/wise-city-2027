@@ -57,9 +57,7 @@ func disconnect_proximity() -> void:
     _mic_player = null
     _mic_capture = null
     _audio_processor = null
-    for speaker_key in _speakers.keys():
-        speaker_changed.emit(int(speaker_key), false)
-    _speakers.clear()
+    _clear_speakers()
     if _audio_track != null and _audio_track.has_method("mute"):
         _audio_track.call("mute")
     if _room != null and _room.has_method("disconnect_from_room"):
@@ -314,6 +312,11 @@ func _on_participant_disconnected(participant: Object) -> void:
         speaker_changed.emit(account_id, false)
         _close_remote_audio(account_id)
 
+func _clear_speakers() -> void:
+    for speaker_key in _speakers.keys():
+        speaker_changed.emit(int(speaker_key), false)
+    _speakers.clear()
+
 func _close_remote_audio(account_id: int) -> void:
     if not _remote_audio.has(account_id):
         return
@@ -331,6 +334,9 @@ func _on_room_disconnected() -> void:
     connected = false
     microphone_open = false
     _set_speaking(false)
+    _clear_speakers()
+    if is_instance_valid(_mic_player):
+        _mic_player.stop()
     for account_key in _remote_audio.keys():
         var account_id := int(account_key)
         speaker_changed.emit(account_id, false)
@@ -341,6 +347,11 @@ func _on_room_failed(error: String) -> void:
     connected = false
     microphone_open = false
     _set_speaking(false)
+    _clear_speakers()
+    if is_instance_valid(_mic_player):
+        _mic_player.stop()
+    if _audio_track != null and _audio_track.has_method("mute"):
+        _audio_track.call("mute")
     voice_state_changed.emit("error", "فشل اتصال الصوت القريب: " + error)
 
 func _notification(what: int) -> void:
