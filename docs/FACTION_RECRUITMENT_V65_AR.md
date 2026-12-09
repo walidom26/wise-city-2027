@@ -32,7 +32,7 @@
 
 ## إعداد الصوت للإنتاج
 
-الخادم يصدر رموز LiveKit عبر `LIVEKIT_PUBLIC_URL`, `LIVEKIT_API_KEY`, و`LIVEKIT_API_SECRET`. يلزم أيضاً إعداد TURN عبر `TURN_PUBLIC_HOST` و`TURN_SHARED_SECRET` لتحسين الاتصال خلف NAT.
+الخادم يصدر رموز LiveKit عبر `LIVEKIT_PUBLIC_URL`, `LIVEKIT_API_KEY`, و`LIVEKIT_API_SECRET`. استخدم القالب `backend/.env.livekit.example`؛ واضبط `TURN_PUBLIC_HOST` و`TURN_SHARED_SECRET` في إعداد خادم LiveKit/TURN لتحسين الاتصال خلف NAT.
 
 أضيفت إضافة **Godot-LiveKit v0.4.0** الأصلية (Godot 4.5+، Android arm64) إلى مسار البناء. ينزّلها `tools/fetch_godot_livekit.py` من الإصدار الرسمي، ويتحقق من SHA-256 قبل استخراجها. إعداد Android يستخدم Gradle، وملف المشروع يفعّل إدخال الصوت ومعدل مزج 48kHz، ويحتوي ناقل ميكروفون مع `AudioEffectCapture`. عميل الصوت ينشئ غرفة LiveKit، وينشر مسار الميكروفون، ويستقبل الصوت البعيد ويعرض مؤشر التحدث عبر بيانات الغرفة. وعند اعتماد النتيجة، يستعلم الخادم عن المشاركين الفعليين في الغرفة؛ إصدار الرمز وحده لا يكفي.
 
