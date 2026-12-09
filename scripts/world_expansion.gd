@@ -141,6 +141,7 @@ func _build_sector(sector_id: String) -> void:
 	match sector_id:
 		"downtown":
 			_create_downtown_landmarks()
+			_create_capture_arena("استيلاء المدينة", "north_market", Vector3(92, 0, -78), Vector2(108, 108), Color("#D94A42"))
 			_create_city_edges()
 		"rich_quarter":
 			_ground_patch("RichQuarterPark", Vector3(174, -0.02, 115), Vector2(84, 88), GRASS)
@@ -148,6 +149,7 @@ func _build_sector(sector_id: String) -> void:
 		"old_town":
 			_ground_patch("OldQuarterPlaza", Vector3(-205, -0.02, 123), Vector2(76, 78), STONE)
 			_build_old_residential()
+			_add_region("المنطقة الحمراء للعصابات", "منطقة العصابات • خمسة مقرات مستقلة", "gang_district", Vector3(-280, 0, 205), Vector3(170, 12, 120), Color("#B8202E"))
 		"port_industry":
 			_ground_patch("WestCoastLand", Vector3(-430, -0.10, -10), Vector2(300, 550), GRASS)
 			_ground_patch("PortWater", Vector3(-500, -0.02, -70), Vector2(125, 130), "water")
@@ -168,6 +170,7 @@ func _build_sector(sector_id: String) -> void:
 		"mountain_base":
 			_ground_patch("MilitaryPlateau", Vector3(366, -0.02, -425), Vector2(160, 170), "rock")
 			_create_mountain_base()
+			_create_capture_arena("استيلاء الجبل", "desert_relay", Vector3(340, 0, -425), Vector2(110, 110), Color("#D94A42"))
 		_:
 			pass
 	_create_city_asset_pack(sector_id)
@@ -624,9 +627,13 @@ func _create_commercial_venues(sector_id: String) -> void:
 			]
 		"old_town":
 			venues = [
-				{"id":"motorcycle_dealership","label":"معرض الدراجات النارية • MOTO","asset":"buildings/workshop_building","position":Vector3(-268,0,172),"target":Vector3(32,15,25),"yaw":0.0},
+				{"id":"motorcycle_dealership","label":"معرض الدراجات النارية • MOTO","asset":"buildings/workshop_building","position":Vector3(-150,0,270),"target":Vector3(32,15,25),"yaw":0.0},
 				{"id":"night_lounge","label":"ردهة وايز • LOUNGE","asset":"buildings/corner_shop_block","position":Vector3(-150,0,190),"target":Vector3(25,13,20),"yaw":0.0},
-				{"id":"gang_headquarters","label":"مقر العصابة • CREW HQ","asset":"buildings/workshop_building","position":Vector3(-260,0,225),"target":Vector3(34,16,27),"yaw":0.0}
+				{"id":"gang_hq_01","label":"مقر العصابة 01","asset":"buildings/workshop_building","position":Vector3(-330,0,175),"target":Vector3(30,15,23),"yaw":0.0},
+				{"id":"gang_hq_02","label":"مقر العصابة 02","asset":"buildings/corner_shop_block","position":Vector3(-280,0,175),"target":Vector3(28,14,22),"yaw":0.0},
+				{"id":"gang_hq_03","label":"مقر العصابة 03","asset":"buildings/apartment_block","position":Vector3(-230,0,175),"target":Vector3(30,18,24),"yaw":0.0},
+				{"id":"gang_hq_04","label":"مقر العصابة 04","asset":"buildings/hospital_building","position":Vector3(-330,0,235),"target":Vector3(32,16,25),"yaw":0.0},
+				{"id":"gang_hq_05","label":"مقر العصابة 05","asset":"buildings/aircraft_hangar","position":Vector3(-280,0,235),"target":Vector3(34,15,26),"yaw":0.0}
 			]
 		"desert":
 			venues = [
@@ -1111,7 +1118,7 @@ func _create_industrial_port() -> void:
 	for i in range(12):
 		_add_box("metal", Vector3(-478, 1.1, -122 + float(i) * 9.0), Vector3(0.7, 1.4, 0.7))
 	_add_region("ميناء WISE", "منطقة خطرة", "danger", Vector3(-440, 0, -70), Vector3(150, 14, 120), Color(0.92, 0.36, 0.20))
-	_add_region("ساحة الحاويات", "منطقة استيلاء العصابات ١", "gang", Vector3(-380, 0, -28), Vector3(90, 9, 70), Color(0.92, 0.29, 0.25), "harbor_yard")
+	_create_capture_arena("استيلاء الميناء", "harbor_yard", Vector3(-380, 0, -28), Vector2(110, 110), Color("#D94A42"))
 
 
 func _create_airport() -> void:
@@ -1152,7 +1159,29 @@ func _create_desert_race_hub() -> void:
 	_add_box("metal", Vector3(413, 10.3, 246.7), Vector3(34, 3.5, 0.32))
 	_add_race_grandstand(Vector3(478, 0, 286))
 	_add_region("ساحة سباقات الصحراء", "منطقة عامة", "public", Vector3(406, 0, 295), Vector3(150, 16, 126), Color(0.94, 0.63, 0.22))
-	_add_region("محطة الإرسال القديمة", "منطقة استيلاء العصابات ٢", "gang", Vector3(322, 0, 229), Vector3(58, 8, 58), Color(0.88, 0.28, 0.22), "desert_relay")
+	# Mountain capture arena is built in the dedicated mountain_base district.
+
+
+
+## Three bounded capture-war arenas. The visual perimeter and Area3D use the same dimensions.
+func _create_capture_arena(title: String, territory_key: String, center: Vector3,
+		span: Vector2, accent: Color) -> void:
+	var extent := Vector3(span.x, 10.0, span.y)
+	_add_region(title, "ساحة حرب • منطقة استيلاء", "gang", center, extent, accent, territory_key)
+	var half_x := span.x * 0.5
+	var half_z := span.y * 0.5
+	var rail_material := "capture_border"
+	if not _materials.has(rail_material):
+		_materials[rail_material] = _colored_material(accent, 0.18, 0.48)
+	_add_box(rail_material, Vector3(center.x, 0.55, center.z - half_z), Vector3(span.x, 1.1, 0.85))
+	_add_box(rail_material, Vector3(center.x, 0.55, center.z + half_z), Vector3(span.x, 1.1, 0.85))
+	_add_box(rail_material, Vector3(center.x - half_x, 0.55, center.z), Vector3(0.85, 1.1, span.y))
+	_add_box(rail_material, Vector3(center.x + half_x, 0.55, center.z), Vector3(0.85, 1.1, span.y))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var beacon := Vector3(center.x + sx * half_x, 3.0, center.z + sz * half_z)
+			_add_box("metal", beacon, Vector3(1.2, 6.0, 1.2))
+			_add_box(rail_material, beacon + Vector3(0, 3.15, 0), Vector3(1.8, 0.45, 1.8))
 
 
 func _add_dune(center: Vector3, radius_x: float, height: float, radius_z: float) -> void:
@@ -1258,7 +1287,7 @@ func _create_winter_city() -> void:
 	_add_region("قصر الشمال الثلجي", "منطقة عامة", "public", Vector3(4, 0, -449), Vector3(88, 22, 74), Color(0.55, 0.78, 0.93))
 	_add_region("ساحة مهرجانات الشمال", "منطقة عامة", "public", Vector3(10, 0, -411), Vector3(110, 13, 81), Color(0.45, 0.75, 0.92))
 	_add_region("الطريق الجليدي", "منطقة زلقة", "slippery", Vector3(5, 0, -343), Vector3(30, 7, 214), Color(0.60, 0.83, 0.95))
-	_add_region("الحي الشمالي", "منطقة استيلاء العصابات ٣", "gang", Vector3(-34, 0, -375), Vector3(50, 8, 48), Color(0.90, 0.25, 0.23), "north_market")
+	# City capture arena is built in downtown; keep winter district for public events.
 	for i in range(30):
 		var x := -57.0 + float(i % 10) * 12.2
 		var z := -474.0 + float(i / 10) * 30.0
@@ -1692,19 +1721,20 @@ func _register_region_catalog() -> void:
 		["الساحة التجارية", "منطقة عامة", "public", Vector3(52,0,-21), Vector3(110,9,72), Color(0.14,0.78,0.79), ""],
 		["ممر الميناء الصناعي", "منطقة خطرة", "danger", Vector3(-298,0,-82), Vector3(112,10,76), Color(0.93,0.46,0.24), ""],
 		["الحي الشعبي الغربي", "منطقة عامة", "public", Vector3(-202,0,116), Vector3(120,9,88), Color(0.86,0.65,0.37), ""],
+		["المنطقة الحمراء للعصابات", "منطقة العصابات • خمسة مقرات مستقلة", "gang_district", Vector3(-280,0,205), Vector3(170,12,120), Color(0.72,0.08,0.12), ""],
 		["أحياء الواحة الراقية", "منطقة آمنة", "safe", Vector3(180,0,117), Vector3(115,9,88), Color(0.26,0.84,0.55), ""],
 		["وسط المدينة", "منطقة عامة", "public", Vector3(0,0,-42), Vector3(206,12,156), Color(0.12,0.74,0.75), ""],
 		["ميناء WISE", "منطقة خطرة", "danger", Vector3(-440,0,-70), Vector3(150,14,120), Color(0.92,0.36,0.20), ""],
-		["ساحة الحاويات", "منطقة استيلاء العصابات ١", "gang", Vector3(-380,0,-28), Vector3(90,9,70), Color(0.92,0.29,0.25), "harbor_yard"],
+		["استيلاء الميناء", "ساحة حرب مربعة", "gang", Vector3(-380,0,-28), Vector3(110,10,110), Color(0.92,0.29,0.25), "harbor_yard"],
 		["مطار وايز الدولي", "منطقة عامة", "public", Vector3(449,0,-39), Vector3(118,18,152), Color(0.32,0.77,0.88), ""],
 		["ساحة سباقات الصحراء", "منطقة عامة", "public", Vector3(406,0,295), Vector3(150,16,126), Color(0.94,0.63,0.22), ""],
-		["محطة الإرسال القديمة", "منطقة استيلاء العصابات ٢", "gang", Vector3(322,0,229), Vector3(58,8,58), Color(0.88,0.28,0.22), "desert_relay"],
+		["استيلاء الجبل", "ساحة حرب مربعة", "gang", Vector3(340,0,-425), Vector3(110,10,110), Color(0.88,0.28,0.22), "desert_relay"],
 		["القطاع العسكري الجبلي", "منطقة خطرة", "danger", Vector3(376,0,-430), Vector3(160,18,156), Color(0.77,0.65,0.34), ""],
 		["مركز القيادة العسكري", "منطقة آمنة", "safe", Vector3(375,0,-448), Vector3(49,10,35), Color(0.40,0.75,0.50), ""],
 		["قصر الشمال الثلجي", "منطقة عامة", "public", Vector3(4,0,-449), Vector3(88,22,74), Color(0.55,0.78,0.93), ""],
 		["ساحة مهرجانات الشمال", "منطقة عامة", "public", Vector3(10,0,-411), Vector3(110,13,81), Color(0.45,0.75,0.92), ""],
 		["الطريق الجليدي", "منطقة زلقة", "slippery", Vector3(5,0,-343), Vector3(30,7,214), Color(0.60,0.83,0.95), ""],
-		["الحي الشمالي", "منطقة استيلاء العصابات ٣", "gang", Vector3(-34,0,-375), Vector3(50,8,48), Color(0.90,0.25,0.23), "north_market"],
+		["استيلاء المدينة", "ساحة حرب مربعة", "gang", Vector3(92,0,-78), Vector3(108,10,108), Color(0.90,0.25,0.23), "north_market"],
 	]
 	for entry in entries:
 		_ensure_region_area(str(entry[0]), str(entry[1]), str(entry[2]), entry[3], entry[4], str(entry[6]))
