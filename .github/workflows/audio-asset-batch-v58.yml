@@ -1,5 +1,9 @@
 name: Import WISE CITY RP emergency and racing audio V58
 on:
+  push:
+    branches: [assets/audio-sfxmint-v58-main]
+    paths:
+      - "scripts/audio/import_audio_batch_v58.py"
   pull_request:
     branches: [main]
     types: [opened, reopened, synchronize]
