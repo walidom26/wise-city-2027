@@ -655,3 +655,7 @@ require('Police custody duration must be 5, 10 or 20 minutes' in backend_source,
 require('data.duration_minutes < 120' in backend_source, "server enforces the Republican Guard two-hour minimum")
 require('server_offences' in wanted_source and '"offences": snapshot.get("offences", [])' in achievement_source, "offence history hydrates from persistent server records")
 require('var _request_queue: Array[Dictionary]' in api_source, "REST requests are queued instead of discarded when HTTPRequest is busy")
+require('JOB_DEADLINES_SECONDS = {"quick_delivery": 900, "quick_mechanic": 1200, "quick_taxi": 720}' in backend_source, "quick contract deadlines are enforced by backend time")
+require('Quick contract deadline has expired' in backend_source, "server rejects completion after a contract deadline")
+require('elif int(payload.get("http_status", 0)) == 409 and str(payload.get("detail", "")).contains("deadline")' in contract_source, "client reconciles expired contracts after server rejection")
+require('xp_reward = JOB_XP_REWARDS.get(run.job_id' in backend_source and 'payload.get("xp_reward", done.xp)' in contract_source, "contract XP display uses the actual server reward")
