@@ -20,6 +20,7 @@ var _mic_capture: AudioEffectCapture
 var _mic_queue := PackedFloat32Array()
 var _remote_audio: Dictionary = {}
 var _remote_nodes: Dictionary = {}
+var _speakers: Dictionary = {}
 var _speaking := false
 var _renew_clock := 0.0
 
@@ -52,6 +53,9 @@ func disconnect_proximity() -> void:
         _mic_player.queue_free()
     _mic_player = null
     _mic_capture = null
+    for speaker_key in _speakers.keys():
+        speaker_changed.emit(int(speaker_key), false)
+    _speakers.clear()
     if _audio_track != null and _audio_track.has_method("mute"):
         _audio_track.call("mute")
     if _room != null and _room.has_method("disconnect_from_room"):
@@ -103,6 +107,8 @@ func register_remote_player(account_id: int, remote: Node3D) -> void:
     if account_id <= 0 or not is_instance_valid(remote):
         return
     _remote_nodes[account_id] = remote
+    if bool(_speakers.get(account_id, false)):
+        speaker_changed.emit(account_id, true)
     if _remote_audio.has(account_id):
         _attach_remote_audio(account_id)
 
@@ -227,7 +233,9 @@ func _on_room_data_received(data: PackedByteArray, participant: Object, _kind: i
     if parsed is Dictionary:
         var account_id := int(str(participant.call("get_identity")))
         if account_id > 0:
-            speaker_changed.emit(account_id, bool(parsed.get("speaking", false)))
+            var speaking := bool(parsed.get("speaking", false))
+            _speakers[account_id] = speaking
+            speaker_changed.emit(account_id, speaking)
 
 func _on_track_subscribed(track: Object, _publication: Object, participant: Object) -> void:
     if int(track.call("get_kind")) != 1:
@@ -284,6 +292,7 @@ func _on_participant_disconnected(participant: Object) -> void:
         return
     var account_id := int(str(participant.call("get_identity")))
     if account_id > 0:
+        _speakers.erase(account_id)
         speaker_changed.emit(account_id, false)
         _close_remote_audio(account_id)
 
@@ -315,3 +324,7 @@ func _on_room_failed(error: String) -> void:
     microphone_open = false
     _set_speaking(false)
     voice_state_changed.emit("error", "فشل اتصال الصوت القريب: " + error)
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+        set_microphone_open(false)
