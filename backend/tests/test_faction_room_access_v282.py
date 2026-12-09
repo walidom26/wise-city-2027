@@ -22,17 +22,17 @@ with SessionLocal() as db:
     db.add(FactionMemberUnit(account_id=a.id, unit_id='investigations'))
     db.add(FactionMembership(account_id=b.id, faction_id='police', rank=6, on_duty=True))
     db.add(FactionMemberUnit(account_id=b.id, unit_id='patrol'))
-    db.execute(text("INSERT INTO v24_gangs(name,tag,owner_account_id,headquarters_key,created_at) VALUES ('Crew One','C1',:aid,'gang_hq_01',0)"), {"aid": a.id})
-    db.execute(text("INSERT INTO v24_gangs(name,tag,owner_account_id,headquarters_key,created_at) VALUES ('Crew Two','C2',:aid,'gang_hq_02',0)"), {"aid": b.id})
-    gang_one = db.execute(text("SELECT id FROM v24_gangs WHERE name='Crew One'")).scalar_one()
-    gang_two = db.execute(text("SELECT id FROM v24_gangs WHERE name='Crew Two'")).scalar_one()
-    db.execute(text("INSERT INTO v24_gang_members(gang_id,account_id,rank,joined_at,active) VALUES (:gid,:aid,'leader',0,1)"), {"gid": gang_one, "aid": a.id})
-    db.execute(text("INSERT INTO v24_gang_members(gang_id,account_id,rank,joined_at,active) VALUES (:gid,:aid,'leader',0,1)"), {"gid": gang_two, "aid": b.id})
-    slot_one = 1
-    slot_two = 2
     db.commit()
 ha = {'Authorization': 'Bearer ' + member_token}
 hb = {'Authorization': 'Bearer ' + wrong_unit_token}
+# Gang creation assigns one unique persistent headquarters slot to each gang.
+gang_one_response = client.post('/v24/gangs', headers=ha, json={'name':'Crew One','tag':'C1'})
+gang_two_response = client.post('/v24/gangs', headers=hb, json={'name':'Crew Two','tag':'C2'})
+assert gang_one_response.status_code == 200, gang_one_response.text
+assert gang_two_response.status_code == 200, gang_two_response.text
+slot_one = gang_one_response.json()['gang_slot']
+slot_two = gang_two_response.json()['gang_slot']
+assert slot_one != slot_two, (slot_one, slot_two)
 # Public lobby can be visited without faction membership.
 r = client.post('/v27/factions/rooms/access', headers=ha, json={'faction_id':'police','room_id':'public_lobby'})
 assert r.status_code == 200 and r.json()['allowed'] is True, r.text
