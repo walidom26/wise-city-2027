@@ -15,6 +15,8 @@ var _elapsed := 0.0
 
 func _ready() -> void:
     _load_local()
+    if not ApiClient.request_finished.is_connected(_on_api_request_finished):
+        ApiClient.request_finished.connect(_on_api_request_finished)
 
 func _process(delta: float) -> void:
     _elapsed += delta
@@ -22,16 +24,8 @@ func _process(delta: float) -> void:
         return
     var minutes := floori(_elapsed / 60.0)
     _elapsed = fmod(_elapsed, 60.0)
-    vitals["hunger"] = maxf(0.0, float(vitals.hunger) - 0.7 * minutes)
-    vitals["thirst"] = maxf(0.0, float(vitals.thirst) - 1.0 * minutes)
-    if float(vitals.hunger) <= 15.0:
-        vitals_warning.emit("hunger", float(vitals.hunger))
-    if float(vitals.thirst) <= 15.0:
-        vitals_warning.emit("thirst", float(vitals.thirst))
-    _refresh_condition()
-    _save_local()
-    vitals_changed.emit(vitals.duplicate(true))
-    server_sync_required.emit("vitals", vitals.duplicate(true))
+    # The backend owns needs decay; fetch its computed state instead of trusting client time.
+    ApiClient.fetch_needs()
 
 func apply_server_vitals(snapshot: Dictionary) -> void:
     for key in ["hunger","thirst","health"]:
@@ -45,9 +39,12 @@ func use_consumable(item_id: String, hunger_gain: float, thirst_gain: float) -> 
     if item_id.strip_edges().is_empty():
         return
     var payload := {"item_id":item_id,"hunger_gain":clampf(hunger_gain,0,100),"thirst_gain":clampf(thirst_gain,0,100)}
-    server_sync_required.emit("consume_item", payload)
-    # Do not grant local inventory or vitals until server responds.
-    vehicle_action_requested.emit("", "consume_item", payload)
+    # Inventory is consumed and needs restored atomically by the backend.
+    var err := ApiClient.use_inventory_item(item_id)
+    if err != OK:
+        vehicle_action_rejected.emit("", "تعذر إرسال طلب استخدام العنصر.")
+    else:
+        vehicle_action_requested.emit("", "consume_item", payload)
 
 func set_vehicle_snapshot(vehicle_id: String, snapshot: Dictionary) -> void:
     if vehicle_id.is_empty():
@@ -70,12 +67,40 @@ func request_vehicle_action(vehicle_id: String, action: String, value: Variant =
         return ERR_UNAVAILABLE
     if action == "refuel" and (float(value) <= 0.0 or float(value) > 100.0):
         return ERR_INVALID_PARAMETER
+    var numeric_id := vehicle_id.to_int()
+    var request_error: Error = OK
+    match action:
+        "lock":
+            request_error = ApiClient.set_owned_vehicle_lock(numeric_id, true)
+        "unlock":
+            request_error = ApiClient.set_owned_vehicle_lock(numeric_id, false)
+        "repair":
+            request_error = ApiClient.service_owned_vehicle(numeric_id, "repair")
+        "refuel":
+            request_error = ApiClient.service_owned_vehicle(numeric_id, "refuel")
+        _:
+            # Engine start/stop is emitted for the driving controller, which must
+            # validate the active server-issued vehicle lease before changing motion.
+            vehicle_action_requested.emit(vehicle_id, action, value)
+            server_sync_required.emit("vehicle_action", {"vehicle_id":vehicle_id,"action":action,"value":value})
+            return OK
+    if request_error != OK:
+        vehicle_action_rejected.emit(vehicle_id, "تعذر إرسال الإجراء إلى الخادم.")
+        return request_error
     vehicle_action_requested.emit(vehicle_id, action, value)
-    server_sync_required.emit("vehicle_action", {"vehicle_id":vehicle_id,"action":action,"value":value})
     return OK
 
 func apply_server_vehicle_state(vehicle_id: String, snapshot: Dictionary) -> void:
     set_vehicle_snapshot(vehicle_id, snapshot)
+
+func _on_api_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
+    if not success:
+        return
+    if operation in ["needs", "use_item"]:
+        apply_server_vitals(payload)
+    elif operation == "vehicle_lock":
+        # Request URL identifies the vehicle; the current selected vehicle is retained by caller.
+        pass
 
 func _refresh_condition() -> void:
     var h := float(vitals.health)
