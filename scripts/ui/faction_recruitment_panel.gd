@@ -10,6 +10,7 @@ var candidate_select: OptionButton
 var interview_note: LineEdit
 var toggle_button: Button
 var mic_button: Button
+var voice_indicator: Label
 var _voice_connected := false
 var _mic_enabled := false
 
@@ -20,6 +21,7 @@ func _ready() -> void:
     FactionRecruitmentSystem.status_changed.connect(_on_status_changed)
     FactionRecruitmentSystem.outfit_changed.connect(_on_outfit_changed)
     VoiceInterviewSystem.voice_state_changed.connect(_on_voice_state_changed)
+    VoiceInterviewSystem.speaking_changed.connect(_on_speaking_changed)
     _build_ui()
     if not ApiClient.access_token.is_empty():
         FactionRecruitmentSystem.refresh()
@@ -90,11 +92,15 @@ func _build_ui() -> void:
     mic_button.disabled = true
     mic_button.pressed.connect(_toggle_microphone)
     column.add_child(mic_button)
+    voice_indicator = Label.new()
+    voice_indicator.text = "الصوت: غير متصل"
+    voice_indicator.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(voice_indicator)
 
     interview_note = LineEdit.new()
     interview_note.placeholder_text = "ملاحظة قصيرة للقيادة بعد المقابلة"
     column.add_child(interview_note)
-    _add_button(column, "اعتماد اجتياز المقابلة الصوتية", func(): FactionRecruitmentSystem.submit_interview_result(true, interview_note.text))
+    _add_button(column, "اعتماد اجتياز المقابلة الصوتية", _pass_interview)
     _add_button(column, "إعادة المقابلة لاحقاً", func(): FactionRecruitmentSystem.submit_interview_result(false, interview_note.text))
     _add_button(column, "إرسال الدعوة الرسمية (الرتب 12–14)", _invite_selected)
     _add_button(column, "قبول دعوة الانضمام (المتقدم)", _accept_my_invite)
@@ -191,6 +197,18 @@ func _on_status_changed(message: String, is_error: bool) -> void:
 
 func _on_outfit_changed(uniform: Dictionary) -> void:
     status_label.text = "تم تحديث الزي الخادمي: %s" % str(uniform.get("id", "uniform"))
+
+func _pass_interview() -> void:
+    if not VoiceInterviewSystem.voice_connected:
+        _on_status_changed("لا يمكن اعتماد المقابلة دون اتصال صوتي فعلي.", true)
+        return
+    FactionRecruitmentSystem.submit_interview_result(true, interview_note.text)
+
+func _on_speaking_changed(account_id: int, speaking: bool) -> void:
+    if is_instance_valid(voice_indicator) and speaking:
+        voice_indicator.text = "● المتحدث الآن: %d" % account_id
+    elif is_instance_valid(voice_indicator):
+        voice_indicator.text = "الصوت متصل — لا يوجد متحدث حالياً"
 
 func _on_voice_state_changed(state: String, message: String) -> void:
     _voice_connected = state == "connected"
