@@ -15,8 +15,13 @@ const ROOF := "roof"
 const ROAD_MEDIAN_PATH := "res://assets/models/roads/median-barrier-glare-screen.glb"
 const CITY_MODEL_ROOT := "res://assets/models/"
 const USER_MATERIAL_FITTER := preload("res://scripts/user_material_fitter.gd")
-const CITY_NEIGHBORHOOD_SPACING := 240.0
+const CITY_NEIGHBORHOOD_SPACING := 400.0
 const CITY_NEIGHBORHOOD_COUNT := 5
+const MAINLAND_SIZE := Vector2(2600.0, 2600.0)
+const AIRPORT_ISLAND_CENTER := Vector3(2450.0, 0.0, 0.0)
+const AIRPORT_ISLAND_SIZE := Vector2(1050.0, 1200.0)
+const PORT_COMPLEX_CENTER := Vector3(-1375.0, 0.0, 0.0)
+const PORT_COMPLEX_SIZE := Vector2(650.0, 1250.0)
 
 var _materials: Dictionary = {}
 var _visual_tools: Dictionary = {}
@@ -42,8 +47,8 @@ var _city_asset_serial := 0
 
 
 func build_world() -> void:
-	# One unified metropolitan world. All streets, buildings and public spaces
-	# are created into the same world root; no separate maps are streamed.
+	# One large coastal metropolis: continuous mainland, a separate airport island,
+	# a long sea bridge and an industrial harbor on the opposite coast.
 	_rng.seed = 261126
 	add_to_group("world_expansion")
 	_setup_materials()
@@ -53,23 +58,74 @@ func build_world() -> void:
 	_create_roads()
 	_flush_geometry(true)
 	_create_road_collision()
-	_ground_patch("ContinuousMetroLand", Vector3(0, -0.18, 0), Vector2(1320, 1320), GRASS)
-	_ground_patch("WesternHarborWater", Vector3(-690, -0.10, -420), Vector2(180, 430), "water")
+	_water_surface("OpenOcean", Vector3(0, -0.52, 0), Vector2(7000, 6200))
+	_ground_patch("ContinuousMetroMainland", Vector3(0, -0.18, 0), MAINLAND_SIZE, GRASS)
+	_ground_patch("WesternPortReclaimedCoast", Vector3(PORT_COMPLEX_CENTER.x, -0.17, PORT_COMPLEX_CENTER.z), PORT_COMPLEX_SIZE, GRASS)
+	_ground_patch("EasternAirportIsland", Vector3(AIRPORT_ISLAND_CENTER.x, -0.18, AIRPORT_ISLAND_CENTER.z), AIRPORT_ISLAND_SIZE, GRASS)
+	_create_airport_access_and_runway()
+	_create_opposite_coast_port()
 	_register_region_catalog()
 	_create_complete_city()
 	_create_instanced_props()
 	_flush_geometry(false)
-	print("[WISE METRO] world=single_continuous_city neighborhoods=%d buildings=%d roads=%d" % [
+	print("[WISE METRO] world=single_continuous_city mainland=%s airport_island=%s bridge_m=980 port=west neighborhoods=%d buildings=%d roads=%d" % [
+		str(MAINLAND_SIZE), str(AIRPORT_ISLAND_SIZE),
 		CITY_NEIGHBORHOOD_COUNT * CITY_NEIGHBORHOOD_COUNT, _building_count, _road_records.size()])
+
+
+func _water_surface(label: String, center: Vector3, span: Vector2) -> void:
+	var visual := MeshInstance3D.new()
+	visual.name = label
+	var mesh := PlaneMesh.new()
+	mesh.size = span
+	mesh.subdivide_width = 4
+	mesh.subdivide_depth = 4
+	visual.mesh = mesh
+	visual.position = center
+	visual.material_override = _get_material("water")
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(visual)
+
+
+func _create_airport_access_and_runway() -> void:
+	# The island is physically separated from the mainland by open water.
+	# The 980 m elevated bridge is the only land access in this layout.
+	var pier_path := "roads/highway-bridge-pier.glb"
+	for pier_x in [1260.0, 1410.0, 1560.0, 1710.0, 1860.0]:
+		_add_city_asset(pier_path, Vector3(pier_x, 0.0, 0.0), 0.0, 1.0)
+	_add_city_asset("external/cc0_buildings/airport_terminal_building.glb",
+		Vector3(2220.0, 0.0, -110.0), 0.0, 0.82)
+	_add_city_asset("external/cc0_buildings/airport_control_tower.glb",
+		Vector3(2220.0, 0.0, 150.0), 0.0, 0.78)
+	_add_city_asset("external/cc0_buildings/concrete_parking_garage.glb",
+		Vector3(2350.0, 0.0, -260.0), 0.0, 0.72)
+	_add_city_asset("external/cc0_buildings/hotel_building.glb",
+		Vector3(2050.0, 0.0, -260.0), 0.0, 0.62)
+
+
+func _create_opposite_coast_port() -> void:
+	# Industrial harbor district occupies the opposite (western) shoreline.
+	_add_city_asset("external/cc0_buildings/industrial_factory_building.glb",
+		Vector3(-1450.0, 0.0, -360.0), 0.0, 0.92)
+	_add_city_asset("external/cc0_buildings/industrial_metal_warehouse.glb",
+		Vector3(-1450.0, 0.0, -120.0), 0.0, 0.88)
+	_add_city_asset("external/cc0_buildings/industrial_factory_building.glb",
+		Vector3(-1450.0, 0.0, 160.0), PI * 0.5, 0.88)
+	_add_city_asset("external/cc0_buildings/industrial_metal_warehouse.glb",
+		Vector3(-1450.0, 0.0, 400.0), PI * 0.5, 0.84)
+	_add_city_asset("vehicles/cargo_truck.glb", Vector3(-1600.0, 0.0, -260.0), PI * 0.5, 0.9)
+	_add_city_asset("vehicles/cargo_truck.glb", Vector3(-1600.0, 0.0, 260.0), PI * 0.5, 0.9)
+	_add_city_asset("external/cc0_buildings/concrete_parking_garage.glb",
+		Vector3(-1220.0, 0.0, 520.0), PI * 0.5, 0.72)
 
 
 func _create_complete_city() -> void:
 	var neighborhood_names := [
-		["West Harbor", "Portside", "Waterfront", "Marina", "Coastal Promenade"],
-		["Warehouse Quarter", "Arts District", "Old Market", "Civic Center", "Museum Mile"],
-		["West Downtown", "Financial District", "Central Business", "Grand Avenue", "East Downtown"],
-		["University Quarter", "Midtown", "Garden District", "Residential Heights", "Eastside"],
-		["South Beach", "South Park", "Stadium Quarter", "Airport Boulevard", "Airport City"]
+		["Northwest Coast", "North Waterfront", "North Market", "Museum Mile", "East Heights"],
+		["West Residential", "Arts Quarter", "Old Market", "Civic Center", "University Quarter"],
+		["Portside District", "Warehouse Quarter", "Central Business", "Grand Avenue", "East Downtown"],
+		["Westside Homes", "Stadium Quarter", "Medical District", "Financial East", "Eastside"],
+		["South Coast", "South Park", "South Market", "Garden District", "South Boulevard"]
 	]
 	for row in range(CITY_NEIGHBORHOOD_COUNT):
 		for col in range(CITY_NEIGHBORHOOD_COUNT):
@@ -109,8 +165,8 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 		"external/cc0_buildings/baseball_stadium.glb"
 	]
 	var is_core := row == 2 and col == 2
-	var is_waterfront := row == 0
-	var is_airport := row == 4 and col >= 3
+	var is_waterfront := row == 0 or row == 4
+	var is_port := row == 2 and col <= 1
 	for lot_row in range(4):
 		for lot_col in range(4):
 			var lot := Vector3(center.x - 82.0 + float(lot_col) * 54.0, 0.0,
@@ -121,8 +177,8 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 				scale_value = 0.82 if (lot_row + lot_col) % 3 == 0 else 0.68
 			elif is_waterfront:
 				scale_value = 0.48 if (lot_row + lot_col) % 2 == 0 else 0.58
-			elif is_airport:
-				scale_value = 0.50
+			elif is_port:
+				scale_value = 0.62
 			elif (row + col + lot_row + lot_col) % 4 == 0:
 				scale_value = 0.66
 			var yaw := float(posmod(row * 3 + col + lot_row * 2 + lot_col, 4)) * PI * 0.5
@@ -130,7 +186,7 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 			if building != null:
 				_building_count += 1
 				building.add_to_group("wise_metro_buildings")
-				building.set_meta("land_use", "central_business" if is_core else ("waterfront" if is_waterfront else ("airport_commercial" if is_airport else "mixed_urban")))
+				building.set_meta("land_use", "central_business" if is_core else ("waterfront" if is_waterfront else ("port_industrial" if is_port else "mixed_urban"))))
 				building.set_meta("neighborhood", neighborhood_name)
 			if lot_col < 3:
 				_add_box(CONCRETE, Vector3(lot.x + 27.0, -0.02, lot.z + 25.0), Vector3(3.0, 0.12, 42.0))
@@ -141,8 +197,8 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 		_add_city_asset("external/cc0_buildings/hospital_building.glb", center + Vector3(0,0,-112), 0.0, 0.76)
 	elif row == 3 and col == 2:
 		_add_city_asset("external/cc0_buildings/brick_train_station.glb", center + Vector3(0,0,-112), 0.0, 0.72)
-	elif is_airport:
-		_add_city_asset("external/cc0_buildings/airport_terminal_building.glb", center + Vector3(0,0,-112), 0.0, 0.72)
+	elif is_port:
+		_add_city_asset("external/cc0_buildings/industrial_metal_warehouse.glb", center + Vector3(0,0,-112), 0.0, 0.82)
 
 
 func _create_neighborhood_furniture(center: Vector3, neighborhood_name: String, row: int, col: int) -> void:
@@ -170,6 +226,13 @@ func get_world_summary() -> Dictionary:
 		"world_mode": "single_continuous_city",
 		"neighborhoods": CITY_NEIGHBORHOOD_COUNT * CITY_NEIGHBORHOOD_COUNT,
 		"buildings": _building_count,
+		"mainland_size_m": MAINLAND_SIZE,
+		"airport_island_center": AIRPORT_ISLAND_CENTER,
+		"airport_island_size_m": AIRPORT_ISLAND_SIZE,
+		"airport_bridge_name": "جسر المطار البحري الطويل",
+		"airport_bridge_approx_length_m": 980.0,
+		"port_center": PORT_COMPLEX_CENTER,
+		"port_side": "west_opposite_airport",
 		"roads": _road_records.duplicate(true),
 		"regions": _region_records.duplicate(true),
 		"road_triangles": _road_faces.size() / 3
@@ -263,29 +326,46 @@ func _get_material(key: String) -> Material:
 
 
 func _create_roads() -> void:
-	# Continuous 5 x 5 metropolitan street grid: avenues run through every block.
+	# The mainland uses a broad connected arterial/local grid, not isolated map tiles.
 	for lane in range(-10, 11):
-		var coordinate := float(lane) * 60.0
+		var coordinate := float(lane) * 100.0
 		var road_type := "arterial" if lane % 3 == 0 else "local"
-		var width := 17.0 if road_type == "arterial" else 10.0
-		_add_route("محور حضري شرقي-غربي %d" % lane, road_type, width,
-			[Vector3(-620,0,coordinate), Vector3(-360,0,coordinate), Vector3(-120,0,coordinate), Vector3(120,0,coordinate), Vector3(360,0,coordinate), Vector3(620,0,coordinate)])
-		_add_route("شارع حضري شمالي-جنوبي %d" % lane, road_type, width,
-			[Vector3(coordinate,0,-620), Vector3(coordinate,0,-360), Vector3(coordinate,0,-120), Vector3(coordinate,0,120), Vector3(coordinate,0,360), Vector3(coordinate,0,620)])
-	# Outer expressway connects the waterfront, airport and all residential neighborhoods.
-	_add_route("الحزام السريع للمدينة", "highway", 23.0, [
-		Vector3(-540,0,-540), Vector3(0,0,-540), Vector3(540,0,-540),
-		Vector3(540,0,0), Vector3(540,0,540), Vector3(0,0,540),
-		Vector3(-540,0,540), Vector3(-540,0,0), Vector3(-540,0,-540)])
-	_add_route("الواجهة البحرية", "arterial", 19.0, [
-		Vector3(-600,0,-470), Vector3(-360,0,-470), Vector3(-120,0,-470),
-		Vector3(120,0,-470), Vector3(360,0,-470), Vector3(600,0,-470)])
-	_add_route("محور وسط الأعمال", "arterial", 21.0, [
-		Vector3(0,0,-600), Vector3(0,0,-360), Vector3(0,0,-120),
-		Vector3(0,0,120), Vector3(0,0,360), Vector3(0,0,600)])
-	# Connected east-west river crossings and coastal bridge approaches.
-	_add_route("جسر النهر الشمالي", "bridge", 18.0, [Vector3(-300,0,-180), Vector3(-180,1.2,-180), Vector3(0,1.2,-180), Vector3(180,1.2,-180), Vector3(300,0,-180)])
-	_add_route("جسر الميناء الجنوبي", "bridge", 18.0, [Vector3(-360,0,300), Vector3(-180,1.2,300), Vector3(0,1.2,300), Vector3(180,1.2,300), Vector3(360,0,300)])
+		var width := 19.0 if road_type == "arterial" else 11.0
+		_add_route("محور حضري شرقي-غربي %d" % lane, road_type, width, [
+			Vector3(-1050,0,coordinate), Vector3(-700,0,coordinate), Vector3(-350,0,coordinate),
+			Vector3(0,0,coordinate), Vector3(350,0,coordinate), Vector3(700,0,coordinate), Vector3(1050,0,coordinate)])
+		_add_route("شارع حضري شمالي-جنوبي %d" % lane, road_type, width, [
+			Vector3(coordinate,0,-1050), Vector3(coordinate,0,-700), Vector3(coordinate,0,-350),
+			Vector3(coordinate,0,0), Vector3(coordinate,0,350), Vector3(coordinate,0,700), Vector3(coordinate,0,1050)])
+	_add_route("الحزام السريع للمدينة", "highway", 27.0, [
+		Vector3(-1080,0,-1080), Vector3(-540,0,-1080), Vector3(0,0,-1080), Vector3(540,0,-1080), Vector3(1080,0,-1080),
+		Vector3(1080,0,-540), Vector3(1080,0,0), Vector3(1080,0,540), Vector3(1080,0,1080),
+		Vector3(540,0,1080), Vector3(0,0,1080), Vector3(-540,0,1080), Vector3(-1080,0,1080),
+		Vector3(-1080,0,540), Vector3(-1080,0,0), Vector3(-1080,0,-540), Vector3(-1080,0,-1080)])
+	_add_route("طريق الواجهة الساحلية الشمالية", "arterial", 22.0, [
+		Vector3(-1120,0,-900), Vector3(-700,0,-900), Vector3(-350,0,-900),
+		Vector3(0,0,-900), Vector3(350,0,-900), Vector3(700,0,-900), Vector3(1120,0,-900)])
+	_add_route("محور وسط الأعمال", "arterial", 23.0, [
+		Vector3(0,0,-1080), Vector3(0,0,-700), Vector3(0,0,-350),
+		Vector3(0,0,0), Vector3(0,0,350), Vector3(0,0,700), Vector3(0,0,1080)])
+	_add_route("طريق الوصول الغربي إلى الميناء", "highway", 25.0, [
+		Vector3(-850,0,0), Vector3(-1100,0,0), Vector3(-1350,0,0), Vector3(-1600,0,0)])
+	_add_route("طريق الميناء الدائري", "arterial", 18.0, [
+		Vector3(-1600,0,-500), Vector3(-1700,0,-250), Vector3(-1700,0,250), Vector3(-1600,0,500),
+		Vector3(-1350,0,540), Vector3(-1150,0,400)])
+	# A long, elevated sea crossing to the airport island (the island is not attached to the mainland).
+	_add_route("جسر المطار البحري الطويل", "bridge", 32.0, [
+		Vector3(980,0,0), Vector3(1120,5,0), Vector3(1280,9,0), Vector3(1480,12,0),
+		Vector3(1680,12,0), Vector3(1860,8,0), Vector3(2020,0,0)])
+	_add_route("طريق المطار الداخلي", "arterial", 20.0, [
+		Vector3(2000,0,0), Vector3(2200,0,0), Vector3(2400,0,0), Vector3(2600,0,0)])
+	_add_route("مدرج مطار وايز الدولي", "runway", 48.0, [
+		Vector3(2630,0,-470), Vector3(2630,0,-220), Vector3(2630,0,0), Vector3(2630,0,220), Vector3(2630,0,470)])
+	_add_route("ممر الطائرات إلى المدرج", "taxiway", 19.0, [
+		Vector3(2200,0,-70), Vector3(2350,0,-70), Vector3(2500,0,-70), Vector3(2630,0,-70)])
+	# A secondary bridge crossing on the mainland river corridor.
+	_add_route("جسر النهر الحضري", "bridge", 20.0, [
+		Vector3(-300,0,-350), Vector3(-150,2,-350), Vector3(0,2,-350), Vector3(150,2,-350), Vector3(300,0,-350)])
 
 
 func _add_city_asset(relative_path: String, position: Vector3, yaw: float = 0.0,
@@ -686,14 +766,14 @@ func _register_safety_zones() -> void:
 func _register_region_catalog() -> void:
 	# Functional zones now sit inside one continuous metropolitan city.
 	var entries: Array = [
-		["مركز المدينة المالي", "منطقة عامة", "public", Vector3(0,0,0), Vector3(190,14,190), Color(0.12,0.74,0.75), ""],
-		["مقر البلدية", "منطقة آمنة", "safe", Vector3(0,0,90), Vector3(70,10,55), Color(0.26,0.84,0.55), ""],
-		["المستشفى المركزي", "منطقة آمنة", "safe", Vector3(0,0,-112), Vector3(65,12,55), Color(0.26,0.84,0.55), ""],
-		["منطقة الميناء", "منطقة خطرة", "danger", Vector3(-480,0,-470), Vector3(150,14,100), Color(0.93,0.46,0.24), ""],
-		["المطار الدولي", "منطقة عامة", "public", Vector3(480,0,480), Vector3(150,14,100), Color(0.32,0.77,0.88), ""],
-		["منطقة السيطرة الغربية", "منطقة استيلاء العصابات ١", "gang", Vector3(-380,0,0), Vector3(80,9,80), Color(0.92,0.29,0.25), "harbor_yard"],
-		["منطقة السيطرة الشرقية", "منطقة استيلاء العصابات ٢", "gang", Vector3(380,0,0), Vector3(80,9,80), Color(0.88,0.28,0.22), "eastside_turf"],
-		["منطقة السيطرة الجنوبية", "منطقة استيلاء العصابات ٣", "gang", Vector3(0,0,380), Vector3(80,9,80), Color(0.90,0.25,0.23), "north_market"]
+		["مركز المدينة المالي", "منطقة عامة", "public", Vector3(0,0,0), Vector3(300,14,300), Color(0.12,0.74,0.75), ""],
+		["مقر البلدية", "منطقة آمنة", "safe", Vector3(0,0,120), Vector3(100,10,80), Color(0.26,0.84,0.55), ""],
+		["المستشفى المركزي", "منطقة آمنة", "safe", Vector3(0,0,-180), Vector3(90,12,75), Color(0.26,0.84,0.55), ""],
+		["ميناء وايز التجاري", "منطقة خطرة", "danger", PORT_COMPLEX_CENTER, Vector3(620,14,1100), Color(0.93,0.46,0.24), ""],
+		["مطار وايز الدولي", "منطقة عامة", "public", AIRPORT_ISLAND_CENTER, Vector3(900,14,1050), Color(0.32,0.77,0.88), ""],
+		["منطقة السيطرة الغربية", "منطقة استيلاء العصابات ١", "gang", Vector3(-650,0,0), Vector3(130,9,130), Color(0.92,0.29,0.25), "harbor_yard"],
+		["منطقة السيطرة الشرقية", "منطقة استيلاء العصابات ٢", "gang", Vector3(650,0,0), Vector3(130,9,130), Color(0.88,0.28,0.22), "eastside_turf"],
+		["منطقة السيطرة الجنوبية", "منطقة استيلاء العصابات ٣", "gang", Vector3(0,0,650), Vector3(130,9,130), Color(0.90,0.25,0.23), "north_market"]
 	]
 	for entry in entries:
 		_ensure_region_area(str(entry[0]), str(entry[1]), str(entry[2]), entry[3], entry[4], str(entry[6]))
