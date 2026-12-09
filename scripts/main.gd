@@ -33,6 +33,7 @@ const INTERACTION_ZONE_CATALOG = preload("res://scripts/systems/interaction_zone
 const FACTION_TEST_PANEL = preload("res://scripts/ui/faction_test_panel.gd")
 const GAMEPLAY_SYSTEMS_PANEL = preload("res://scripts/ui/gameplay_systems_panel.gd")
 const FACTION_RECRUITMENT_PANEL = preload("res://scripts/ui/faction_recruitment_panel.gd")
+const RADIO_DASHBOARD_V67 = preload("res://scripts/systems/radio_dashboard_v67.gd")
 
 var player: CharacterBody3D
 var vehicle: CharacterBody3D
@@ -167,6 +168,7 @@ var active_challenge_event_id := ""
 var pending_challenge_checkpoint := 0
 var personal_parking_zone: Area3D
 var faction_test_panel: CanvasLayer
+var radio_dashboard_v67: CanvasLayer
 
 func _ready() -> void:
     world_audio = WORLD_AUDIO_SCRIPT.new()
@@ -199,6 +201,9 @@ func _ready() -> void:
     if is_instance_valid(world_expansion):
         world_expansion.call("set_stream_focus", player.global_position)
     _build_hud()
+    radio_dashboard_v67 = RADIO_DASHBOARD_V67.new()
+    radio_dashboard_v67.name = "FactionGangRadioV67"
+    add_child(radio_dashboard_v67)
     var recruitment_panel := FACTION_RECRUITMENT_PANEL.new()
     recruitment_panel.name = "FactionRecruitmentPanel"
     add_child(recruitment_panel)
