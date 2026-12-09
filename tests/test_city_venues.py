@@ -138,7 +138,7 @@ class CityVenueTests(unittest.TestCase):
         self.assertIn('"desert_relay": (285.0, -425.0, 55.0, 55.0)', self.backend)
         self.assertIn('different_gang_headquarters', (ROOT / "backend/app/factions_v27.py").read_text(encoding="utf-8"))
         self.assertIn('crew_room_%02d" % gang_slot', self.main)
-        self.assertIn('"north_market": (92.0, -78.0, 54.0, 54.0)', self.backend)
+        self.assertIn('"north_market": (92.0, -78.0, 55.0, 55.0)', self.backend)
         self.assertIn("rank < 3", self.backend)
         for territory_key in ["harbor_yard", "desert_relay", "north_market"]:
             self.assertIn(territory_key, self.backend)
