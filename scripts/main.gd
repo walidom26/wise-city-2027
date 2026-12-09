@@ -32,6 +32,7 @@ const INTERACTION_ZONE_SCENE = preload("res://scenes/zones/InteractionZone.tscn"
 const INTERACTION_ZONE_CATALOG = preload("res://scripts/systems/interaction_zone_catalog.gd")
 const FACTION_TEST_PANEL = preload("res://scripts/ui/faction_test_panel.gd")
 const GAMEPLAY_SYSTEMS_PANEL = preload("res://scripts/ui/gameplay_systems_panel.gd")
+const FACTION_RECRUITMENT_PANEL = preload("res://scripts/ui/faction_recruitment_panel.gd")
 
 var player: CharacterBody3D
 var vehicle: CharacterBody3D
@@ -195,6 +196,10 @@ func _ready() -> void:
     if is_instance_valid(world_expansion):
         world_expansion.call("set_stream_focus", player.global_position)
     _build_hud()
+    var recruitment_panel := FACTION_RECRUITMENT_PANEL.new()
+    recruitment_panel.name = "FactionRecruitmentPanel"
+    add_child(recruitment_panel)
+    recruitment_panel.call("configure", self)
     ems_hospital = EMS_HOSPITAL.new()
     ems_hospital.name = "EmsHospital"
     add_child(ems_hospital)
@@ -3021,6 +3026,42 @@ func _landmark_access(role: String) -> Dictionary:
         "Gang HQ": return {"faction_id":"gang", "room_id":"crew_room"}
     return {}
 
+func _add_recruitment_marker(faction_id: String, local_position: Vector3, marker_color: Color) -> void:
+    if not is_instance_valid(interior_root):
+        return
+    var marker := Node3D.new()
+    marker.name = "FactionRecruitmentMarker_" + faction_id
+    marker.position = local_position
+    interior_root.add_child(marker)
+    var ring_mesh := TorusMesh.new()
+    ring_mesh.inner_radius = 0.72
+    ring_mesh.outer_radius = 0.92
+    ring_mesh.rings = 24
+    ring_mesh.ring_segments = 12
+    var ring := MeshInstance3D.new()
+    ring.mesh = ring_mesh
+    var material := StandardMaterial3D.new()
+    material.albedo_color = marker_color
+    material.emission_enabled = true
+    material.emission = marker_color
+    material.emission_energy_multiplier = 2.0
+    ring.material_override = material
+    marker.add_child(ring)
+    var light := OmniLight3D.new()
+    light.position.y = 1.5
+    light.light_color = marker_color
+    light.light_energy = 0.8
+    light.omni_range = 5.0
+    marker.add_child(light)
+    var label := Label3D.new()
+    label.text = "انضمام إلى الفصيل\\nاقترب للتوقيع"
+    label.position.y = 2.1
+    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    label.font_size = 32
+    label.outline_size = 6
+    label.modulate = marker_color.lightened(0.35)
+    marker.add_child(label)
+
 func _enter_interior(display_name: String, role: String, origin: Vector3) -> void:
     interior_origin = origin
     active_interior_name = display_name
@@ -3035,6 +3076,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         police_hq_offset = offset
         police_hq_floor = 0
         police_hq_points = POLICE_HEADQUARTERS.build(interior_root, offset)
+        _add_recruitment_marker("police", offset + Vector3(0, 4.28, 8.5), Color("#0088FF"))
         player.global_position = offset + Vector3(0, 0.25, 5.5)
         _set_status("مركز الشرطة الرئيسي — أربعة طوابق. اقترب من دائرة زرقاء واضغط تفاعل.")
         return
@@ -3042,6 +3084,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         army_hq_offset = offset
         army_hq_floor = 0
         army_hq_points = ARMY_HEADQUARTERS.build(interior_root, offset)
+        _add_recruitment_marker("army", offset + Vector3(0, 0.12, -8.0), Color("#00C853"))
         active_interior_name = "القاعدة العسكرية الرئيسية"
         player.global_position = offset + Vector3(0, 0.25, 5.5)
         _set_status("القاعدة العسكرية الرئيسية — استخدم الدوائر الذهبية للدوام والمهام والتجهيزات.")
@@ -3051,6 +3094,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         guard_floor = 0
         active_guard_site = "hq"
         guard_points = GUARD_FACILITIES.build_headquarters(interior_root, offset)
+        _add_recruitment_marker("republican_guard", offset + Vector3(-10, 0.12, 4.6), Color("#2B303A"))
         active_interior_name = "مقر الحرس الجمهوري"
         player.global_position = offset + Vector3(0, 0.25, 5.5)
         _set_status("مقر الحرس الجمهوري — دخول الغرف والمهام والتصاريح يتحقق من الخادم.")
@@ -3067,6 +3111,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
     if role == "Hospital":
         active_interior_name = "مستشفى وايز سيتي العام"
         _build_hospital_interior(offset)
+        _add_recruitment_marker("ems", offset + Vector3(0, 0.12, -5.0), Color("#FF1744"))
         player.global_position = offset + Vector3(0,0.25,9.5)
         _set_status("المستشفى العام — اقترب من لوحة القسم واضغط تفاعل.")
         return
@@ -4328,6 +4373,8 @@ func _exit_interior() -> void:
     active_interior_role = ""
 
 func _process(delta: float) -> void:
+    if is_instance_valid(player) and interior_active:
+        FactionRecruitmentSystem.update_local_position(player.global_position, active_interior_role, delta)
     if is_instance_valid(world_expansion) and is_instance_valid(player):
         var stream_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
         world_expansion.call("set_stream_focus", stream_target.global_position)
