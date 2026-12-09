@@ -279,6 +279,8 @@ func _build() -> void:
     staff_id_input = _line("رقم حساب الإداري")
     staff_manage_row.add_child(staff_id_input)
     staff_role_select = OptionButton.new()
+    staff_role_select.add_item("اختر الإجراء")
+    staff_role_select.set_item_metadata(0, "")
     for item in [["إزالة من الإدارة","player"],["مساعد","helper"],["مشرف","moderator"],["إداري","administrator"],["إداري أول","senior_admin"]]:
         staff_role_select.add_item(item[0])
         staff_role_select.set_item_metadata(staff_role_select.item_count - 1, item[1])
@@ -364,6 +366,9 @@ func _set_staff_role() -> void:
         _set_status("أدخل رقم حساب صحيحاً وسبباً من 5 أحرف على الأقل", true)
         return
     var level_name := str(staff_role_select.get_item_metadata(staff_role_select.selected))
+    if level_name.is_empty():
+        _set_status("اختر الإجراء والرتبة المطلوبة أولاً", true)
+        return
     var err := V25AdminService.set_admin_role(aid, level_name, reason)
     if err != OK: _set_status("تعذر تغيير رتبة الإداري: " + str(err), true)
 
