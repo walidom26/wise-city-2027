@@ -44,6 +44,9 @@ var discipline_reason_input: LineEdit
 var discipline_duration_input: LineEdit
 var discipline_action_select: OptionButton
 var discipline_controls: Control
+var discipline_appeal_id_input: LineEdit
+var discipline_appeal_reason_input: LineEdit
+var discipline_appeal_review_controls: Control
 var appeal_id_input: LineEdit
 var appeal_reason_input: LineEdit
 var appeal_review_controls: Control
@@ -319,6 +322,16 @@ func _build() -> void:
     staff_content.add_child(discipline_reason_input)
     discipline_controls.add_child(_button("تسجيل الإنذار / إيقاف الصلاحيات", func(): _issue_staff_discipline(), true))
     discipline_controls.add_child(_button("عرض سجل المخالفات الإدارية", func(): _load_staff_discipline()))
+    discipline_controls.add_child(_button("عرض الاستئنافات الإدارية", func(): _load_staff_discipline_appeals()))
+    discipline_appeal_id_input = _line("رقم الاستئناف الإداري")
+    discipline_controls.add_child(discipline_appeal_id_input)
+    discipline_appeal_reason_input = _line("سبب قرار الاستئناف (10 أحرف على الأقل)")
+    discipline_controls.add_child(discipline_appeal_reason_input)
+    discipline_appeal_review_controls = HBoxContainer.new()
+    discipline_controls.add_child(discipline_appeal_review_controls)
+    discipline_appeal_review_controls.add_child(_button("قبول الاستئناف وإلغاء الإجراء", func(): _review_staff_discipline_appeal("approved")))
+    discipline_appeal_review_controls.add_child(_button("رفض الاستئناف", func(): _review_staff_discipline_appeal("rejected")))
+
 
     var search_box := HBoxContainer.new()
     player_search_row = search_box
@@ -428,6 +441,25 @@ func _load_staff_discipline() -> void:
         return
     var err := V25AdminService.staff_discipline_cases()
     if err != OK: _set_status("تعذر تحميل سجل الانضباط: " + str(err), true)
+
+func _load_staff_discipline_appeals() -> void:
+    if admin_role_name not in ["senior_admin", "owner"]:
+        _set_status("لا تملك صلاحية عرض الاستئنافات الإدارية العامة", true)
+        return
+    var err := V25AdminService.staff_discipline_appeals()
+    if err != OK: _set_status("تعذر تحميل الاستئنافات الإدارية: " + str(err), true)
+
+func _review_staff_discipline_appeal(decision: String) -> void:
+    if admin_role_name != "owner":
+        _set_status("قرار الاستئناف الإداري للمالك فقط", true)
+        return
+    var appeal_id := int(discipline_appeal_id_input.text.strip_edges())
+    var reason := discipline_appeal_reason_input.text.strip_edges()
+    if appeal_id <= 0 or reason.length() < 10:
+        _set_status("أدخل رقم الاستئناف وسبباً من 10 أحرف على الأقل", true)
+        return
+    var err := V25AdminService.review_staff_discipline_appeal(appeal_id, decision, reason)
+    if err != OK: _set_status("تعذر تسجيل قرار الاستئناف الإداري: " + str(err), true)
 
 func _load_appeals() -> void:
     var err := V25AdminService.appeals()
@@ -602,6 +634,12 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
     if operation == "v27_staff_discipline_list":
         _show("سجل المخالفات والإجراءات الإدارية", payload)
         return
+    if operation == "v27_staff_discipline_appeals":
+        _show("استئنافات قرارات الانضباط الإداري", payload)
+        return
+    if operation == "v27_staff_discipline_appeal_review":
+        _show("تم حفظ قرار الاستئناف الإداري", payload)
+        return
     if operation == "v25_confirm":
         confirmation_token = str(payload.get("confirmation_token", ""))
         if confirmation_token.is_empty(): _set_status("لم يعط الخادم رمز تأكيد", true); return
@@ -636,6 +674,7 @@ func _apply_permissions() -> void:
     audit_tab_button.visible = _has_permission("audit.read")
     archive_month_button.visible = admin_role_name == "owner"
     discipline_controls.visible = admin_role_name in ["senior_admin", "owner"]
+    discipline_appeal_review_controls.visible = admin_role_name == "owner"
     ticket_claim_button.visible = _has_permission("tickets.assign_self") or _has_permission("tickets.assign")
     ticket_assign_button.visible = _has_permission("tickets.assign")
     ticket_admin_input.visible = _has_permission("tickets.assign")
