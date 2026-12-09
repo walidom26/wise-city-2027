@@ -66,6 +66,8 @@ func set_microphone_enabled(enabled: bool) -> void:
         return
     microphone_enabled = enabled
     _mic_queue.clear()
+    if is_instance_valid(_mic_capture):
+        _mic_capture.clear_buffer()
     if enabled:
         if is_instance_valid(_mic_player) and not _mic_player.playing:
             _mic_player.play()
