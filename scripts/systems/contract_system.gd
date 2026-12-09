@@ -16,6 +16,7 @@ var active_contract: Dictionary = {}
 var _remaining := 0.0
 var _tick_accumulator := 0.0
 var _awaiting_acceptance := false
+var _deadline_reached := false
 
 func _process(delta: float) -> void:
     if active_contract.is_empty():
@@ -25,11 +26,11 @@ func _process(delta: float) -> void:
     if _tick_accumulator >= 1.0:
         _tick_accumulator = 0.0
         contract_tick.emit(str(active_contract.id), int(ceil(_remaining)))
-    if _remaining <= 0.0:
-        var expired_id := str(active_contract.id)
-        active_contract.clear()
-        contract_failed.emit(expired_id, "انتهى الوقت")
-        contracts_updated.emit(get_board())
+    if _remaining <= 0.0 and not _deadline_reached:
+        _deadline_reached = true
+        var abandon_error: Error = ApiClient.abandon_job()
+        if abandon_error != OK:
+            contract_error.emit("انتهى وقت العقد، وتعذر إرسال الإلغاء إلى الخادم.")
 
 func get_board() -> Array:
     var result: Array = []
@@ -47,6 +48,7 @@ func accept_contract(contract_id: String) -> Error:
             _remaining = 0.0
             _tick_accumulator = 0.0
             _awaiting_acceptance = true
+            _deadline_reached = false
             var err: Error = ApiClient.accept_job(str(item.job_id))
             if err != OK:
                 active_contract.clear()
@@ -65,8 +67,12 @@ func cancel_contract() -> void:
     if active_contract.is_empty():
         return
     var contract_id := str(active_contract.id)
+    if ApiClient.active_job_run_id > 0:
+        ApiClient.abandon_job()
     active_contract.clear()
     _remaining = 0.0
+    _awaiting_acceptance = false
+    _deadline_reached = false
     contract_failed.emit(contract_id, "ألغى اللاعب العقد")
     contracts_updated.emit(get_board())
 
@@ -95,6 +101,16 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             active_contract.clear()
             _awaiting_acceptance = false
             contract_failed.emit(failed_run_id, str(payload.get("detail", "لم يبدأ الخادم المهمة.")))
+    elif operation == "abandon_job" and not active_contract.is_empty():
+        if success:
+            var expired_id := str(active_contract.get("id", ""))
+            active_contract.clear()
+            _remaining = 0.0
+            _deadline_reached = false
+            contract_failed.emit(expired_id, "انتهى الوقت أو تم إلغاء العقد.")
+            contracts_updated.emit(get_board())
+        else:
+            contract_error.emit(str(payload.get("detail", "تعذر إلغاء العقد على الخادم.")))
     elif operation == "complete_job" and not active_contract.is_empty():
         if success:
             var done := active_contract.duplicate(true)
