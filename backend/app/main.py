@@ -2029,14 +2029,17 @@ def start_job(data: Optional[JobIn] = None, account: Account = Depends(current_a
 
 @app.post("/jobs/complete")
 def complete_job(data: JobCompleteIn, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
-    run = db.get(JobRun, data.run_id)
-    if not run or run.account_id != account.id: raise HTTPException(404, "Job run not found")
+    run = db.scalar(select(JobRun).where(
+        JobRun.id == data.run_id, JobRun.account_id == account.id
+    ).with_for_update())
+    if not run: raise HTTPException(404, "Job run not found")
     if run.status != "active": raise HTTPException(409, "Job run is not active")
     elapsed = int(time.time()) - run.started_at
     if elapsed < 30: raise HTTPException(400, "Job must run for at least 30 seconds")
     low, high = JOB_REWARDS.get(run.job_id, (50, 80))
     reward = low + (account.id * 17 + run.id * 13) % (high - low + 1)
-    profile = db.scalar(select(Profile).where(Profile.account_id == account.id))
+    profile = db.scalar(select(Profile).where(Profile.account_id == account.id).with_for_update())
+    if not profile: raise HTTPException(404, "Profile missing")
     xp_reward = JOB_XP_REWARDS.get(run.job_id, max(5, reward // 10))
     profile.cash += reward; profile.xp += xp_reward
     run.status, run.completed_at, run.reward = "completed", int(time.time()), reward
