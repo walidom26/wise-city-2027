@@ -10,9 +10,6 @@ func _ready() -> void:
     if not OS.is_debug_build():
         queue_free()
         return
-    var test_profile := load("res://resources/dev_test_player_data.tres") as PlayerData
-    if test_profile != null:
-        PermissionManager.apply_debug_profile(test_profile)
     _build_ui()
 
 func _build_ui() -> void:
@@ -60,6 +57,11 @@ func _toggle_panel() -> void:
 func _apply_selection() -> void:
     var faction := str(_faction_select.get_item_metadata(_faction_select.selected))
     var rank := _rank_select.get_selected_id()
+    if not PermissionManager.debug_override_active:
+        var test_profile := load("res://resources/dev_test_player_data.tres") as PlayerData
+        if test_profile == null or not PermissionManager.apply_debug_profile(test_profile):
+            _status.text = "تعذر تحميل ملف الاختبار المحلي."
+            return
     if not PermissionManager.set_debug_faction_rank(faction, rank):
         _status.text = "تعذر التبديل: ملف الاختبار غير مفعّل."
         return
