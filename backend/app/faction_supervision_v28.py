@@ -21,10 +21,14 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
     with engine.begin() as conn:
         conn.execute(text("""CREATE TABLE IF NOT EXISTS v28_faction_supervisors (
             account_id INTEGER PRIMARY KEY, faction_id VARCHAR(32) NOT NULL,
-            assigned_by INTEGER NOT NULL, assigned_at INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1)"""))
+            assigned_by INTEGER NOT NULL, assigned_at INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, previous_role VARCHAR(24) NOT NULL DEFAULT 'moderator')"""))
         conn.execute(text("""CREATE TABLE IF NOT EXISTS v28_faction_leaders (
             faction_id VARCHAR(32) PRIMARY KEY, account_id INTEGER NOT NULL,
             appointed_by INTEGER NOT NULL, appointed_at INTEGER NOT NULL, previous_rank INTEGER NOT NULL DEFAULT 1)"""))
+    supervisor_columns = {col["name"] for col in inspect(engine).get_columns("v28_faction_supervisors")}
+    if "previous_role" not in supervisor_columns:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE v28_faction_supervisors ADD COLUMN previous_role VARCHAR(24) NOT NULL DEFAULT 'moderator'"))
     if "previous_rank" not in {col["name"] for col in inspect(engine).get_columns("v28_faction_leaders")}:
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE v28_faction_leaders ADD COLUMN previous_rank INTEGER NOT NULL DEFAULT 1"))
@@ -67,22 +71,39 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
         target = db.get(Account, data.account_id)
         if not target: raise HTTPException(404, "Account not found")
         target_role = role(db, target.id) or target.role
-        if target_role not in ("moderator", "administrator"):
+        current_assignment = db.execute(text("SELECT previous_role FROM v28_faction_supervisors WHERE account_id=:a AND active=1"), {"a":target.id}).mappings().first()
+        if target_role not in ("moderator", "administrator") and not (target_role == "faction_supervisor" and current_assignment):
             raise HTTPException(400, "Supervisor must be selected from MODERATOR or ADMINISTRATOR")
-        if ADMIN_LEVEL.get(target_role, 0) >= ADMIN_LEVEL.get(actor_role, 0):
+        original_role = current_assignment["previous_role"] if current_assignment else target_role
+        if not current_assignment and ADMIN_LEVEL.get(target_role, 0) >= ADMIN_LEVEL.get(actor_role, 0):
             raise HTTPException(403, "Cannot appoint an equal or higher administrator")
         db.execute(text("""INSERT INTO v25_admin_roles(account_id,level,assigned_by,reason,active,updated_at)
             VALUES(:a,'faction_supervisor',:by,:r,1,:t)
             ON CONFLICT(account_id) DO UPDATE SET level='faction_supervisor',assigned_by=:by,reason=:r,active=1,updated_at=:t"""),
             {"a":target.id,"by":actor.id,"r":data.reason,"t":int(time.time())})
-        db.execute(text("""INSERT INTO v28_faction_supervisors(account_id,faction_id,assigned_by,assigned_at,active)
-            VALUES(:a,:f,:by,:t,1) ON CONFLICT(account_id) DO UPDATE SET faction_id=:f,assigned_by=:by,assigned_at=:t,active=1"""),
-            {"a":target.id,"f":data.faction_id,"by":actor.id,"t":int(time.time())})
+        db.execute(text("""INSERT INTO v28_faction_supervisors(account_id,faction_id,assigned_by,assigned_at,active,previous_role)
+            VALUES(:a,:f,:by,:t,1,:pr) ON CONFLICT(account_id) DO UPDATE SET faction_id=:f,assigned_by=:by,assigned_at=:t,active=1"""),
+            {"a":target.id,"f":data.faction_id,"by":actor.id,"t":int(time.time()),"pr":original_role})
         db.execute(text("INSERT INTO v25_audit(admin_id,target_id,action,reason,before_json,after_json,created_at) VALUES(:a,:t,'faction.supervisor.assign',:r,'{}',:f,:x)"),
                    {"a":actor.id,"t":target.id,"r":data.reason,"f":data.faction_id,"x":int(time.time())})
         db.commit()
         return {"success":True,"account_id":target.id,"role":"faction_supervisor","faction_id":data.faction_id,
                 "scope":"leader_appointment_only"}
+    @router.post("/remove-supervisor")
+    def remove_supervisor(data: LeaderChange, actor=Depends(current_account), db=Depends(db_dep)):
+        actor_role = role(db, actor.id) or actor.role
+        if ADMIN_LEVEL.get(actor_role, 0) < 4 or actor_role == "faction_supervisor":
+            raise HTTPException(403, "Only SENIOR ADMIN or OWNER can remove a faction supervisor")
+        assignment = db.execute(text("SELECT previous_role,faction_id FROM v28_faction_supervisors WHERE account_id=:a AND active=1"), {"a":data.account_id}).mappings().first()
+        if not assignment:
+            raise HTTPException(404, "No active supervisor assignment for this account")
+        db.execute(text("UPDATE v25_admin_roles SET level=:l,assigned_by=:by,reason=:r,active=1,updated_at=:t WHERE account_id=:a"),
+                   {"l":assignment["previous_role"],"by":actor.id,"r":data.reason,"t":int(time.time()),"a":data.account_id})
+        db.execute(text("UPDATE v28_faction_supervisors SET active=0 WHERE account_id=:a"), {"a":data.account_id})
+        db.execute(text("INSERT INTO v25_audit(admin_id,target_id,action,reason,before_json,after_json,created_at) VALUES(:a,:t,'faction.supervisor.remove',:r,:f,:l,:x)"),
+                   {"a":actor.id,"t":data.account_id,"r":data.reason,"f":assignment["faction_id"],"l":assignment["previous_role"],"x":int(time.time())})
+        db.commit()
+        return {"success":True,"account_id":data.account_id,"restored_role":assignment["previous_role"],"faction_id":assignment["faction_id"]}
     @router.get("/my-faction")
     def my_faction(actor=Depends(current_account), db=Depends(db_dep)):
         faction = supervisor_faction(db, actor)
