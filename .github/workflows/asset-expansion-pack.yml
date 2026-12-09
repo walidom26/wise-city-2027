@@ -9,6 +9,7 @@ on:
       - "tools/assets/download_polyhaven_textures.py"
       - "tools/assets/download_mint_cc0_interiors.py"
       - "tools/assets/download_mint_vehicle_towers.py"
+      - "assets/catalogs/weapon_gameplay_catalog.json"
       - ".github/workflows/asset-expansion-pack.yml"
   workflow_dispatch:
 
@@ -123,6 +124,8 @@ jobs:
           mkdir -p build/wise-city-asset-expansion
           cp -a assets/models/external/mint_cc0 build/wise-city-asset-expansion/
           cp -a assets/models/external/mint_vehicle_towers build/wise-city-asset-expansion/
+          mkdir -p build/wise-city-asset-expansion/catalogs
+          cp assets/catalogs/weapon_gameplay_catalog.json build/wise-city-asset-expansion/catalogs/
           cp -a assets/models/external/polyhaven build/wise-city-asset-expansion/
           cp -a assets/textures/external/polyhaven build/wise-city-asset-expansion/
           cp -a assets/models/role_npcs build/wise-city-asset-expansion/
