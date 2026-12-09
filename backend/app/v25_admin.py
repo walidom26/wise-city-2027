@@ -63,6 +63,13 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
     def require(db, account, permission):
         name=role(db,account.id) or base_role(account)
         if not name: raise HTTPException(403,"Administrative role required")
+        # V27 staff suspensions are enforced centrally for every protected admin action.
+        suspended = db.execute(text("""SELECT id FROM v27_admin_discipline
+            WHERE target_account_id=:a AND action='suspension' AND status='active'
+            AND (ends_at IS NULL OR ends_at>:t) ORDER BY id DESC LIMIT 1"""),
+            {"a":account.id,"t":now()}).first()
+        if suspended:
+            raise HTTPException(403,"Administrative access is temporarily suspended")
         allowed=PERMISSIONS.get(name,set())
         if "*" not in allowed and permission not in allowed: raise HTTPException(403,"Insufficient V25 permission")
         return name
