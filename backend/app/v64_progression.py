@@ -13,6 +13,7 @@ ACHIEVEMENTS = {
     "first_steps": {"title": "بداية الرحلة", "stat": "contracts_completed", "target": 1, "cash": 250, "xp": 50},
     "courier_veteran": {"title": "ساعي المدينة", "stat": "contracts_completed", "target": 10, "cash": 2500, "xp": 300},
     "good_citizen": {"title": "مواطن صالح", "stat": "reputation", "target": 100, "cash": 1000, "xp": 150},
+    "clean_driver": {"title": "سائق محترف", "stat": "distance_km", "target": 100, "cash": 1500, "xp": 200},
     "road_legend": {"title": "أسطورة الطرق", "stat": "distance_km", "target": 1000, "cash": 10000, "xp": 1000},
 }
 
@@ -32,6 +33,7 @@ def register_v64(app, context):
         reputation: Mapped[int] = mapped_column(Integer, default=0)
         contracts_completed: Mapped[int] = mapped_column(Integer, default=0)
         distance_km: Mapped[int] = mapped_column(Integer, default=0)
+        distance_meters: Mapped[int] = mapped_column(Integer, default=0)
         vehicles_owned: Mapped[int] = mapped_column(Integer, default=0)
         playtime_minutes: Mapped[int] = mapped_column(Integer, default=0)
         selected_title: Mapped[str] = mapped_column(String(64), default="")
@@ -114,6 +116,20 @@ def register_v64(app, context):
         return {"contracts_completed": progress.contracts_completed,
                 "reputation": progress.reputation, "new_achievements": unlocked}
 
+    def record_vehicle_distance(db, account_id: int, distance_meters: float):
+        if distance_meters <= 0:
+            return None
+        progress = ensure_progress(db, account_id)
+        profile = db.scalar(select(Profile).where(Profile.account_id == account_id).with_for_update())
+        if not profile:
+            return None
+        old_km = progress.distance_km
+        progress.distance_meters += max(0, int(distance_meters))
+        progress.distance_km = progress.distance_meters // 1000
+        progress.updated_at = datetime.now(timezone.utc)
+        unlocked = evaluate_achievements(db, progress, profile) if progress.distance_km > old_km else []
+        return {"distance_km": progress.distance_km, "new_achievements": unlocked}
+
     def record_offence(db, account_id: int, actor_account_id: int, code: str, description: str, severity: int):
         progress = ensure_progress(db, account_id)
         safe_severity = max(1, min(5, int(severity)))
@@ -180,4 +196,5 @@ def register_v64(app, context):
         return {"success": True, "selected_title": title_id}
 
     return {"record_contract_completion": record_contract_completion,
+            "record_vehicle_distance": record_vehicle_distance,
             "record_offence": record_offence, "snapshot": snapshot}
