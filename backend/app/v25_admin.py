@@ -203,6 +203,13 @@ def register_v25(app, engine, SessionLocal, Account, Profile, Punishment, Player
         row=one(db,"SELECT * FROM v25_tickets WHERE id=:i AND requester_id=:a",i=ticket_id,a=account.id)
         if not row or row["status"]!="closed": raise HTTPException(400,"Only requester can rate a closed ticket")
         db.execute(text("UPDATE v25_tickets SET rating=:r,updated_at=:t WHERE id=:i"),{"r":data.rating,"t":now(),"i":ticket_id}); audit(db,account.id,None,"ticket.rating",str(data.rating)); db.commit(); return {"success":True,"rating":data.rating}
+    @router.get("/my/punishments")
+    def my_punishments(account=Depends(current_account),db=Depends(db_dep)):
+        rows=many(db,"""SELECT id,action,reason,expires_at,active,created_at
+            FROM punishments WHERE target_account_id=:a AND active=1
+            AND (expires_at IS NULL OR expires_at=0 OR expires_at>:n)
+            ORDER BY id DESC LIMIT 100""",a=account.id,n=now())
+        return {"punishments":[dict(x) for x in rows]}
     @router.post("/appeals")
     def create_appeal(data:AppealIn,account=Depends(current_account),db=Depends(db_dep)):
         punishment = one(db,"SELECT id,action,reason,expires_at,active FROM punishments WHERE id=:i AND target_account_id=:a",i=data.punishment_id,a=account.id)
