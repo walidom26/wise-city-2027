@@ -2632,6 +2632,9 @@ func _clear_contract_waypoint() -> void:
     contract_waypoint = null
 
 func _start_local_job(job_id: String, job_name: String, target: Vector3, target_name: String) -> void:
+    if not ApiClient.access_token.is_empty():
+        _set_status("الوظائف المحلية متاحة دون اتصال فقط. استخدم لوحة العقود للمهام ذات المكافآت المعتمدة من الخادم.")
+        return
     if not JOBS_SYSTEM.JOBS.has(job_id):
         _set_status("هذه الوظيفة غير متاحة حالياً.")
         return
