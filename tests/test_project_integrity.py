@@ -443,3 +443,24 @@ require('"الشرطة والحرس: الكلبشات والمطلوبون وا�
 require('"التحيات والرقص والحركات"' in main_gd, "V67 emote menu is reachable from the in-game phone")
 require("allowed_animation = {" in backend_source and '"dance"' in backend_source, "V67 server relays validated social animation states")
 print("V67 custody and emote integration static checks passed; Godot device animation quality still requires runtime validation.")
+
+
+# V63 social animation and law-enforcement interaction contract.
+main_gd = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
+character_visual = (ROOT / "scripts/character_visual.gd").read_text(encoding="utf-8")
+api_source = (ROOT / "scripts/systems/api_client.gd").read_text(encoding="utf-8")
+backend_source = (ROOT / "backend/app/main.py").read_text(encoding="utf-8")
+
+require('"التحيات والرقص والحركات", "emotes"' in main_gd, "phone exposes the social emote menu")
+for state in ["greet", "wave", "salute", "dance", "clap", "hands_up", "point", "phone", "sit"]:
+    require(f'"{state}"' in main_gd and f'"{state}"' in character_visual, f"social animation is wired for {state}")
+require('ApiClient.send_world_input(Vector2.ZERO, false, state)' in main_gd, "emote actions are replicated through the live world session")
+require('active_emote_remaining = clampf(duration, 1.0, 12.0)' in main_gd, "emote actions have bounded automatic duration")
+require('func send_police_restraint' in api_source and '"/police/restraints"' in api_source, "client exposes cuff and uncuff API")
+require('func transfer_player_to_custody' in api_source and '"/police/custody"' in api_source, "client exposes timed custody transfer API")
+require('func fetch_custody_status' in api_source and '"/police/custody/status"' in api_source, "client exposes remaining custody time status API")
+require('@app.post("/police/restraints")' in backend_source, "server owns handcuff and release actions")
+require('if refresh_socket_restraint(account_id,current):' in backend_source, "server rejects movement while a player is restrained")
+require('@app.post("/police/custody")' in backend_source and '@app.get("/police/custody/status")' in backend_source, "server owns custody and jail timer state")
+require('"cuffed"' in character_visual and '"hands_up"' in character_visual, "character rig includes restraint and surrender poses")
+print("V63 social interaction and law-enforcement integrity checks passed; visual/runtime behaviour still requires Godot device testing.")
