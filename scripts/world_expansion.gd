@@ -154,6 +154,15 @@ func _create_neighborhood_furniture(center: Vector3, neighborhood_name: String, 
 		_add_lamp(center + offset)
 	for offset in [Vector3(-104,0,0), Vector3(104,0,0)]:
 		_add_city_asset("props/city_furniture/transit/bus-stop.glb", center + offset, PI * 0.5, 0.9)
+	_add_city_asset("props/city_furniture/emergency/fire-hydrant.glb", center + Vector3(-92,0,-92), 0.0, 0.9)
+	_add_city_asset("props/city_furniture/signs/stop-sign.glb", center + Vector3(92,0,92), PI, 0.9)
+	_add_city_asset("props/city_furniture/parks/litter-bin.glb", center + Vector3(18,0,18), 0.0, 0.9)
+	_add_city_asset("props/city_furniture/parks/bike-rack.glb", center + Vector3(-18,0,18), PI * 0.5, 0.9)
+	_add_city_asset("props/city_furniture/commerce/vending-machine.glb", center + Vector3(20,0,-20), PI, 0.9)
+	_add_city_asset("props/city_furniture/signs/street-name-sign.glb", center + Vector3(102,0,8), PI * 0.5, 0.9)
+	if row == 2 and col == 2:
+		for offset in [Vector3(-18,0,-18), Vector3(18,0,-18), Vector3(-18,0,18), Vector3(18,0,18)]:
+			_add_city_asset("props/city_furniture/traffic/traffic-signal.glb", center + offset, 0.0, 0.9)
 
 
 func get_world_summary() -> Dictionary:
