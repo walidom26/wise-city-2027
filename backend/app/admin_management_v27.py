@@ -37,15 +37,6 @@ def can_review_staff_complaint(reviewer_rank, reviewer_id, subject_id):
     return reviewer_rank == "owner" and reviewer_id != subject_id
 
 
-def can_target_staff(actor_rank, target_rank):
-    """General admin actions against staff require strictly higher global authority."""
-    order = {"helper":1,"moderator":2,"administrator":3,"faction_supervisor":4,"senior_admin":5,"owner":6}
-    if target_rank not in order:
-        return actor_rank in order
-    if actor_rank not in order or target_rank == "owner":
-        return False
-    return order[actor_rank] > order[target_rank]
-
 
 def install(engine):
     ddl = [
