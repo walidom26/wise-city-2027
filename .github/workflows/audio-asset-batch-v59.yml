@@ -5,6 +5,12 @@ on:
     paths:
       - ".github/workflows/audio-asset-batch-v59.yml"
       - "scripts/audio/import_audio_batch_v59.py"
+  pull_request:
+    branches: [assets/audio-world-batch-v56]
+    types: [opened, reopened, synchronize]
+    paths:
+      - ".github/workflows/audio-asset-batch-v59.yml"
+      - "scripts/audio/import_audio_batch_v59.py"
   workflow_dispatch:
 permissions:
   contents: write
