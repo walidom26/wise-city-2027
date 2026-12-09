@@ -55,6 +55,8 @@ func build_world() -> void:
 	_place_complete_road_asset_set()
 	_flush_geometry(true)
 	_create_road_collision()
+	_ground_patch("ContinuousMetroLand", Vector3(0, -0.18, 0), Vector2(1320, 1320), GRASS)
+	_ground_patch("WesternHarborWater", Vector3(-690, -0.10, -420), Vector2(180, 430), "water")
 	_register_region_catalog()
 	_create_complete_city()
 	_create_instanced_props()
@@ -81,11 +83,6 @@ func _create_complete_city() -> void:
 
 func _create_city_neighborhood(center: Vector3, neighborhood_name: String, row: int, col: int) -> void:
 	_active_neighborhood_id = neighborhood_name
-	_visual_tools.clear()
-	_tree_trunks.clear()
-	_tree_crowns.clear()
-	_lamp_posts.clear()
-	_lamp_heads.clear()
 	_create_neighborhood_buildings(center, neighborhood_name, row, col)
 	_create_neighborhood_furniture(center, neighborhood_name, row, col)
 	_active_neighborhood_id = ""
@@ -134,6 +131,7 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 			var yaw := float(posmod(row * 3 + col + lot_row * 2 + lot_col, 4)) * PI * 0.5
 			var building := _add_city_asset(str(tower_assets[pick]), lot, yaw, scale_value)
 			if building != null:
+				_building_count += 1
 				building.add_to_group("wise_metro_buildings")
 				building.set_meta("land_use", "central_business" if is_core else ("waterfront" if is_waterfront else ("airport_commercial" if is_airport else "mixed_urban")))
 				building.set_meta("neighborhood", neighborhood_name)
