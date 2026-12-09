@@ -77,6 +77,12 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
         original_role = current_assignment["previous_role"] if current_assignment else target_role
         if not current_assignment and ADMIN_LEVEL.get(target_role, 0) >= ADMIN_LEVEL.get(actor_role, 0):
             raise HTTPException(403, "Cannot appoint an equal or higher administrator")
+        prior_leader = db.execute(text("SELECT faction_id,previous_rank FROM v28_faction_leaders WHERE account_id=:a"), {"a":target.id}).mappings().first()
+        if prior_leader:
+            faction_member = db.get(FactionMembership, target.id)
+            if faction_member:
+                faction_member.rank = max(1, int(prior_leader["previous_rank"]))
+            db.execute(text("DELETE FROM v28_faction_leaders WHERE faction_id=:f"), {"f":prior_leader["faction_id"]})
         db.execute(text("""INSERT INTO v25_admin_roles(account_id,level,assigned_by,reason,active,updated_at)
             VALUES(:a,'faction_supervisor',:by,:r,1,:t)
             ON CONFLICT(account_id) DO UPDATE SET level='faction_supervisor',assigned_by=:by,reason=:r,active=1,updated_at=:t"""),
@@ -99,6 +105,12 @@ def register_v28_faction_supervision(app, engine, Account, Profile, FactionMembe
             raise HTTPException(404, "No active supervisor assignment for this account")
         db.execute(text("UPDATE v25_admin_roles SET level=:l,assigned_by=:by,reason=:r,active=1,updated_at=:t WHERE account_id=:a"),
                    {"l":assignment["previous_role"],"by":actor.id,"r":data.reason,"t":int(time.time()),"a":data.account_id})
+        prior_leader = db.execute(text("SELECT faction_id,previous_rank FROM v28_faction_leaders WHERE account_id=:a"), {"a":data.account_id}).mappings().first()
+        if prior_leader:
+            faction_member = db.get(FactionMembership, data.account_id)
+            if faction_member:
+                faction_member.rank = max(1, int(prior_leader["previous_rank"]))
+            db.execute(text("DELETE FROM v28_faction_leaders WHERE faction_id=:f"), {"f":prior_leader["faction_id"]})
         db.execute(text("UPDATE v28_faction_supervisors SET active=0 WHERE account_id=:a"), {"a":data.account_id})
         db.execute(text("INSERT INTO v25_audit(admin_id,target_id,action,reason,before_json,after_json,created_at) VALUES(:a,:t,'faction.supervisor.remove',:r,:f,:l,:x)"),
                    {"a":actor.id,"t":data.account_id,"r":data.reason,"f":assignment["faction_id"],"l":assignment["previous_role"],"x":int(time.time())})
