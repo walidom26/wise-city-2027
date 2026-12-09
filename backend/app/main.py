@@ -2031,6 +2031,18 @@ def complete_job(data: JobCompleteIn, account: Account = Depends(current_account
     db.commit()
     return {"success":True,"reward":reward,"cash":profile.cash,"xp":profile.xp}
 
+@app.post("/jobs/abandon")
+def abandon_job(data: JobCompleteIn, account: Account = Depends(current_account), db: Session = Depends(db_dep)):
+    run = db.scalar(select(JobRun).where(JobRun.id == data.run_id, JobRun.account_id == account.id).with_for_update())
+    if not run:
+        raise HTTPException(404, "Job run not found")
+    if run.status != "active":
+        raise HTTPException(409, "Job run is not active")
+    run.status = "cancelled"
+    run.completed_at = int(time.time())
+    db.commit()
+    return {"success":True,"run_id":run.id,"status":run.status}
+
 @app.get("/vehicles/catalog")
 def vehicle_catalog():
     return [{"id":key,**value,"available_to_players":value["price"] > 0} for key,value in VEHICLE_CATALOG.items()]
