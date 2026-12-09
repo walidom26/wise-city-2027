@@ -279,7 +279,7 @@ func _build() -> void:
     staff_id_input = _line("رقم حساب الإداري")
     staff_manage_row.add_child(staff_id_input)
     staff_role_select = OptionButton.new()
-    for item in [["مساعد","helper"],["مشرف","moderator"],["إداري","administrator"],["إداري أول","senior_admin"]]:
+    for item in [["إزالة من الإدارة","player"],["مساعد","helper"],["مشرف","moderator"],["إداري","administrator"],["إداري أول","senior_admin"]]:
         staff_role_select.add_item(item[0])
         staff_role_select.set_item_metadata(staff_role_select.item_count - 1, item[1])
     staff_manage_row.add_child(staff_role_select)
