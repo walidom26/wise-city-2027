@@ -130,7 +130,6 @@ func _toggle_panel() -> void:
     panel.visible = not panel.visible
     if panel.visible:
         FactionRecruitmentSystem.refresh()
-        FactionRecruitmentSystem.refresh_board()
 
 func _sign_selected_faction() -> void:
     var faction_id := str(faction_select.get_item_metadata(faction_select.selected))
