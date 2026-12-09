@@ -28,3 +28,9 @@ def test_moderators_can_read_but_not_manage_staff_roles():
 def test_senior_admin_can_manage_roles_but_not_promote_to_owner():
     assert "roles.manage" in PERMISSIONS["senior_admin"]
     assert not can_manage_admin_role(LEVELS["senior_admin"], LEVELS["helper"], LEVELS["owner"])
+
+
+def test_higher_rank_can_remove_lower_rank_staff_access():
+    assert can_manage_admin_role(LEVELS["owner"], LEVELS["senior_admin"], 0)
+    assert can_manage_admin_role(LEVELS["senior_admin"], LEVELS["moderator"], 0)
+    assert not can_manage_admin_role(LEVELS["moderator"], LEVELS["administrator"], 0)
