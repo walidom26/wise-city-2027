@@ -8,6 +8,10 @@ var _vitals_text: Label
 var _contract_text: Label
 var _profile_text: Label
 var _active_tab := "contracts"
+var _complaint_target: LineEdit
+var _complaint_category: OptionButton
+var _complaint_description: TextEdit
+var _complaint_results: VBoxContainer
 
 func configure(game_root: Node) -> void:
     _game_root = game_root
@@ -27,6 +31,7 @@ func _build_ui() -> void:
     _add_tab_button(tabs, "المهام", "contracts")
     _add_tab_button(tabs, "الحالة", "vitals")
     _add_tab_button(tabs, "الملف", "profile")
+    _add_tab_button(tabs, "شكوى", "complaints")
 
     _panel = PanelContainer.new()
     _panel.name = "GameplaySystemsPanel"
@@ -77,6 +82,8 @@ func _add_tab_button(parent: HBoxContainer, title: String, tab: String) -> void:
     parent.add_child(button)
 
 func _connect_services() -> void:
+    if not ApiClient.request_finished.is_connected(_on_api_request_finished):
+        ApiClient.request_finished.connect(_on_api_request_finished)
     if not ContractSystem.contract_tick.is_connected(_on_contract_tick):
         ContractSystem.contract_tick.connect(_on_contract_tick)
     if not ContractSystem.contract_accepted.is_connected(_on_contract_changed):
@@ -116,6 +123,7 @@ func _refresh_all() -> void:
         "contracts": _build_contracts_tab()
         "vitals": _build_vitals_tab()
         "profile": _build_profile_tab()
+        "complaints": _build_complaints_tab()
 
 func _build_contracts_tab() -> void:
     _add_heading("العقود والمهام السريعة")
@@ -191,6 +199,96 @@ func _build_vitals_tab() -> void:
     _body.add_child(service_row)
     _add_action_button(service_row, "إصلاح", func(): _request_vehicle(vehicle_id, "repair"))
     _add_action_button(service_row, "تعبئة الوقود", func(): _request_vehicle(vehicle_id, "refuel"))
+
+func _build_complaints_tab() -> void:
+    _add_heading("شكوى إدارية رسمية")
+    _add_label("أرسل بلاغاً موثقاً ضد إداري عند وجود إساءة أو تجاوز. لا ترسل كلمات المرور أو معلوماتك السرية. تتم مراجعة الشكوى من الإدارة العليا.")
+    _complaint_target = LineEdit.new()
+    _complaint_target.placeholder_text = "رقم حساب الإداري المشكو منه"
+    _complaint_target.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    _body.add_child(_complaint_target)
+    _complaint_category = OptionButton.new()
+    for item in [["إساءة استخدام الصلاحيات","abuse"],["سلوك غير مهني","unprofessional"],["تجاوز الصلاحيات","power_misuse"],["إهمال متكرر","neglect"],["أخرى","other"]]:
+        _complaint_category.add_item(item[0])
+        _complaint_category.set_item_metadata(_complaint_category.item_count - 1, item[1])
+    _body.add_child(_complaint_category)
+    _complaint_description = TextEdit.new()
+    _complaint_description.placeholder_text = "اشرح ما حدث، مع ذكر الوقت التقريبي وما يثبت الواقعة (20 حرفاً على الأقل)."
+    _complaint_description.custom_minimum_size = Vector2(0, 120)
+    _complaint_description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _body.add_child(_complaint_description)
+    var submit := Button.new()
+    submit.text = "إرسال الشكوى إلى الإدارة"
+    submit.pressed.connect(_submit_player_complaint)
+    _body.add_child(submit)
+    var refresh := Button.new()
+    refresh.text = "عرض شكاواي السابقة"
+    refresh.pressed.connect(_load_player_complaints)
+    _body.add_child(refresh)
+    _add_heading("سجل الشكاوى")
+    _complaint_results = VBoxContainer.new()
+    _complaint_results.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _body.add_child(_complaint_results)
+    _load_player_complaints()
+
+func _submit_player_complaint() -> void:
+    if ApiClient.access_token.is_empty():
+        _set_status("سجّل الدخول أولاً لإرسال الشكوى.")
+        return
+    var target_id := int(_complaint_target.text.strip_edges())
+    var description := _complaint_description.text.strip_edges()
+    if target_id <= 0 or description.length() < 20:
+        _set_status("أدخل رقم حساب صحيحاً ووصفاً لا يقل عن 20 حرفاً.")
+        return
+    var category := str(_complaint_category.get_item_metadata(_complaint_category.selected))
+    var err := V25AdminService.create_staff_complaint(target_id, category, description)
+    _set_status("جارٍ إرسال الشكوى..." if err == OK else "تعذر إرسال الشكوى: " + error_string(err))
+
+func _load_player_complaints() -> void:
+    if ApiClient.access_token.is_empty():
+        _set_status("سجّل الدخول لعرض الشكاوى السابقة.")
+        return
+    var err := V25AdminService.staff_complaints()
+    if err != OK:
+        _set_status("تعذر تحميل الشكاوى: " + error_string(err))
+
+func _on_api_request_finished(operation: String, success: bool, payload: Dictionary) -> void:
+    if not is_instance_valid(_panel) or not _panel.visible or _active_tab != "complaints":
+        return
+    if operation == "v27_staff_complaint_create":
+        if success:
+            _set_status("تم تسجيل الشكوى بنجاح. رقمها: %s" % str(payload.get("complaint_id", "—")))
+            if is_instance_valid(_complaint_description):
+                _complaint_description.text = ""
+            _load_player_complaints()
+        else:
+            _set_status("رفض الخادم الشكوى: " + str(payload.get("detail", payload)))
+    elif operation == "v27_staff_complaints":
+        if not success:
+            _set_status("تعذر تحميل سجل الشكاوى.")
+            return
+        if not is_instance_valid(_complaint_results):
+            return
+        for child in _complaint_results.get_children():
+            child.queue_free()
+        var items: Array = payload.get("complaints", [])
+        if items.is_empty():
+            _add_complaint_result("لا توجد شكاوى مسجلة.")
+            return
+        for item in items:
+            var status := str(item.get("status", "open"))
+            var status_ar := "قيد المراجعة" if status == "open" else "تم تثبيت المخالفة" if status == "upheld" else "مرفوضة"
+            _add_complaint_result("شكوى #%s | حساب الإداري: %s\\nالحالة: %s\\nالنوع: %s\\nالسبب: %s" % [
+                str(item.get("id", "")), str(item.get("subject_id", "")), status_ar,
+                str(item.get("category", "")), str(item.get("decision_reason", item.get("description", "")))
+            ])
+
+func _add_complaint_result(value: String) -> void:
+    var label := Label.new()
+    label.text = value
+    label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _complaint_results.add_child(label)
+    _complaint_results.add_child(HSeparator.new())
 
 func _build_profile_tab() -> void:
     _add_heading("الملف والإنجازات")
