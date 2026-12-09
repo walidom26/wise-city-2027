@@ -42,8 +42,8 @@ func _run() -> void:
     expansion.set_process(false) # Drive sector transitions deterministically in this test.
     var initial_stream: Dictionary = expansion.call("get_streaming_summary")
     var initial_loaded: Array = initial_stream.get("loaded", [])
-    _check(int(initial_stream.get("available", 0)) >= 8 and "downtown" in initial_loaded,
-        "تهيئة قطاع وسط المدينة مع تعريف القطاعات الخارجية (%d متاح، %d محمل)" % [int(initial_stream.get("available", 0)), initial_loaded.size()])
+    _check(int(initial_stream.get("available", 0)) >= 12 and "downtown" in initial_loaded,
+        "تهيئة وسط المدينة مع 12 قطاعاً مفتوحاً متاحاً (%d متاح، %d محمل)" % [int(initial_stream.get("available", 0)), initial_loaded.size()])
     expansion.call("debug_focus_at", Vector3(438, 0, -42))
     await process_frame
     await process_frame
@@ -61,6 +61,14 @@ func _run() -> void:
         "العودة إلى وسط المدينة تعيد التحميل وتسجل تفريغ القطاع السابق")
     expansion.call("debug_load_all_sectors")
     await process_frame
+    var expanded_stream: Dictionary = expansion.call("get_streaming_summary")
+    var expanded_loaded: Array = expanded_stream.get("loaded", [])
+    var new_districts := ["university", "coastal_resort", "south_suburbs", "eastern_business"]
+    var missing_districts: Array[String] = []
+    for district_id in new_districts:
+        if district_id not in expanded_loaded:
+            missing_districts.append(district_id)
+    _check(missing_districts.is_empty(), "تحميل قطاعات الجامعة والمنتجع والضواحي والمركز المالي (%d مفقود)" % missing_districts.size())
 
     var supplied_asset_counts: Dictionary = {}
     for sector_id in ["downtown", "rich_quarter", "old_town", "port_industry", "airport"]:
@@ -105,7 +113,7 @@ func _run() -> void:
 
     var summary: Dictionary = expansion.call("get_world_summary")
     var routes: Array = summary.get("roads", [])
-    _check(routes.size() >= 40, "وجود أجزاء طرق فعلية لشبكة المناطق (%d)" % routes.size())
+    _check(routes.size() >= 60, "وجود شبكة طرق مترابطة ممتدة إلى المناطق الجديدة (%d)" % routes.size())
     _check(int(summary.get("road_triangles", 0)) >= 80, "سطح طريق قابل للتصادم مولّد كشبكة مثلثات")
     var road_asset_summary: Dictionary = expansion.call("get_road_asset_usage_summary")
     _check(int(road_asset_summary.get("unique_model_count", 0)) >= 17,
@@ -140,6 +148,32 @@ func _run() -> void:
     if not sign_placement_errors.is_empty():
         print("[WorldTest] sign placement errors: ", sign_placement_errors)
     _check(int(summary.get("buildings", 0)) >= 50, "وجود مبانٍ ومواقع مع تصادمات مادية")
+    var new_sector_assets := [
+        "external/cc0_buildings/modern_school_building.glb",
+        "external/cc0_buildings/public_library_building.glb",
+        "external/cc0_buildings/football_stadium.glb",
+        "external/cc0_buildings/hotel_building.glb",
+        "external/cc0_buildings/restaurant_building.glb",
+        "external/cc0_buildings/apartment_tower_block.glb",
+        "external/cc0_buildings/glass_skyscraper_tower.glb",
+        "external/cc0_buildings/modern_office_skyscraper.glb"
+    ]
+    var missing_new_assets: Array[String] = []
+    for asset_path in new_sector_assets:
+        var found_asset := false
+        for sector_id in new_districts:
+            var sector_root := expansion.get_node_or_null("Sector_" + sector_id)
+            if sector_root == null:
+                continue
+            for asset_node in sector_root.find_children("*", "Node3D", true, false):
+                if str(asset_node.get_meta("city_asset_source", "")) == asset_path:
+                    found_asset = true
+                    break
+            if found_asset:
+                break
+        if not found_asset:
+            missing_new_assets.append(asset_path)
+    _check(missing_new_assets.is_empty(), "استخدام النماذج المعمارية الفعلية في القطاعات الجديدة (%d مفقود)" % missing_new_assets.size())
     var winter_root := expansion.get_node_or_null("Sector_winter")
     var mosque_sign := winter_root.find_child("NorthernMosqueSign", true, false) if winter_root else null
     _check(winter_root != null and mosque_sign != null,
