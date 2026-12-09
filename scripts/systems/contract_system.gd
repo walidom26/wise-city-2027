@@ -19,7 +19,7 @@ var _awaiting_acceptance := false
 var _deadline_reached := false
 
 func _process(delta: float) -> void:
-    if active_contract.is_empty():
+    if active_contract.is_empty() or _awaiting_acceptance:
         return
     _remaining = maxf(0.0, _remaining - delta)
     _tick_accumulator += delta
