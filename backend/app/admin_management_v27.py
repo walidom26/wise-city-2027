@@ -308,6 +308,8 @@ def register_admin_v27(app, engine, current_account, db_dep):
     @router.get("/discipline/appeals")
     def list_discipline_appeals(account=Depends(current_account), db=Depends(db_dep)):
         current_role = db.execute(text("SELECT level FROM v25_admin_roles WHERE account_id=:a AND active=1"), {"a":account.id}).scalar() or account.role
+        if current_role in ("senior_admin","owner"):
+            role_for(db, account)
         if current_role not in ("senior_admin","owner"):
             rows = db.execute(text("""SELECT p.id appeal_id,p.case_id,p.reason,p.status,p.decision_reason,
                 p.created_at,p.updated_at FROM v27_admin_discipline_appeals p
@@ -349,6 +351,7 @@ def register_admin_v27(app, engine, current_account, db_dep):
     def list_discipline(account=Depends(current_account), db=Depends(db_dep), target_account_id: int = 0):
         current_role = db.execute(text("SELECT level FROM v25_admin_roles WHERE account_id=:a AND active=1"), {"a":account.id}).scalar() or account.role
         if current_role in ("senior_admin","owner"):
+            role_for(db, account)
             selected_target = target_account_id
         else:
             selected_target = account.id
