@@ -80,8 +80,9 @@ func fetch_jobs() -> Error:
 func accept_job(job_id: String) -> Error:
     return _send("accept_job", "/jobs/accept", HTTPClient.METHOD_POST, {"job_id":job_id}, true)
 
-func start_job() -> Error:
-    return _send("start_job", "/jobs/start", HTTPClient.METHOD_POST, {}, true)
+func start_job(job_id: String = "") -> Error:
+    var payload := {"job_id":job_id} if not job_id.is_empty() else {}
+    return _send("start_job", "/jobs/start", HTTPClient.METHOD_POST, payload, true)
 
 func complete_job() -> Error:
     if active_job_run_id <= 0: return ERR_DOES_NOT_EXIST
