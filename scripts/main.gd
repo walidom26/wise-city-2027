@@ -29,6 +29,7 @@ const VEHICLE_DEALERSHIP_DASHBOARD = preload("res://scripts/systems/vehicle_deal
 const PERSONAL_GARAGE_DASHBOARD = preload("res://scripts/systems/personal_garage_dashboard.gd")
 const LAW_ENFORCEMENT_DASHBOARD = preload("res://scripts/systems/law_enforcement_dashboard.gd")
 const INTERACTION_ZONE_SCENE = preload("res://scenes/zones/InteractionZone.tscn")
+const INTERACTION_ZONE_CATALOG = preload("res://scripts/systems/interaction_zone_catalog.gd")
 const FACTION_TEST_PANEL = preload("res://scripts/ui/faction_test_panel.gd")
 
 var player: CharacterBody3D
@@ -262,13 +263,27 @@ func _setup_interaction_zones() -> void:
     parking.global_position = player.global_position + Vector3(0.0, -0.12, 2.5)
     personal_parking_zone = parking
 
-func _on_interaction_zone_activated(_zone_id: StringName, action_key: StringName, _payload: Dictionary) -> void:
-    match action_key:
-        &"personal_garage":
-            if is_instance_valid(personal_garage_dashboard):
-                personal_garage_dashboard.call("_toggle_panel")
+func _on_interaction_zone_activated(_zone_id: StringName, action_key: StringName, payload: Dictionary) -> void:
+    if action_key == &"personal_garage":
+        if is_instance_valid(personal_garage_dashboard):
+            personal_garage_dashboard.call("_toggle_panel")
+        return
+    var point_index := int(payload.get("point_index", -1))
+    match str(payload.get("faction", "")):
+        "police":
+            nearest_hq_point = point_index
+            _interact_police_hq()
+        "army":
+            nearest_army_point = point_index
+            _interact_army_hq()
+        "republican_guard":
+            nearest_guard_point = point_index
+            _interact_guard_site()
+        "hospital":
+            nearest_hospital_point = point_index
+            _interact_hospital()
         _:
-            _set_status("هذه النقطة مسجلة؛ لم يتم ربط إجراءها بعد.")
+            _set_status("هذه العلامة لا تملك إجراءً مرتبطاً بعد.")
 
 func get_personal_parking_spawn_position() -> Vector3:
     if not is_instance_valid(personal_parking_zone):
@@ -3635,13 +3650,21 @@ func _build_hospital_interior(o: Vector3) -> void:
         {"name":"محطة التمريض العلوية","pos":o+Vector3(10.3,4.9,-5),"action":"exam","floor":2},
         {"name":"إدارة المستشفى","pos":o+Vector3(10.5,4.9,5),"action":"admin","floor":2}
     ]
-    for point in hospital_points:
-        var marker := Label3D.new()
-        marker.text = "◆  " + str(point.name)
-        marker.position = point.pos+Vector3(0,2.2,0)
-        marker.font_size = 22
-        marker.modulate = Color(0.92,0.97,0.90)
-        interior_root.add_child(marker)
+    for i in range(hospital_points.size()):
+        var point: Dictionary = hospital_points[i]
+        var action := str(point.get("action", ""))
+        var required_faction := ""
+        var permission_key := ""
+        var minimum_rank := 1
+        if action in ["ambulance_bay", "medical_store", "pharmacy"]:
+            required_faction = "ems"
+            permission_key = "ems_ambulance" if action == "ambulance_bay" else "ems_duty"
+            minimum_rank = 2 if action == "ambulance_bay" else 1
+        elif action == "admin":
+            required_faction = "ems"
+            permission_key = "ems_duty"
+            minimum_rank = 5
+        INTERACTION_ZONE_CATALOG.make_custom_zone(interior_root, "HospitalInteraction_%s_%d" % [action, i], str(point.get("name", "خدمة طبية")), action, Color("#FF1744"), required_faction, minimum_rank, permission_key, point.get("pos", o), {"faction":"hospital","point_index":i}, "+")
 
 func _update_hospital_prompt() -> void:
     nearest_hospital_point = -1
