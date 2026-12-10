@@ -129,7 +129,7 @@ jobs:
           chmod +x "$GODOT_BIN"
           wget -q "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz" -O "$GODOT_HOME/godot_templates.tpz"
           unzip -q -o -j "$GODOT_HOME/godot_templates.tpz" -d "$TEMPLATE_DIR"
-          printf '%s\\n' "$GODOT_VERSION" > "$TEMPLATE_DIR/version.txt"
+          printf '%s\n' "$GODOT_VERSION" > "$TEMPLATE_DIR/version.txt"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
