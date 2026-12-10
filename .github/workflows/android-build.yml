@@ -141,10 +141,20 @@ jobs:
           export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
           EOF
           "$GODOT_BIN" --version
-          "$GODOT_BIN" --headless --editor --path . --install-android-build-template
+          # Extract the official Android source template directly. Running
+          # Godot's editor installer here forces a full project import before
+          # export and can stall on the multi-thousand-asset checkout.
+          ANDROID_SOURCE="$TEMPLATE_DIR/android_source.zip"
+          if [ ! -s "$ANDROID_SOURCE" ]; then
+            echo "Godot export template archive does not contain android_source.zip."
+            find "$TEMPLATE_DIR" -maxdepth 1 -type f -printf '%f\\n'
+            exit 1
+          fi
+          mkdir -p android/build
+          unzip -q -o "$ANDROID_SOURCE" -d android/build
           test -f android/build/gradlew
           chmod +x android/build/gradlew
-          echo "Installed Godot Android Gradle template into android/build."
+          echo "Installed Godot Android Gradle source template into android/build."
 
       - name: Export Android debug APK
         run: |
