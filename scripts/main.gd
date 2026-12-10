@@ -423,14 +423,14 @@ func _build_environment() -> void:
     add_child(sun)
 
 func _build_city() -> void:
-	# WISE METRO replaces the former disconnected desert/snow/mountain map.
-	# The complete city terrain, road network and all neighborhoods are built
-	# together under one WorldExpansion root; no separate maps are created.
-	world_expansion = Node3D.new()
-	world_expansion.name = "WorldExpansion"
-	world_expansion.set_script(WORLD_EXPANSION)
-	add_child(world_expansion)
-	world_expansion.call("build_world")
+    # WISE METRO replaces the former disconnected desert/snow/mountain map.
+    # The complete city terrain, road network and all neighborhoods are built
+    # together under one WorldExpansion root; no separate maps are created.
+    world_expansion = Node3D.new()
+    world_expansion.name = "WorldExpansion"
+    world_expansion.set_script(WORLD_EXPANSION)
+    add_child(world_expansion)
+    world_expansion.call("build_world")
 
 func _streetlight(pos: Vector3) -> void:
     _box("StreetLightPole", pos + Vector3(0,2.6,0), Vector3(0.14,5.2,0.14), Color(0.18,0.20,0.22))
