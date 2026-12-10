@@ -99,7 +99,7 @@ func update_local_position(world_position: Vector3, interior_role: String, delta
         var target := Vector3(float(point.get("x", 0.0)), float(point.get("y", 0.0)), float(point.get("z", 0.0)))
         if world_position.distance_to(target) <= float(point.get("radius", 7.0)):
             _checkpoint_pending = checkpoint_id
-            var err := ApiClient.complete_faction_tour_checkpoint(checkpoint_id)
+            var err: Error := ApiClient.complete_faction_tour_checkpoint(checkpoint_id)
             if err != OK:
                 _checkpoint_pending = ""
                 status_changed.emit("تعذر تسجيل نقطة الجولة: " + error_string(err), true)

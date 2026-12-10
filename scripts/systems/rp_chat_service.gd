@@ -19,7 +19,7 @@ func submit_message(channel: String, raw_text: String, recipient_account_id: int
     var server_channel := channel
     if channel == "local":
         server_channel = "nearby"
-    var err := ApiClient.send_chat(server_channel, str(prepared["wire_message"]), recipient_account_id)
+    var err: Error := ApiClient.send_chat(server_channel, str(prepared["wire_message"]), recipient_account_id)
     if err != OK:
         chat_request_rejected.emit("تعذر إرسال الرسالة إلى الخادم.")
         return err
