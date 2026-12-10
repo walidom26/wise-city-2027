@@ -19,6 +19,11 @@ const USER_MATERIAL_FITTER := preload("res://scripts/user_material_fitter.gd")
 const STREAM_LOAD_RADIUS := 275.0
 const STREAM_UNLOAD_RADIUS := 345.0
 const STREAM_UPDATE_INTERVAL := 0.35
+## The player-facing world is one continuous landmass.  The previous sector
+## streamer made the airport, port and city feel like disconnected maps.
+## Areas below are only authoring groups; they are never loaded/unloaded.
+const OPEN_WORLD_SIZE := Vector2(9000.0, 8500.0)
+const SEAMLESS_WORLD := true
 const SECTOR_CENTERS := {
 	"downtown": Vector3(35, 0, -22),
 	"rich_quarter": Vector3(180, 0, 117),
@@ -56,28 +61,41 @@ var _stream_unload_count := 0
 var _city_asset_scenes: Dictionary = {}
 var _costa_vista_scenes: Dictionary = {}
 var _city_asset_serial := 0
+var _open_world_root: Node3D
 
 
 func build_world() -> void:
 	_rng.seed = 261126
 	add_to_group("world_expansion")
+	_open_world_root = Node3D.new()
+	_open_world_root.name = "OpenWorld"
+	_open_world_root.set_meta("world_size_m", OPEN_WORLD_SIZE)
+	_open_world_root.set_meta("seamless", true)
+	add_child(_open_world_root)
 	_setup_materials()
+	_create_open_world_terrain()
 	_road_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_shoulder_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_marking_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_create_roads()
+	_create_long_distance_network()
 	_place_complete_road_asset_set()
 	_flush_geometry(true)
 	_create_road_collision()
 	_register_region_catalog()
-	_update_loaded_sectors(true)
+	# Build every authored area once.  Nothing is streamed at runtime, so
+	# travelling between the port, airport and city never crosses a map seam.
+	for key in SECTOR_CENTERS:
+		_build_sector(str(key))
 	print("[WorldExpansion] roads=%d regions=%d buildings=%d road_faces=%d" % [
 		_road_records.size(), _region_records.size(), _building_count, _road_faces.size() / 3])
-	print("[WorldExpansion] streamed sectors=%d/%d load_radius=%.0fm unload_radius=%.0fm" % [
-		_sector_roots.size(), SECTOR_CENTERS.size(), STREAM_LOAD_RADIUS, STREAM_UNLOAD_RADIUS])
+	print("[WorldExpansion] seamless world=%.1fkm x %.1fkm areas=%d (no sector streaming)" % [
+		OPEN_WORLD_SIZE.x / 1000.0, OPEN_WORLD_SIZE.y / 1000.0, _sector_roots.size()])
 
 
 func _process(delta: float) -> void:
+	if SEAMLESS_WORLD:
+		return
 	_stream_timer += delta
 	if _stream_timer >= STREAM_UPDATE_INTERVAL:
 		_stream_timer = 0.0
@@ -95,9 +113,9 @@ func force_stream_refresh() -> void:
 
 ## Test hook: generate every district once so total geometry/collision coverage can be checked.
 func debug_load_all_sectors() -> void:
-	for sector_id in SECTOR_CENTERS:
-		if not _sector_roots.has(sector_id):
-			_build_sector(str(sector_id))
+	# Compatibility hook for older validation scenes.  The seamless world is
+	# already complete after build_world().
+	return
 
 
 func debug_focus_at(position: Vector3) -> void:
@@ -109,10 +127,13 @@ func get_streaming_summary() -> Dictionary:
 	return {"available": SECTOR_CENTERS.size(), "loaded": _sector_roots.keys(),
 		"load_count": _stream_load_count, "unload_count": _stream_unload_count,
 		"load_radius": STREAM_LOAD_RADIUS, "unload_radius": STREAM_UNLOAD_RADIUS,
-		"focus": _stream_focus}
+		"focus": _stream_focus, "seamless": SEAMLESS_WORLD,
+		"world_size_m": OPEN_WORLD_SIZE, "world_size_km": OPEN_WORLD_SIZE / 1000.0}
 
 
 func _update_loaded_sectors(force: bool) -> void:
+	if SEAMLESS_WORLD:
+		return
 	for key in SECTOR_CENTERS:
 		var sector_id := str(key)
 		var center: Vector3 = SECTOR_CENTERS[key]
@@ -128,8 +149,9 @@ func _build_sector(sector_id: String) -> void:
 	if _sector_roots.has(sector_id) or not SECTOR_CENTERS.has(sector_id):
 		return
 	var root := Node3D.new()
-	root.name = "Sector_%s" % sector_id
-	root.set_meta("stream_sector_id", sector_id)
+	root.name = "Area_%s" % sector_id
+	root.set_meta("world_area_id", sector_id)
+	root.set_meta("stream_sector_id", sector_id) # legacy metadata for saved RP data
 	add_child(root)
 	var first_generated_child := get_child_count()
 	_active_sector_id = sector_id
@@ -305,6 +327,61 @@ func _create_outer_land() -> void:
 	_ground_patch("RacePaddock", Vector3(392, -0.02, 294), Vector2(148, 124), SAND)
 	_ground_patch("WinterPlaza", Vector3(11, -0.02, -427), Vector2(108, 100), SNOW)
 	_ground_patch("MilitaryPlateau", Vector3(366, -0.02, -425), Vector2(160, 170), "rock")
+
+
+func _create_open_world_terrain() -> void:
+	# One large, low-poly terrain plane replaces the old collection of isolated
+	# district floors.  It deliberately uses a PlaneMesh rather than box blocks;
+	# the authored buildings and roads sit on this continuous mainland.
+	var terrain_mesh := PlaneMesh.new()
+	terrain_mesh.size = OPEN_WORLD_SIZE
+	terrain_mesh.subdivide_width = 32
+	terrain_mesh.subdivide_depth = 32
+	var terrain := MeshInstance3D.new()
+	terrain.name = "SeamlessTerrain_9x8_5km"
+	terrain.mesh = terrain_mesh
+	terrain.position = Vector3(0, -0.58, 0)
+	terrain.material_override = _get_material(GRASS)
+	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_open_world_root.add_child(terrain)
+	var floor_body := StaticBody3D.new()
+	floor_body.name = "SeamlessTerrainCollision"
+	floor_body.position = Vector3(0, -0.70, 0)
+	var floor_shape := CollisionShape3D.new()
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(OPEN_WORLD_SIZE.x, 0.24, OPEN_WORLD_SIZE.y)
+	floor_shape.shape = floor_box
+	floor_body.add_child(floor_shape)
+	_open_world_root.add_child(floor_body)
+
+
+func _create_long_distance_network() -> void:
+	# Regional highways create real travel continuity beyond the authored city
+	# core.  The existing airport and harbour approaches join these corridors.
+	_add_route("الحزام السريع الغربي", "highway", 24.0, [
+		Vector3(-4300, 0.0, -3300), Vector3(-4480, 0.0, -1500),
+		Vector3(-4490, 0.0, 450), Vector3(-4300, 0.0, 2100), Vector3(-3700, 0.0, 4000)])
+	_add_route("الحزام السريع الشرقي", "highway", 24.0, [
+		Vector3(3700, 0.0, -4000), Vector3(4300, 0.0, -2200),
+		Vector3(4490, 0.0, -500), Vector3(4480, 0.0, 1600), Vector3(4200, 0.0, 4050)])
+	_add_route("الطريق الساحلي الجنوبي", "highway", 22.0, [
+		Vector3(-3700, 0.0, 4000), Vector3(-1900, 0.0, 4180),
+		Vector3(0, 0.0, 4210), Vector3(2100, 0.0, 4180), Vector3(4200, 0.0, 4050)])
+	_add_route("الطريق الشمالي الجبلي", "highway", 22.0, [
+		Vector3(-4300, 0.0, -3300), Vector3(-2200, 0.0, -4100),
+		Vector3(0, 0.0, -4160), Vector3(2200, 0.0, -4100), Vector3(3700, 0.0, -4000)])
+	_add_route("وصلة الميناء إلى الحزام", "bridge", 18.0, [
+		Vector3(-545, 0.0, -70), Vector3(-900, 1.5, -260),
+		Vector3(-1450, 2.8, -620), Vector3(-2350, 2.8, -1050), Vector3(-4300, 0.0, -1500)])
+	_add_route("وصلة المطار إلى الحزام", "highway", 18.0, [
+		Vector3(472, 0.0, -10), Vector3(760, 0.0, -140),
+		Vector3(1350, 0.0, -520), Vector3(2300, 0.0, -1250), Vector3(4300, 0.0, -2200)])
+	_add_route("محور المدينة إلى الجنوب", "arterial", 16.0, [
+		Vector3(0, 0.0, 108), Vector3(0, 0.0, 620),
+		Vector3(0, 0.0, 1450), Vector3(0, 0.0, 2500), Vector3(0, 0.0, 4210)])
+	_add_route("محور المدينة إلى الشمال", "arterial", 16.0, [
+		Vector3(0, 0.0, -116), Vector3(0, 0.0, -650),
+		Vector3(0, 0.0, -1500), Vector3(0, 0.0, -2500), Vector3(0, 0.0, -4160)])
 
 
 func _ground_patch(label: String, center: Vector3, span: Vector2, material_key: String) -> void:

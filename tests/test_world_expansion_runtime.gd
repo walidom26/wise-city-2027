@@ -25,32 +25,33 @@ func _run() -> void:
         _fail("طبقة WorldExpansion غير موجودة في المشهد")
         _finish()
         return
-    expansion.set_process(false) # Drive sector transitions deterministically in this test.
     var initial_stream: Dictionary = expansion.call("get_streaming_summary")
     var initial_loaded: Array = initial_stream.get("loaded", [])
-    _check(int(initial_stream.get("available", 0)) >= 8 and "downtown" in initial_loaded,
-        "تهيئة قطاع وسط المدينة مع تعريف القطاعات الخارجية (%d متاح، %d محمل)" % [int(initial_stream.get("available", 0)), initial_loaded.size()])
+    var world_size: Vector2 = initial_stream.get("world_size_m", Vector2.ZERO)
+    _check(bool(initial_stream.get("seamless", false)) and world_size.x >= 8400.0 and world_size.y >= 8000.0
+        and initial_loaded.size() >= 8,
+        "تهيئة عالم واحد مستمر أكبر من 8.4×8.0 كم (%s، %d مناطق داخلية)" % [str(world_size), initial_loaded.size()])
     expansion.call("debug_focus_at", Vector3(438, 0, -42))
     await process_frame
     await process_frame
     var airport_stream: Dictionary = expansion.call("get_streaming_summary")
     var airport_loaded: Array = airport_stream.get("loaded", [])
-    _check("airport" in airport_loaded and not ("downtown" in airport_loaded),
-        "الانتقال إلى المطار يحمّل قطاعه ويفرّغ القطاعات البعيدة")
+    _check("airport" in airport_loaded and "downtown" in airport_loaded and int(airport_stream.get("unload_count", 0)) == 0,
+        "الانتقال إلى المطار يبقي المدينة والميناء متصلين دون تفريغ خريطة")
     _check(get_nodes_in_group("gang_territory").size() == 3,
         "بقاء مناطق الفصائل الثلاث قابلة للاستعلام بعد تفريغ الرسوم البعيدة")
     expansion.call("debug_focus_at", Vector3.ZERO)
     await process_frame
     await process_frame
     var returned_stream: Dictionary = expansion.call("get_streaming_summary")
-    _check("downtown" in returned_stream.get("loaded", []) and int(returned_stream.get("unload_count", 0)) >= 1,
-        "العودة إلى وسط المدينة تعيد التحميل وتسجل تفريغ القطاع السابق")
+    _check("downtown" in returned_stream.get("loaded", []) and int(returned_stream.get("unload_count", 0)) == 0,
+        "العودة إلى وسط المدينة لا تسبب تفريغاً أو انقطاعاً في العالم")
     expansion.call("debug_load_all_sectors")
     await process_frame
 
     var supplied_asset_counts: Dictionary = {}
     for sector_id in ["downtown", "rich_quarter", "old_town", "port_industry", "airport"]:
-        var sector_root := expansion.get_node_or_null("Sector_" + sector_id)
+        var sector_root := expansion.get_node_or_null("Area_" + sector_id)
         if sector_root == null:
             continue
         for asset_node in sector_root.find_children("*", "Node3D", true, false):
@@ -126,7 +127,7 @@ func _run() -> void:
     if not sign_placement_errors.is_empty():
         print("[WorldTest] sign placement errors: ", sign_placement_errors)
     _check(int(summary.get("buildings", 0)) >= 50, "وجود مبانٍ ومواقع مع تصادمات مادية")
-    var winter_root := expansion.get_node_or_null("Sector_winter")
+    var winter_root := expansion.get_node_or_null("Area_winter")
     var mosque_sign := winter_root.find_child("NorthernMosqueSign", true, false) if winter_root else null
     _check(winter_root != null and mosque_sign != null,
         "وجود جامع الشمال ضمن قطاع المدينة الشتوية القابل لإعادة التحميل")
@@ -218,18 +219,17 @@ func _run() -> void:
     var player := game.get_node_or_null("LocalPlayer") as CharacterBody3D
     if player != null:
         player.set_physics_process(false)
-        expansion.set_process(true)
         player.global_position = Vector3(438, 0, -42)
         await create_timer(0.55).timeout
         var auto_airport: Dictionary = expansion.call("get_streaming_summary")
-        _check("airport" in auto_airport.get("loaded", []) and not ("downtown" in auto_airport.get("loaded", [])),
-            "التحميل التلقائي عند انتقال اللاعب دون استدعاء أداة الاختبار")
+        _check("airport" in auto_airport.get("loaded", []) and "downtown" in auto_airport.get("loaded", [])
+            and int(auto_airport.get("unload_count", 0)) == 0,
+            "الانتقال الفعلي إلى المطار دون تفريغ أو شاشة فصل")
         player.global_position = Vector3.ZERO
         await create_timer(0.55).timeout
         var auto_return: Dictionary = expansion.call("get_streaming_summary")
-        _check("downtown" in auto_return.get("loaded", []),
-            "إعادة تحميل وسط المدينة تلقائيًا بعد العودة")
-        expansion.set_process(false)
+        _check("downtown" in auto_return.get("loaded", []) and int(auto_return.get("unload_count", 0)) == 0,
+            "العودة إلى المدينة داخل نفس العالم المستمر")
     else:
         _fail("تعذر الوصول إلى اللاعب لاختبار البث التلقائي")
 
