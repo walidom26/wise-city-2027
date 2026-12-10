@@ -44,6 +44,7 @@ class KenneyAudioIntakeTests(unittest.TestCase):
                 record = MODULE.collect_pack({"id": "test-pack", "name": "Test Pack", "url": "https://example.invalid/test.zip", "source": "https://example.invalid", "minimum": 2})
             self.assertEqual(record["license"], "CC0-1.0")
             self.assertTrue(record["license_file_verified"])
+            self.assertTrue((root / record["license_file"]).is_file())
             self.assertEqual(record["audio_file_count"], 2)
             for item in record["files"]:
                 self.assertEqual(len(item["sha256"]), 64)
