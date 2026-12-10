@@ -42,6 +42,15 @@ class V52RacingContractTests(unittest.TestCase):
         self.assertIn('V52GoldLedger(', RACING)
         self.assertIn('WalletTransaction(', RACING)
 
+    def test_weekly_race_is_scheduled_for_friday_at_20_algeria_time(self):
+        self.assertIn('WEEKLY_RACE_TIMEZONE = ZoneInfo("Africa/Algiers")', RACING)
+        self.assertIn('WEEKLY_RACE_HOUR = 20', RACING)
+        self.assertIn('def next_weekly_race_start(', RACING)
+        self.assertIn('@app.get("/v52/races/schedule")', RACING)
+        self.assertIn('UniqueConstraint("race_id", "account_id", name="uq_v52_race_account")', RACING)
+        self.assertIn('schedule.status = "running"', RACING)
+        self.assertIn('انتهى التسجيل؛ يبدأ السباق الأسبوعي تلقائياً', RACING)
+
     def test_prize_settlement_has_duplicate_protection_and_terminal_state(self):
         self.assertIn('UniqueConstraint("race_id", "account_id", name="uq_v52_race_prize")', RACING)
         self.assertIn('if existing:', RACING)
