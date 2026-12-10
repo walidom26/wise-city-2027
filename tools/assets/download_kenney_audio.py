@@ -8,7 +8,7 @@ import json
 import time
 import urllib.request
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "assets/audio/kenney"
@@ -89,13 +89,14 @@ def collect_pack(pack: dict) -> dict:
                 ]
                 records = []
                 for item in audio_entries:
-                    name = Path(item.filename).name
-                    if not name or name.startswith("."):
+                    member = PurePosixPath(item.filename)
+                    if member.is_absolute() or ".." in member.parts or not member.parts or any(part.startswith(".") for part in member.parts):
                         continue
                     content = archive.read(item)
                     if len(content) < 128:
                         continue
-                    target = destination / name
+                    target = destination.joinpath(*member.parts)
+                    target.parent.mkdir(parents=True, exist_ok=True)
                     if target.exists() and target.stat().st_size == len(content):
                         current = hashlib.sha256(target.read_bytes()).hexdigest()
                         digest = hashlib.sha256(content).hexdigest()
