@@ -1288,6 +1288,7 @@ func _build_rp_menu(root: Control) -> void:
     _menu_item(column, "نظام الجيش والقيادة", "army_system")
     _menu_item(column, "نظام الحرس الجمهوري", "guard_system")
     _menu_item(column, "البنك والمعاملات", "bank")
+    _menu_item(column, "رصيد الذهب وسجلاته", "v52_gold_balance")
     _menu_item(column, "نداء الطوارئ", "dispatch")
     _menu_item(column, "استلام آخر بلاغ محلي", "dispatch_accept")
     _menu_item(column, "إغلاق آخر بلاغ محلي", "dispatch_close")
@@ -2004,7 +2005,20 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
                 ApiClient.fetch_faction_membership()
                 ApiClient.fetch_v40_faction_profile()
                 ApiClient.fetch_v22_job_state()
+                ApiClient.fetch_v52_gold_balance()
             _refresh_player_uniform()
+        "v52_gold_balance":
+            var gold_balance := maxi(0, int(payload.get("balance", 0)))
+            GameCore.profile["gold"] = gold_balance
+            _online_feedback("رصيد الذهب المحفوظ في حسابك: %d ذهب" % gold_balance)
+        "v52_gold_ledger":
+            var ledger_items: Array = payload.get("items", []) if payload.get("items", []) is Array else []
+            var ledger_lines: Array[String] = ["آخر معاملات الذهب:"]
+            for entry in ledger_items.slice(0, 10):
+                var delta := int(entry.get("delta", 0))
+                var sign := "+" if delta > 0 else ""
+                ledger_lines.append("%s%d ذهب • %s" % [sign, delta, str(entry.get("memo", entry.get("kind", "معاملة")))])
+            _online_feedback("\n".join(ledger_lines) if ledger_items.size() > 0 else "لا توجد معاملات ذهب مسجلة حتى الآن.")
         "faction_membership":
             if bool(payload.get("member", false)):
                 var faction_id := str(payload.get("faction", "")).to_lower()
@@ -2475,7 +2489,15 @@ func _handle_menu(action: String) -> void:
         "factions": _set_status("الفصائل: الشرطة (SWAT وحدة تابعة لها)، الجيش، الحرس الجمهوري المستقل، EMS، الحكومة، الإعلام، الميكانيكي، التاكسي والعصابات. لا توجد فصيلة حماية مدنية.")
         "army_system": _show_army_command_window()
         "guard_system": _show_guard_command_window()
-        "bank": _set_status("الرصيد النقدي: " + str(GameCore.profile.cash) + " | رصيد البنك: " + str(GameCore.profile.bank) + ". استخدم أزرار الإيداع والسحب لإجراء معاملة محلية.")
+        "bank": _set_status("الرصيد النقدي: " + str(GameCore.profile.cash) + " | البنك: " + str(GameCore.profile.bank) + " | الذهب: " + str(GameCore.profile.get("gold", 0)) + ".")
+        "v52_gold_balance":
+            if ApiClient.access_token.is_empty():
+                _set_status("سجل الدخول أولاً لعرض رصيد الذهب المحفوظ على الخادم.")
+            else:
+                var gold_error: Error = ApiClient.fetch_v52_gold_balance()
+                var ledger_error: Error = ApiClient.fetch_v52_gold_ledger(10)
+                if gold_error != OK or ledger_error != OK:
+                    _online_feedback("تعذر طلب الرصيد أو سجل الذهب من الخادم.")
         "delivery":
             _start_local_job("delivery", "Delivery Driver", Vector3(62, 0, -28), "مركز التداول")
         "deposit":
