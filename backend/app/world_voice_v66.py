@@ -17,9 +17,10 @@ def register_v66_voice(
         public_url = configured_livekit_public_url()
         if not public_url:
             raise HTTPException(503, "خدمة صوت المدينة غير مهيأة حالياً.")
-        token = livekit_access_token(account.id, WORLD_VOICE_ROOM)
+        room = WORLD_VOICE_ROOM
+        token = livekit_access_token(account.id, room)
         return {
-            "room": WORLD_VOICE_ROOM,
+            "room": room,
             "url": public_url,
             "token": token,
             "mode": "world_push_to_talk",
