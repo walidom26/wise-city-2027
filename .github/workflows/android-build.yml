@@ -111,6 +111,11 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Install Linux runtime dependency for LiveKit editor extension
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpipewire-0.3-0
+
       - name: Install Godot 4.7.2 and Android Gradle project template
         run: |
           set -euo pipefail
