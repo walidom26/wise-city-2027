@@ -2005,13 +2005,13 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
                 ApiClient.fetch_faction_membership()
                 ApiClient.fetch_v40_faction_profile()
                 ApiClient.fetch_v22_job_state()
-                ApiClient.fetch_gold_wallet()
+                ApiClient.fetch_v52_gold_balance()
             _refresh_player_uniform()
-        "gold_wallet":
+        "v52_gold_balance":
             var gold_balance := maxi(0, int(payload.get("balance", 0)))
             GameCore.profile["gold"] = gold_balance
             _online_feedback("رصيد الذهب المحفوظ في حسابك: %d ذهب" % gold_balance)
-        "gold_ledger":
+        "v52_gold_ledger":
             var ledger_items: Array = payload.get("items", []) if payload.get("items", []) is Array else []
             var ledger_lines: Array[String] = ["آخر معاملات الذهب:"]
             for entry in ledger_items.slice(0, 10):
@@ -2490,12 +2490,12 @@ func _handle_menu(action: String) -> void:
         "army_system": _show_army_command_window()
         "guard_system": _show_guard_command_window()
         "bank": _set_status("الرصيد النقدي: " + str(GameCore.profile.cash) + " | البنك: " + str(GameCore.profile.bank) + " | الذهب: " + str(GameCore.profile.get("gold", 0)) + ".")
-        "gold_wallet":
+        "v52_gold_balance":
             if ApiClient.access_token.is_empty():
                 _set_status("سجل الدخول أولاً لعرض رصيد الذهب المحفوظ على الخادم.")
             else:
-                var gold_error: Error = ApiClient.fetch_gold_wallet()
-                var ledger_error: Error = ApiClient.fetch_gold_ledger(10)
+                var gold_error: Error = ApiClient.fetch_v52_gold_balance()
+                var ledger_error: Error = ApiClient.fetch_v52_gold_ledger(10)
                 if gold_error != OK or ledger_error != OK:
                     _online_feedback("تعذر طلب الرصيد أو سجل الذهب من الخادم.")
         "delivery":
