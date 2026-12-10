@@ -5,7 +5,7 @@ import json
 import math
 import uuid
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Any
 
 from fastapi import Depends, HTTPException
@@ -16,7 +16,10 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 
 
-WEEKLY_RACE_TIMEZONE = ZoneInfo("Africa/Algiers")
+try:
+    WEEKLY_RACE_TIMEZONE = ZoneInfo("Africa/Algiers")
+except ZoneInfoNotFoundError:  # minimal production containers may omit system tzdata
+    WEEKLY_RACE_TIMEZONE = timezone(timedelta(hours=1), name="Africa/Algiers")
 WEEKLY_RACE_HOUR = 20
 WEEKLY_RACE_WEEKDAY = 4  # Friday, datetime.weekday()
 
@@ -158,8 +161,52 @@ def register_v52(app, context: dict[str, Any]) -> None:
                 raise
             return winner
 
+    def _settle_race(db: Session, race_id: int):
+        race = db.scalar(select(V52Race).where(V52Race.id == race_id).with_for_update())
+        if not race or race.status != "running":
+            return None
+        entries = db.scalars(select(V52RaceEntry).where(V52RaceEntry.race_id == race_id).with_for_update()).all()
+        unfinished = [entry for entry in entries if entry.status != "finished"]
+        now = int(datetime.now(timezone.utc).timestamp())
+        if unfinished and now - race.started_at < 900:
+            return None
+        for entry in unfinished:
+            entry.status = "dnf"
+        rows = db.scalars(select(V52RaceEntry).where(
+            V52RaceEntry.race_id == race_id,
+            V52RaceEntry.status == "finished"
+        ).order_by(V52RaceEntry.finished_at.asc(), V52RaceEntry.id.asc()).limit(10).with_for_update()).all()
+        rewards = [(1, 1_000_000, 15), (2, 700_000, 10), (3, 400_000, 5), (4, 200_000, 0), (5, 100_000, 0), (6, 50_000, 0), (7, 28_000, 0), (8, 14_000, 0), (9, 7_000, 0), (10, 5_000, 0)]
+        results = []
+        for row, (place, cash, gold) in zip(rows, rewards):
+            existing = db.scalar(select(V52RacePrize.id).where(V52RacePrize.race_id == race_id, V52RacePrize.account_id == row.account_id))
+            if existing:
+                continue
+            profile = db.scalar(select(Profile).where(Profile.account_id == row.account_id).with_for_update())
+            if not profile:
+                continue
+            before = int(profile.cash)
+            profile.cash = before + cash
+            db.add(WalletTransaction(account_id=row.account_id, amount=cash, kind="race_prize", reason=f"Race #{race_id} place {place}"))
+            wallet = _gold_wallet(db, row.account_id)
+            gold_before = int(wallet.balance)
+            wallet.balance = gold_before + gold
+            db.add(V52GoldLedger(reference="V52-GOLD-" + uuid.uuid4().hex, account_id=row.account_id, delta=gold, before_balance=gold_before, after_balance=wallet.balance, kind="race_prize", memo=f"Race #{race_id} place {place}"))
+            db.add(V52RacePrize(race_id=race_id, account_id=row.account_id, place=place, cash=cash, gold=gold))
+            results.append({"place": place, "account_id": row.account_id, "cash": cash, "gold": gold})
+        race.status = "finished"
+        race.settled_at = now
+        schedule = db.scalar(select(V52WeeklyRaceSchedule).where(V52WeeklyRaceSchedule.race_id == race_id))
+        if schedule:
+            schedule.status = "finished"
+        db.commit()
+        return {"race_id": race_id, "status": "finished", "prizes": results}
+
     def _advance_weekly_race(db: Session, schedule):
-        race = db.get(V52Race, schedule.race_id)
+        schedule = db.scalar(select(V52WeeklyRaceSchedule).where(
+            V52WeeklyRaceSchedule.week_key == schedule.week_key
+        ).with_for_update()) or schedule
+        race = db.scalar(select(V52Race).where(V52Race.id == schedule.race_id).with_for_update())
         if race is None:
             schedule.status = "invalid"
             db.commit()
@@ -181,6 +228,8 @@ def register_v52(app, context: dict[str, Any]) -> None:
                 race.status = "cancelled"
                 schedule.status = "missed"
             db.commit()
+        elif schedule.status == "running" and race.status == "running" and now - race.started_at >= 900:
+            _settle_race(db, race.id)
         return race
 
     class CheckpointDefinition(BaseModel):
@@ -374,37 +423,7 @@ def register_v52(app, context: dict[str, Any]) -> None:
 
     @app.post("/v52/races/{race_id}/settle")
     def v52_settle_race(race_id: int, account=Depends(admin_account), db: Session = Depends(db_dep)):
-        race = db.scalar(select(V52Race).where(V52Race.id == race_id).with_for_update())
-        if not race or race.status != "running":
-            raise HTTPException(409, "السباق غير قابل للتسوية")
-        entries = db.scalars(select(V52RaceEntry).where(V52RaceEntry.race_id == race_id).with_for_update()).all()
-        unfinished = [entry for entry in entries if entry.status != "finished"]
-        now = int(datetime.now(timezone.utc).timestamp())
-        if unfinished and now - race.started_at < 900:
-            raise HTTPException(409, "لا يمكن إغلاق السباق قبل انتهاء المشاركين أو مرور 15 دقيقة")
-        for entry in unfinished:
-            entry.status = "dnf"
-        rows = db.scalars(select(V52RaceEntry).where(V52RaceEntry.race_id == race_id, V52RaceEntry.status == "finished").order_by(V52RaceEntry.finished_at.asc(), V52RaceEntry.id.asc()).limit(10).with_for_update()).all()
-        rewards = [(1, 1_000_000, 15), (2, 700_000, 10), (3, 400_000, 5), (4, 200_000, 0), (5, 100_000, 0), (6, 50_000, 0), (7, 28_000, 0), (8, 14_000, 0), (9, 7_000, 0), (10, 5_000, 0)]
-        results = []
-        for row, (place, cash, gold) in zip(rows, rewards):
-            existing = db.scalar(select(V52RacePrize.id).where(V52RacePrize.race_id == race_id, V52RacePrize.account_id == row.account_id))
-            if existing:
-                continue
-            profile = db.scalar(select(Profile).where(Profile.account_id == row.account_id).with_for_update())
-            if not profile:
-                continue
-            before = int(profile.cash)
-            profile.cash = before + cash
-            db.add(WalletTransaction(account_id=row.account_id, amount=cash, kind="race_prize", reason=f"Race #{race_id} place {place}"))
-            wallet = _gold_wallet(db, row.account_id)
-            gold_before = int(wallet.balance)
-            wallet.balance = gold_before + gold
-            db.add(V52GoldLedger(reference="V52-GOLD-" + uuid.uuid4().hex, account_id=row.account_id, delta=gold, before_balance=gold_before, after_balance=wallet.balance, kind="race_prize", memo=f"Race #{race_id} place {place}"))
-            db.add(V52RacePrize(race_id=race_id, account_id=row.account_id, place=place, cash=cash, gold=gold))
-            results.append({"place": place, "account_id": row.account_id, "cash": cash, "gold": gold})
-        race.status = "finished"
-        race.settled_at = int(datetime.now(timezone.utc).timestamp())
-        db.commit()
-        return {"race_id": race_id, "status": "finished", "prizes": results}
-
+        result = _settle_race(db, race_id)
+        if result is None:
+            raise HTTPException(409, "السباق غير قابل للتسوية أو لم تنتهِ مهلة المشاركين")
+        return result
