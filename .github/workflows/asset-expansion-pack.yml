@@ -153,23 +153,42 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/wise-city-asset-expansion
-          cp -a assets/models/external/mint_cc0 build/wise-city-asset-expansion/
-          cp -a assets/models/external/mint_vehicle_towers build/wise-city-asset-expansion/
-          cp -a assets/models/external/mint_world_detail build/wise-city-asset-expansion/
+          # The new intake categories are mandatory and must be packaged.
+          for required in \
+            assets/models/external/mint_cc0 \
+            assets/models/external/mint_vehicle_towers \
+            assets/models/external/mint_world_detail \
+            assets/models/external/polyhaven \
+            assets/textures/external/polyhaven \
+            assets/models/role_npcs \
+            assets/animations/kinemiq_cc0 \
+            assets/environment/polyhaven; do
+            if [ ! -d "$required" ]; then
+              echo "Required asset intake folder is missing: $required"
+              exit 1
+            fi
+            cp -a "$required" build/wise-city-asset-expansion/
+          done
           mkdir -p build/wise-city-asset-expansion/catalogs
+          test -s assets/catalogs/weapon_gameplay_catalog.json
           cp assets/catalogs/weapon_gameplay_catalog.json build/wise-city-asset-expansion/catalogs/
-          cp -a assets/models/external/polyhaven build/wise-city-asset-expansion/
-          cp -a assets/textures/external/polyhaven build/wise-city-asset-expansion/
-          cp -a assets/models/role_npcs build/wise-city-asset-expansion/
-          cp -a assets/animations/kinemiq_cc0 build/wise-city-asset-expansion/
-          cp -a assets/environment/polyhaven build/wise-city-asset-expansion/
-          cp -a assets/models/characters/charactercreator_cc0 build/wise-city-asset-expansion/
-          cp -a assets/models/clothing/charactercreator_cc0 build/wise-city-asset-expansion/
-          cp -a assets/models/vehicles build/wise-city-asset-expansion/
-          cp -a assets/models/user_pack/vinish_interior_furniture build/wise-city-asset-expansion/
-          cp -a assets/models/user_pack/vinish_casual_people build/wise-city-asset-expansion/
-          cp -a assets/audio build/wise-city-asset-expansion/
-          if [ -d assets/textures/pbr ]; then cp -a assets/textures/pbr build/wise-city-asset-expansion/; fi
+          # Existing production packs are optional: include them when present,
+          # but never fail a new asset intake because an older optional folder
+          # is absent from this checkout.
+          for optional in \
+            assets/models/characters/charactercreator_cc0 \
+            assets/models/clothing/charactercreator_cc0 \
+            assets/models/vehicles \
+            assets/models/user_pack/vinish_interior_furniture \
+            assets/models/user_pack/vinish_casual_people \
+            assets/audio \
+            assets/textures/pbr; do
+            if [ -d "$optional" ]; then
+              cp -a "$optional" build/wise-city-asset-expansion/
+            else
+              echo "Optional legacy asset folder not present: $optional"
+            fi
+          done
           cp build/cc0-asset-expansion-report.json build/wise-city-asset-expansion/
           du -sh build/wise-city-asset-expansion
 
