@@ -18,7 +18,7 @@ var _schedule_week_key := ""
 var _last_hourly_notice := -1
 
 func _process(delta: float) -> void:
-    if ApiClient.access_token.is_empty():
+    if not ApiClient.has_authenticated_session():
         return
     _schedule_poll_elapsed += delta
     if _schedule_poll_elapsed >= 60.0:
