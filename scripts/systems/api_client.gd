@@ -38,6 +38,9 @@ var active_v22_job_run_id := 0
 var active_v22_job_stage := 0
 var active_v27_faction_lease_token := ""
 
+func has_authenticated_session() -> bool:
+    return not access_token.strip_edges().is_empty()
+
 func _ready() -> void:
     set_process(true)
     _http = HTTPRequest.new()
