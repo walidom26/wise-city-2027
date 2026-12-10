@@ -107,7 +107,7 @@ func apply_server_profile(snapshot: Dictionary) -> void:
 func set_title(achievement_id: String) -> bool:
     for item in ACHIEVEMENTS:
         if str(item.id) == achievement_id and unlocked.has(achievement_id):
-            var err: Error := ApiClient.set_progression_title(achievement_id)
+            var err: Error = ApiClient.set_progression_title(achievement_id)
             if err != OK:
                 return false
             return true
