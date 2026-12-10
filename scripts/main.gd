@@ -2011,6 +2011,14 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             var gold_balance := maxi(0, int(payload.get("balance", 0)))
             GameCore.profile["gold"] = gold_balance
             _online_feedback("رصيد الذهب المحفوظ في حسابك: %d ذهب" % gold_balance)
+        "gold_ledger":
+            var ledger_items: Array = payload.get("items", []) if payload.get("items", []) is Array else []
+            var ledger_lines: Array[String] = ["آخر معاملات الذهب:"]
+            for entry in ledger_items.slice(0, 10):
+                var delta := int(entry.get("delta", 0))
+                var sign := "+" if delta > 0 else ""
+                ledger_lines.append("%s%d ذهب • %s" % [sign, delta, str(entry.get("memo", entry.get("kind", "معاملة")))])
+            _online_feedback("\n".join(ledger_lines) if ledger_items.size() > 0 else "لا توجد معاملات ذهب مسجلة حتى الآن.")
         "faction_membership":
             if bool(payload.get("member", false)):
                 var faction_id := str(payload.get("faction", "")).to_lower()
@@ -2487,7 +2495,9 @@ func _handle_menu(action: String) -> void:
                 _set_status("سجل الدخول أولاً لعرض رصيد الذهب المحفوظ على الخادم.")
             else:
                 var gold_error: Error = ApiClient.fetch_gold_wallet()
-                if gold_error != OK: _online_feedback("تعذر طلب رصيد الذهب من الخادم.")
+                var ledger_error: Error = ApiClient.fetch_gold_ledger(10)
+                if gold_error != OK or ledger_error != OK:
+                    _online_feedback("تعذر طلب الرصيد أو سجل الذهب من الخادم.")
         "delivery":
             _start_local_job("delivery", "Delivery Driver", Vector3(62, 0, -28), "مركز التداول")
         "deposit":
