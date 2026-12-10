@@ -105,6 +105,19 @@ jobs:
       - name: Install pinned Godot LiveKit Android GDExtension
         run: python tools/fetch_godot_livekit.py
 
+      - name: Install Linux runtime dependencies and Android build template
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y libpipewire-0.3-0
+          mkdir -p /tmp/godot-cli
+          curl -fsSL https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot-cli/godot.zip
+          unzip -q /tmp/godot-cli/godot.zip -d /tmp/godot-cli
+          GODOT_BIN="$(find /tmp/godot-cli -maxdepth 2 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          test -n "$GODOT_BIN"
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --install-android-build-template
+
       - name: Export Android debug APK
         uses: firebelley/godot-export@v6.0.0
         with:
