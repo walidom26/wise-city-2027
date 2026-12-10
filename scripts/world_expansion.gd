@@ -52,7 +52,7 @@ var _night_lighting_enabled := false
 var _building_count := 0
 var _building_catalog: Dictionary = {}
 var _region_areas: Dictionary = {}
-var _sector_roots: Dictionary = {}
+var _world_build_passes: Array[String] = []
 var _active_sector_id := ""
 var _stream_focus := Vector3.ZERO
 var _stream_timer := 0.0
@@ -90,7 +90,7 @@ func build_world() -> void:
 	print("[WorldExpansion] roads=%d regions=%d buildings=%d road_faces=%d" % [
 		_road_records.size(), _region_records.size(), _building_count, _road_faces.size() / 3])
 	print("[WorldExpansion] seamless world=%.1fkm x %.1fkm areas=%d (no sector streaming)" % [
-		OPEN_WORLD_SIZE.x / 1000.0, OPEN_WORLD_SIZE.y / 1000.0, _sector_roots.size()])
+		OPEN_WORLD_SIZE.x / 1000.0, OPEN_WORLD_SIZE.y / 1000.0, _world_build_passes.size()])
 
 
 func _process(delta: float) -> void:
@@ -124,7 +124,7 @@ func debug_focus_at(position: Vector3) -> void:
 
 
 func get_streaming_summary() -> Dictionary:
-	return {"available": SECTOR_CENTERS.size(), "loaded": _sector_roots.keys(),
+	return {"available": SECTOR_CENTERS.size(), "loaded": ["open_world"],
 		"load_count": _stream_load_count, "unload_count": _stream_unload_count,
 		"load_radius": STREAM_LOAD_RADIUS, "unload_radius": STREAM_UNLOAD_RADIUS,
 		"focus": _stream_focus, "seamless": SEAMLESS_WORLD,
@@ -132,27 +132,18 @@ func get_streaming_summary() -> Dictionary:
 
 
 func _update_loaded_sectors(force: bool) -> void:
-	if SEAMLESS_WORLD:
-		return
-	for key in SECTOR_CENTERS:
-		var sector_id := str(key)
-		var center: Vector3 = SECTOR_CENTERS[key]
-		var distance := Vector2(_stream_focus.x - center.x, _stream_focus.z - center.z).length()
-		if _sector_roots.has(sector_id):
-			if distance > STREAM_UNLOAD_RADIUS:
-				_unload_sector(sector_id)
-		elif distance <= STREAM_LOAD_RADIUS:
-			_build_sector(sector_id)
+	# Kept as a compatibility entry point for older callers. The world is
+	# intentionally never split or unloaded at runtime.
+	return
 
 
 func _build_sector(sector_id: String) -> void:
-	if _sector_roots.has(sector_id) or not SECTOR_CENTERS.has(sector_id):
+	if _world_build_passes.has(sector_id) or not SECTOR_CENTERS.has(sector_id):
 		return
-	var root := Node3D.new()
-	root.name = "Area_%s" % sector_id
-	root.set_meta("world_area_id", sector_id)
-	root.set_meta("stream_sector_id", sector_id) # legacy metadata for saved RP data
-	add_child(root)
+	# The old implementation created one runtime root per sector.  Keep the
+	# authoring pass names for deterministic content generation, but attach all
+	# generated nodes directly to the single player-facing OpenWorld root.
+	var root := _open_world_root
 	var first_generated_child := get_child_count()
 	_active_sector_id = sector_id
 	_visual_tools.clear()
@@ -206,13 +197,11 @@ func _build_sector(sector_id: String) -> void:
 	var generated: Array[Node] = []
 	for i in range(first_generated_child, get_child_count()):
 		var child := get_child(i)
-		if child is Area3D:
-			continue # Zone volumes stay loaded so existing RP/territory checks keep working.
 		generated.append(child)
 	for child in generated:
 		remove_child(child)
 		root.add_child(child)
-	_sector_roots[sector_id] = root
+	_world_build_passes.append(sector_id)
 	_active_sector_id = ""
 	_building_count = _building_catalog.size()
 	_stream_load_count += 1
@@ -233,14 +222,8 @@ func _add_sector_safety_markers(sector_id: String) -> void:
 
 
 func _unload_sector(sector_id: String) -> void:
-	var root: Node3D = _sector_roots.get(sector_id)
-	if not is_instance_valid(root):
-		_sector_roots.erase(sector_id)
-		return
-	root.queue_free()
-	_sector_roots.erase(sector_id)
-	_stream_unload_count += 1
-	print("[WorldExpansion] unloaded sector=%s" % sector_id)
+	# Legacy compatibility only: no area is ever removed from OpenWorld.
+	return
 
 
 func _sector_for_position(position: Vector3) -> String:

@@ -29,35 +29,39 @@ func _run() -> void:
     var initial_loaded: Array = initial_stream.get("loaded", [])
     var world_size: Vector2 = initial_stream.get("world_size_m", Vector2.ZERO)
     _check(bool(initial_stream.get("seamless", false)) and world_size.x >= 8400.0 and world_size.y >= 8000.0
-        and initial_loaded.size() >= 8,
-        "تهيئة عالم واحد مستمر أكبر من 8.4×8.0 كم (%s، %d مناطق داخلية)" % [str(world_size), initial_loaded.size()])
+        and initial_loaded == ["open_world"],
+        "تهيئة جذر OpenWorld واحد أكبر من 8.4×8.0 كم (%s)" % str(world_size))
+    var legacy_root_names: Array[String] = []
+    for child in expansion.get_children():
+        var child_name := str(child.name)
+        if child_name.begins_with("Sector_") or child_name.begins_with("Area_"):
+            legacy_root_names.append(child_name)
+    _check(legacy_root_names.is_empty(),
+        "عدم إنشاء جذور قطاعات أو مناطق قديمة خارج OpenWorld (%d)" % legacy_root_names.size())
     expansion.call("debug_focus_at", Vector3(438, 0, -42))
     await process_frame
     await process_frame
     var airport_stream: Dictionary = expansion.call("get_streaming_summary")
     var airport_loaded: Array = airport_stream.get("loaded", [])
-    _check("airport" in airport_loaded and "downtown" in airport_loaded and int(airport_stream.get("unload_count", 0)) == 0,
-        "الانتقال إلى المطار يبقي المدينة والميناء متصلين دون تفريغ خريطة")
+    _check(airport_loaded == ["open_world"] and int(airport_stream.get("unload_count", 0)) == 0,
+        "الانتقال إلى المطار يبقي المدينة والميناء داخل نفس الخريطة")
     _check(get_nodes_in_group("gang_territory").size() == 3,
         "بقاء مناطق الفصائل الثلاث قابلة للاستعلام بعد تفريغ الرسوم البعيدة")
     expansion.call("debug_focus_at", Vector3.ZERO)
     await process_frame
     await process_frame
     var returned_stream: Dictionary = expansion.call("get_streaming_summary")
-    _check("downtown" in returned_stream.get("loaded", []) and int(returned_stream.get("unload_count", 0)) == 0,
-        "العودة إلى وسط المدينة لا تسبب تفريغاً أو انقطاعاً في العالم")
+    _check(returned_stream.get("loaded", []) == ["open_world"] and int(returned_stream.get("unload_count", 0)) == 0,
+        "العودة إلى المدينة لا تسبب تفريغاً أو انقطاعاً في العالم")
     expansion.call("debug_load_all_sectors")
     await process_frame
 
     var supplied_asset_counts: Dictionary = {}
-    for sector_id in ["downtown", "rich_quarter", "old_town", "port_industry", "airport"]:
-        var sector_root := expansion.get_node_or_null("Area_" + sector_id)
-        if sector_root == null:
-            continue
-        for asset_node in sector_root.find_children("*", "Node3D", true, false):
-            if asset_node.has_meta("city_asset_source"):
-                var source := str(asset_node.get_meta("city_asset_source"))
-                supplied_asset_counts[source] = int(supplied_asset_counts.get(source, 0)) + 1
+    var open_world := expansion.get_node_or_null("OpenWorld")
+    for asset_node in open_world.find_children("*", "Node3D", true, false) if open_world else []:
+        if asset_node.has_meta("city_asset_source"):
+            var source := str(asset_node.get_meta("city_asset_source"))
+            supplied_asset_counts[source] = int(supplied_asset_counts.get(source, 0)) + 1
     var expected_supplied_assets := [
         "props/city_furniture/traffic/traffic-signal.glb",
         "props/city_furniture/signs/yield-sign.glb",
@@ -84,7 +88,7 @@ func _run() -> void:
         if not supplied_asset_counts.has(asset_path):
             missing_supplied_assets.append(asset_path)
     _check(missing_supplied_assets.is_empty(),
-        "استخدام جميع النماذج الـ19 المرفقة في القطاعات المناسبة (المفقود %d)" % missing_supplied_assets.size())
+        "استخدام جميع النماذج الـ19 المرفقة داخل العالم المفتوح (المفقود %d)" % missing_supplied_assets.size())
     _check(int(supplied_asset_counts.get("roads/railway-track.glb", 0)) >= 15
         and int(supplied_asset_counts.get("buildings/apartment_blocks/apartment-block-01.glb", 0)) >= 2
         and int(supplied_asset_counts.get("buildings/apartment_blocks/apartment-block-02.glb", 0)) >= 2,
@@ -92,14 +96,14 @@ func _run() -> void:
 
     var summary: Dictionary = expansion.call("get_world_summary")
     var routes: Array = summary.get("roads", [])
-    _check(routes.size() >= 40, "وجود أجزاء طرق فعلية لشبكة المناطق (%d)" % routes.size())
+    _check(routes.size() >= 40, "وجود أجزاء طرق فعلية لشبكة العالم المفتوح (%d)" % routes.size())
     _check(int(summary.get("road_triangles", 0)) >= 80, "سطح طريق قابل للتصادم مولّد كشبكة مثلثات")
     var road_asset_summary: Dictionary = expansion.call("get_road_asset_usage_summary")
     _check(int(road_asset_summary.get("unique_model_count", 0)) >= 17,
         "استخدام نماذج الطرق الـ17 جميعها داخل المدينة والعالم المفتوح (%d نوعاً)" % int(road_asset_summary.get("unique_model_count", 0)))
     var wayfinding_signs: Array = expansion.call("get_wayfinding_signs_summary")
     _check(wayfinding_signs.size() == 6,
-        "وجود اللوحات الإرشادية الست بعد تحميل قطاعات المدينة (%d)" % wayfinding_signs.size())
+        "وجود اللوحات الإرشادية الست داخل العالم المفتوح (%d)" % wayfinding_signs.size())
     var undersized_sign_labels := 0
     for sign_record in wayfinding_signs:
         if float(sign_record.get("pixel_size", 0.0)) < 0.011 or int(sign_record.get("font_size", 0)) < 26:
@@ -127,10 +131,9 @@ func _run() -> void:
     if not sign_placement_errors.is_empty():
         print("[WorldTest] sign placement errors: ", sign_placement_errors)
     _check(int(summary.get("buildings", 0)) >= 50, "وجود مبانٍ ومواقع مع تصادمات مادية")
-    var winter_root := expansion.get_node_or_null("Area_winter")
-    var mosque_sign := winter_root.find_child("NorthernMosqueSign", true, false) if winter_root else null
-    _check(winter_root != null and mosque_sign != null,
-        "وجود جامع الشمال ضمن قطاع المدينة الشتوية القابل لإعادة التحميل")
+    var mosque_sign := open_world.find_child("NorthernMosqueSign", true, false) if open_world else null
+    _check(open_world != null and mosque_sign != null,
+        "وجود جامع الشمال داخل جذر العالم المستمر")
 
     var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
     var road_surface_hits := 0
@@ -222,13 +225,13 @@ func _run() -> void:
         player.global_position = Vector3(438, 0, -42)
         await create_timer(0.55).timeout
         var auto_airport: Dictionary = expansion.call("get_streaming_summary")
-        _check("airport" in auto_airport.get("loaded", []) and "downtown" in auto_airport.get("loaded", [])
+        _check(auto_airport.get("loaded", []) == ["open_world"]
             and int(auto_airport.get("unload_count", 0)) == 0,
             "الانتقال الفعلي إلى المطار دون تفريغ أو شاشة فصل")
         player.global_position = Vector3.ZERO
         await create_timer(0.55).timeout
         var auto_return: Dictionary = expansion.call("get_streaming_summary")
-        _check("downtown" in auto_return.get("loaded", []) and int(auto_return.get("unload_count", 0)) == 0,
+        _check(auto_return.get("loaded", []) == ["open_world"] and int(auto_return.get("unload_count", 0)) == 0,
             "العودة إلى المدينة داخل نفس العالم المستمر")
     else:
         _fail("تعذر الوصول إلى اللاعب لاختبار البث التلقائي")
