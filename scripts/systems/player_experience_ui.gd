@@ -17,6 +17,7 @@ var _server_note: Label
 var _onboarding := false
 var _awaiting_server_selection := false
 var _is_entered := false
+var _current_account_id := 0
 var _gender := "male"
 var _skin := "medium"
 var _hair := "short"
@@ -28,12 +29,13 @@ var _training_controls: Array[OptionButton] = []
 var _active_training_course := ""
 var _orbit_cars: Array[Label] = []
 var _orbit_elapsed := 0.0
+var _brand_logo: TextureRect
+var _brand_elapsed := 0.0
 var _loading_overlay: Control
 var _loading_reason: Label
 var _loading_detail: Label
 var _loading_ring: TextureRect
 var _loading_active := false
-var _loading_ring_tween: Tween
 var _content_retry_button: Button
 
 const INK := Color("#eaf2f4")
@@ -45,6 +47,13 @@ const PANEL := Color("#1b2a31")
 const DISCORD_INVITE_URL := "https://discord.gg/KzwbzX3Uc"
 
 func _process(delta: float) -> void:
+    if is_instance_valid(_brand_logo):
+        _brand_elapsed = fmod(_brand_elapsed + delta, 3.6)
+        var phase := _brand_elapsed / 3.6 * TAU
+        _brand_logo.rotation = sin(phase) * deg_to_rad(1.4)
+        _brand_logo.scale = Vector2.ONE * (1.0 + 0.0125 * (0.5 + 0.5 * sin(phase)))
+    if _loading_active and is_instance_valid(_loading_ring):
+        _loading_ring.rotation = fposmod(_loading_ring.rotation + delta * TAU / 2.8, TAU)
     if _orbit_cars.is_empty():
         return
     _orbit_elapsed = fmod(_orbit_elapsed + delta * 0.72, TAU)
@@ -135,11 +144,6 @@ func _on_request_started(operation: String) -> void:
     _loading_overlay.visible = true
     _loading_reason.text = _operation_title(operation)
     _loading_detail.text = "يتم التواصل مع خوادم WISE CITY RP. لا تغلق اللعبة."
-    if _loading_ring != null:
-        if _loading_ring_tween and _loading_ring_tween.is_running():
-            _loading_ring_tween.kill()
-        _loading_ring_tween = create_tween().set_loops()
-        _loading_ring_tween.tween_property(_loading_ring, "rotation", TAU, 2.8).from(0.0)
 
 func _on_world_connection_changed(connected: bool) -> void:
     if connected:
@@ -302,6 +306,8 @@ func _title(text: String, subtitle: String = "") -> void:
     brand.custom_minimum_size = Vector2(280, 158)
     brand.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     brand.pivot_offset = brand.custom_minimum_size * 0.5
+    _brand_logo = brand
+    _brand_elapsed = 0.0
     logo_stage.add_child(brand)
     # Lightweight orbiting traffic accents around the brand for loading/auth screens.
     for car_glyph in ["🏎️", "🚘", "🚓"]:
@@ -313,12 +319,6 @@ func _title(text: String, subtitle: String = "") -> void:
         car.mouse_filter = Control.MOUSE_FILTER_IGNORE
         logo_stage.add_child(car)
         _orbit_cars.append(car)
-    # Subtle premium idle motion; keep the mark readable and light on mobile.
-    var logo_tween := create_tween().set_loops()
-    logo_tween.tween_property(brand, "rotation", deg_to_rad(1.4), 1.8).from(deg_to_rad(-1.4))
-    logo_tween.tween_property(brand, "rotation", deg_to_rad(-1.4), 1.8)
-    logo_tween.tween_property(brand, "scale", Vector2(1.025, 1.025), 1.2)
-    logo_tween.tween_property(brand, "scale", Vector2.ONE, 1.2)
     var heading := Label.new()
     heading.text = text
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -539,7 +539,9 @@ func _show_server_selection(servers: Array) -> void:
         state.add_theme_color_override("font_color", TEAL if open else GOLD)
         stack.add_child(state)
         var choose := _button("دخول هذا الخادم" if open else "غير متاح حالياً", func():
-            if not ApiClient.select_multiplayer_server(server_id, str(server.get("ws_url", "")), str(server.get("world", "main"))):
+            var raw_ws_url: Variant = server.get("ws_url", "")
+            var ws_url := "" if raw_ws_url == null else str(raw_ws_url)
+            if not ApiClient.select_multiplayer_server(server_id, ws_url, str(server.get("world", "main"))):
                 _message("تعذر اختيار الخادم. تحقق من بياناته.")
                 return
             _message("تم اختيار " + server_name + ". جارٍ تحميل ملفك…")
@@ -564,7 +566,7 @@ func _show_character() -> void:
     _body.add_child(gender_select)
     var skin_select := _option("درجة البشرة", [["فاتح","light"],["متوسط","medium"],["داكن","dark"]], "medium")
     skin_select.item_selected.connect(func(i: int): _skin = str(skin_select.get_item_metadata(i)))
-    var hair_select := _option("تسريحة الشعر", [["قصير","short"],["مموّج","wavy"],["طويل","long"],["أصلع","bald"]], "short")
+    var hair_select := _option("تسريحة الشعر", [["قصير","short"],["مجعد","curly"],["طويل","long"],["قصير جداً","buzz"],["أصلع","bald"]], "short")
     hair_select.item_selected.connect(func(i: int): _hair = str(hair_select.get_item_metadata(i)))
     var color_select := _option("لون الشعر", [["أسود","black"],["بني","brown"],["أشقر","blonde"],["أحمر","red"]], "black")
     color_select.item_selected.connect(func(i: int): _hair_color = str(color_select.get_item_metadata(i)))
@@ -736,13 +738,53 @@ func _open_phone_app(app: String) -> void:
         "map":
             _message("مواقع المدينة: البلدية (-82,48)، المستشفى (14,-14)، مركز الشرطة (14,14)، المرآب (82,-48)، السوق التجاري (62,-14).")
         "bank":
-            var recipient := _field("بريد المستلم")
-            var amount := _field("قيمة التحويل")
-            amount.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
-            _button("تحويل من رصيد البنك", func():
-                var e := ApiClient.transfer_bank(recipient.text.strip_edges(), int(amount.text), "تحويل عبر هاتف Wise")
-                _message("تعذر التحويل: " + str(e) if e != OK else "أُرسل التحويل للخادم؛ انتظر تأكيد النتيجة.")
+            _status_line()
+            _message("رقم حسابك: %d — العملة: USD" % _current_account_id)
+            _button("تحديث أرصدة المحفظة", func():
+                var e := ApiClient.fetch_v22_economy_account()
+                if e != OK: _message("تعذر تحميل الأرصدة: " + str(e))
             , true)
+            _button("عرض آخر الحركات المالية", func():
+                var e := ApiClient.fetch_v22_financial_ledger(10)
+                if e != OK: _message("تعذر تحميل سجل المعاملات: " + str(e))
+            )
+            var recipient := _field("رقم حساب المستلم")
+            recipient.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+            var amount := _field("قيمة التحويل (حد أقصى 50,000)")
+            amount.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+            var from_pocket := OptionButton.new()
+            from_pocket.add_item("الخصم من البنك")
+            from_pocket.set_item_metadata(0, "bank")
+            from_pocket.add_item("الخصم من النقد المحمول")
+            from_pocket.set_item_metadata(1, "cash")
+            _body.add_child(from_pocket)
+            var to_pocket := OptionButton.new()
+            to_pocket.add_item("إيداع لدى المستلم في البنك")
+            to_pocket.set_item_metadata(0, "bank")
+            to_pocket.add_item("إيداع لدى المستلم كنقد")
+            to_pocket.set_item_metadata(1, "cash")
+            _body.add_child(to_pocket)
+            var memo := _field("بيان التحويل (اختياري)")
+            _button("تأكيد التحويل", func():
+                if not recipient.text.is_valid_int() or int(recipient.text) <= 0:
+                    _message("أدخل رقم حساب مستلماً صحيحاً.")
+                    return
+                if not amount.text.is_valid_int() or int(amount.text) <= 0 or int(amount.text) > 50000:
+                    _message("قيمة التحويل يجب أن تكون بين 1 و50,000.")
+                    return
+                if int(recipient.text) == _current_account_id:
+                    _message("لا يمكن التحويل إلى حسابك نفسه.")
+                    return
+                var key := "%d-%d" % [int(Time.get_unix_time_from_system()), randi()]
+                var note := memo.text.strip_edges()
+                if note.is_empty(): note = "تحويل عبر هاتف Wise"
+                var e := ApiClient.transfer_v22_money(int(recipient.text), int(amount.text), key,
+                    str(from_pocket.get_item_metadata(from_pocket.selected)),
+                    str(to_pocket.get_item_metadata(to_pocket.selected)), note)
+                _message("تعذر بدء التحويل: " + str(e) if e != OK else "جارٍ التحقق من التحويل لدى الخادم…")
+            , true)
+            var refresh_error := ApiClient.fetch_v22_economy_account()
+            if refresh_error != OK: _message("تعذر تحميل الأرصدة: " + str(refresh_error))
         "jobs": _service_button("تحميل الوظائف المتاحة", func(): ApiClient.fetch_jobs())
         "factions":
             _button("عرض الرتب والصلاحيات والزي والراتب", func(): ApiClient.fetch_v23_faction_overview(), true)
@@ -1040,10 +1082,30 @@ func _on_request_finished(operation: String, success: bool, payload: Dictionary)
         "multiplayer_servers":
             _show_server_selection(payload.get("servers", []))
         "profile":
+            _current_account_id = int(payload.get("account_id", 0))
             if _onboarding:
                 ApiClient.fetch_character_appearance()
             else:
                 ApiClient.fetch_character_appearance()
+        "v22_economy_account":
+            var cash_balance := int(payload.get("cash", 0))
+            var bank_balance := int(payload.get("bank", 0))
+            _message("رقم الحساب %d | النقد المحمول: %s USD | البنك: %s USD" % [_current_account_id, str(cash_balance), str(bank_balance)])
+        "v22_ledger":
+            var rows: Array = payload.get("items", [])
+            if rows.is_empty():
+                _message("لا توجد حركات مالية مسجلة بعد.")
+            else:
+                var lines: PackedStringArray = []
+                for row in rows.slice(0, mini(rows.size(), 10)):
+                    if row is Dictionary:
+                        var delta := int(row.get("delta", 0))
+                        lines.append("%s %s | %s USD | %s" % [str(row.get("pocket", "")), "+" if delta > 0 else "", str(delta), str(row.get("memo", row.get("kind", "معاملة")))])
+                _message("سجل آخر الحركات المالية:\n" + "\n".join(lines))
+        "v22_transfer":
+            _message("تم تأكيد التحويل من الخادم (%s USD). جارٍ تحديث المحفظة والسجل…" % str(payload.get("amount", 0)))
+            ApiClient.fetch_v22_economy_account()
+            ApiClient.fetch_v22_financial_ledger(10)
         "appearance_fetch":
             var a := payload
             _gender = str(a.get("gender", "male"))

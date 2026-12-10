@@ -428,7 +428,7 @@ experience_ui_source = (ROOT / "scripts/systems/player_experience_ui.gd").read_t
 shell_block = experience_ui_source.split("func _build_shell() -> void:", 1)[1].split("\nfunc _clear()", 1)[0]
 require("_build_loading_overlay()" in shell_block and shell_block.find("scroll.add_child(_body)") < shell_block.find("_build_loading_overlay()"), "connection overlay is layered above the onboarding shell")
 loading_block = experience_ui_source.split("func _build_loading_overlay() -> void:", 1)[1].split("\nfunc _operation_title", 1)[0]
-require("logo_stage.add_child(logo)" in loading_block and "logo_stage.add_child(_loading_ring)" in loading_block and "_loading_ring_tween = create_tween().set_loops()" in experience_ui_source, "loading logo is surrounded by an animated orbital ring")
+require("logo_stage.add_child(logo)" in loading_block and "logo_stage.add_child(_loading_ring)" in loading_block and "_loading_ring.rotation = fposmod" in experience_ui_source and "_brand_logo.rotation = sin(phase)" in experience_ui_source, "loading and brand animations are driven safely from _process")
 
 
 # V67: connected player-facing custody controls and synchronized social emotes.

@@ -17,6 +17,9 @@ before_a=c.get('/v22/economy/account',headers=h(a)).json(); before_b=c.get('/v22
 payload={'recipient_account_id':bid,'amount':1000,'from_pocket':'bank','to_pocket':'bank','memo':'اختبار تحويل','idempotency_key':'v22-transfer-test-0001'}
 r=c.post('/v22/economy/transfer',headers=h(a),json=payload); assert r.status_code==200,r.text
 assert c.post('/v22/economy/transfer',headers=h(a),json=payload).json()['duplicate'] is True
+conflicting=dict(payload,amount=900)
+assert c.post('/v22/economy/transfer',headers=h(a),json=conflicting).status_code==409
+assert c.post('/v22/economy/transfer',headers=h(b),json=payload).status_code==409
 assert c.get('/v22/economy/account',headers=h(a)).json()['bank']==before_a['bank']-1000
 assert c.get('/v22/economy/account',headers=h(b)).json()['bank']==before_b['bank']+1000
 ledger=c.get('/v22/economy/ledger',headers=h(a)).json()
