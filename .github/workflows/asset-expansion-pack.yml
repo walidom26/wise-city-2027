@@ -48,6 +48,9 @@ jobs:
       - name: Download 50 vehicles and 100 premium glass-tower/building models
         run: python tools/assets/download_mint_vehicle_towers.py
 
+      - name: Download 600 curated realistic world-detail GLB models
+        run: python tools/assets/download_mint_world_detail.py
+
       - name: Download up to 250 curated Poly Haven models
         run: python tools/assets/download_polyhaven_batch.py --limit 250 --min-score 2
 
