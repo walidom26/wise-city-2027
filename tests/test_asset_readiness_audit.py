@@ -55,6 +55,45 @@ class AssetReadinessAuditTests(unittest.TestCase):
         self.assertLessEqual(len(tiny_png), 100)
         self.assertIsNone(validate_payload(Path("tile.png"), tiny_png))
 
+    def test_validates_tiff_openexr_and_radiance_hdr_signatures(self):
+        self.assertIsNone(validate_payload(Path("surface.tif"), b"II*\x00" + bytes(120)))
+        self.assertIsNone(validate_payload(Path("sky.exr"), b"\x76\x2f\x31\x01" + bytes(120)))
+        self.assertIsNone(validate_payload(Path("sky.hdr"), b"#?RADIANCE\n" + bytes(120)))
+        self.assertIn("invalid TIFF", validate_payload(Path("surface.tif"), bytes(128)))
+        self.assertIn("invalid OpenEXR", validate_payload(Path("sky.exr"), bytes(128)))
+        self.assertIn("invalid Radiance HDR", validate_payload(Path("sky.hdr"), bytes(128)))
+
+    def test_report_counts_new_external_intake_categories_separately(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            glb = b"glTF" + struct.pack("<II", 2, 128) + bytes(116)
+            category_files = {
+                "mint_cc0_architecture_and_interiors": "building.glb",
+                "additional_vehicle_models": "vehicle.glb",
+                "premium_building_models": "tower.glb",
+                "world_detail_models": "tree.glb",
+                "polyhaven_models": "prop.glb",
+                "cc0_animation_pack": "walk.glb",
+            }
+            for category, filename in category_files.items():
+                folder = root / CATEGORY_PATHS[category][0]
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / filename).write_bytes(glb)
+            texture_folder = root / CATEGORY_PATHS["external_pbr_texture_maps"][0]
+            texture_folder.mkdir(parents=True, exist_ok=True)
+            (texture_folder / "asphalt.png").write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(120))
+            environment_folder = root / CATEGORY_PATHS["environment_surface_and_sky_maps"][0]
+            environment_folder.mkdir(parents=True, exist_ok=True)
+            (environment_folder / "sky.hdr").write_bytes(b"#?RADIANCE\n" + bytes(120))
+
+            report = build_report(root)
+
+            for category in category_files:
+                self.assertEqual(report["categories"][category]["file_count"], 1)
+            self.assertEqual(report["categories"]["external_pbr_texture_maps"]["file_count"], 1)
+            self.assertEqual(report["categories"]["environment_surface_and_sky_maps"]["file_count"], 1)
+            self.assertFalse(report["production_ready"])
+
     def test_present_and_valid_files_do_not_certify_production_readiness(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
