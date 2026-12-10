@@ -13,7 +13,6 @@ on:
       - "tools/fetch_cc0_animations.py"
       - "tools/assets/download_world_environment.py"
       - "assets/catalogs/weapon_gameplay_catalog.json"
-      - ".github/workflows/asset-expansion-pack.yml"
   workflow_dispatch:
 
 permissions:
