@@ -29,17 +29,17 @@ USER_AGENT = "WISE-CITY-RP-Asset-Intake/1.0 (Godot 4 project)"
 # Search vocabulary favours realistic city, home, office, emergency-service and
 # industrial props. Poly Haven focuses on props/materials, not a complete car fleet.
 TERMS = {
-    "furniture": 9, "chair": 8, "sofa": 8, "desk": 8, "table": 7,
+    "interior": 15, "indoor": 14, "apartment": 13, "bedroom": 12, "living room": 12, "living_room": 12, "bathroom": 13, "kitchen": 12, "bedroom set": 12, "wardrobe": 12, "closet": 11, "shower": 11, "bathtub": 11, "toilet": 10, "sink": 10, "reception": 12, "waiting room": 12, "hospital room": 13, "ward": 11, "office interior": 12, "barracks": 12, "locker room": 12, "hotel room": 11, "restaurant interior": 12, "shop interior": 11, "corridor": 9, "stairwell": 9, "elevator": 9, "furniture": 10, "chair": 8, "sofa": 10, "desk": 9, "table": 8,
     "cabinet": 8, "shelf": 7, "bed": 7, "locker": 9, "bench": 7,
     "office": 9, "computer": 9, "monitor": 8, "keyboard": 7, "phone": 7,
     "television": 7, "lamp": 6, "light": 4, "door": 8, "window": 7,
-    "building": 10, "architecture": 8, "urban": 8, "street": 9, "road": 8,
+    "building": 8, "architecture": 8, "urban": 6, "street": 5, "road": 5,
     "traffic": 10, "sign": 7, "barrier": 9, "fence": 6, "gate": 8,
     "industrial": 9, "factory": 8, "warehouse": 8, "tool": 7, "workshop": 8,
     "medical": 10, "hospital": 10, "clinic": 10, "hospitality": 3,
-    "kitchen": 7, "fridge": 8, "refrigerator": 8, "sink": 6, "toilet": 6,
+    "fridge": 9, "refrigerator": 9, "oven": 9, "stove": 9, "dishwasher": 8, "microwave": 8,
     "vending": 9, "trash": 7, "bin": 5, "container": 5, "crate": 5,
-    "plant": 4, "tree": 3, "potted": 6, "vehicle": 7, "car": 7,
+    "plant": 4, "tree": 3, "potted": 6, "vehicle": 4, "car": 4,
     "bicycle": 8, "motorcycle": 8, "fire": 7, "hydrant": 9,
     "security": 8, "camera": 8, "radio": 7, "server": 8, "rack": 5,
     "sports": 4, "gym": 7, "theatre": 8, "cinema": 8, "restaurant": 7,
@@ -163,7 +163,7 @@ def main() -> int:
             candidates.append((score, int(meta.get("download_count") or 0), asset_id, meta))
     candidates.sort(reverse=True, key=lambda row: (row[0], row[1], row[2]))
     chosen = candidates[:args.limit]
-    print(f"Found {len(candidates)} relevant models; selected {len(chosen)}.")
+    print(f"Found {len(candidates)} relevant models; selected {len(chosen)}. Ranking prioritizes furnished indoor spaces and building interiors.")
 
     manifest = {
         "schema": "wise-city-polyhaven-intake-v1",

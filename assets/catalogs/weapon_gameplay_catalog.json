@@ -1,0 +1,122 @@
+{
+  "schema": "wise-city-game-weapon-catalog-v1",
+  "purpose": "Non-functional visual/gameplay inventory definitions for WISE CITY RP. No real-world construction, operation, or modification instructions.",
+  "asset_status": "Exact licensed realistic GLB meshes for the named firearms and taser are not yet verified in the selected CC0 catalogue; do not substitute cartoon, low-poly, or fictional models.",
+  "categories": {
+    "non_lethal": [
+      {
+        "id": "taser",
+        "display_name": "Taser",
+        "role": "police_non_lethal",
+        "mesh_status": "needs_verified_realistic_game_mesh"
+      }
+    ],
+    "pistols": [
+      {
+        "id": "service_pistol",
+        "display_name": "Service Pistol",
+        "role": "police_and_civilian",
+        "mesh_status": "needs_verified_realistic_game_mesh"
+      },
+      {
+        "id": "compact_pistol",
+        "display_name": "Compact Pistol",
+        "role": "civilian",
+        "mesh_status": "needs_verified_realistic_game_mesh"
+      },
+      {
+        "id": "heavy_pistol",
+        "display_name": "Heavy Pistol",
+        "role": "restricted",
+        "mesh_status": "needs_verified_realistic_game_mesh"
+      },
+      {
+        "id": "revolver",
+        "display_name": "Revolver",
+        "role": "civilian_restricted",
+        "mesh_status": "needs_verified_realistic_game_mesh"
+      }
+    ],
+    "submachine_guns": [
+      {
+        "id": "mp5",
+        "display_name": "MP5",
+        "role": "police_special_units",
+        "mesh_status": "needs_verified_realistic_game_mesh"
+      },
+      {
+        "id": "compact_smg",
+        "display_name": "Compact SMG",
+        "role": "restricted",
+        "mesh_status": "needs_verified_realistic_game_mesh"
+      }
+    ],
+    "rifles": [
+      {
+        "id": "akm",
+        "display_name": "AKM",
+        "role": "army_guard_restricted",
+        "mesh_status": "needs_verified_realistic_game_mesh"
+      },
+      {
+        "id": "m4_style_rifle",
+        "display_name": "M4-style Rifle",
+        "role": "army_guard_restricted",
+        "mesh_status": "needs_verified_realistic_game_mesh"
+      },
+      {
+        "id": "service_rifle",
+        "display_name": "Service Rifle",
+        "role": "police_special_units",
+        "mesh_status": "needs_verified_realistic_game_mesh"
+      }
+    ],
+    "shotguns": [
+      {
+        "id": "pump_shotgun",
+        "display_name": "Pump Shotgun",
+        "role": "restricted",
+        "mesh_status": "needs_verified_realistic_game_mesh"
+      }
+    ],
+    "precision_rifles": [
+      {
+        "id": "precision_rifle",
+        "display_name": "Precision Rifle",
+        "role": "restricted",
+        "mesh_status": "needs_verified_realistic_game_mesh"
+      }
+    ],
+    "equipment": [
+      {
+        "id": "radio",
+        "display_name": "Faction Radio",
+        "role": "faction_comms"
+      },
+      {
+        "id": "body_armor",
+        "display_name": "Body Armor",
+        "role": "faction_equipment"
+      },
+      {
+        "id": "holster",
+        "display_name": "Holster",
+        "role": "equipment"
+      },
+      {
+        "id": "weapon_case",
+        "display_name": "Weapon Case",
+        "role": "armory_prop"
+      }
+    ]
+  },
+  "integration_requirements": [
+    "third-person carry and holster display",
+    "first-person and third-person animation compatibility",
+    "inventory and faction permission checks",
+    "server-authoritative ownership and ammo state",
+    "non-lethal taser state and cooldown",
+    "Android LOD and draw-call review",
+    "licensed GLB source and per-model visual inspection"
+  ]
+}
