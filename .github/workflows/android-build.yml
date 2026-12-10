@@ -105,16 +105,50 @@ jobs:
       - name: Install pinned Godot LiveKit Android GDExtension
         run: python tools/fetch_godot_livekit.py
 
-      - name: Export Android debug APK
-        uses: firebelley/godot-export@v6.0.0
+      - name: Set up Java 17 for Gradle Android export
+        uses: actions/setup-java@v4
         with:
-          godot_executable_download_url: "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
-          godot_export_templates_download_url: "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz"
-          relative_project_path: "./"
-          use_preset_export_path: true
-          export_debug: true
-          presets_to_export: "Android"
-          cache: true
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Linux runtime dependency for LiveKit editor extension
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpipewire-0.3-0
+
+      - name: Install Godot 4.7.2 and Android Gradle project template
+        run: |
+          set -euo pipefail
+          GODOT_HOME="$HOME/.local/share/godot"
+          GODOT_VERSION="4.7.2.stable"
+          GODOT_BIN="$GODOT_HOME/godot_executable/Godot_v4.7.2-stable_linux.x86_64"
+          TEMPLATE_DIR="$GODOT_HOME/export_templates/$GODOT_VERSION"
+          mkdir -p "$GODOT_HOME/godot_executable" "$TEMPLATE_DIR" "$HOME/.config/godot"
+          wget -q "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip" -O "$GODOT_HOME/godot.zip"
+          unzip -q -o "$GODOT_HOME/godot.zip" -d "$GODOT_HOME/godot_executable"
+          chmod +x "$GODOT_BIN"
+          wget -q "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz" -O "$GODOT_HOME/godot_templates.tpz"
+          unzip -q -o -j "$GODOT_HOME/godot_templates.tpz" -d "$TEMPLATE_DIR"
+          printf '%s\n' "$GODOT_VERSION" > "$TEMPLATE_DIR/version.txt"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          EOF
+          "$GODOT_BIN" --version
+          "$GODOT_BIN" --headless --editor --path . --install-android-build-template
+          test -f android/build/gradlew
+          chmod +x android/build/gradlew
+          echo "Installed Godot Android Gradle template into android/build."
+
+      - name: Export Android debug APK
+        run: |
+          set -euo pipefail
+          GODOT_BIN="$HOME/.local/share/godot/godot_executable/Godot_v4.7.2-stable_linux.x86_64"
+          mkdir -p "$HOME/.local/share/godot/builds/Android"
+          "$GODOT_BIN" --headless --editor --path . --export-debug "Android" "$HOME/.local/share/godot/builds/Android/wise_city_rp.apk"
+          test -s "$HOME/.local/share/godot/builds/Android/wise_city_rp.apk"
       - name: Stage and validate Android debug APK
         run: |
           set -euo pipefail

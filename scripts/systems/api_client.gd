@@ -399,9 +399,6 @@ func buy_business(business_id: String) -> Error:
 func fetch_my_businesses() -> Error:
     return _send("business_mine", "/business/mine", HTTPClient.METHOD_GET, {}, true)
 
-func fetch_needs() -> Error:
-    return _send("needs", "/needs", HTTPClient.METHOD_GET, {}, true)
-
 func update_needs(hunger_delta: int, thirst_delta: int) -> Error:
     return _send("needs_update", "/needs/update", HTTPClient.METHOD_POST, {"hunger_delta":hunger_delta,"thirst_delta":thirst_delta}, true)
 
@@ -510,9 +507,6 @@ func report_vehicle_damage(vehicle_id: int, lease_token: String, damage: int, im
 func store_owned_vehicle(vehicle_id: int, lease_token: String) -> Error:
     if vehicle_id <= 0 or lease_token.length() < 32: return ERR_INVALID_PARAMETER
     return _send("vehicle_store", "/vehicles/%d/store" % vehicle_id, HTTPClient.METHOD_POST, {"lease_token":lease_token}, true)
-func set_owned_vehicle_lock(vehicle_id: int, locked: bool) -> Error:
-    if vehicle_id <= 0: return ERR_INVALID_PARAMETER
-    return _send("vehicle_lock", "/vehicles/%d/lock" % vehicle_id, HTTPClient.METHOD_PATCH, {"locked":locked}, true)
 func customize_owned_vehicle(vehicle_id: int, options: Dictionary) -> Error:
     if vehicle_id <= 0 or options.is_empty(): return ERR_INVALID_PARAMETER
     return _send("vehicle_custom", "/vehicles/%d/customize" % vehicle_id, HTTPClient.METHOD_PATCH, options, true)
@@ -540,8 +534,6 @@ func dispatch_faction_vehicle(model_id: String) -> Error:
 func return_faction_vehicle(lease_token: String) -> Error:
     if lease_token.length() < 32: return ERR_INVALID_PARAMETER
     return _send("faction_vehicle_return", "/factions/garage/return", HTTPClient.METHOD_POST, {"lease_token":lease_token}, true)
-func use_inventory_item(item_id: String) -> Error:
-    return _send("inventory_use", "/inventory/use", HTTPClient.METHOD_POST, {"item_id":item_id}, true)
 
 func issue_medical_supply() -> Error:
     return _send("medical_supply_issue", "/medical/supplies/issue", HTTPClient.METHOD_POST, {}, true)
@@ -1228,6 +1220,18 @@ func fetch_faction_interview_voice_token(recruitment_id: int) -> Error:
     if recruitment_id <= 0:
         return ERR_INVALID_PARAMETER
     return _send("faction_interview_voice_token", "/factions/recruitment/voice-token", HTTPClient.METHOD_POST, {"recruitment_id": recruitment_id}, true)
+
+func fetch_radio_channels() -> Error:
+    return _send("radio_channels", "/v67/radio/channels", HTTPClient.METHOD_GET, {}, true)
+
+func fetch_radio_token(channel_id: String) -> Error:
+    var clean := channel_id.strip_edges()
+    if clean.is_empty() or clean.length() > 64:
+        return ERR_INVALID_PARAMETER
+    return _send("radio_token", "/v67/radio/token", HTTPClient.METHOD_POST, {"channel_id":clean}, true)
+
+func fetch_world_voice_token() -> Error:
+    return _send("world_voice_token", "/v66/voice/world-token", HTTPClient.METHOD_POST, {}, true)
 
 func submit_faction_voice_interview_result(recruitment_id: int, passed: bool, note: String) -> Error:
     if recruitment_id <= 0 or note.strip_edges().length() > 240:
