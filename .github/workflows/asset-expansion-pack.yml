@@ -12,6 +12,8 @@ on:
       - "tools/assets/download_mint_world_detail.py"
       - "tools/fetch_cc0_animations.py"
       - "tools/assets/download_world_environment.py"
+      - "tools/assets/download_kenney_audio.py"
+      - "tests/test_kenney_audio_intake.py"
       - "assets/catalogs/weapon_gameplay_catalog.json"
   workflow_dispatch:
 
@@ -62,6 +64,12 @@ jobs:
       - name: Fetch verified CC0 role NPC batch
         run: python tools/fetch_cc0_role_npc_batch.py
 
+      - name: Download 350+ CC0 Kenney interface and gameplay sound effects
+        run: python tools/assets/download_kenney_audio.py
+
+      - name: Test CC0 audio archive licenses and checksums
+        run: python tests/test_kenney_audio_intake.py
+
       - name: Validate expansion payload and write category report
         run: |
           python - <<'PY'
@@ -82,6 +90,10 @@ jobs:
           model_payload_files = [p for p in poly.rglob("*") if p.is_file() and p.name != "intake_manifest.json"]
           role = root / "assets/models/role_npcs"
           role_models = [p for p in role.glob("*.glb") if p.is_file()]
+          audio_manifest_path = root / "assets/audio/kenney/manifest.json"
+          audio_manifest = json.loads(audio_manifest_path.read_text()) if audio_manifest_path.exists() else {"audio_file_count": 0}
+          if int(audio_manifest.get("audio_file_count", 0)) < 350:
+              raise SystemExit("Fewer than 350 verified CC0 Kenney audio files were downloaded.")
           animation_manifest_path = root / "assets/animations/kinemiq_cc0/manifest.json"
           animation_manifest = json.loads(animation_manifest_path.read_text()) if animation_manifest_path.exists() else {"assets": []}
           animation_models = [p for p in (root / "assets/animations/kinemiq_cc0").rglob("*.glb") if p.is_file()]
