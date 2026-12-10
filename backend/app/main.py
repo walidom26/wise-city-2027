@@ -4011,14 +4011,19 @@ def v22_ledger(limit:int=100,account:Account=Depends(current_account),db:Session
 def v22_transfer(data:V22TransferIn,account:Account=Depends(current_account),db:Session=Depends(db_dep)):
     # Idempotency is enforced by the audit reference, and both sides commit together.
     ref="V22-XFER-"+data.idempotency_key
-    if db.scalar(select(V22EconomyAudit).where(V22EconomyAudit.reference==ref)): return {"success":True,"reference":ref,"duplicate":True}
+    request_fingerprint=f"to:{data.recipient_account_id}|amount:{data.amount}|from:{data.from_pocket}|to:{data.to_pocket}|memo:{data.memo}"
+    existing=db.scalar(select(V22EconomyAudit).where(V22EconomyAudit.reference==ref))
+    if existing:
+        if existing.actor_account_id!=account.id or existing.memo!=request_fingerprint:
+            raise HTTPException(409,"Idempotency key already used for a different transfer")
+        return {"success":True,"reference":ref,"duplicate":True}
     if account.id==data.recipient_account_id: raise HTTPException(400,"Cannot transfer to yourself")
     payer=_v22_profile(db,account.id); payee=_v22_profile(db,data.recipient_account_id)
     if not payer or not payee: raise HTTPException(404,"Account profile not found")
     if data.amount>50000: raise HTTPException(400,"Per-transfer anti-inflation limit is 50000")
     _v22_money(db,payer,data.from_pocket,-data.amount,"player_transfer",data.memo,account.id)
     _v22_money(db,payee,data.to_pocket,data.amount,"player_transfer",data.memo,account.id)
-    db.add(V22EconomyAudit(reference=ref,account_id=account.id,actor_account_id=account.id,currency="USD",pocket="bank",delta=0,before_balance=payer.bank,after_balance=payer.bank,kind="transfer_reference",memo=f"to:{data.recipient_account_id}"))
+    db.add(V22EconomyAudit(reference=ref,account_id=account.id,actor_account_id=account.id,currency="USD",pocket="bank",delta=0,before_balance=payer.bank,after_balance=payer.bank,kind="transfer_reference",memo=request_fingerprint))
     db.commit(); return {"success":True,"reference":ref,"amount":data.amount,"tax":0}
 @app.get("/v22/jobs")
 def v22_jobs():
