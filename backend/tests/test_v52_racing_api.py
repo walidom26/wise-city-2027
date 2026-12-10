@@ -59,7 +59,10 @@ def test_gold_wallet_is_persistent_and_account_scoped():
     main_script = (project_root / "scripts/main.gd").read_text(encoding="utf-8")
     assert '"/v52/wallet/gold"' in api_client
     assert 'func fetch_gold_wallet() -> Error:' in api_client
+    assert 'func fetch_gold_ledger(limit: int = 10) -> Error:' in api_client
+    assert '"/v52/wallet/gold/ledger?limit="' in api_client
     assert '"gold_wallet":' in main_script
+    assert '"gold_ledger":' in main_script
     assert 'GameCore.profile["gold"] = gold_balance' in main_script
 
 
