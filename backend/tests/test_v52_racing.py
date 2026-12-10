@@ -5,7 +5,11 @@ legacy isolated backend tests, while full database/API integration still require
 the deployment test environment.
 """
 from pathlib import Path
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 import unittest
+
+from app.v52_racing import next_weekly_race_start
 
 ROOT = Path(__file__).resolve().parents[1]
 RACING = (ROOT / "app" / "v52_racing.py").read_text(encoding="utf-8")
@@ -41,6 +45,15 @@ class V52RacingContractTests(unittest.TestCase):
         self.assertIn('rewards = [(1, 1_000_000, 15), (2, 700_000, 10), (3, 400_000, 5), (4, 200_000, 0), (5, 100_000, 0), (6, 50_000, 0), (7, 28_000, 0), (8, 14_000, 0), (9, 7_000, 0), (10, 5_000, 0)]', RACING)
         self.assertIn('V52GoldLedger(', RACING)
         self.assertIn('WalletTransaction(', RACING)
+
+    def test_weekly_race_start_uses_algeria_local_time_and_grace_window(self):
+        local = ZoneInfo("Africa/Algiers")
+        before = datetime(2026, 12, 11, 19, 30, tzinfo=local).astimezone(timezone.utc)
+        at_start = datetime(2026, 12, 11, 20, 10, tzinfo=local).astimezone(timezone.utc)
+        after_grace = datetime(2026, 12, 11, 20, 16, tzinfo=local).astimezone(timezone.utc)
+        self.assertEqual(next_weekly_race_start(before).astimezone(local), datetime(2026, 12, 11, 20, 0, tzinfo=local))
+        self.assertEqual(next_weekly_race_start(at_start).astimezone(local), datetime(2026, 12, 11, 20, 0, tzinfo=local))
+        self.assertEqual(next_weekly_race_start(after_grace).astimezone(local), datetime(2026, 12, 18, 20, 0, tzinfo=local))
 
     def test_weekly_race_is_scheduled_for_friday_at_20_algeria_time(self):
         self.assertIn('WEEKLY_RACE_TIMEZONE = ZoneInfo("Africa/Algiers")', RACING)
