@@ -1288,6 +1288,7 @@ func _build_rp_menu(root: Control) -> void:
     _menu_item(column, "نظام الجيش والقيادة", "army_system")
     _menu_item(column, "نظام الحرس الجمهوري", "guard_system")
     _menu_item(column, "البنك والمعاملات", "bank")
+    _menu_item(column, "رصيد الذهب وسجلاته", "gold_wallet")
     _menu_item(column, "نداء الطوارئ", "dispatch")
     _menu_item(column, "استلام آخر بلاغ محلي", "dispatch_accept")
     _menu_item(column, "إغلاق آخر بلاغ محلي", "dispatch_close")
@@ -2004,7 +2005,12 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
                 ApiClient.fetch_faction_membership()
                 ApiClient.fetch_v40_faction_profile()
                 ApiClient.fetch_v22_job_state()
+                ApiClient.fetch_gold_wallet()
             _refresh_player_uniform()
+        "gold_wallet":
+            var gold_balance := maxi(0, int(payload.get("balance", 0)))
+            GameCore.profile["gold"] = gold_balance
+            _online_feedback("رصيد الذهب المحفوظ في حسابك: %d ذهب" % gold_balance)
         "faction_membership":
             if bool(payload.get("member", false)):
                 var faction_id := str(payload.get("faction", "")).to_lower()
@@ -2475,7 +2481,13 @@ func _handle_menu(action: String) -> void:
         "factions": _set_status("الفصائل: الشرطة (SWAT وحدة تابعة لها)، الجيش، الحرس الجمهوري المستقل، EMS، الحكومة، الإعلام، الميكانيكي، التاكسي والعصابات. لا توجد فصيلة حماية مدنية.")
         "army_system": _show_army_command_window()
         "guard_system": _show_guard_command_window()
-        "bank": _set_status("الرصيد النقدي: " + str(GameCore.profile.cash) + " | رصيد البنك: " + str(GameCore.profile.bank) + ". استخدم أزرار الإيداع والسحب لإجراء معاملة محلية.")
+        "bank": _set_status("الرصيد النقدي: " + str(GameCore.profile.cash) + " | البنك: " + str(GameCore.profile.bank) + " | الذهب: " + str(GameCore.profile.get("gold", 0)) + ".")
+        "gold_wallet":
+            if ApiClient.access_token.is_empty():
+                _set_status("سجل الدخول أولاً لعرض رصيد الذهب المحفوظ على الخادم.")
+            else:
+                var gold_error: Error = ApiClient.fetch_gold_wallet()
+                if gold_error != OK: _online_feedback("تعذر طلب رصيد الذهب من الخادم.")
         "delivery":
             _start_local_job("delivery", "Delivery Driver", Vector3(62, 0, -28), "مركز التداول")
         "deposit":
