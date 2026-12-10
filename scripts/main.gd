@@ -1288,7 +1288,7 @@ func _build_rp_menu(root: Control) -> void:
     _menu_item(column, "نظام الجيش والقيادة", "army_system")
     _menu_item(column, "نظام الحرس الجمهوري", "guard_system")
     _menu_item(column, "البنك والمعاملات", "bank")
-    _menu_item(column, "رصيد الذهب وسجلاته", "gold_wallet")
+    _menu_item(column, "رصيد الذهب وسجلاته", "v52_gold_balance")
     _menu_item(column, "نداء الطوارئ", "dispatch")
     _menu_item(column, "استلام آخر بلاغ محلي", "dispatch_accept")
     _menu_item(column, "إغلاق آخر بلاغ محلي", "dispatch_close")
