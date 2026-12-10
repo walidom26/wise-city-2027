@@ -46,14 +46,14 @@ class V52RacingContractTests(unittest.TestCase):
         self.assertIn('V52GoldLedger(', RACING)
         self.assertIn('WalletTransaction(', RACING)
 
-    def test_weekly_race_start_uses_algeria_local_time_and_grace_window(self):
+    def test_weekly_race_start_uses_algeria_local_time_and_exact_cutoff(self):
         local = ZoneInfo("Africa/Algiers")
         before = datetime(2026, 12, 11, 19, 30, tzinfo=local).astimezone(timezone.utc)
-        at_start = datetime(2026, 12, 11, 20, 10, tzinfo=local).astimezone(timezone.utc)
-        after_grace = datetime(2026, 12, 11, 20, 16, tzinfo=local).astimezone(timezone.utc)
+        at_start = datetime(2026, 12, 11, 20, 0, tzinfo=local).astimezone(timezone.utc)
+        after_start = datetime(2026, 12, 11, 20, 1, tzinfo=local).astimezone(timezone.utc)
         self.assertEqual(next_weekly_race_start(before).astimezone(local), datetime(2026, 12, 11, 20, 0, tzinfo=local))
         self.assertEqual(next_weekly_race_start(at_start).astimezone(local), datetime(2026, 12, 11, 20, 0, tzinfo=local))
-        self.assertEqual(next_weekly_race_start(after_grace).astimezone(local), datetime(2026, 12, 18, 20, 0, tzinfo=local))
+        self.assertEqual(next_weekly_race_start(after_start).astimezone(local), datetime(2026, 12, 18, 20, 0, tzinfo=local))
 
     def test_weekly_race_is_scheduled_for_friday_at_20_algeria_time(self):
         self.assertIn('WEEKLY_RACE_TIMEZONE = ZoneInfo("Africa/Algiers")', RACING)
