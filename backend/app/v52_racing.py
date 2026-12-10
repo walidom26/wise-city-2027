@@ -27,13 +27,13 @@ WEEKLY_RACE_WEEKDAY = 4  # Friday, datetime.weekday()
 def next_weekly_race_start(now_utc: datetime | None = None) -> datetime:
     """Return the next Friday 20:00 Africa/Algiers occurrence in UTC.
 
-    A 15-minute grace window keeps a player who logs in just after the start
-    from silently skipping the current week's occurrence.
+    An occurrence is selected only while its Friday 20:00 start is still ahead.
+    Any already-persisted due occurrence is advanced before the next week is made.
     """
     current = (now_utc or datetime.now(timezone.utc)).astimezone(WEEKLY_RACE_TIMEZONE)
     days = (WEEKLY_RACE_WEEKDAY - current.weekday()) % 7
     candidate = current.replace(hour=WEEKLY_RACE_HOUR, minute=0, second=0, microsecond=0) + timedelta(days=days)
-    if current > candidate + timedelta(minutes=15):
+    if current > candidate:
         candidate += timedelta(days=7)
     return candidate.astimezone(timezone.utc)
 
@@ -118,6 +118,13 @@ def register_v52(app, context: dict[str, Any]) -> None:
 
 
     def _ensure_weekly_race(db: Session, creator_id: int):
+        now = int(datetime.now(timezone.utc).timestamp())
+        pending = db.scalars(select(V52WeeklyRaceSchedule).where(
+            V52WeeklyRaceSchedule.status.in_(["scheduled", "running"]),
+            V52WeeklyRaceSchedule.scheduled_start_at <= now,
+        ).order_by(V52WeeklyRaceSchedule.scheduled_start_at.asc()).limit(4)).all()
+        for previous_occurrence in pending:
+            _advance_weekly_race(db, previous_occurrence)
         scheduled_utc = next_weekly_race_start()
         scheduled_local = scheduled_utc.astimezone(WEEKLY_RACE_TIMEZONE)
         week_key = scheduled_local.strftime("%G-W%V")
