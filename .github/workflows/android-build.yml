@@ -133,7 +133,7 @@ jobs:
           chmod +x "$GODOT_BIN"
           wget -q "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz" -O "$GODOT_HOME/godot_templates.tpz"
           unzip -q -o -j "$GODOT_HOME/godot_templates.tpz" -d "$TEMPLATE_DIR"
-          printf '%s\n' "$GODOT_VERSION" > "$TEMPLATE_DIR/version.txt"
+          printf '%s\\n' "$GODOT_VERSION" > "$TEMPLATE_DIR/version.txt"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
@@ -141,20 +141,15 @@ jobs:
           export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
           EOF
           "$GODOT_BIN" --version
-          # Extract the official Android source template directly. Running
-          # Godot's editor installer here forces a full project import before
-          # export and can stall on the multi-thousand-asset checkout.
-          ANDROID_SOURCE="$TEMPLATE_DIR/android_source.zip"
-          if [ ! -s "$ANDROID_SOURCE" ]; then
-            echo "Godot export template archive does not contain android_source.zip."
-            find "$TEMPLATE_DIR" -maxdepth 1 -type f -printf '%f\\n'
-            exit 1
-          fi
-          mkdir -p android/build
-          unzip -q -o "$ANDROID_SOURCE" -d android/build
+          # Godot checks android/.build_version (the parent of android/build),
+          # not export_templates/.../version.txt. This helper installs the
+          # Gradle sources and writes the exact 4.7.2.stable identifier.
+          python tools/install_android_build_template.py "$GODOT_HOME/godot_templates.tpz" android/build "$GODOT_VERSION"
+          test -s android/.build_version
+          grep -Fx "$GODOT_VERSION" android/.build_version
           test -f android/build/gradlew
           chmod +x android/build/gradlew
-          echo "Installed Godot Android Gradle source template into android/build."
+          echo "Installed and version-verified Godot Android Gradle source template."
 
       - name: Export Android debug APK
         run: |
