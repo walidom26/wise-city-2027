@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_ROOT = ROOT / "assets"
-EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".png", ".jpg", ".jpeg", ".webp", ".wav", ".ogg", ".mp3", ".ttf", ".otf"}
+EXTENSIONS = {".glb", ".gltf", ".fbx", ".obj", ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".exr", ".hdr", ".wav", ".ogg", ".mp3", ".ttf", ".otf"}
 CATEGORY_PATHS = {
     "characters": ["assets/models/characters"],
     "role_npc_models": ["assets/models/role_npcs"],
@@ -26,6 +26,15 @@ CATEGORY_PATHS = {
     ],
     "pbr_textures": ["assets/textures/pbr"],
     "audio": ["assets/audio"],
+    # New CC0 intake batches are counted separately from existing production assets.
+    "mint_cc0_architecture_and_interiors": ["assets/models/external/mint_cc0"],
+    "additional_vehicle_models": ["assets/models/external/mint_vehicle_towers/vehicles"],
+    "premium_building_models": ["assets/models/external/mint_vehicle_towers/glass_towers_and_premium_buildings"],
+    "world_detail_models": ["assets/models/external/mint_world_detail"],
+    "polyhaven_models": ["assets/models/external/polyhaven"],
+    "external_pbr_texture_maps": ["assets/textures/external/polyhaven"],
+    "environment_surface_and_sky_maps": ["assets/environment/polyhaven"],
+    "cc0_animation_pack": ["assets/animations/kinemiq_cc0"],
 }
 
 
@@ -53,6 +62,12 @@ def validate_payload(path: Path, data: bytes) -> str | None:
         return "invalid JPEG payload"
     elif suffix == ".webp" and not (data.startswith(b"RIFF") and data[8:12] == b"WEBP"):
         return "invalid WebP payload"
+    elif suffix in {".tif", ".tiff"} and not data.startswith((b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")):
+        return "invalid TIFF payload"
+    elif suffix == ".exr" and not data.startswith(b"\x76\x2f\x31\x01"):
+        return "invalid OpenEXR payload"
+    elif suffix == ".hdr" and not data.startswith((b"#?RADIANCE", b"#?RGBE")):
+        return "invalid Radiance HDR payload"
     # Tiny PNG/WebP/JPEG textures can be legitimate atlas/UI tiles. Their
     # format signatures are validated above, so do not reject them solely
     # because the compressed image is <= 100 bytes.
