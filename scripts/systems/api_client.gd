@@ -68,13 +68,6 @@ func check_server_health() -> Error:
 func fetch_profile() -> Error:
     return _send("profile", "/me", HTTPClient.METHOD_GET, {}, true)
 
-func fetch_gold_wallet() -> Error:
-    return _send("gold_wallet", "/v52/wallet/gold", HTTPClient.METHOD_GET, {}, true)
-
-func fetch_gold_ledger(limit: int = 10) -> Error:
-    if limit < 1 or limit > 200:
-        return ERR_INVALID_PARAMETER
-    return _send("gold_ledger", "/v52/wallet/gold/ledger?limit=" + str(limit), HTTPClient.METHOD_GET, {}, true)
 
 func transfer_bank(recipient_email: String, amount: int, reason: String = "Player transfer") -> Error:
     if amount <= 0:
