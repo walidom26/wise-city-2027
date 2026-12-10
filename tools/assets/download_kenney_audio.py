@@ -24,7 +24,7 @@ PACKS = [
     {
         "id": "interface-sounds",
         "name": "Kenney Interface Sounds",
-        "url": "https://kenney.nl/media/pages/assets/interface-sounds/fa43c1dd4d-1677589452/kenney_interface-sounds.zip",
+        "url": "https://github.com/Calinou/kenney-interface-sounds/archive/refs/heads/master.zip",
         "source": "https://kenney.nl/assets/interface-sounds",
         "minimum": 90,
     },
