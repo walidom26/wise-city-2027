@@ -1,0 +1,192 @@
+name: Build CC0 City Asset Expansion Pack
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/assets/download_polyhaven_batch.py"
+      - "tools/fetch_cc0_role_npc_batch.py"
+      - "tools/assets/download_polyhaven_textures.py"
+      - "tools/assets/download_mint_cc0_interiors.py"
+      - "tools/assets/download_mint_vehicle_towers.py"
+      - "tools/assets/download_mint_world_detail.py"
+      - "tools/fetch_cc0_animations.py"
+      - "tools/assets/download_world_environment.py"
+      - "assets/catalogs/weapon_gameplay_catalog.json"
+      - ".github/workflows/asset-expansion-pack.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wise-city-cc0-asset-pack
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: Collect and validate CC0 city asset batch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - name: Checkout project and licensed source assets
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download and checksum-verify 35+ CC0 character animations
+        run: python tools/fetch_cc0_animations.py
+
+      - name: Download 1,000 curated CC0 building, interior and city GLB models
+        run: python tools/assets/download_mint_cc0_interiors.py
+
+      - name: Download 50 vehicles and 100 premium glass-tower/building models
+        run: python tools/assets/download_mint_vehicle_towers.py
+
+      - name: Download 600 curated realistic world-detail GLB models
+        run: python tools/assets/download_mint_world_detail.py
+
+      - name: Download up to 250 curated Poly Haven models
+        run: python tools/assets/download_polyhaven_batch.py --limit 250 --min-score 2
+
+      - name: Download 200 curated CC0 PBR texture sets
+        run: python tools/assets/download_polyhaven_textures.py --limit 200 --min-score 5
+
+      - name: Download CC0 road, sidewalk, terrain, sea and sky environment maps
+        run: python tools/assets/download_world_environment.py
+
+      - name: Fetch verified CC0 role NPC batch
+        run: python tools/fetch_cc0_role_npc_batch.py
+
+      - name: Validate expansion payload and write category report
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path(".")
+          poly = root / "assets/models/external/polyhaven"
+          model_folders = sorted(p for p in poly.iterdir() if p.is_dir()) if poly.exists() else []
+          gltf_files = [p for p in poly.rglob("*") if p.is_file() and p.suffix.lower() in {".gltf", ".glb"}]
+          mint_root = root / "assets/models/external/mint_cc0"
+          mint_models = [p for p in mint_root.rglob("*.glb") if p.is_file()] if mint_root.exists() else []
+          world_detail_root = root / "assets/models/external/mint_world_detail"
+          world_detail_models = [p for p in world_detail_root.rglob("*.glb") if p.is_file()] if world_detail_root.exists() else []
+          vehicle_tower_root = root / "assets/models/external/mint_vehicle_towers"
+          vehicle_tower_models = [p for p in vehicle_tower_root.rglob("*.glb") if p.is_file()] if vehicle_tower_root.exists() else []
+          texture_root = root / "assets/textures/external/polyhaven"
+          texture_files = [p for p in texture_root.rglob("*") if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".tif", ".tiff"}] if texture_root.exists() else []
+          model_payload_files = [p for p in poly.rglob("*") if p.is_file() and p.name != "intake_manifest.json"]
+          role = root / "assets/models/role_npcs"
+          role_models = [p for p in role.glob("*.glb") if p.is_file()]
+          animation_manifest_path = root / "assets/animations/kinemiq_cc0/manifest.json"
+          animation_manifest = json.loads(animation_manifest_path.read_text()) if animation_manifest_path.exists() else {"assets": []}
+          animation_models = [p for p in (root / "assets/animations/kinemiq_cc0").rglob("*.glb") if p.is_file()]
+          environment_manifest_path = root / "assets/environment/polyhaven/environment_manifest.json"
+          environment_manifest = json.loads(environment_manifest_path.read_text()) if environment_manifest_path.exists() else {}
+          category_paths = {
+              "rigged_character_base_and_hair": root / "assets/models/characters/charactercreator_cc0",
+              "clothing_meshes": root / "assets/models/clothing/charactercreator_cc0",
+              "vehicle_models": root / "assets/models/vehicles",
+              "interior_furniture": root / "assets/models/user_pack/vinish_interior_furniture",
+              "civilian_character_pack": root / "assets/models/user_pack/vinish_casual_people",
+              "vehicle_audio": root / "assets/audio/vehicles",
+              "world_audio": root / "assets/audio/world",
+              "pbr_textures": root / "assets/textures/pbr",
+          }
+          valid_ext = {".glb", ".gltf", ".fbx", ".obj", ".png", ".jpg", ".jpeg", ".webp", ".wav", ".ogg"}
+          counts = {name: sum(1 for p in path.rglob("*") if p.is_file() and p.suffix.lower() in valid_ext) if path.exists() else 0 for name, path in category_paths.items()}
+          report = {
+              "schema": "wise-city-cc0-expansion-pack-v1",
+              "new_mint_cc0_glb_models": len(mint_models),
+              "new_vehicle_tower_glb_models": len(vehicle_tower_models),
+              "new_world_detail_glb_models": len(world_detail_models),
+              "new_polyhaven_model_folders": len(model_folders),
+              "new_polyhaven_gltf_files": len(gltf_files),
+              "new_polyhaven_model_payload_files": len(model_payload_files),
+              "new_polyhaven_pbr_texture_map_files": len(texture_files),
+              "new_total_downloaded_asset_files": len(mint_models) + len(vehicle_tower_models) + len(world_detail_models) + len(model_payload_files) + len(texture_files) + environment_manifest.get("surface_map_files", 0) + environment_manifest.get("sky_hdri_files", 0),
+              "verified_static_role_npc_models": len(role_models),
+              "cc0_animation_glb_files": len(animation_models),
+              "cc0_animation_manifest_entries": len(animation_manifest.get("assets", [])),
+              "environment_surface_map_files": environment_manifest.get("surface_map_files", 0),
+              "environment_sky_hdri_files": environment_manifest.get("sky_hdri_files", 0),
+              "existing_project_asset_counts": counts,
+              "license": "Mint catalog and Poly Haven assets are CC0-1.0/CC0; role NPC batch is CC0. Existing packs retain their included licenses.",
+              "limitations": [
+                  "Poly Haven assets are static props/models, not a complete animated character or vehicle fleet.",
+                  "Role NPC batch models are static posed meshes, not rigged or animated.",
+                  "CharacterCreator rig and clothing assets require in-engine retarget and visual review.",
+                  "Gameplay placement and Android device performance require separate runtime validation."
+              ]
+          }
+          Path("build").mkdir(exist_ok=True)
+          Path("build/cc0-asset-expansion-report.json").write_text(json.dumps(report, indent=2) + "\n")
+          print(json.dumps(report, indent=2))
+          if len(mint_models) < 900:
+              raise SystemExit(f"Only {len(mint_models)} Mint CC0 GLB models downloaded; expected at least 900.")
+          if len(vehicle_tower_models) < 125:
+              raise SystemExit(f"Only {len(vehicle_tower_models)} vehicle/tower GLBs downloaded; expected at least 125.")
+          if len(world_detail_models) < 450:
+              raise SystemExit(f"Only {len(world_detail_models)} world detail GLBs downloaded; expected at least 450.")
+          if len(texture_files) < 400:
+              raise SystemExit(f"Only {len(texture_files)} PBR texture maps downloaded; expected at least 400.")
+          total_payload_files = len(mint_models) + len(vehicle_tower_models) + len(world_detail_models) + len(model_payload_files) + len(texture_files)
+          if total_payload_files < 1000:
+              raise SystemExit(f"Only {total_payload_files} actual asset payload files downloaded; expected at least 1000.")
+          if len(gltf_files) < 50:
+              raise SystemExit(f"Only {len(gltf_files)} Poly Haven GLTF/GLB files downloaded; expected at least 50.")
+          if len(role_models) < 8:
+              raise SystemExit(f"Only {len(role_models)} role NPCs validated; expected at least 8.")
+          if len(animation_models) < 30 or len(animation_manifest.get("assets", [])) < 30:
+              raise SystemExit(f"Only {len(animation_models)} CC0 animations found; expected at least 30.")
+          if environment_manifest.get("surface_map_files", 0) < 100:
+              raise SystemExit("Environment intake has fewer than 100 road/terrain/water PBR maps.")
+          if environment_manifest.get("sky_hdri_files", 0) < 6:
+              raise SystemExit("Environment intake has fewer than 6 sky HDRIs.")
+          PY
+
+      - name: Package new CC0 models and existing character, vehicle, furniture and audio assets
+        run: |
+          set -euo pipefail
+          mkdir -p build/wise-city-asset-expansion
+          cp -a assets/models/external/mint_cc0 build/wise-city-asset-expansion/
+          cp -a assets/models/external/mint_vehicle_towers build/wise-city-asset-expansion/
+          cp -a assets/models/external/mint_world_detail build/wise-city-asset-expansion/
+          mkdir -p build/wise-city-asset-expansion/catalogs
+          cp assets/catalogs/weapon_gameplay_catalog.json build/wise-city-asset-expansion/catalogs/
+          cp -a assets/models/external/polyhaven build/wise-city-asset-expansion/
+          cp -a assets/textures/external/polyhaven build/wise-city-asset-expansion/
+          cp -a assets/models/role_npcs build/wise-city-asset-expansion/
+          cp -a assets/animations/kinemiq_cc0 build/wise-city-asset-expansion/
+          cp -a assets/environment/polyhaven build/wise-city-asset-expansion/
+          cp -a assets/models/characters/charactercreator_cc0 build/wise-city-asset-expansion/
+          cp -a assets/models/clothing/charactercreator_cc0 build/wise-city-asset-expansion/
+          cp -a assets/models/vehicles build/wise-city-asset-expansion/
+          cp -a assets/models/user_pack/vinish_interior_furniture build/wise-city-asset-expansion/
+          cp -a assets/models/user_pack/vinish_casual_people build/wise-city-asset-expansion/
+          cp -a assets/audio build/wise-city-asset-expansion/
+          if [ -d assets/textures/pbr ]; then cp -a assets/textures/pbr build/wise-city-asset-expansion/; fi
+          cp build/cc0-asset-expansion-report.json build/wise-city-asset-expansion/
+          du -sh build/wise-city-asset-expansion
+
+      - name: Upload downloadable asset expansion pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-cc0-city-asset-expansion
+          path: build/wise-city-asset-expansion/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 30
+
+      - name: Upload machine-readable asset report
+        uses: actions/upload-artifact@v4
+        with:
+          name: wise-city-cc0-asset-expansion-report
+          path: build/cc0-asset-expansion-report.json
+          if-no-files-found: error
+          retention-days: 30
