@@ -57,11 +57,14 @@ class V52RacingContractTests(unittest.TestCase):
 
     def test_weekly_race_is_scheduled_for_friday_at_20_algeria_time(self):
         self.assertIn('WEEKLY_RACE_TIMEZONE = ZoneInfo("Africa/Algiers")', RACING)
+        self.assertIn('except ZoneInfoNotFoundError', RACING)
         self.assertIn('WEEKLY_RACE_HOUR = 20', RACING)
         self.assertIn('def next_weekly_race_start(', RACING)
         self.assertIn('@app.get("/v52/races/schedule")', RACING)
         self.assertIn('UniqueConstraint("race_id", "account_id", name="uq_v52_race_account")', RACING)
         self.assertIn('schedule.status = "running"', RACING)
+        self.assertIn('elif schedule.status == "running" and race.status == "running" and now - race.started_at >= 900:', RACING)
+        self.assertIn('def _settle_race(db: Session, race_id: int):', RACING)
         self.assertIn('انتهى التسجيل؛ يبدأ السباق الأسبوعي تلقائياً', RACING)
 
     def test_prize_settlement_has_duplicate_protection_and_terminal_state(self):
