@@ -113,8 +113,12 @@ jobs:
 
       - name: Install Linux runtime dependency for LiveKit editor extension
         run: |
+          set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y libpipewire-0.3-0
+          # Ubuntu 24.04 uses the t64 runtime package; keep the legacy
+          # package fallback for runner image transitions.
+          sudo apt-get install -y libpipewire-0.3-0t64 || sudo apt-get install -y libpipewire-0.3-0
+          ldconfig -p | grep -F 'libpipewire-0.3.so.0'
 
       - name: Install Godot 4.7.2 and Android Gradle project template
         run: |
