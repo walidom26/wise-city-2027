@@ -62,9 +62,9 @@ def validate_payload(path: Path, data: bytes) -> str | None:
         return "invalid JPEG payload"
     elif suffix == ".webp" and not (data.startswith(b"RIFF") and data[8:12] == b"WEBP"):
         return "invalid WebP payload"
-    elif suffix in {".tif", ".tiff"} and not data.startswith((b"II*\\x00", b"MM\\x00*", b"II+\\x00", b"MM\\x00+")):
+    elif suffix in {".tif", ".tiff"} and not data.startswith((b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")):
         return "invalid TIFF payload"
-    elif suffix == ".exr" and not data.startswith(b"\\x76\\x2f\\x31\\x01"):
+    elif suffix == ".exr" and not data.startswith(b"\x76\x2f\x31\x01"):
         return "invalid OpenEXR payload"
     elif suffix == ".hdr" and not data.startswith((b"#?RADIANCE", b"#?RGBE")):
         return "invalid Radiance HDR payload"
