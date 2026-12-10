@@ -366,7 +366,7 @@
     },
     {
       "id": "gang_harbor_yard",
-      "name_ar": "ساحة الحاويات (استيلاء عصابات)",
+      "name_ar": "ساحة استيلاء الميناء",
       "type": "gang_territory",
       "zone_id": "harbor_yard",
       "position": [
@@ -377,24 +377,139 @@
     },
     {
       "id": "gang_desert_relay",
-      "name_ar": "محطة الإرسال الصحراوية (استيلاء عصابات)",
+      "name_ar": "ساحة استيلاء الجبل",
       "type": "gang_territory",
       "zone_id": "desert_relay",
       "position": [
-        322,
+        285,
         0,
-        229
+        -425
       ]
     },
     {
       "id": "gang_north_market",
-      "name_ar": "السوق الشمالي (استيلاء عصابات)",
+      "name_ar": "ساحة استيلاء المدينة",
       "type": "gang_territory",
       "zone_id": "north_market",
       "position": [
-        -34,
+        92,
         0,
-        -375
+        -78
+      ]
+    },
+    {
+      "id": "gang_hq_01",
+      "name_ar": "مقر العصابة 01",
+      "type": "gang_headquarters",
+      "gang_slot": 1,
+      "position": [
+        -330,
+        0,
+        175
+      ]
+    },
+    {
+      "id": "gang_hq_02",
+      "name_ar": "مقر العصابة 02",
+      "type": "gang_headquarters",
+      "gang_slot": 2,
+      "position": [
+        -280,
+        0,
+        175
+      ]
+    },
+    {
+      "id": "gang_hq_03",
+      "name_ar": "مقر العصابة 03",
+      "type": "gang_headquarters",
+      "gang_slot": 3,
+      "position": [
+        -230,
+        0,
+        175
+      ]
+    },
+    {
+      "id": "gang_hq_04",
+      "name_ar": "مقر العصابة 04",
+      "type": "gang_headquarters",
+      "gang_slot": 4,
+      "position": [
+        -330,
+        0,
+        235
+      ]
+    },
+    {
+      "id": "gang_hq_05",
+      "name_ar": "مقر العصابة 05",
+      "type": "gang_headquarters",
+      "gang_slot": 5,
+      "position": [
+        -280,
+        0,
+        235
+      ]
+    },
+    {
+      "id": "gang_district_red",
+      "name_ar": "المنطقة الحمراء للعصابات",
+      "type": "gang_district",
+      "position": [
+        -280,
+        0,
+        205
+      ]
+    },
+    {
+      "id": "presidential_palace",
+      "name_ar": "القصر الرئاسي",
+      "type": "government",
+      "position": [
+        -105,
+        0,
+        180
+      ]
+    },
+    {
+      "id": "football_stadium",
+      "name_ar": "الملعب الرئيسي",
+      "type": "sports",
+      "position": [
+        220,
+        0,
+        335
+      ]
+    },
+    {
+      "id": "entertainment_district",
+      "name_ar": "منطقة الترفيه",
+      "type": "entertainment",
+      "position": [
+        390,
+        0,
+        145
+      ]
+    },
+    {
+      "id": "army_training_ground",
+      "name_ar": "ميدان تدريب الجيش",
+      "type": "training",
+      "position": [
+        170,
+        0,
+        -310
+      ]
+    },
+    {
+      "id": "guard_training_ground",
+      "name_ar": "ميدان تدريب الحرس الجمهوري",
+      "type": "training",
+      "position": [
+        395,
+        0,
+        -300
       ]
     }
   ],

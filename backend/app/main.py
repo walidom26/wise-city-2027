@@ -3186,14 +3186,26 @@ def list_territories(db:Session=Depends(db_dep)):
     defaults = [
         ("market_district","الحي التجاري"),("industrial_zone","المنطقة الصناعية"),
         ("old_town","المدينة القديمة"),("harbor","الميناء"),
-        ("harbor_yard","ساحة الحاويات"),("desert_relay","محطة الإرسال القديمة"),
-        ("north_market","الحي الشمالي")
+        ("harbor_yard","ساحة استيلاء الميناء"),("desert_relay","ساحة استيلاء الجبل"),
+        ("north_market","ساحة استيلاء المدينة")
     ]
     rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
     existing={row.territory_key for row in rows}
     missing=[GangTerritory(territory_key=key,display_name=name) for key,name in defaults if key not in existing]
     if missing:
         db.add_all(missing)
+        db.commit()
+        rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
+    # Refresh labels for the three relocated arenas without resetting ownership or influence.
+    current_labels = {key: name for key, name in defaults}
+    labels_changed = False
+    for row in rows:
+        expected_name = current_labels.get(row.territory_key)
+        if expected_name and row.display_name != expected_name:
+            row.display_name = expected_name
+            db.add(row)
+            labels_changed = True
+    if labels_changed:
         db.commit()
         rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
     return [{"id":r.id,"key":r.territory_key,"name":r.display_name,"gang":r.controlling_gang,"influence":r.influence} for r in rows]
@@ -3206,10 +3218,11 @@ def update_territory(territory_id:int,data:TerritoryUpdateIn,actor:Account=Depen
     db.add(AdminAudit(actor_account_id=actor.id,action="territory_update",reason=f"{row.territory_key}: {data.controlling_gang} / {data.influence}")); db.commit()
     return {"success":True,"key":row.territory_key,"gang":row.controlling_gang,"influence":row.influence}
 
+# (center_x, center_z, half_width, half_depth): these are true square arena bounds.
 GANG_TERRITORY_CAPTURE_POINTS = {
-    "harbor_yard": (-380.0, -28.0, 50.0),
-    "desert_relay": (322.0, 229.0, 42.0),
-    "north_market": (-34.0, -375.0, 35.0),
+    "harbor_yard": (-380.0, -28.0, 55.0, 55.0),
+    "desert_relay": (285.0, -425.0, 55.0, 55.0),
+    "north_market": (92.0, -78.0, 55.0, 55.0),
 }
 
 @app.post("/gangs/territories/{territory_key}/capture")
@@ -3230,9 +3243,10 @@ def capture_gang_territory(territory_key: str, account: Account = Depends(curren
     pose = live_world.last_pose.get(account.id)
     if not session or not pose or time.monotonic() - float(pose[3]) > 8.0:
         raise HTTPException(409, "An active multiplayer session and fresh server pose are required")
-    center_x, center_z, radius = GANG_TERRITORY_CAPTURE_POINTS[territory_key]
-    if math.hypot(float(pose[0]) - center_x, float(pose[2]) - center_z) > radius:
-        raise HTTPException(403, "Move into the territory before starting a capture")
+    center_x, center_z, half_width, half_depth = GANG_TERRITORY_CAPTURE_POINTS[territory_key]
+    if (abs(float(pose[0]) - center_x) > half_width
+            or abs(float(pose[2]) - center_z) > half_depth):
+        raise HTTPException(403, "Move inside the marked capture arena before starting a capture")
     row = db.scalar(select(GangTerritory).where(GangTerritory.territory_key == territory_key).with_for_update())
     if row is None:
         raise HTTPException(404, "Territory record not found")

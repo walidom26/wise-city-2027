@@ -284,9 +284,9 @@ func _setup_interaction_zones() -> void:
 
 func _build_gang_territory_zones() -> void:
     var territories := [
-        {"key":"harbor_yard","title":"ساحة الميناء","position":Vector3(-380.0, 0.04, -28.0)},
-        {"key":"desert_relay","title":"محطة الإرسال الصحراوية","position":Vector3(322.0, 0.04, 229.0)},
-        {"key":"north_market","title":"السوق الشمالي","position":Vector3(-34.0, 0.04, -375.0)}
+        {"key":"harbor_yard","title":"استيلاء الميناء","position":Vector3(-380.0, 0.04, -28.0)},
+        {"key":"desert_relay","title":"استيلاء الجبل","position":Vector3(285.0, 0.04, -425.0)},
+        {"key":"north_market","title":"استيلاء المدينة","position":Vector3(92.0, 0.04, -78.0)}
     ]
     for territory in territories:
         var key := str(territory["key"])
@@ -2954,7 +2954,7 @@ func _try_enter_landmark() -> bool:
         GameCore.earn_cash(reward, "إكمال مهمة توصيل محلية")
         delivery_active = false
         _set_status("اكتملت مهمة التوصيل! مكافأة " + str(reward) + " نقدًا. الرصيد " + str(GameCore.profile.cash))
-    var access := _landmark_access(str(nearest.role))
+    var access := _landmark_access(str(nearest.role), int(nearest.get("gang_slot", 0)))
     if not access.is_empty() and not ApiClient.access_token.is_empty():
         if pending_landmark_access:
             _set_status("جارٍ التحقق من طلب الدخول السابق...")
@@ -2978,15 +2978,17 @@ func _nearest_gang_territory_key() -> String:
     if not is_instance_valid(player):
         return ""
     var territories := [
-        {"key":"harbor_yard","position":Vector3(-380,0,-28),"radius":50.0},
-        {"key":"desert_relay","position":Vector3(322,0,229),"radius":42.0},
-        {"key":"north_market","position":Vector3(-34,0,-375),"radius":35.0}
+        {"key":"harbor_yard","position":Vector3(-380,0,-28),"half_width":55.0,"half_depth":55.0},
+        {"key":"desert_relay","position":Vector3(285,0,-425),"half_width":55.0,"half_depth":55.0},
+        {"key":"north_market","position":Vector3(92,0,-78),"half_width":55.0,"half_depth":55.0}
     ]
     var best_key := ""
     var best_distance := 999999.0
     for territory in territories:
-        var distance := player.global_position.distance_to(territory.position)
-        if distance <= float(territory.radius) and distance < best_distance:
+        var delta := player.global_position - territory.position
+        var inside_square := absf(delta.x) <= float(territory.half_width) and absf(delta.z) <= float(territory.half_depth)
+        var distance := Vector2(delta.x, delta.z).length()
+        if inside_square and distance < best_distance:
             best_distance = distance
             best_key = str(territory.key)
     return best_key
@@ -3012,11 +3014,12 @@ func _load_city_venue_landmarks() -> Array[Dictionary]:
             "name": str(record.get("name_ar", record.get("id", "موقع"))),
             "pos": entry,
             "role": str(record.get("role", "")),
-            "venue_id": str(record.get("id", ""))
+            "venue_id": str(record.get("id", "")),
+            "gang_slot": int(record.get("gang_slot", 0))
         })
     return result
 
-func _landmark_access(role: String) -> Dictionary:
+func _landmark_access(role: String, gang_slot: int = 0) -> Dictionary:
     # Public reception rooms are still checked by the authoritative server.
     # This mapping links existing city entrances to their actual faction room IDs.
     match role:
@@ -3029,7 +3032,10 @@ func _landmark_access(role: String) -> Dictionary:
         "Winter Palace": return {"faction_id":"republican_guard", "room_id":"ceremonial_hall"}
         "Mechanic": return {"faction_id":"mechanic", "room_id":"service_reception"}
         "Taxi": return {"faction_id":"taxi", "room_id":"dispatch_desk"}
-        "Gang HQ": return {"faction_id":"gang", "room_id":"crew_room"}
+        "Gang HQ":
+            if gang_slot >= 1 and gang_slot <= 5:
+                return {"faction_id":"gang", "room_id":"crew_room_%02d" % gang_slot}
+            return {"faction_id":"gang", "room_id":"crew_room"}
     return {}
 
 func _add_interview_room_marker(local_position: Vector3, marker_color: Color) -> void:
@@ -3132,6 +3138,10 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
     add_child(interior_root)
     # A dedicated furnished interior room, generated at a remote coordinate to avoid the city geometry.
     var offset := _interior_offset_for_role(role)
+    if role == "Gang HQ":
+        # Keep each crew interior in its own world-space instance for multiplayer separation.
+        var gang_slot := clampi(display_name.substr(display_name.length() - 2).to_int() - 1, 0, 4)
+        offset += Vector3(42.0 * float(gang_slot), 0.0, 0.0)
     if role == "Police":
         police_hq_offset = offset
         police_hq_floor = 0
@@ -3312,9 +3322,33 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         if not ApiClient.access_token.is_empty():
             ApiClient.fetch_vehicle_sale_offers()
     elif role == "Gang HQ":
+        # Each gang receives a visually distinct headquarters interior, not a copied identical shell.
+        var gang_variant := clampi(display_name.substr(display_name.length() - 2).to_int() - 1, 0, 4)
+        var gang_accents: Array[Color] = [
+            Color("#8B2635"), Color("#245A78"), Color("#78602A"),
+            Color("#4A3D72"), Color("#397052")
+        ]
+        var gang_accent: Color = gang_accents[gang_variant]
         _interior_box("GangOpsTable", offset + Vector3(0,0.6,0.0), Vector3(7.0,1.0,2.0), Color(0.15,0.17,0.18))
-        _interior_box("GangTerritoryBoard", offset + Vector3(0,2.1,-8.7), Vector3(7.0,2.2,0.14), Color(0.10,0.20,0.22))
+        _interior_box("GangTerritoryBoard", offset + Vector3(0,2.1,-8.7), Vector3(7.0,2.2,0.14), gang_accent.darkened(0.45))
+        _interior_box("GangIdentityWall", offset + Vector3(0,2.0,-8.45), Vector3(12.0,3.8,0.18), gang_accent.darkened(0.25))
         _interior_box("GangStorageDoor", offset + Vector3(-7.5,1.5,-2.0), Vector3(0.2,3.0,3.0), Color(0.18,0.20,0.21))
+        _interior_box("GangBriefingScreen", offset + Vector3(7.7,2.1,-2.0), Vector3(0.16,2.2,4.4), gang_accent)
+        _interior_box("GangPrivateLocker", offset + Vector3(-7.4,0.9,4.0), Vector3(1.1,1.8,2.4), Color(0.22,0.24,0.25))
+        match gang_variant:
+            0:
+                _add_vinish_furniture("sofas/curved-velvet-sofa", offset + Vector3(0,0,5.4), PI, Vector3(2.3,0.9,1.1))
+            1:
+                for x in [-5.0, 0.0, 5.0]:
+                    _interior_box("GangPlanningDesk", offset + Vector3(x,0.55,4.2), Vector3(2.4,1.1,1.2), gang_accent.darkened(0.55))
+            2:
+                for x in [-5.0, -2.0, 2.0, 5.0]:
+                    _interior_box("GangWorkshopBench", offset + Vector3(x,0.6,4.8), Vector3(1.8,1.2,2.0), Color(0.24,0.25,0.25))
+            3:
+                _interior_box("GangTrophyCabinet", offset + Vector3(0,1.1,5.2), Vector3(8.0,2.2,0.8), gang_accent.darkened(0.4))
+            _:
+                for x in [-4.0, 4.0]:
+                    _add_vinish_furniture("sofas/curved-velvet-sofa", offset + Vector3(x,0,4.8), PI, Vector3(1.5,0.8,0.9))
         for x in [-5.0,-2.5,2.5,5.0]:
             _add_vinish_furniture("chairs/wingback-chair", offset + Vector3(x,0,2.5), PI, Vector3(0.95,1.1,1.0))
         var territory_button := Button.new()

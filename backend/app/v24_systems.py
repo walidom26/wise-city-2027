@@ -31,6 +31,21 @@ def install(engine):
     ]
     with engine.begin() as conn:
         for statement in statements: conn.execute(text(statement))
+        # Migrate legacy safehouse keys into the five distinct city gang headquarters.
+        valid_keys = {f"gang_hq_{slot:02d}" for slot in range(1, 6)}
+        rows = conn.execute(text("SELECT id, headquarters_key FROM v24_gangs ORDER BY id")).mappings().all()
+        used = set()
+        for row in rows:
+            current = str(row["headquarters_key"] or "")
+            if current not in valid_keys or current in used:
+                available = next((f"gang_hq_{slot:02d}" for slot in range(1, 6)
+                                  if f"gang_hq_{slot:02d}" not in used), None)
+                if available is None:
+                    continue
+                conn.execute(text("UPDATE v24_gangs SET headquarters_key=:key WHERE id=:gid"),
+                             {"key": available, "gid": row["id"]})
+                current = available
+            used.add(current)
 
 
 def register_v24(app, engine, SessionLocal, Account, Profile, WalletTransaction, CourtCase, EvidenceRecord, current_account, db_dep, admin_account):
@@ -52,7 +67,7 @@ def register_v24(app, engine, SessionLocal, Account, Profile, WalletTransaction,
         if not g: raise HTTPException(403, "Gang membership required")
         if ranks and g["rank"] not in ranks: raise HTTPException(403, "Gang rank required")
         return g
-    class GangCreate(BaseModel): name:str=Field(min_length=3,max_length=48); tag:str=Field(min_length=2,max_length=8); headquarters_key:str=Field(default="safehouse_1",max_length=48)
+    class GangCreate(BaseModel): name:str=Field(min_length=3,max_length=48); tag:str=Field(min_length=2,max_length=8); headquarters_key:str=Field(default="auto",max_length=48)
     class InviteIn(BaseModel): account_id:int=Field(gt=0)
     class AcceptIn(BaseModel): invite_id:int=Field(gt=0)
     class TreasuryIn(BaseModel): amount:int=Field(gt=0,le=1000000)
@@ -77,12 +92,24 @@ def register_v24(app, engine, SessionLocal, Account, Profile, WalletTransaction,
     @router.post("/gangs")
     def create_gang(data:GangCreate, account=Depends(current_account), db=Depends(db_dep)):
         if gang_for(db,account.id): raise HTTPException(409,"Already in a gang")
+        valid_keys = {f"gang_hq_{slot:02d}" for slot in range(1, 6)}
+        used_keys = {str(row["headquarters_key"]) for row in many(db,"SELECT headquarters_key FROM v24_gangs")}
+        requested = data.headquarters_key.strip().lower()
+        if requested in ("", "auto") or requested.startswith("safehouse_"):
+            assigned_key = next((f"gang_hq_{slot:02d}" for slot in range(1, 6)
+                                 if f"gang_hq_{slot:02d}" not in used_keys), None)
+        elif requested in valid_keys and requested not in used_keys:
+            assigned_key = requested
+        else:
+            assigned_key = None
+        if not assigned_key:
+            raise HTTPException(409,"The five gang headquarters are already assigned or the requested base is unavailable")
         try:
-            r=db.execute(text("INSERT INTO v24_gangs(name,tag,owner_account_id,headquarters_key,created_at) VALUES(:n,:t,:a,:h,:x) RETURNING id"), {"n":data.name.strip(),"t":data.tag.upper(),"a":account.id,"h":data.headquarters_key,"x":now()}).first()
+            r=db.execute(text("INSERT INTO v24_gangs(name,tag,owner_account_id,headquarters_key,created_at) VALUES(:n,:t,:a,:h,:x) RETURNING id"), {"n":data.name.strip(),"t":data.tag.upper(),"a":account.id,"h":assigned_key,"x":now()}).first()
             gid=r[0] if r else one(db,"SELECT id FROM v24_gangs WHERE owner_account_id=:a ORDER BY id DESC",a=account.id)["id"]
         except Exception: raise HTTPException(409,"Gang name or tag already exists")
         db.execute(text("INSERT INTO v24_gang_members(gang_id,account_id,rank,joined_at) VALUES(:g,:a,'leader',:t)"), {'g': gid, 'a': account.id, 't': now()}); audit(db,account.id,"gang.create",gid,data.name); db.commit()
-        return {"gang_id":gid,"name":data.name,"rank":"leader"}
+        return {"gang_id":gid,"name":data.name,"rank":"leader","headquarters_key":assigned_key,"gang_slot":int(assigned_key[-2:])}
     @router.get("/gangs/me")
     def my_gang(account=Depends(current_account),db=Depends(db_dep)):
         g=require_gang(db,account.id); members=many(db,"SELECT account_id,rank,joined_at FROM v24_gang_members WHERE gang_id=:g AND active=1 ORDER BY CASE rank WHEN 'leader' THEN 0 WHEN 'deputy' THEN 1 ELSE 2 END",g=g["id"])
