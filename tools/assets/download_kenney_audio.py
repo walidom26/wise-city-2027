@@ -83,6 +83,7 @@ def collect_pack(pack: dict) -> dict:
             payload = fetch(pack["url"])
             with zipfile.ZipFile(io.BytesIO(payload)) as archive:
                 license_body = license_text(archive)
+                (destination / "LICENSE.txt").write_text(license_body, encoding="utf-8")
                 audio_entries = [
                     item for item in archive.infolist()
                     if not item.is_dir() and Path(item.filename).suffix.lower() in AUDIO_SUFFIXES
@@ -113,6 +114,7 @@ def collect_pack(pack: dict) -> dict:
                     "source": pack["source"],
                     "license": "CC0-1.0",
                     "license_file_verified": True,
+                    "license_file": (destination / "LICENSE.txt").relative_to(ROOT).as_posix(),
                     "archive_sha256": hashlib.sha256(payload).hexdigest(),
                     "audio_file_count": len(records),
                     "files": sorted(records, key=lambda item: item["file"]),
