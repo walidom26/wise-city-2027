@@ -17,7 +17,7 @@ PACKS = [
     {
         "id": "ui-audio",
         "name": "Kenney UI Audio",
-        "url": "https://kenney.nl/media/pages/assets/ui-audio/490d233f68-1677590494/kenney_ui-audio.zip",
+        "url": "https://github.com/Calinou/kenney-ui-audio/archive/refs/heads/master.zip",
         "source": "https://kenney.nl/assets/ui-audio",
         "minimum": 45,
     },
