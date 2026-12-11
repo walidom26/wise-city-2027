@@ -5298,3 +5298,10 @@ func _show_guard_elevator() -> void:
             ui.window.queue_free())
         column.add_child(button)
     ui.window.popup_centered()
+
+
+## Propagate the authoritative day/night state to streamed city lighting.
+func _set_district_night(on: bool) -> void:
+    district_night = on
+    if is_instance_valid(world_expansion):
+        world_expansion.call("set_night_lighting", on)
