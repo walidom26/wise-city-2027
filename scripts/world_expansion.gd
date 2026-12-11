@@ -835,7 +835,7 @@ func _create_commercial_venues() -> void:
 
 func _create_ten_gang_headquarters() -> void:
 	var gang_hqs: Array[Dictionary] = [
-		{"id":"gang_hq_01","asset":"external/cc0_buildings/industrial_metal_warehouse.glb","position":Vector3(-2320,0,-2320)},
+		{"id":"gang_hq_01","asset":"external/cc0_buildings/industrial_metal_warehouse.glb","position":Vector3(-260,0,225)},
 		{"id":"gang_hq_02","asset":"external/cc0_buildings/industrial_factory_building.glb","position":Vector3(-1070,0,-2320)},
 		{"id":"gang_hq_03","asset":"external/cc0_buildings/city_block_corner_building.glb","position":Vector3(180,0,-2320)},
 		{"id":"gang_hq_04","asset":"external/cc0_buildings/downtown_storefront_row.glb","position":Vector3(1430,0,-2320)},
