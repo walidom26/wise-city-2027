@@ -1065,7 +1065,7 @@ func _add_venue_sign(anchor: Node3D, text_value: String) -> void:
 func _create_onestate_capture_points() -> void:
 	var points: Array[Dictionary] = [
 		{"id":"onestate_capture_01","name":"نقطة الاستيلاء الأولى","position":Vector3(-1000,0,-1000)},
-		{"id":"onestate_capture_02","name":"نقطة الاستيلاء الثانية","position":Vector3(1500,0,1500)},
+		{"id":"onestate_capture_02","name":"نقطة الاستيلاء الثانية","position":Vector3(0,0,1500)},
 		{"id":"onestate_capture_03","name":"نقطة الاستيلاء الثالثة","position":Vector3(0,0,3000)}
 	]
 	for point in points:
