@@ -102,6 +102,32 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
+      # The Linux LiveKit GDExtension is loaded while Godot scans the project,
+      # even though the final export target is Android.
+      - name: Install Linux runtime dependency for LiveKit project scan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpipewire-0.3-0
+
+      # Install the exact versioned template directory Godot checks. This also
+      # avoids a stale action cache hiding a missing Android template.
+      - name: Install and verify Godot Android export templates
+        run: |
+          set -euo pipefail
+          version_dir="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          archive=/tmp/Godot_v4.7.2-stable_export_templates.tpz
+          unpack=/tmp/godot-export-templates
+          rm -rf "$unpack"
+          mkdir -p "$version_dir" "$unpack"
+          curl --fail --location --retry 3 \
+            "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz" \
+            --output "$archive"
+          unzip -q "$archive" -d "$unpack"
+          test -f "$unpack/templates/android_debug.apk"
+          cp -a "$unpack/templates/." "$version_dir/"
+          test -f "$version_dir/android_debug.apk"
+          ls -lh "$version_dir/android_debug.apk" "$version_dir/android_source.zip"
+
       - name: Install pinned Godot LiveKit Android GDExtension
         run: python tools/fetch_godot_livekit.py
 
@@ -114,7 +140,7 @@ jobs:
           use_preset_export_path: true
           export_debug: true
           presets_to_export: "Android"
-          cache: true
+          cache: false
       - name: Stage and validate Android debug APK
         run: |
           set -euo pipefail
