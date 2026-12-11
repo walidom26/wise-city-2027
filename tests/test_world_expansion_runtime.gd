@@ -223,7 +223,7 @@ func _run() -> void:
     _check(service_garages.size() == 8 and tuning_garages == 4 and repair_garages == 4,
         "كل محطة متكاملة تضم كراج تعديل وكراج تصليح منفصلين");
     var garage_pairs_by_station := {}
-    var garages_have_signs := true
+    var garages_have_signs_and_collisions := true
     for garage in service_garages:
         var station_id := str(garage.get_meta("station_id", ""))
         if not garage_pairs_by_station.has(station_id):
@@ -232,14 +232,14 @@ func _run() -> void:
         var station_pair: Dictionary = garage_pairs_by_station[station_id]
         station_pair[service] = int(station_pair.get(service, 0)) + 1
         garage_pairs_by_station[station_id] = station_pair
-        if garage.get_node_or_null("VenueSign") == null:
-            garages_have_signs = false
+        if garage.get_node_or_null("VenueSign") == null or garage.get_node_or_null("CityBuildingCollision") == null:
+            garages_have_signs_and_collisions = false
     var every_station_has_two_distinct_garages := garage_pairs_by_station.size() == 4
     for pair in garage_pairs_by_station.values():
         if int(pair.get("vehicle_tuning", 0)) != 1 or int(pair.get("vehicle_repair", 0)) != 1:
             every_station_has_two_distinct_garages = false
-    _check(every_station_has_two_distinct_garages and garages_have_signs,
-        "لكل محطة متكاملة كراج تعديل وكراج تصليح مستقلان ولافتتان واضحتان")
+    _check(every_station_has_two_distinct_garages and garages_have_signs_and_collisions,
+        "لكل محطة متكاملة كراج تعديل وكراج تصليح مستقلان ولافتتان واضحتان وتصادم مبانٍ فعلي")
     var forecourt_count := 0
     for station in fuel_stations:
         if expansion.get_node_or_null("FuelStationForecourt_" + str(station.get_meta("station_id", ""))) != null:
