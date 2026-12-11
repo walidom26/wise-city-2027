@@ -213,8 +213,8 @@ require('AMUSEMENT_ISLAND_CENTER := Vector3(1750.0, 0.0, 3850.0)' in world_expan
 require('"airport_water_gap_m"' in world_expansion_source and '"port_water_gap_m"' in world_expansion_source and '"amusement_water_gap_m"' in world_expansion_source, "airport, port and amusement island water gaps are measured")
 require('func _create_ten_gang_headquarters()' in world_expansion_source and world_expansion_source.count('"id":"gang_hq_') == 10, "ten distinct gang headquarters are registered")
 require(world_expansion_source.count('"gang", Vector3(') == 3, "exactly three capture territories are registered")
-require('Vector3(-3900,0,0)' in world_expansion_source and 'Vector3(0,0,-3200)' in world_expansion_source and 'Vector3(0,0,0)' in world_expansion_source, "capture squares are distributed across the port, northern mountain and city")
-require('"harbor_yard": (-3900.0, 0.0, 120.0)' in (ROOT / "backend/app/main.py").read_text(encoding="utf-8") and '"desert_relay": (0.0, -3200.0, 120.0)' in (ROOT / "backend/app/main.py").read_text(encoding="utf-8"), "backend capture validation uses the matching world coordinates")
+require('Vector3(-4200,0,0)' in world_expansion_source and 'Vector3(0,0,-3200)' in world_expansion_source and 'Vector3(0,0,0)' in world_expansion_source, "capture squares are distributed across the port, northern mountain and city")
+require('"harbor_yard": (-4200.0, 0.0, 120.0)' in (ROOT / "backend/app/main.py").read_text(encoding="utf-8") and '"desert_relay": (0.0, -3200.0, 120.0)' in (ROOT / "backend/app/main.py").read_text(encoding="utf-8"), "backend capture validation uses the matching world coordinates")
 print("Continuous metropolitan world static checks passed; Godot runtime and Android device validation remain external.")
 
 # Current continuous-world GLB audit: validate the actual assets referenced by its builder.
