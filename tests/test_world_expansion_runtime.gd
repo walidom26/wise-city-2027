@@ -54,16 +54,16 @@ func _run() -> void:
         "فاصل مائي 300 متر بين البر الرئيسي وجزيرة المطار")
     _check(is_equal_approx(float(summary.get("port_water_gap_m", 0.0)), 100.0),
         "فاصل مائي 100 متر بين البر الرئيسي ومنطقة الميناء")
+    _check(is_equal_approx(float(summary.get("amusement_water_gap_m", 0.0)), 25.0),
+        "فاصل مائي 25 متراً بين البر الرئيسي وجزيرة الملاهي")
+
+    var routes: Array = summary.get("roads", [])
     var port_bridge_length := 0.0
     for segment in routes:
         if str(segment.get("name", "")) == "جسر الوصول إلى الميناء":
             port_bridge_length += float(segment.get("length", 0.0))
     _check(absf(port_bridge_length - 100.02) < 1.0,
         "جسر الوصول إلى الميناء يعبر الفاصل المائي بطول 100 م (%.1f م)" % port_bridge_length)
-    _check(is_equal_approx(float(summary.get("amusement_water_gap_m", 0.0)), 25.0),
-        "فاصل مائي 25 متراً بين البر الرئيسي وجزيرة الملاهي")
-
-    var routes: Array = summary.get("roads", [])
     _check(routes.size() >= 300,
         "شبكة شوارع حضرية واسعة ومتصلة (%d مقطعاً)" % routes.size())
     _check(int(summary.get("road_triangles", 0)) >= 1000,
