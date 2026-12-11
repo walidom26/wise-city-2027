@@ -427,6 +427,8 @@ func _create_roads() -> void:
 	_add_route("طريق الميناء الدائري", "arterial", 18.0, [
 		Vector3(-4200,0,-600), Vector3(-4400,0,-300), Vector3(-4400,0,300),
 		Vector3(-4200,0,600), Vector3(-4000,0,650), Vector3(-3900,0,500)])
+	# Tie the elevated sea bridge into the last mainland arterial before crossing water.
+	_add_route("وصلة الطريق إلى جسر المطار", "arterial", 24.0, [Vector3(2750,0,0), Vector3(2710,0,0)])
 	# Airport island is separated by open sea; the elevated bridge is the only road link.
 	_add_route("جسر المطار البحري الطويل", "bridge", 32.0, [
 		Vector3(2710,0,0), Vector3(2840,5,0), Vector3(3020,9,0), Vector3(3220,12,0),
@@ -443,6 +445,8 @@ func _create_roads() -> void:
 	_add_route("جسر جزيرة الملاهي", "bridge", 22.0, [
 		Vector3(1750,0,3250), Vector3(1750,2,3340), Vector3(1750,3,3430),
 		Vector3(1750,2,3520), Vector3(1750,0,3525)])
+	_add_route("طريق جزيرة الملاهي الداخلي", "arterial", 18.0, [
+		Vector3(1750,0,3525), Vector3(1750,0,3650), Vector3(1750,0,3850), Vector3(1750,0,4050)])
 
 
 func _add_city_asset(relative_path: String, position: Vector3, yaw: float = 0.0,
