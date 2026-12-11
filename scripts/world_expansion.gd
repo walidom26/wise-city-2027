@@ -158,6 +158,8 @@ func _create_amusement_island() -> void:
 func _create_opposite_coast_port() -> void:
 	# Industrial harbor district occupies the opposite (western) shoreline.
 	_water_surface("WesternHarborBasin", Vector3(-4400.0, -0.50, 0.0), Vector2(250.0, 1100.0))
+	for pier_x in [-3440.0, -3480.0]:
+		_add_city_asset("roads/highway-bridge-pier.glb", Vector3(pier_x,0,0), PI * 0.5, 0.78)
 	_add_city_asset("external/cc0_buildings/industrial_factory_building.glb",
 		Vector3(-3850.0, 0.0, -420.0), 0.0, 0.92)
 	_add_city_asset("external/cc0_buildings/industrial_metal_warehouse.glb",
@@ -417,7 +419,11 @@ func _create_roads() -> void:
 		Vector3(0,0,-3300), Vector3(0,0,-2200), Vector3(0,0,-1100),
 		Vector3(0,0,0), Vector3(0,0,1100), Vector3(0,0,2200), Vector3(0,0,3300)])
 	_add_route("طريق الوصول الغربي إلى الميناء", "highway", 25.0, [
-		Vector3(-3200,0,0), Vector3(-3400,0,0), Vector3(-3500,0,0), Vector3(-3800,0,0), Vector3(-4100,0,0)])
+		Vector3(-3200,0,0), Vector3(-3400,0,0)])
+	_add_route("جسر الوصول إلى الميناء", "bridge", 25.0, [
+		Vector3(-3400,0,0), Vector3(-3450,1,0), Vector3(-3500,0,0)])
+	_add_route("طريق الميناء الداخلي", "highway", 25.0, [
+		Vector3(-3500,0,0), Vector3(-3800,0,0), Vector3(-4100,0,0)])
 	_add_route("طريق الميناء الدائري", "arterial", 18.0, [
 		Vector3(-4100,0,-600), Vector3(-4300,0,-300), Vector3(-4300,0,300),
 		Vector3(-4100,0,600), Vector3(-3900,0,650), Vector3(-3650,0,500)])
