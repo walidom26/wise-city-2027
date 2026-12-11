@@ -214,6 +214,28 @@ func _run() -> void:
         "أربع محطات متكاملة وخمس محطات وقود عادية")
     _check(service_garages.size() == 8 and tuning_garages == 4 and repair_garages == 4,
         "كل محطة متكاملة تضم كراج تعديل وكراج تصليح منفصلين");
+    var garage_pairs_by_station := {}
+    var garages_have_signs := true
+    for garage in service_garages:
+        var station_id := str(garage.get_meta("station_id", ""))
+        if not garage_pairs_by_station.has(station_id):
+            garage_pairs_by_station[station_id] = {"vehicle_tuning":0,"vehicle_repair":0}
+        var service := str(garage.get_meta("garage_service", ""))
+        garage_pairs_by_station[station_id][service] = int(garage_pairs_by_station[station_id].get(service, 0)) + 1
+        if garage.get_node_or_null("VenueSign") == null:
+            garages_have_signs = false
+    var every_station_has_two_distinct_garages := garage_pairs_by_station.size() == 4
+    for pair in garage_pairs_by_station.values():
+        if int(pair.get("vehicle_tuning", 0)) != 1 or int(pair.get("vehicle_repair", 0)) != 1:
+            every_station_has_two_distinct_garages = false
+    _check(every_station_has_two_distinct_garages and garages_have_signs,
+        "لكل محطة متكاملة كراج تعديل وكراج تصليح مستقلان ولافتتان واضحتان")
+    var forecourt_count := 0
+    for station in fuel_stations:
+        if expansion.get_node_or_null("FuelStationForecourt_" + str(station.get_meta("station_id", ""))) != null:
+            forecourt_count += 1
+    _check(forecourt_count == 9, "تسع ساحات إسفلتية لمحطات الوقود")
+
 
     var building_nodes := get_nodes_in_group("wise_metro_buildings")
     _check(building_nodes.size() >= 100,
