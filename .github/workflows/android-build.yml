@@ -132,10 +132,10 @@ jobs:
           # export template. This is what Project > Install Android Build
           # Template creates in a Godot editor session.
           rm -rf android
-          mkdir -p android
-          unzip -q "$version_dir/android_source.zip" -d android
-          test -f android/build.gradle
-          test -f android/gradlew
+          mkdir -p android/build
+          unzip -q "$version_dir/android_source.zip" -d android/build
+          test -f android/build/build.gradle
+          test -f android/build/gradlew
 
       - name: Install pinned Godot LiveKit Android GDExtension
         run: python tools/fetch_godot_livekit.py
