@@ -155,7 +155,7 @@ func _create_amusement_island() -> void:
 	_add_city_asset("external/cc0_buildings/hotel_building.glb",
 		AMUSEMENT_ISLAND_CENTER + Vector3(260,0,190), 0.0, 0.58)
 	_add_commercial_venue("night_lounge", "external/cc0_buildings/corner_cafe_building.glb",
-		Vector3(1750,0,3885), 0.66)
+		Vector3(1900,0,3885), 0.66)
 
 
 func _create_opposite_coast_port() -> void:
@@ -466,6 +466,8 @@ func _create_roads() -> void:
 		Vector3(1750,2,3520), Vector3(1750,0,3525)])
 	_add_route("طريق جزيرة الملاهي الداخلي", "arterial", 18.0, [
 		Vector3(1750,0,3525), Vector3(1750,0,3650), Vector3(1750,0,3850), Vector3(1750,0,4050)])
+	_add_route("وصلة مدخل الحانة", "local", 12.0, [
+		Vector3(1750,0,3885), Vector3(1825,0,3885), Vector3(1900,0,3885)])
 
 
 func _add_city_asset(relative_path: String, position: Vector3, yaw: float = 0.0,
