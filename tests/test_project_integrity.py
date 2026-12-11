@@ -212,7 +212,7 @@ print("Continuous metropolitan world static checks passed; Godot runtime and And
 # Current continuous-world GLB audit: validate the actual assets referenced by its builder.
 import re
 world_source = (ROOT / "scripts/world_expansion.gd").read_text(encoding="utf-8")
-city_asset_paths = sorted(set(re.findall(r'_add_city_asset\\("([^"]+\\.glb)"', world_source)))
+city_asset_paths = sorted(set(re.findall(r'_add_city_asset\("([^"]+\.glb)"', world_source)))
 require(len(city_asset_paths) >= 10, "continuous city references 10+ detailed GLB assets")
 for relative in city_asset_paths:
     asset_path = ROOT / "assets/models" / relative
