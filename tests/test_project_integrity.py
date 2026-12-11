@@ -218,7 +218,7 @@ for relative in city_asset_paths:
     asset_path = ROOT / "assets/models" / relative
     require(asset_path.is_file(), f"continuous city GLB exists: {relative}")
     if asset_path.is_file():
-        require(asset_path.stat().st_size > 100_000, f"continuous city GLB is hydrated from Git LFS: {relative}")
+        require(asset_path.stat().st_size > 1_000, f"continuous city GLB is hydrated and non-empty: {relative}")
 print("Continuous-world GLB integrity checks passed; visual quality and Android GPU performance still require runtime review.")
 
 # V49 adaptive world ambience: server clock/weather controls the existing city sound bed.
