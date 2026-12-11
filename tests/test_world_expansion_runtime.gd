@@ -33,12 +33,12 @@ func _run() -> void:
     _check(int(summary.get("neighborhoods", 0)) == 25,
         "إنشاء 25 حياً داخل شبكة حضرية واحدة")
     var mainland: Vector2 = summary.get("mainland_size_m", Vector2.ZERO)
-    _check(is_equal_approx(mainland.x, 3200.0) and is_equal_approx(mainland.y, 3200.0),
-        "مساحة اليابسة الرئيسية 3.2 × 3.2 كم")
-    _check(is_equal_approx(float(summary.get("world_east_west_span_m", 0.0)), 5650.0),
-        "امتداد العالم شرقاً وغرباً 5.65 كم")
-    _check(is_equal_approx(float(summary.get("estimated_playable_land_area_km2", 0.0)), 12.67),
-        "مساحة اليابسة المعلنة 12.67 كم²")
+    _check(is_equal_approx(mainland.x, 7000.0) and is_equal_approx(mainland.y, 8500.0),
+        "مساحة البر الرئيسي 7 × 8.5 كم ضمن عالم 9 × 8.5 كم")
+    _check(is_equal_approx(float(summary.get("world_east_west_span_m", 0.0)), 9000.0),
+        "امتداد العالم شرقاً وغرباً 9 كم")
+    _check(is_equal_approx(float(summary.get("world_bounds_area_km2", 0.0)), 76.5),
+        "مساحة حدود العالم 76.5 كم²")
 
     _check(expansion.get_node_or_null("OpenOcean") != null,
         "وجود البحر المفتوح حول اليابسة والجزر")
@@ -93,7 +93,7 @@ func _run() -> void:
     if road_collision is StaticBody3D:
         var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
         var bridge_surface_hits := 0
-        for x in [1500.0, 1700.0, 1900.0, 2100.0, 2300.0]:
+        for x in [2550.0, 2750.0, 2950.0, 3150.0, 3350.0]:
             var deck_y := float(expansion.call("_airport_bridge_height", x))
             var query := PhysicsRayQueryParameters3D.create(
                 Vector3(x, deck_y + 15.0, 7.0),
