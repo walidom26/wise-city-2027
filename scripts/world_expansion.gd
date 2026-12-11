@@ -877,7 +877,7 @@ func _create_ten_gang_headquarters() -> void:
 	]
 	for venue in gang_hqs:
 		var venue_id := str(venue["id"])
-		var hq_position: Vector3 = venue["position"]
+		var hq_position: Vector3 = venue["position"] as Vector3
 		var hq := _add_city_asset(str(venue["asset"]), hq_position, 0.0, 0.56)
 		if hq == null:
 			push_warning("[GangHQ] Failed to place " + venue_id)
@@ -923,11 +923,20 @@ func _create_city_retail_and_fuel_network() -> void:
 		{"id":"clothing_shop_04","name":"متجر الملابس 4","role":"Clothing Store 04","kind":"clothing","asset":"external/cc0_buildings/downtown_storefront_row.glb","position":Vector3(2310,0,-2690),"scale":0.42}
 	]
 	for shop in shops:
-		var landmark := _add_commercial_venue(str(shop["id"]), str(shop["asset"]), shop["position"], float(shop["scale"]))
+		var landmark := _add_commercial_venue(str(shop["id"]), str(shop["asset"]), shop["position"] as Vector3, float(shop["scale"]))
 		if landmark != null:
 			landmark.set_meta("shop_name_ar", str(shop["name"]))
 			landmark.set_meta("shop_kind", str(shop["kind"]))
 			landmark.set_meta("shop_role", str(shop["role"]))
+			var sign := Label3D.new()
+			sign.name = "ShopSign_" + str(shop["id"])
+			sign.text = str(shop["name"])
+			sign.position = Vector3(0.0, 9.0, 0.0)
+			sign.font_size = 28
+			sign.outline_size = 5
+			sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			sign.modulate = Color("#f4dfb0")
+			landmark.add_child(sign)
 	var premium_fuel: Array[Dictionary] = [
 		{"id":"fuel_station_premium_01","position":Vector3(-2690,0,-2690)},
 		{"id":"fuel_station_premium_02","position":Vector3(-1440,0,-190)},
@@ -942,9 +951,9 @@ func _create_city_retail_and_fuel_network() -> void:
 		{"id":"fuel_station_standard_05","position":Vector3(2310,0,1060)}
 	]
 	for station in premium_fuel:
-		_create_fuel_station(str(station["id"]), station["position"], true)
+		_create_fuel_station(str(station["id"]), station["position"] as Vector3, true)
 	for station in standard_fuel:
-		_create_fuel_station(str(station["id"]), station["position"], false)
+		_create_fuel_station(str(station["id"]), station["position"] as Vector3, false)
 
 
 func _create_fuel_station(station_id: String, center: Vector3, has_service_garages: bool) -> void:
@@ -958,7 +967,14 @@ func _create_fuel_station(station_id: String, center: Vector3, has_service_garag
 	station.set_meta("has_repair_garage", has_service_garages)
 	station.set_meta("pump_count", 4 if has_service_garages else 2)
 	add_child(station)
-	var shop := _add_city_asset("external/cc0_buildings/corner_grocery_store.glb", center + Vector3(-42.0,0.0,0.0), 0.0, 0.36)
+	var station_shop_assets: Array[String] = [
+		"external/cc0_buildings/corner_grocery_store.glb",
+		"external/cc0_buildings/corner_cafe_building.glb",
+		"external/cc0_buildings/downtown_storefront_row.glb",
+		"external/cc0_buildings/supermarket_building.glb"
+	]
+	var station_shop_asset := station_shop_assets[posmod(station_id.hash(), station_shop_assets.size())]
+	var shop := _add_city_asset(station_shop_asset, center + Vector3(-42.0,0.0,0.0), 0.0, 0.36)
 	if shop != null:
 		shop.name = "FuelStationShop_" + station_id
 		shop.add_to_group("wise_city_fuel_station_shops")
