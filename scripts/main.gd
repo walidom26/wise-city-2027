@@ -2682,6 +2682,8 @@ func _load_city_venue_landmarks() -> Array[Dictionary]:
     return result
 
 func _landmark_access(role: String) -> Dictionary:
+    if role.begins_with("Gang HQ "):
+        return {"faction_id":"gang", "room_id":"crew_room"}
     # Public reception rooms are still checked by the authoritative server.
     # This mapping links existing city entrances to their actual faction room IDs.
     match role:
@@ -2729,6 +2731,18 @@ func _add_interview_room_marker(local_position: Vector3, marker_color: Color) ->
 
 func _interior_offset_for_role(role: String) -> Vector3:
     var offset_y := -3000.0
+    if role.begins_with("Gang HQ "):
+        offset_y = -3200.0 - float(role.get_slice(" ", 2).to_int()) * 60.0
+    elif role.begins_with("Weapon Shop "):
+        offset_y = -4000.0 - float(role.get_slice(" ", 2).to_int()) * 60.0
+    elif role.begins_with("Pharmacy "):
+        offset_y = -4400.0 - float(role.get_slice(" ", 1).to_int()) * 60.0
+    elif role.begins_with("Clothing Store "):
+        offset_y = -4800.0 - float(role.get_slice(" ", 2).to_int()) * 60.0
+    elif role.begins_with("Fuel Station "):
+        offset_y = -5200.0 - float(role.get_slice(" ", 2).to_int()) * 60.0
+    elif role == "Bar":
+        offset_y = -5900.0
     match role:
         "Police": offset_y = -150.0
         "Mountain Military": offset_y = -300.0
@@ -3686,6 +3700,12 @@ func _use_hospital_elevator() -> void:
     _set_status("المصعد: وصلت إلى " + floor_label + ".")
 
 func _interior_subtitle(role: String) -> String:
+    if role.begins_with("Gang HQ "): return "مقر عصابة مستقل • غرفة القيادة • موقف خاص"
+    if role.begins_with("Weapon Shop "): return "الأسلحة والذخيرة • متجر المدينة"
+    if role.begins_with("Pharmacy "): return "الدم والأدوية الطبية • المستلزمات الصحية"
+    if role.begins_with("Clothing Store "): return "الأزياء اليومية والرسمية"
+    if role.begins_with("Fuel Station "): return "محطة الوقود • خدمات المركبات"
+    if role == "Bar": return "الحانة • جزيرة الملاهي"
     match role:
         "Police": return "الاستقبال • البلاغات • مكاتب الضباط"
         "Mosque": return "قاعة الصلاة"
