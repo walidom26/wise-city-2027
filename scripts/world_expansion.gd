@@ -155,7 +155,7 @@ func _create_amusement_island() -> void:
 	_add_city_asset("external/cc0_buildings/hotel_building.glb",
 		AMUSEMENT_ISLAND_CENTER + Vector3(260,0,190), 0.0, 0.58)
 	_add_commercial_venue("night_lounge", "external/cc0_buildings/corner_cafe_building.glb",
-		AMUSEMENT_ISLAND_CENTER + Vector3(0,0,35), 0.66)
+		Vector3(1750,0,3885), 0.66)
 
 
 func _create_opposite_coast_port() -> void:
@@ -279,14 +279,22 @@ func _create_neighborhood_furniture(center: Vector3, neighborhood_name: String, 
 
 
 func get_world_summary() -> Dictionary:
+	var weapon_shop_count := 0
+	var pharmacy_count := 0
+	var clothing_shop_count := 0
+	for venue in get_tree().get_nodes_in_group("wise_city_commercial_venues"):
+		var venue_id := str(venue.get_meta("venue_id", ""))
+		if venue_id.begins_with("weapon_shop_"): weapon_shop_count += 1
+		if venue_id.begins_with("pharmacy_"): pharmacy_count += 1
+		if venue_id.begins_with("clothing_shop_"): clothing_shop_count += 1
 	return {
 		"world_mode": "single_continuous_city",
 		"onestate_capture_points": get_tree().get_nodes_in_group("onestate_capture_points").size(),
 		"gang_headquarters": get_tree().get_nodes_in_group("gang_headquarters").size(),
 		"gang_hq_parking": get_tree().get_nodes_in_group("gang_headquarters_parking").size(),
-		"weapon_shops": get_tree().get_nodes_in_group("wise_city_commercial_venues").filter(func(n): return str(n.get_meta("venue_id", "")).begins_with("weapon_shop_")).size(),
-		"pharmacies": get_tree().get_nodes_in_group("wise_city_commercial_venues").filter(func(n): return str(n.get_meta("venue_id", "")).begins_with("pharmacy_")).size(),
-		"clothing_shops": get_tree().get_nodes_in_group("wise_city_commercial_venues").filter(func(n): return str(n.get_meta("venue_id", "")).begins_with("clothing_shop_")).size(),
+		"weapon_shops": weapon_shop_count,
+		"pharmacies": pharmacy_count,
+		"clothing_shops": clothing_shop_count,
 		"fuel_stations": get_tree().get_nodes_in_group("wise_city_fuel_stations").size(),
 		"service_garages": get_tree().get_nodes_in_group("wise_city_service_garages").size(),
 		"neighborhoods": CITY_NEIGHBORHOOD_COUNT * CITY_NEIGHBORHOOD_COUNT,
