@@ -290,7 +290,7 @@ func _setup_interaction_zones() -> void:
 
 func _build_gang_territory_zones() -> void:
     var territories := [
-        {"key":"harbor_yard","title":"ساحة السيطرة على الميناء","position":Vector3(-3900.0, 0.04, 0.0)},
+        {"key":"harbor_yard","title":"ساحة السيطرة على الميناء","position":Vector3(-4200.0, 0.04, 0.0)},
         {"key":"desert_relay","title":"ساحة السيطرة الجبلية","position":Vector3(0.0, 0.04, -3200.0)},
         {"key":"north_market","title":"ساحة السيطرة الحضرية","position":Vector3(0.0, 0.04, 0.0)}
     ]
@@ -2643,7 +2643,7 @@ func _nearest_gang_territory_key() -> String:
     if not is_instance_valid(player):
         return ""
     var territories := [
-        {"key":"harbor_yard","position":Vector3(-3900,0,0),"radius":120.0},
+        {"key":"harbor_yard","position":Vector3(-4200,0,0),"radius":120.0},
         {"key":"desert_relay","position":Vector3(0,0,-3200),"radius":120.0},
         {"key":"north_market","position":Vector3(0,0,0),"radius":120.0}
     ]
