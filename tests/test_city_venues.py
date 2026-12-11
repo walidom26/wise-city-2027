@@ -38,7 +38,7 @@ class CityVenueTests(unittest.TestCase):
             "luxury_dealership": "Vector3(300,0,88)",
             "legendary_dealership": "Vector3(300,0,190)",
             "motorcycle_dealership": "Vector3(-268,0,172)",
-            "night_lounge": "Vector3(-150,0,190)",
+            "night_lounge": "Vector3(1750,0,3885)",
             "gang_hq_01": "Vector3(-3200,0,1250)",
             "gang_hq_02": "Vector3(-2320,0,-1070)",
             "gang_hq_03": "Vector3(-1070,0,180)",
