@@ -97,6 +97,16 @@ func _run() -> void:
     var summary: Dictionary = expansion.call("get_world_summary")
     var routes: Array = summary.get("roads", [])
     _check(routes.size() >= 40, "وجود أجزاء طرق فعلية لشبكة العالم المفتوح (%d)" % routes.size())
+    var amusement_bridge_segments := 0
+    for segment in routes:
+        if str(segment.get("name", "")) == "جسر جزيرة الملاهي":
+            amusement_bridge_segments += 1
+    _check(amusement_bridge_segments >= 4,
+        "اتصال جزيرة الملاهي بطريق قيادة فعلي عبر الجسر (%d مقاطع)" % amusement_bridge_segments)
+    var ferris_wheel := open_world.find_child("AmusementFerrisWheelRim", true, false) if open_world else null
+    var island_lounge := open_world.find_child("CommercialVenue_night_lounge", true, false) if open_world else null
+    _check(ferris_wheel != null and island_lounge != null,
+        "ظهور عجلة الملاهي والحانة داخل العالم المحمّل")
     _check(int(summary.get("road_triangles", 0)) >= 80, "سطح طريق قابل للتصادم مولّد كشبكة مثلثات")
     var road_asset_summary: Dictionary = expansion.call("get_road_asset_usage_summary")
     _check(int(road_asset_summary.get("unique_model_count", 0)) >= 17,

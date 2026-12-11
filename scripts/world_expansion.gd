@@ -33,6 +33,7 @@ const SECTOR_CENTERS := {
 	"desert": Vector3(390, 0, 285),
 	"winter": Vector3(5, 0, -425),
 	"mountain_base": Vector3(365, 0, -425),
+	"amusement_island": Vector3(760, 0, 230),
 }
 
 var _materials: Dictionary = {}
@@ -181,6 +182,11 @@ func _build_sector(sector_id: String) -> void:
 		"mountain_base":
 			_ground_patch("MilitaryPlateau", Vector3(366, -0.02, -425), Vector2(160, 170), "rock")
 			_create_mountain_base()
+		"amusement_island":
+			_ground_patch("AmusementSea", Vector3(700, -0.48, 235), Vector2(620, 470), "water")
+			_ground_patch("AmusementBeach", Vector3(760, -0.27, 235), Vector2(292, 270), SAND)
+			_ground_patch("AmusementIslandLand", Vector3(760, -0.08, 235), Vector2(230, 210), GRASS)
+			_create_amusement_island()
 		_:
 			pass
 	_create_city_asset_pack(sector_id)
@@ -422,6 +428,9 @@ func _create_roads() -> void:
 	# A closed, broad, bank-free race circuit gives vehicles a continuous test loop.
 	_add_route("حلبة WISE الصحراوية", "race", 12.0, [Vector3(335, 0, 270), Vector3(374, 0, 225), Vector3(424, 0, 218), Vector3(463, 0, 246), Vector3(470, 0, 300), Vector3(448, 0, 344), Vector3(393, 0, 354), Vector3(350, 0, 325), Vector3(335, 0, 270)])
 	_add_route("مدرج المطار", "runway", 32.0, [Vector3(468, 0, -145), Vector3(468, 0, 65)])
+	_add_route("جسر جزيرة الملاهي", "bridge", 14.0, [
+		Vector3(470, 0, 300), Vector3(525, 0.8, 294), Vector3(585, 1.8, 278),
+		Vector3(645, 1.8, 252), Vector3(706, 0.2, 235)])
 	# Local collector road serving the north-east edge of downtown: a connected T and bend.
 	_add_route("وصلة الأحياء الشمالية الشرقية", "local", 8.0, [Vector3(72, 0, 96), Vector3(104, 0, 96), Vector3(104, 0, 120)])
 	# Two narrow airport access ramps join the existing airport expressway at both ends.
@@ -663,6 +672,100 @@ func _create_new_material_landmarks(sector_id: String) -> void:
 			add_child(sign)
 
 
+## Dedicated leisure island with a driveable causeway, promenade and recognizable rides.
+func _create_amusement_island() -> void:
+	# Causeway piers and entrance plaza. The road mesh itself is registered earlier
+	# in _create_roads(), so this is scenery on top of a genuinely driveable route.
+	for x in [555.0, 605.0, 655.0]:
+		_add_box("stone", Vector3(x, -3.4, 280.0 - (x - 555.0) * 0.43), Vector3(3.2, 7.0, 3.2))
+	_add_box("stone", Vector3(700, 0.10, 235), Vector3(54, 0.35, 44))
+	_add_box("paint", Vector3(700, 0.42, 213), Vector3(30, 0.55, 0.65))
+	_add_box("metal", Vector3(682, 2.2, 213), Vector3(0.7, 3.8, 0.7))
+	_add_box("metal", Vector3(718, 2.2, 213), Vector3(0.7, 3.8, 0.7))
+	_add_box("paint", Vector3(700, 4.15, 213), Vector3(37, 0.65, 0.75))
+	var entry_sign := Label3D.new()
+	entry_sign.name = "AmusementIslandEntrySign"
+	entry_sign.text = "جزيرة وايز للملاهي • WISE AMUSEMENT ISLAND"
+	entry_sign.position = Vector3(700, 5.2, 212)
+	entry_sign.font_size = 32
+	entry_sign.outline_size = 7
+	entry_sign.pixel_size = 0.012
+	entry_sign.modulate = Color(1.0, 0.82, 0.34)
+	add_child(entry_sign)
+
+	# Ferris wheel: vertical ring, radial spokes, 12 gondolas and a supported hub.
+	var wheel_center := Vector3(760, 34, 190)
+	var wheel := MeshInstance3D.new()
+	wheel.name = "AmusementFerrisWheelRim"
+	var wheel_mesh := TorusMesh.new()
+	wheel_mesh.inner_radius = 20.4
+	wheel_mesh.outer_radius = 21.2
+	wheel_mesh.rings = 24
+	wheel_mesh.ring_segments = 48
+	wheel.mesh = wheel_mesh
+	wheel.position = wheel_center
+	wheel.rotation.x = PI * 0.5
+	wheel.material_override = _get_material("paint")
+	add_child(wheel)
+	_add_cylinder_visual("metal", Vector3(748, 0, 190), 0.9, 31, 12)
+	_add_cylinder_visual("metal", Vector3(772, 0, 190), 0.9, 31, 12)
+	_add_cylinder_visual("metal", wheel_center + Vector3(0, -1.8, 0), 2.2, 3.6, 16)
+	for i in range(12):
+		var angle := TAU * float(i) / 12.0
+		var end := wheel_center + Vector3(cos(angle) * 20.5, sin(angle) * 20.5, 0)
+		var beam := MeshInstance3D.new()
+		beam.name = "FerrisSpoke_%02d" % i
+		var beam_mesh := BoxMesh.new()
+		beam_mesh.size = Vector3(41.0, 0.42, 0.42)
+		beam.mesh = beam_mesh
+		beam.position = wheel_center + Vector3(cos(angle) * 10.25, sin(angle) * 10.25, 0)
+		beam.rotation.z = angle
+		beam.material_override = _get_material("metal")
+		add_child(beam)
+		_add_box("paint", Vector3(end.x, end.y - 1.4, end.z + 0.9), Vector3(3.2, 2.8, 2.4))
+
+	# Family carousel and lit promenade.
+	var carousel := MeshInstance3D.new()
+	carousel.name = "AmusementCarouselCanopy"
+	var canopy_mesh := CylinderMesh.new()
+	canopy_mesh.top_radius = 9.0
+	canopy_mesh.bottom_radius = 10.5
+	canopy_mesh.height = 1.1
+	canopy_mesh.radial_segments = 24
+	carousel.mesh = canopy_mesh
+	carousel.position = Vector3(805, 6, 250)
+	carousel.material_override = _get_material("paint")
+	add_child(carousel)
+	_add_cylinder_visual("metal", Vector3(805, 0, 250), 0.75, 6, 12)
+	for i in range(10):
+		var a := TAU * float(i) / 10.0
+		_add_cylinder_visual("metal", Vector3(805 + cos(a) * 7.2, 0, 250 + sin(a) * 7.2), 0.18, 4.6, 8)
+		_add_box("paint", Vector3(805 + cos(a) * 7.2, 1.2, 250 + sin(a) * 7.2), Vector3(2.0, 1.4, 1.4))
+
+	# Elevated coaster profile with visible support bents and readable track segments.
+	var coaster_points: Array[Vector3] = [
+		Vector3(700, 0, 300), Vector3(713, 14, 300), Vector3(726, 25, 300),
+		Vector3(739, 9, 300), Vector3(752, 18, 300), Vector3(766, 7, 300),
+		Vector3(780, 13, 300), Vector3(795, 0, 300)]
+	for i in range(coaster_points.size() - 1):
+		var a: Vector3 = coaster_points[i]
+		var b: Vector3 = coaster_points[i + 1]
+		var mid := (a + b) * 0.5
+		var segment := MeshInstance3D.new()
+		segment.name = "CoasterTrack_%02d" % i
+		var track_mesh := BoxMesh.new()
+		track_mesh.size = Vector3(a.distance_to(b), 0.65, 1.15)
+		segment.mesh = track_mesh
+		segment.position = mid
+		segment.rotation.z = atan2(b.y - a.y, b.x - a.x)
+		segment.material_override = _get_material("metal")
+		add_child(segment)
+		_add_cylinder_visual("metal", Vector3(a.x, 0, a.z), 0.34, maxf(a.y, 1.2), 8)
+
+	_add_box("stone", Vector3(745, 0.06, 260), Vector3(74, 0.22, 12))
+	_add_region("جزيرة الملاهي", "منطقة ترفيهية عامة", "public", Vector3(760, 0, 235), Vector3(210, 12, 190), Color(0.88, 0.44, 0.83))
+
+
 ## Commercial and social venues inspired by the real Medéa city layout.
 ## Each building is streamed with its district; interactive entrances are resolved by main.gd.
 func _create_commercial_venues(sector_id: String) -> void:
@@ -685,12 +788,15 @@ func _create_commercial_venues(sector_id: String) -> void:
 		"old_town":
 			venues = [
 				{"id":"motorcycle_dealership","label":"معرض الدراجات النارية • MOTO","asset":"buildings/workshop_building","position":Vector3(-268,0,172),"target":Vector3(32,15,25),"yaw":0.0},
-				{"id":"night_lounge","label":"ردهة وايز • LOUNGE","asset":"buildings/corner_shop_block","position":Vector3(-150,0,190),"target":Vector3(25,13,20),"yaw":0.0},
 				{"id":"gang_headquarters","label":"مقر العصابة • CREW HQ","asset":"buildings/workshop_building","position":Vector3(-260,0,225),"target":Vector3(34,16,27),"yaw":0.0}
 			]
 		"desert":
 			venues = [
 				{"id":"sports_dealership","label":"معرض السيارات الرياضية • PERFORMANCE","asset":"buildings/workshop_building","position":Vector3(412,0,342),"target":Vector3(40,17,30),"yaw":0.0}
+			]
+		"amusement_island":
+			venues = [
+				{"id":"night_lounge","label":"حانة جزيرة الملاهي • WISE LOUNGE","asset":"buildings/corner_shop_block","position":Vector3(720,0,268),"target":Vector3(30,14,24),"yaw":0.0}
 			]
 		_:
 			pass
@@ -1043,6 +1149,7 @@ func _create_downtown_landmarks() -> void:
 	_add_custom_landmark("مقر الحكومة", Vector3(-80, 0, 16), Vector3(20, 18, 18), Color(0.46, 0.55, 0.58), true)
 	_add_custom_landmark("سوق وايز التجاري", Vector3(84, 0, -50), Vector3(27, 16, 19), Color(0.47, 0.56, 0.51), false)
 	_add_region("وسط المدينة", "منطقة عامة", "public", Vector3(0, 0, -42), Vector3(206, 12, 156), Color(0.12, 0.74, 0.75))
+	_add_region("استيلاء المدينة", "ساحة مربعة • الحي الحضري", "gang", Vector3(-80,0,72), Vector3(68,10,68), Color(0.90,0.25,0.23), "north_market")
 
 
 func _add_tower(center: Vector3, width: float, height: float, depth: float, variant: int) -> void:
@@ -1207,7 +1314,7 @@ func _create_industrial_port() -> void:
 	for i in range(12):
 		_add_box("metal", Vector3(-478, 1.1, -122 + float(i) * 9.0), Vector3(0.7, 1.4, 0.7))
 	_add_region("ميناء WISE", "منطقة خطرة", "danger", Vector3(-440, 0, -70), Vector3(150, 14, 120), Color(0.92, 0.36, 0.20))
-	_add_region("ساحة الحاويات", "منطقة استيلاء العصابات ١", "gang", Vector3(-380, 0, -28), Vector3(90, 9, 70), Color(0.92, 0.29, 0.25), "harbor_yard")
+	_add_region("استيلاء الميناء", "ساحة مربعة • ساحة الحاويات", "gang", Vector3(-380, 0, -28), Vector3(68, 10, 68), Color(0.92, 0.29, 0.25), "harbor_yard")
 
 
 func _create_airport() -> void:
@@ -1248,7 +1355,6 @@ func _create_desert_race_hub() -> void:
 	_add_box("metal", Vector3(413, 10.3, 246.7), Vector3(34, 3.5, 0.32))
 	_add_race_grandstand(Vector3(478, 0, 286))
 	_add_region("ساحة سباقات الصحراء", "منطقة عامة", "public", Vector3(406, 0, 295), Vector3(150, 16, 126), Color(0.94, 0.63, 0.22))
-	_add_region("محطة الإرسال القديمة", "منطقة استيلاء العصابات ٢", "gang", Vector3(322, 0, 229), Vector3(58, 8, 58), Color(0.88, 0.28, 0.22), "desert_relay")
 
 
 func _add_dune(center: Vector3, radius_x: float, height: float, radius_z: float) -> void:
@@ -1299,6 +1405,7 @@ func _create_mountain_base() -> void:
 		_add_box("paint", Vector3(x, 16.0, -452), Vector3(0.32, 3.6, 0.32))
 	_add_region("القطاع العسكري الجبلي", "منطقة خطرة", "danger", Vector3(376, 0, -430), Vector3(160, 18, 156), Color(0.77, 0.65, 0.34))
 	_add_region("مركز القيادة العسكري", "منطقة آمنة", "safe", Vector3(375, 0, -448), Vector3(49, 10, 35), Color(0.40, 0.75, 0.50))
+	_add_region("استيلاء الجبل", "ساحة مربعة • الممر الجبلي", "gang", Vector3(250,0,-290), Vector3(68,10,68), Color(0.88,0.28,0.22), "desert_relay")
 
 
 func _add_mountain(center: Vector3, radius_x: float, height: float, radius_z: float, variant: int) -> void:
@@ -1317,6 +1424,7 @@ func _add_mountain(center: Vector3, radius_x: float, height: float, radius_z: fl
 	var st := _get_visual_tool(mat_name)
 	for i in range(ring.size()):
 		_add_triangle(st, ring[i], ring[(i + 1) % ring.size()], peak)
+
 
 
 func _create_winter_city() -> void:
@@ -1354,7 +1462,7 @@ func _create_winter_city() -> void:
 	_add_region("قصر الشمال الثلجي", "منطقة عامة", "public", Vector3(4, 0, -449), Vector3(88, 22, 74), Color(0.55, 0.78, 0.93))
 	_add_region("ساحة مهرجانات الشمال", "منطقة عامة", "public", Vector3(10, 0, -411), Vector3(110, 13, 81), Color(0.45, 0.75, 0.92))
 	_add_region("الطريق الجليدي", "منطقة زلقة", "slippery", Vector3(5, 0, -343), Vector3(30, 7, 214), Color(0.60, 0.83, 0.95))
-	_add_region("الحي الشمالي", "منطقة استيلاء العصابات ٣", "gang", Vector3(-34, 0, -375), Vector3(50, 8, 48), Color(0.90, 0.25, 0.23), "north_market")
+
 	for i in range(30):
 		var x := -57.0 + float(i % 10) * 12.2
 		var z := -474.0 + float(i / 10) * 30.0
@@ -1791,16 +1899,16 @@ func _register_region_catalog() -> void:
 		["أحياء الواحة الراقية", "منطقة آمنة", "safe", Vector3(180,0,117), Vector3(115,9,88), Color(0.26,0.84,0.55), ""],
 		["وسط المدينة", "منطقة عامة", "public", Vector3(0,0,-42), Vector3(206,12,156), Color(0.12,0.74,0.75), ""],
 		["ميناء WISE", "منطقة خطرة", "danger", Vector3(-440,0,-70), Vector3(150,14,120), Color(0.92,0.36,0.20), ""],
-		["ساحة الحاويات", "منطقة استيلاء العصابات ١", "gang", Vector3(-380,0,-28), Vector3(90,9,70), Color(0.92,0.29,0.25), "harbor_yard"],
+		["استيلاء الميناء", "ساحة مربعة • ساحة الحاويات", "gang", Vector3(-380,0,-28), Vector3(68,10,68), Color(0.92,0.29,0.25), "harbor_yard"],
 		["مطار وايز الدولي", "منطقة عامة", "public", Vector3(449,0,-39), Vector3(118,18,152), Color(0.32,0.77,0.88), ""],
 		["ساحة سباقات الصحراء", "منطقة عامة", "public", Vector3(406,0,295), Vector3(150,16,126), Color(0.94,0.63,0.22), ""],
-		["محطة الإرسال القديمة", "منطقة استيلاء العصابات ٢", "gang", Vector3(322,0,229), Vector3(58,8,58), Color(0.88,0.28,0.22), "desert_relay"],
+		["استيلاء الجبل", "ساحة مربعة • الممر الجبلي", "gang", Vector3(250,0,-290), Vector3(68,10,68), Color(0.88,0.28,0.22), "desert_relay"],
 		["القطاع العسكري الجبلي", "منطقة خطرة", "danger", Vector3(376,0,-430), Vector3(160,18,156), Color(0.77,0.65,0.34), ""],
 		["مركز القيادة العسكري", "منطقة آمنة", "safe", Vector3(375,0,-448), Vector3(49,10,35), Color(0.40,0.75,0.50), ""],
 		["قصر الشمال الثلجي", "منطقة عامة", "public", Vector3(4,0,-449), Vector3(88,22,74), Color(0.55,0.78,0.93), ""],
 		["ساحة مهرجانات الشمال", "منطقة عامة", "public", Vector3(10,0,-411), Vector3(110,13,81), Color(0.45,0.75,0.92), ""],
 		["الطريق الجليدي", "منطقة زلقة", "slippery", Vector3(5,0,-343), Vector3(30,7,214), Color(0.60,0.83,0.95), ""],
-		["الحي الشمالي", "منطقة استيلاء العصابات ٣", "gang", Vector3(-34,0,-375), Vector3(50,8,48), Color(0.90,0.25,0.23), "north_market"],
+		["استيلاء المدينة", "ساحة مربعة • الحي الحضري", "gang", Vector3(-80,0,72), Vector3(68,10,68), Color(0.90,0.25,0.23), "north_market"],
 	]
 	for entry in entries:
 		_ensure_region_area(str(entry[0]), str(entry[1]), str(entry[2]), entry[3], entry[4], str(entry[6]))
@@ -1835,6 +1943,16 @@ func _ensure_region_area(title: String, category: String, zone_type: String, cen
 
 func _add_region(title: String, category: String, zone_type: String, center: Vector3, extent: Vector3, color: Color, zone_id: String = "") -> void:
 	_ensure_region_area(title, category, zone_type, center, extent, zone_id)
+	if zone_type == "gang":
+		var half_x := extent.x * 0.5
+		var half_z := extent.z * 0.5
+		var edge_y := center.y + 0.18
+		for side in [-1.0, 1.0]:
+			_add_box("paint", Vector3(center.x + side * half_x, edge_y, center.z), Vector3(0.55, 0.34, extent.z))
+			_add_box("paint", Vector3(center.x, edge_y, center.z + side * half_z), Vector3(extent.x, 0.34, 0.55))
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				_add_box("metal", Vector3(center.x + sx * half_x, 1.7, center.z + sz * half_z), Vector3(1.0, 3.4, 1.0))
 	var marker := MeshInstance3D.new()
 	marker.name = "ZoneMarker_%s" % zone_type
 	var ring := TorusMesh.new()

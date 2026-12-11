@@ -87,9 +87,9 @@
       "type": "clothing",
       "district": "downtown",
       "position": [
-        148,
+        134,
         0,
-        64
+        83
       ],
       "asset": "buildings/corner_shop_block",
       "features": [

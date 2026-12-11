@@ -3186,14 +3186,26 @@ def list_territories(db:Session=Depends(db_dep)):
     defaults = [
         ("market_district","الحي التجاري"),("industrial_zone","المنطقة الصناعية"),
         ("old_town","المدينة القديمة"),("harbor","الميناء"),
-        ("harbor_yard","ساحة الحاويات"),("desert_relay","محطة الإرسال القديمة"),
-        ("north_market","الحي الشمالي")
+        ("harbor_yard","استيلاء الميناء"),("desert_relay","استيلاء الجبل"),
+        ("north_market","استيلاء المدينة")
     ]
     rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
+    # Preserve prior ownership/influence while migrating stale territory labels in place.
+    legacy_names = {"desert_relay": ("استيلاء الجبل", {"محطة الإرسال القديمة", "محطة الإرسال الصحراوية"}),
+                    "north_market": ("استيلاء المدينة", {"الحي الشمالي", "السوق الشمالي"}),
+                    "harbor_yard": ("استيلاء الميناء", {"ساحة الحاويات"})}
+    renamed = False
+    for row in rows:
+        migration = legacy_names.get(row.territory_key)
+        if migration and row.display_name in migration[1]:
+            row.display_name = migration[0]
+            db.add(row)
+            renamed = True
     existing={row.territory_key for row in rows}
     missing=[GangTerritory(territory_key=key,display_name=name) for key,name in defaults if key not in existing]
-    if missing:
-        db.add_all(missing)
+    if missing or renamed:
+        if missing:
+            db.add_all(missing)
         db.commit()
         rows=db.scalars(select(GangTerritory).order_by(GangTerritory.id)).all()
     return [{"id":r.id,"key":r.territory_key,"name":r.display_name,"gang":r.controlling_gang,"influence":r.influence} for r in rows]
@@ -3208,8 +3220,8 @@ def update_territory(territory_id:int,data:TerritoryUpdateIn,actor:Account=Depen
 
 GANG_TERRITORY_CAPTURE_POINTS = {
     "harbor_yard": (-380.0, -28.0, 50.0),
-    "desert_relay": (322.0, 229.0, 42.0),
-    "north_market": (-34.0, -375.0, 35.0),
+    "desert_relay": (250.0, -290.0, 42.0),
+    "north_market": (-80.0, 72.0, 42.0),
 }
 
 @app.post("/gangs/territories/{territory_key}/capture")

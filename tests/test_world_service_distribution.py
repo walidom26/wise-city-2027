@@ -40,5 +40,27 @@ class WorldServiceDistributionTests(unittest.TestCase):
         self.assertEqual(len(points), len(set(points)))
         self.assertTrue(all(len(p) == 3 for p in points))
 
+    def test_amusement_island_and_bar_are_connected_to_the_world(self):
+        venues = json.loads((ROOT / "data/city_venues_catalog.json").read_text(encoding="utf-8"))["venues"]
+        bar = next(v for v in venues if v["id"] == "night_lounge")
+        self.assertEqual(bar["district"], "جزيرة الملاهي")
+        self.assertEqual(bar["building_position"], [720, 0, 268])
+        self.assertEqual(bar["entry_position"], [720, 0, 252])
+        self.assertIn('"amusement_island": Vector3(760, 0, 230)', self.world)
+        self.assertIn('"جسر جزيرة الملاهي", "bridge"', self.world)
+        self.assertIn("func _create_amusement_island()", self.world)
+        for ride in ["AmusementFerrisWheelRim", "AmusementCarouselCanopy", "CoasterTrack_"]:
+            self.assertIn(ride, self.world)
+
+    def test_three_capture_zones_are_city_mountain_and_port(self):
+        labels = ["استيلاء المدينة", "استيلاء الجبل", "استيلاء الميناء"]
+        for label in labels:
+            self.assertIn(label, self.world)
+        self.assertIn('Vector3(-80,0,72), Vector3(68,10,68)', self.world)
+        self.assertIn('Vector3(250,0,-290), Vector3(68,10,68)', self.world)
+        backend = (ROOT / "backend/app/main.py").read_text(encoding="utf-8")
+        self.assertIn('"desert_relay": (250.0, -290.0, 42.0)', backend)
+        self.assertIn('"north_market": (-80.0, 72.0, 42.0)', backend)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
