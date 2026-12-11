@@ -40,7 +40,9 @@ func _run() -> void:
         _check(str(point.get_meta("capture_mode", "")) == "onestate_style_faction_control" and point.monitoring,
             "نقاط الاستيلاء المستقلة تراقب اللاعبين بنظام سيطرة الفصائل")
         var point_marker := expansion.get_node_or_null("OneStateCaptureMarker_" + point_id) as MeshInstance3D
-        var point_ring := point_marker.mesh as TorusMesh if point_marker != null else null
+        var point_ring: TorusMesh = null
+        if point_marker != null:
+            point_ring = point_marker.mesh as TorusMesh
         _check(point_ring != null and is_equal_approx(point_ring.outer_radius, 85.0),
             "حدود نقطة الاستيلاء مرئية بكامل نصف قطر 85 متراً")
     _check(onestate_points.size() == 3 and onestate_point_ids.size() == 3,
