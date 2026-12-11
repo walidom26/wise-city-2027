@@ -98,11 +98,14 @@ func _run() -> void:
     var capture_centers := {}
     for zone in gang_zones:
         capture_centers[str(zone.get_meta("zone_id", ""))] = zone.position
-    _check(capture_centers.has("harbor_yard") and (capture_centers["harbor_yard"] as Vector3).distance_to(Vector3(-3900,0,0)) < 1.0,
+    var harbor_center: Vector3 = capture_centers.get("harbor_yard", Vector3.ZERO)
+    var mountain_center: Vector3 = capture_centers.get("desert_relay", Vector3.ZERO)
+    var city_center: Vector3 = capture_centers.get("north_market", Vector3.ZERO)
+    _check(capture_centers.has("harbor_yard") and harbor_center.distance_to(Vector3(-3900,0,0)) < 1.0,
         "ساحة الاستيلاء الأولى داخل جزيرة الميناء")
-    _check(capture_centers.has("desert_relay") and (capture_centers["desert_relay"] as Vector3).distance_to(Vector3(0,0,-3200)) < 1.0,
+    _check(capture_centers.has("desert_relay") and mountain_center.distance_to(Vector3(0,0,-3200)) < 1.0,
         "ساحة الاستيلاء الثانية داخل المنطقة الجبلية الشمالية")
-    _check(capture_centers.has("north_market") and (capture_centers["north_market"] as Vector3).distance_to(Vector3.ZERO) < 1.0,
+    _check(capture_centers.has("north_market") and city_center.distance_to(Vector3.ZERO) < 1.0,
         "ساحة الاستيلاء الثالثة داخل المدينة")
     var capture_boundaries := get_nodes_in_group("capture_territory_boundary")
     _check(capture_boundaries.size() == 3,
