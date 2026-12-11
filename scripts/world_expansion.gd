@@ -967,6 +967,7 @@ func _create_fuel_station(station_id: String, center: Vector3, has_service_garag
 	station.set_meta("has_repair_garage", has_service_garages)
 	station.set_meta("pump_count", 4 if has_service_garages else 2)
 	add_child(station)
+	_ground_patch("FuelStationForecourt_" + station_id, center + Vector3(50.0, -0.03, 20.0), Vector2(200.0, 120.0), ASPHALT)
 	var station_shop_assets: Array[String] = [
 		"external/cc0_buildings/corner_grocery_store.glb",
 		"external/cc0_buildings/corner_cafe_building.glb",
@@ -1032,11 +1033,13 @@ func _create_fuel_station(station_id: String, center: Vector3, has_service_garag
 			tuning.add_to_group("wise_city_service_garages")
 			tuning.set_meta("station_id", station_id)
 			tuning.set_meta("garage_service", "vehicle_tuning")
+			_add_venue_sign(tuning, "كراج تعديل السيارات")
 		if repair != null:
 			repair.name = "FuelRepairGarage_" + station_id
 			repair.add_to_group("wise_city_service_garages")
 			repair.set_meta("station_id", station_id)
 			repair.set_meta("garage_service", "vehicle_repair")
+			_add_venue_sign(repair, "كراج تصليح السيارات")
 	var sign := Label3D.new()
 	sign.name = "FuelStationSign"
 	sign.text = "WISE FUEL" if has_service_garages else "FUEL"
@@ -1045,6 +1048,18 @@ func _create_fuel_station(station_id: String, center: Vector3, has_service_garag
 	sign.outline_size = 5
 	sign.modulate = Color("#f1d18b")
 	station.add_child(sign)
+
+
+func _add_venue_sign(anchor: Node3D, text_value: String) -> void:
+	var sign := Label3D.new()
+	sign.name = "VenueSign"
+	sign.text = text_value
+	sign.position = Vector3(0.0, 8.0, 0.0)
+	sign.font_size = 25
+	sign.outline_size = 5
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign.modulate = Color("#f4dfb0")
+	anchor.add_child(sign)
 
 
 func _create_onestate_capture_points() -> void:
