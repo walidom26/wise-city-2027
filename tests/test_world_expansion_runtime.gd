@@ -95,15 +95,20 @@ func _run() -> void:
         "شبكة شوارع حضرية واسعة ومتصلة (%d مقطعاً)" % routes.size())
     var airport_connector_length := 0.0
     var amusement_access_length := 0.0
+    var bar_driveway_length := 0.0
     for segment in routes:
         if str(segment.get("name", "")) == "وصلة الطريق إلى جسر المطار":
             airport_connector_length += float(segment.get("length", 0.0))
         if str(segment.get("name", "")) == "طريق جزيرة الملاهي الداخلي":
             amusement_access_length += float(segment.get("length", 0.0))
+        if str(segment.get("name", "")) == "وصلة مدخل الحانة":
+            bar_driveway_length += float(segment.get("length", 0.0))
     _check(absf(airport_connector_length - 40.0) < 0.1,
         "وصلة جسر المطار متصلة بالشريان الرئيسي (%0.1f م)" % airport_connector_length)
     _check(absf(amusement_access_length - 525.0) < 0.1,
         "شبكة الطريق الداخلي تصل من جسر جزيرة الملاهي إلى مرافقها (%0.1f م)" % amusement_access_length)
+    _check(absf(bar_driveway_length - 150.0) < 0.1,
+        "للحانة وصلة طريق مستقلة من الطريق الداخلي (%0.1f م)" % bar_driveway_length)
 
     _check(int(summary.get("road_triangles", 0)) >= 1000,
         "توليد أسطح الطرق كشبكة مثلثات قابلة للتصادم")
@@ -202,7 +207,7 @@ func _run() -> void:
         if venue_id.begins_with("clothing_shop_"): clothing_count += 1
         if venue_id == "night_lounge":
             lounge_found = true
-            _check(venue.global_position.distance_to(Vector3(1750,0,3885)) < 1.0,
+            _check(venue.global_position.distance_to(Vector3(1900,0,3885)) < 1.0,
                 "الحانة انتقلت فعلياً إلى جزيرة الملاهي")
     _check(weapon_count == 4 and pharmacy_count == 4 and clothing_count == 4,
         "أربعة متاجر أسلحة وأربع صيدليات وأربعة متاجر ملابس")
