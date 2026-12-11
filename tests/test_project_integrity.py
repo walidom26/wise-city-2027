@@ -195,50 +195,31 @@ print("V27.1.2 vehicle asset integration static checks passed; Godot import/runt
 require('معاينة شكل المركبة المحددة في العالم' in main_source, "V27.1.2 local civilian vehicle preview control exists")
 require('معاينة مركبة الفصيل المحددة' in main_source, "V27.1.2 local faction vehicle preview control exists")
 
-# V37 open-world expansion: connected driveable regions, collision surface and zone catalog.
+# Continuous metropolitan world: verify the current mainline architecture rather than retired V37 sector landmarks.
 world_expansion_source = (ROOT / "scripts/world_expansion.gd").read_text(encoding="utf-8")
-require('WORLD_EXPANSION = preload("res://scripts/world_expansion.gd")' in main_source, "V37 world expansion script is integrated into the main scene")
-require('"ConnectedDriveableRoadNetwork"' in world_expansion_source and 'shape.set_faces(_road_faces)' in world_expansion_source, "V37 connected roads have a collision mesh")
-require('func is_slippery(position: Vector3)' in world_expansion_source, "V37 snowy route has a slippery-surface gameplay check")
-require((ROOT / "tests/test_world_expansion_runtime.gd").is_file(), "V37 Godot runtime route test exists")
-v37_location_ids = {str(item.get("id")) for item in world["locations"]}
-for location_id in ["downtown_skyline", "old_town", "oasis_estates", "industrial_district", "international_port", "international_airport", "desert_raceway", "military_highlands", "north_ice_palace", "north_festival_square", "gang_harbor_yard", "gang_desert_relay", "gang_north_market"]:
-    require(location_id in v37_location_ids, f"V37 world location catalogued: {location_id}")
-print("V37 world-expansion static checks passed; Android device/export validation remains external.")
+require('WORLD_EXPANSION = preload("res://scripts/world_expansion.gd")' in main_source, "continuous world expansion script is integrated into the main scene")
+require('world_expansion.call("build_world")' in main_source, "continuous metropolitan world is built at startup")
+require('func _create_complete_city()' in world_expansion_source, "continuous metropolitan city builder exists")
+require('CITY_NEIGHBORHOOD_COUNT := 5' in world_expansion_source and 'CITY_NEIGHBORHOOD_SPACING := 500.0' in world_expansion_source, "continuous city has a 5x5 neighborhood layout")
+require('MAINLAND_SIZE := Vector2(3200.0, 3200.0)' in world_expansion_source, "continuous city mainland dimensions are declared")
+require('"ConnectedDriveableRoadNetwork"' in world_expansion_source and 'shape.set_faces(_road_faces)' in world_expansion_source, "continuous roads have a collision mesh")
+require('func _create_airport_access_and_runway()' in world_expansion_source and 'func _create_opposite_coast_port()' in world_expansion_source, "airport island bridge and opposite-coast port builders exist")
+require('func _register_region_catalog()' in world_expansion_source and '"capture_territory"' in world_expansion_source, "continuous world registers functional capture territories")
+require((ROOT / "tests/test_world_expansion_runtime.gd").is_file(), "continuous world Godot runtime test exists")
+require("SECTOR_CENTERS" not in world_expansion_source and "_unload_sector" not in world_expansion_source, "retired sector unload architecture is absent")
+print("Continuous metropolitan world static checks passed; Godot runtime and Android device validation remain external.")
 
-# V48 streamed city asset audit: verify both legacy and new detailed
-# landmark packs are present and hydrated, not Git-LFS pointer stubs.
+# Current continuous-world GLB audit: validate the actual assets referenced by its builder.
 import re
 world_source = (ROOT / "scripts/world_expansion.gd").read_text(encoding="utf-8")
-user_landmark_start = world_source.index("func _create_user_asset_landmarks")
-user_landmark_end = world_source.index("func _add_user_asset", user_landmark_start)
-user_landmark_source = world_source[user_landmark_start:user_landmark_end]
-new_material_start = world_source.index("func _create_new_material_landmarks")
-new_material_end = world_source.index("func _add_user_asset", new_material_start)
-new_material_source = world_source[new_material_start:new_material_end]
-legacy_city_assets = set(re.findall(r'"([^"]+\.glb)"', user_landmark_source))
-new_city_assets = {
-    asset + ".glb"
-    for asset in re.findall(r'"asset":\s*"([^"]+)"', new_material_source)
-}
-require(len(legacy_city_assets) >= 5, "streamed legacy districts reference 5+ detailed landmark GLBs")
-rich_quarter_source = user_landmark_source[user_landmark_source.index('"rich_quarter":'):user_landmark_source.index('"old_town":')]
-require("glass-hotel-tower.glb" in rich_quarter_source and "apartment-block-01.glb" in rich_quarter_source and "apartment-block-02 (1).glb" in rich_quarter_source, "V51 rich quarter uses multiple detailed residential landmark GLBs")
-require(len(new_city_assets) >= 10, "streamed new districts reference 10+ detailed landmark GLBs")
-for relative in sorted(legacy_city_assets):
-    asset_path = ROOT / "assets/models/user_pack" / relative
-    require(asset_path.is_file(), f"legacy city landmark exists: {relative}")
-    require(asset_path.stat().st_size > 100_000, f"legacy city landmark is hydrated from Git LFS: {relative}")
-for relative in sorted(new_city_assets):
-    # Commercial venues may reuse already-vendored landmark/road GLBs from
-    # user_pack; the newer dedicated city bundle lives in new_city_bundle.
-    if relative.startswith("landmarks/") or relative.startswith("roads/صف المطاعم/"):
-        asset_path = ROOT / "assets/models/user_pack" / relative
-    else:
-        asset_path = ROOT / "assets/models/user_pack/new_city_bundle" / relative
-    require(asset_path.is_file(), f"new city landmark exists: {relative}")
-    require(asset_path.stat().st_size > 100_000, f"new city landmark is hydrated from Git LFS: {relative}")
-print("V48 streamed city GLB integrity checks passed; scene scale, visual quality and Android GPU performance still require runtime review.")
+city_asset_paths = sorted(set(re.findall(r'_add_city_asset\\("([^"]+\\.glb)"', world_source)))
+require(len(city_asset_paths) >= 10, "continuous city references 10+ detailed GLB assets")
+for relative in city_asset_paths:
+    asset_path = ROOT / "assets/models" / relative
+    require(asset_path.is_file(), f"continuous city GLB exists: {relative}")
+    if asset_path.is_file():
+        require(asset_path.stat().st_size > 100_000, f"continuous city GLB is hydrated from Git LFS: {relative}")
+print("Continuous-world GLB integrity checks passed; visual quality and Android GPU performance still require runtime review.")
 
 # V49 adaptive world ambience: server clock/weather controls the existing city sound bed.
 world_audio_source = (ROOT / "scripts/systems/world_audio.gd").read_text(encoding="utf-8")
