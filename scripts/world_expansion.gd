@@ -279,10 +279,18 @@ func get_world_summary() -> Dictionary:
 		"neighborhoods": CITY_NEIGHBORHOOD_COUNT * CITY_NEIGHBORHOOD_COUNT,
 		"buildings": _building_count,
 		"mainland_size_m": MAINLAND_SIZE,
+		"mainland_west_edge_m": -MAINLAND_SIZE.x * 0.5,
+		"mainland_east_edge_m": MAINLAND_SIZE.x * 0.5,
+		"mainland_north_edge_m": -MAINLAND_SIZE.y * 0.5,
+		"mainland_south_edge_m": MAINLAND_SIZE.y * 0.5,
 		"airport_island_center": AIRPORT_ISLAND_CENTER,
 		"airport_island_size_m": AIRPORT_ISLAND_SIZE,
 		"amusement_island_center": AMUSEMENT_ISLAND_CENTER,
 		"amusement_island_size_m": AMUSEMENT_ISLAND_SIZE,
+		"amusement_bridge_length_m": 275.0,
+		"airport_water_gap_m": AIRPORT_ISLAND_CENTER.x - AIRPORT_ISLAND_SIZE.x * 0.5 - MAINLAND_SIZE.x * 0.5,
+		"port_water_gap_m": -MAINLAND_SIZE.x * 0.5 - (PORT_COMPLEX_CENTER.x + PORT_COMPLEX_SIZE.x * 0.5),
+		"amusement_water_gap_m": AMUSEMENT_ISLAND_CENTER.z - AMUSEMENT_ISLAND_SIZE.y * 0.5 - MAINLAND_SIZE.y * 0.5,
 		"airport_bridge_name": "جسر المطار البحري الطويل",
 		"airport_bridge_approx_length_m": 990.0,
 		"airport_bridge_guardrail_segments": _airport_bridge_guardrail_segments,
@@ -915,10 +923,11 @@ func _register_region_catalog() -> void:
 		["مقر البلدية", "منطقة آمنة", "safe", Vector3(0,0,120), Vector3(100,10,80), Color(0.26,0.84,0.55), ""],
 		["المستشفى المركزي", "منطقة آمنة", "safe", Vector3(0,0,-180), Vector3(90,12,75), Color(0.26,0.84,0.55), ""],
 		["ميناء وايز التجاري", "منطقة خطرة", "danger", PORT_COMPLEX_CENTER, Vector3(620,14,1100), Color(0.93,0.46,0.24), ""],
-		["مطار وايز الدولي", "منطقة عامة", "public", AIRPORT_ISLAND_CENTER, Vector3(900,14,1050), Color(0.32,0.77,0.88), ""],
-		["منطقة السيطرة الغربية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(-650,0,0), Vector3(130,9,130), Color(0.92,0.29,0.25), "harbor_yard"],
-		["منطقة السيطرة الشرقية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(650,0,0), Vector3(130,9,130), Color(0.88,0.28,0.22), "eastside_turf"],
-		["منطقة السيطرة الجنوبية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(0,0,650), Vector3(130,9,130), Color(0.90,0.25,0.23), "north_market"]
+		["مطار وايز الدولي", "منطقة عامة", "public", AIRPORT_ISLAND_CENTER, Vector3(700,14,1050), Color(0.32,0.77,0.88), ""],
+		["جزيرة الملاهي", "منطقة ترفيهية", "public", AMUSEMENT_ISLAND_CENTER, Vector3(1000,14,550), Color(0.32,0.77,0.88), ""],
+		["منطقة السيطرة الغربية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(-380,0,-28), Vector3(130,9,130), Color(0.92,0.29,0.25), "harbor_yard"],
+		["منطقة السيطرة الشرقية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(322,0,229), Vector3(130,9,130), Color(0.88,0.28,0.22), "desert_relay"],
+		["منطقة السيطرة الجنوبية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(-34,0,-375), Vector3(130,9,130), Color(0.90,0.25,0.23), "north_market"]
 	]
 	for entry in entries:
 		_ensure_region_area(str(entry[0]), str(entry[1]), str(entry[2]), entry[3], entry[4], str(entry[6]))
