@@ -110,9 +110,14 @@ class CityVenueTests(unittest.TestCase):
             '"Gang HQ": return {"faction_id":"gang"',
         ]:
             self.assertIn(marker, self.main, marker)
-        self.assertIn("_create_commercial_venues(sector_id)", self.world)
+        # The continuous-city builder owns one catalogued venue pass; it must
+        # not reintroduce the retired sector-by-sector world construction.
+        self.assertIn("_create_commercial_venues()", self.world)
+        self.assertIn("func _create_commercial_venues() -> void:", self.world)
         self.assertIn("func _add_commercial_venue", self.world)
-        self.assertIn("USER_MATERIAL_FITTER.create_fitted", self.world)
+        self.assertIn('landmark.add_to_group("wise_city_commercial_venues")', self.world)
+        self.assertIn('landmark.set_meta("venue_id", venue_id)', self.world)
+        self.assertNotIn("_create_commercial_venues(sector_id)", self.world)
         for placeholder in ['_make_landmark("CAR MARKET"', '_make_landmark("WISE THEATRE"',
                             '_make_landmark("CAR AUCTION HALL"', '_make_landmark("TRADING CENTER"']:
             self.assertNotIn(placeholder, self.main)

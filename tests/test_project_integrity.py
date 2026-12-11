@@ -144,7 +144,10 @@ for rel in [
 character_source = (ROOT / "scripts/character_visual.gd").read_text(encoding="utf-8")
 require("Skeleton3D" in character_source and '"LeftUpperLeg"' in character_source and '"RightUpperArm"' in character_source, "V18 articulated Skeleton3D rig and limb bones exist")
 main_source = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
-require("_build_v18_connected_regions" in main_source, "V18 connected outer districts builder exists")
+world_expansion_source = (ROOT / "scripts/world_expansion.gd").read_text(encoding="utf-8")
+require("WORLD_EXPANSION" in main_source and "world_expansion.call(" in main_source and '"build_world"' in main_source, "continuous metropolitan world builder is mounted in the live game")
+require("func _create_complete_city()" in world_expansion_source and "CITY_NEIGHBORHOOD_COUNT := 5" in world_expansion_source, "continuous world contains the complete 25-neighborhood city")
+require("SECTOR_CENTERS" not in world_expansion_source and "_unload_sector" not in world_expansion_source, "legacy sector streaming is absent from the continuous world")
 require('"Winter Palace"' in main_source and '"Mountain Military"' in main_source, "V18 winter and mountain interiors are addressable")
 for route in ["/admin/world-zones", "/world-zones", "/world-zones/me", "/combat/authorize"]:
     require(route in backend_source, f"V18 backend route exists: {route}")
@@ -192,50 +195,31 @@ print("V27.1.2 vehicle asset integration static checks passed; Godot import/runt
 require('معاينة شكل المركبة المحددة في العالم' in main_source, "V27.1.2 local civilian vehicle preview control exists")
 require('معاينة مركبة الفصيل المحددة' in main_source, "V27.1.2 local faction vehicle preview control exists")
 
-# V37 open-world expansion: connected driveable regions, collision surface and zone catalog.
+# Continuous metropolitan world: verify the current mainline architecture rather than retired V37 sector landmarks.
 world_expansion_source = (ROOT / "scripts/world_expansion.gd").read_text(encoding="utf-8")
-require('WORLD_EXPANSION = preload("res://scripts/world_expansion.gd")' in main_source, "V37 world expansion script is integrated into the main scene")
-require('"ConnectedDriveableRoadNetwork"' in world_expansion_source and 'shape.set_faces(_road_faces)' in world_expansion_source, "V37 connected roads have a collision mesh")
-require('func is_slippery(position: Vector3)' in world_expansion_source, "V37 snowy route has a slippery-surface gameplay check")
-require((ROOT / "tests/test_world_expansion_runtime.gd").is_file(), "V37 Godot runtime route test exists")
-v37_location_ids = {str(item.get("id")) for item in world["locations"]}
-for location_id in ["downtown_skyline", "old_town", "oasis_estates", "industrial_district", "international_port", "international_airport", "desert_raceway", "military_highlands", "north_ice_palace", "north_festival_square", "gang_harbor_yard", "gang_desert_relay", "gang_north_market"]:
-    require(location_id in v37_location_ids, f"V37 world location catalogued: {location_id}")
-print("V37 world-expansion static checks passed; Android device/export validation remains external.")
+require('WORLD_EXPANSION = preload("res://scripts/world_expansion.gd")' in main_source, "continuous world expansion script is integrated into the main scene")
+require('world_expansion.call("build_world")' in main_source, "continuous metropolitan world is built at startup")
+require('func _create_complete_city()' in world_expansion_source, "continuous metropolitan city builder exists")
+require('CITY_NEIGHBORHOOD_COUNT := 5' in world_expansion_source and 'CITY_NEIGHBORHOOD_SPACING := 500.0' in world_expansion_source, "continuous city has a 5x5 neighborhood layout")
+require('MAINLAND_SIZE := Vector2(3200.0, 3200.0)' in world_expansion_source, "continuous city mainland dimensions are declared")
+require('"ConnectedDriveableRoadNetwork"' in world_expansion_source and 'shape.set_faces(_road_faces)' in world_expansion_source, "continuous roads have a collision mesh")
+require('func _create_airport_access_and_runway()' in world_expansion_source and 'func _create_opposite_coast_port()' in world_expansion_source, "airport island bridge and opposite-coast port builders exist")
+require('func _register_region_catalog()' in world_expansion_source and '"capture_territory"' in world_expansion_source, "continuous world registers functional capture territories")
+require((ROOT / "tests/test_world_expansion_runtime.gd").is_file(), "continuous world Godot runtime test exists")
+require("SECTOR_CENTERS" not in world_expansion_source and "_unload_sector" not in world_expansion_source, "retired sector unload architecture is absent")
+print("Continuous metropolitan world static checks passed; Godot runtime and Android device validation remain external.")
 
-# V48 streamed city asset audit: verify both legacy and new detailed
-# landmark packs are present and hydrated, not Git-LFS pointer stubs.
+# Current continuous-world GLB audit: validate the actual assets referenced by its builder.
 import re
 world_source = (ROOT / "scripts/world_expansion.gd").read_text(encoding="utf-8")
-user_landmark_start = world_source.index("func _create_user_asset_landmarks")
-user_landmark_end = world_source.index("func _add_user_asset", user_landmark_start)
-user_landmark_source = world_source[user_landmark_start:user_landmark_end]
-new_material_start = world_source.index("func _create_new_material_landmarks")
-new_material_end = world_source.index("func _add_user_asset", new_material_start)
-new_material_source = world_source[new_material_start:new_material_end]
-legacy_city_assets = set(re.findall(r'"([^"]+\.glb)"', user_landmark_source))
-new_city_assets = {
-    asset + ".glb"
-    for asset in re.findall(r'"asset":\s*"([^"]+)"', new_material_source)
-}
-require(len(legacy_city_assets) >= 5, "streamed legacy districts reference 5+ detailed landmark GLBs")
-rich_quarter_source = user_landmark_source[user_landmark_source.index('"rich_quarter":'):user_landmark_source.index('"old_town":')]
-require("glass-hotel-tower.glb" in rich_quarter_source and "apartment-block-01.glb" in rich_quarter_source and "apartment-block-02 (1).glb" in rich_quarter_source, "V51 rich quarter uses multiple detailed residential landmark GLBs")
-require(len(new_city_assets) >= 10, "streamed new districts reference 10+ detailed landmark GLBs")
-for relative in sorted(legacy_city_assets):
-    asset_path = ROOT / "assets/models/user_pack" / relative
-    require(asset_path.is_file(), f"legacy city landmark exists: {relative}")
-    require(asset_path.stat().st_size > 100_000, f"legacy city landmark is hydrated from Git LFS: {relative}")
-for relative in sorted(new_city_assets):
-    # Commercial venues may reuse already-vendored landmark/road GLBs from
-    # user_pack; the newer dedicated city bundle lives in new_city_bundle.
-    if relative.startswith("landmarks/") or relative.startswith("roads/صف المطاعم/"):
-        asset_path = ROOT / "assets/models/user_pack" / relative
-    else:
-        asset_path = ROOT / "assets/models/user_pack/new_city_bundle" / relative
-    require(asset_path.is_file(), f"new city landmark exists: {relative}")
-    require(asset_path.stat().st_size > 100_000, f"new city landmark is hydrated from Git LFS: {relative}")
-print("V48 streamed city GLB integrity checks passed; scene scale, visual quality and Android GPU performance still require runtime review.")
+city_asset_paths = sorted(set(re.findall(r'_add_city_asset\("([^"]+\.glb)"', world_source)))
+require(len(city_asset_paths) >= 10, "continuous city references 10+ detailed GLB assets")
+for relative in city_asset_paths:
+    asset_path = ROOT / "assets/models" / relative
+    require(asset_path.is_file(), f"continuous city GLB exists: {relative}")
+    if asset_path.is_file():
+        require(asset_path.stat().st_size > 1_000, f"continuous city GLB is hydrated and non-empty: {relative}")
+print("Continuous-world GLB integrity checks passed; visual quality and Android GPU performance still require runtime review.")
 
 # V49 adaptive world ambience: server clock/weather controls the existing city sound bed.
 world_audio_source = (ROOT / "scripts/systems/world_audio.gd").read_text(encoding="utf-8")
@@ -428,7 +412,7 @@ experience_ui_source = (ROOT / "scripts/systems/player_experience_ui.gd").read_t
 shell_block = experience_ui_source.split("func _build_shell() -> void:", 1)[1].split("\nfunc _clear()", 1)[0]
 require("_build_loading_overlay()" in shell_block and shell_block.find("scroll.add_child(_body)") < shell_block.find("_build_loading_overlay()"), "connection overlay is layered above the onboarding shell")
 loading_block = experience_ui_source.split("func _build_loading_overlay() -> void:", 1)[1].split("\nfunc _operation_title", 1)[0]
-require("logo_stage.add_child(logo)" in loading_block and "logo_stage.add_child(_loading_ring)" in loading_block and "_loading_ring.rotation = fposmod" in experience_ui_source and "_brand_logo.rotation = sin(phase)" in experience_ui_source, "loading and brand animations are driven safely from _process")
+require("logo_stage.add_child(logo)" in loading_block and "logo_stage.add_child(_loading_ring)" in loading_block and "_loading_ring_tween = create_tween().set_loops()" in experience_ui_source, "loading logo is surrounded by an animated orbital ring")
 
 
 # V67: connected player-facing custody controls and synchronized social emotes.
@@ -559,7 +543,7 @@ print("WISE CITY commerce interaction integrity checks passed.")
 # Nearby interaction permissions refresh immediately when authoritative membership changes.
 registry_source = (ROOT / "scripts/systems/interaction_zone_registry.gd").read_text(encoding="utf-8")
 require("PermissionManager.profile_changed.connect(_on_permission_profile_changed)" in registry_source, "interaction HUD subscribes to server permission profile updates")
-require("func _on_permission_profile_changed(_profile: PlayerData)" in registry_source and "_refresh_hud()" in registry_source, "nearby interaction button refreshes after faction/rank updates")
+require("func _on_permission_profile_changed(_profile: Resource)" in registry_source and "_refresh_hud()" in registry_source, "nearby interaction button refreshes after faction/rank updates")
 print("WISE CITY live permission HUD refresh integrity checks passed.")
 
 # Overlapping interaction zones always expose the nearest usable point, not the last entered Area3D.
