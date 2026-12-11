@@ -33,8 +33,8 @@ func _run() -> void:
     _check(int(summary.get("neighborhoods", 0)) == 25,
         "إنشاء 25 حياً داخل شبكة حضرية واحدة")
     var mainland: Vector2 = summary.get("mainland_size_m", Vector2.ZERO)
-    _check(is_equal_approx(mainland.x, 7000.0) and is_equal_approx(mainland.y, 8500.0),
-        "مساحة البر الرئيسي 7 × 8.5 كم ضمن عالم 9 × 8.5 كم")
+    _check(is_equal_approx(mainland.x, 6800.0) and is_equal_approx(mainland.y, 7000.0),
+        "مساحة البر الرئيسي 6.8 × 7 كم مع سواحل مائية منفصلة")
     _check(is_equal_approx(float(summary.get("world_east_west_span_m", 0.0)), 9000.0),
         "امتداد العالم شرقاً وغرباً 9 كم")
     _check(is_equal_approx(float(summary.get("world_bounds_area_km2", 0.0)), 76.5),
@@ -48,6 +48,14 @@ func _run() -> void:
         "وجود جزيرة المطار المنفصلة")
     _check(expansion.get_node_or_null("WesternPortReclaimedCoast") != null,
         "وجود منطقة الميناء المستصلحة على الساحل الغربي المقابل")
+    _check(expansion.get_node_or_null("AmusementIsland") != null,
+        "وجود جزيرة الملاهي المنفصلة عن البر الرئيسي")
+    _check(is_equal_approx(float(summary.get("airport_water_gap_m", 0.0)), 300.0),
+        "فاصل مائي 300 متر بين البر الرئيسي وجزيرة المطار")
+    _check(is_equal_approx(float(summary.get("port_water_gap_m", 0.0)), 100.0),
+        "فاصل مائي 100 متر بين البر الرئيسي ومنطقة الميناء")
+    _check(is_equal_approx(float(summary.get("amusement_water_gap_m", 0.0)), 25.0),
+        "فاصل مائي 25 متراً بين البر الرئيسي وجزيرة الملاهي")
 
     var routes: Array = summary.get("roads", [])
     _check(routes.size() >= 300,
@@ -69,19 +77,30 @@ func _run() -> void:
         "دعامات حماية موزعة على طرفي الجسر (%d دعامة)" % int(summary.get("airport_bridge_guardrail_posts", 0)))
     _check(str(summary.get("port_side", "")) == "west_opposite_airport",
         "الميناء الصناعي على الساحل المقابل للمطار")
+    var amusement_bridge_segments := 0
+    var amusement_bridge_length := 0.0
+    for segment in routes:
+        if str(segment.get("name", "")) == "جسر جزيرة الملاهي":
+            amusement_bridge_segments += 1
+            amusement_bridge_length += float(segment.get("length", 0.0))
+    _check(amusement_bridge_segments == 4 and absf(amusement_bridge_length - 275.0) < 1.0,
+        "جسر جزيرة الملاهي متصل بطول 275 م (%d، %.1f م)" % [amusement_bridge_segments, amusement_bridge_length])
 
     var gang_zones := get_nodes_in_group("gang_territory")
-    _check(gang_zones.size() == 5,
-        "وجود خمس مناطق استيلاء مربعة للعصابات داخل المدينة المتصلة (%d)" % gang_zones.size())
+    _check(gang_zones.size() == 3,
+        "وجود ثلاث مناطق استيلاء فقط داخل المدينة المتصلة (%d)" % gang_zones.size())
     var capture_boundaries := get_nodes_in_group("capture_territory_boundary")
-    _check(capture_boundaries.size() == 5,
-        "ظهور حدود مربعة مرئية لكل مناطق الاستيلاء (%d)" % capture_boundaries.size())
+    _check(capture_boundaries.size() == 3,
+        "ظهور حدود مربعة مرئية لمناطق الاستيلاء الثلاث (%d)" % capture_boundaries.size())
     var complete_square_boundaries := 0
     for capture_boundary in capture_boundaries:
         if capture_boundary.get_child_count() == 4 and str(capture_boundary.get_meta("boundary_shape", "")) == "square":
             complete_square_boundaries += 1
-    _check(complete_square_boundaries == 5,
-        "كل منطقة استيلاء لها أربعة أضلاع مرئية (%d/5)" % complete_square_boundaries)
+    _check(complete_square_boundaries == 3,
+        "كل منطقة استيلاء لها أربعة أضلاع مرئية (%d/3)" % complete_square_boundaries)
+    var gang_headquarters := get_nodes_in_group("gang_headquarters")
+    _check(gang_headquarters.size() == 10,
+        "إنشاء عشرة مقرات عصابات مستقلة (%d/10)" % gang_headquarters.size())
     var building_nodes := get_nodes_in_group("wise_metro_buildings")
     _check(building_nodes.size() >= 100,
         "تحميل نماذج مبانٍ حضرية فعلية (%d)" % building_nodes.size())
@@ -93,7 +112,7 @@ func _run() -> void:
     if road_collision is StaticBody3D:
         var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
         var bridge_surface_hits := 0
-        for x in [2550.0, 2750.0, 2950.0, 3150.0, 3350.0]:
+        for x in [2760.0, 2900.0, 3100.0, 3300.0, 3600.0]:
             var deck_y := float(expansion.call("_airport_bridge_height", x))
             var query := PhysicsRayQueryParameters3D.create(
                 Vector3(x, deck_y + 15.0, 7.0),
