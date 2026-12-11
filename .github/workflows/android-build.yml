@@ -136,6 +136,17 @@ jobs:
           unzip -q "$version_dir/android_source.zip" -d android/build
           test -f android/build/build.gradle
           test -f android/build/gradlew
+          # Godot also writes the template-version metadata used by the
+          # Gradle exporter; merely unpacking android_source.zip is not enough.
+          godot_zip=/tmp/Godot_v4.7.2-stable_linux.x86_64.zip
+          godot_bin=/tmp/godot-template-installer
+          curl --fail --location --retry 3 \
+            "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip" \
+            --output "$godot_zip"
+          unzip -p "$godot_zip" Godot_v4.7.2-stable_linux.x86_64 > "$godot_bin"
+          chmod +x "$godot_bin"
+          "$godot_bin" --headless --editor --path "$GITHUB_WORKSPACE" --install-android-build-template
+          test -f android/build/version.txt
 
       - name: Install pinned Godot LiveKit Android GDExtension
         run: python tools/fetch_godot_livekit.py
