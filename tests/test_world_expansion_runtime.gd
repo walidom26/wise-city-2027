@@ -32,6 +32,18 @@ func _run() -> void:
         "تشغيل خريطة واحدة متصلة بدلاً من خرائط القطاعات")
     _check(int(summary.get("neighborhoods", 0)) == 25,
         "إنشاء 25 حياً داخل شبكة حضرية واحدة")
+    var onestate_points := get_nodes_in_group("onestate_capture_points")
+    var onestate_point_ids := {}
+    for point in onestate_points:
+        onestate_point_ids[str(point.get_meta("control_point_id", ""))] = true
+        _check(str(point.get_meta("capture_mode", "")) == "onestate_style_faction_control",
+            "نقاط الاستيلاء المستقلة تستخدم نظام سيطرة الفصائل")
+    _check(onestate_points.size() == 3 and onestate_point_ids.size() == 3,
+        "ثلاث نقاط استيلاء مستقلة مثل OneState وليست مناطق نفوذ العصابات")
+    var gang_territories_for_separation := get_nodes_in_group("gang_territory")
+    _check(gang_territories_for_separation.size() == 3 and gang_territories_for_separation.size() != onestate_points.size() + 1,
+        "مناطق العصابات تبقى منفصلة عن نقاط الاستيلاء الثلاث")
+
     var mainland: Vector2 = summary.get("mainland_size_m", Vector2.ZERO)
     _check(is_equal_approx(mainland.x, 6800.0) and is_equal_approx(mainland.y, 7000.0),
         "مساحة البر الرئيسي 6.8 × 7 كم مع سواحل مائية منفصلة")
@@ -154,6 +166,48 @@ func _run() -> void:
                 gang_hq_plots_separated = false
     _check(gang_hq_ids.size() == 10 and gang_hq_plots_separated,
         "معرّفات مقرات العصابات العشرة فريدة وقطعها غير متداخلة")
+
+    var hq_parking := get_nodes_in_group("gang_headquarters_parking")
+    var parking_ids := {}
+    for parking in hq_parking:
+        parking_ids[str(parking.get_meta("venue_id", ""))] = true
+        _check(int(parking.get_meta("parking_spaces", 0)) == 3,
+            "كل مقر عصابة يملك موقفاً خارجياً بثلاثة أماكن")
+    _check(hq_parking.size() == 10 and parking_ids.size() == 10,
+        "عشرة مواقف سيارات مستقلة مرتبطة بمقرات العصابات العشرة")
+    var retail := get_nodes_in_group("wise_city_commercial_venues")
+    var weapon_count := 0
+    var pharmacy_count := 0
+    var clothing_count := 0
+    var lounge_found := false
+    for venue in retail:
+        var venue_id := str(venue.get_meta("venue_id", ""))
+        if venue_id.begins_with("weapon_shop_"): weapon_count += 1
+        if venue_id.begins_with("pharmacy_"): pharmacy_count += 1
+        if venue_id.begins_with("clothing_shop_"): clothing_count += 1
+        if venue_id == "night_lounge":
+            lounge_found = true
+            _check(venue.global_position.distance_to(Vector3(1750,0,3885)) < 1.0,
+                "الحانة انتقلت فعلياً إلى جزيرة الملاهي")
+    _check(weapon_count == 4 and pharmacy_count == 4 and clothing_count == 4,
+        "أربعة متاجر أسلحة وأربع صيدليات وأربعة متاجر ملابس")
+    _check(lounge_found, "وجود الحانة ضمن منشآت جزيرة الملاهي")
+    var fuel_stations := get_nodes_in_group("wise_city_fuel_stations")
+    var service_garages := get_nodes_in_group("wise_city_service_garages")
+    var premium_station_count := 0
+    var tuning_garages := 0
+    var repair_garages := 0
+    for station in fuel_stations:
+        if bool(station.get_meta("has_tuning_garage", false)) and bool(station.get_meta("has_repair_garage", false)):
+            premium_station_count += 1
+    for garage in service_garages:
+        if str(garage.get_meta("garage_service", "")) == "vehicle_tuning": tuning_garages += 1
+        if str(garage.get_meta("garage_service", "")) == "vehicle_repair": repair_garages += 1
+    _check(fuel_stations.size() == 9 and premium_station_count == 4,
+        "أربع محطات متكاملة وخمس محطات وقود عادية")
+    _check(service_garages.size() == 8 and tuning_garages == 4 and repair_garages == 4,
+        "كل محطة متكاملة تضم كراج تعديل وكراج تصليح منفصلين");
+
     var building_nodes := get_nodes_in_group("wise_metro_buildings")
     _check(building_nodes.size() >= 100,
         "تحميل نماذج مبانٍ حضرية فعلية (%d)" % building_nodes.size())
