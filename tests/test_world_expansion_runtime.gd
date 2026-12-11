@@ -40,6 +40,14 @@ func _run() -> void:
             "نقاط الاستيلاء المستقلة تستخدم نظام سيطرة الفصائل")
     _check(onestate_points.size() == 3 and onestate_point_ids.size() == 3,
         "ثلاث نقاط استيلاء مستقلة مثل OneState وليست مناطق نفوذ العصابات")
+    var capture_points_clear_of_gang_hqs := true
+    for point in onestate_points:
+        for hq in get_nodes_in_group("gang_headquarters"):
+            if point.global_position.distance_to(hq.global_position) < 200.0:
+                capture_points_clear_of_gang_hqs = false
+    _check(capture_points_clear_of_gang_hqs,
+        "نقاط الاستيلاء الثلاث لا تتداخل مع مقرات العصابات")
+
     var gang_territories_for_separation := get_nodes_in_group("gang_territory")
     var control_points_are_separate := true
     for point in onestate_points:
