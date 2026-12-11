@@ -18,11 +18,13 @@ const USER_MATERIAL_FITTER := preload("res://scripts/user_material_fitter.gd")
 const CITY_NEIGHBORHOOD_SPACING := 1250.0
 const CITY_NEIGHBORHOOD_COUNT := 5
 const WORLD_SIZE := Vector2(9000.0, 8500.0)
-const MAINLAND_SIZE := Vector2(7000.0, 8500.0)
-const AIRPORT_ISLAND_CENTER := Vector3(4000.0, 0.0, 0.0)
-const AIRPORT_ISLAND_SIZE := Vector2(1000.0, 1400.0)
+const MAINLAND_SIZE := Vector2(6800.0, 7000.0)
+const AIRPORT_ISLAND_CENTER := Vector3(4100.0, 0.0, 0.0)
+const AIRPORT_ISLAND_SIZE := Vector2(800.0, 1400.0)
 const PORT_COMPLEX_CENTER := Vector3(-3900.0, 0.0, 0.0)
 const PORT_COMPLEX_SIZE := Vector2(800.0, 1500.0)
+const AMUSEMENT_ISLAND_CENTER := Vector3(1750.0, 0.0, 3850.0)
+const AMUSEMENT_ISLAND_SIZE := Vector2(1100.0, 650.0)
 
 var _materials: Dictionary = {}
 var _visual_tools: Dictionary = {}
@@ -65,6 +67,8 @@ func build_world() -> void:
 	_ground_patch("ContinuousMetroMainland", Vector3(0, -0.18, 0), MAINLAND_SIZE, GRASS)
 	_ground_patch("WesternPortReclaimedCoast", Vector3(PORT_COMPLEX_CENTER.x, -0.17, PORT_COMPLEX_CENTER.z), PORT_COMPLEX_SIZE, GRASS)
 	_ground_patch("EasternAirportIsland", Vector3(AIRPORT_ISLAND_CENTER.x, -0.18, AIRPORT_ISLAND_CENTER.z), AIRPORT_ISLAND_SIZE, GRASS)
+	_ground_patch("AmusementIsland", Vector3(AMUSEMENT_ISLAND_CENTER.x, -0.18, AMUSEMENT_ISLAND_CENTER.z), AMUSEMENT_ISLAND_SIZE, GRASS)
+	_create_amusement_island()
 	_create_airport_access_and_runway()
 	_create_opposite_coast_port()
 	_register_region_catalog()
@@ -96,12 +100,12 @@ func _create_airport_access_and_runway() -> void:
 	# The island is physically separated from the mainland by open water.
 	# The 990 m elevated bridge is the only land access in this layout.
 	var pier_path := "roads/highway-bridge-pier.glb"
-	for pier_x in [2650.0, 2810.0, 2970.0, 3130.0, 3290.0]:
+	for pier_x in [2860.0, 3020.0, 3180.0, 3340.0, 3500.0]:
 		_add_city_asset(pier_path, Vector3(pier_x, 0.0, 0.0), 0.0, 1.0)
 	# Continuous double-height metal guardrails and evenly spaced posts keep the full 990 m deck readable.
 	for side in [-1.0, 1.0]:
 		for segment_index in range(45):
-			var segment_start := 2500.0 + float(segment_index) * 22.0
+			var segment_start := 2710.0 + float(segment_index) * 22.0
 			var segment_end := segment_start + 22.0
 			var start_height := _airport_bridge_height(segment_start)
 			var end_height := _airport_bridge_height(segment_end)
@@ -112,7 +116,7 @@ func _create_airport_access_and_runway() -> void:
 			_add_box(METAL, Vector3(segment_start, start_height + 0.72, side * 15.6), Vector3(0.34, 1.44, 0.34))
 			_airport_bridge_guardrail_segments += 1
 			_airport_bridge_guardrail_posts += 1
-		_add_box(METAL, Vector3(3490.0, _airport_bridge_height(3490.0) + 0.72, side * 15.6), Vector3(0.34, 1.44, 0.34))
+		_add_box(METAL, Vector3(3700.0, _airport_bridge_height(3700.0) + 0.72, side * 15.6), Vector3(0.34, 1.44, 0.34))
 		_airport_bridge_guardrail_posts += 1
 	_add_city_asset("external/cc0_buildings/airport_terminal_building.glb",
 		Vector3(4050.0, 0.0, -140.0), 0.0, 0.82)
@@ -126,8 +130,8 @@ func _create_airport_access_and_runway() -> void:
 
 func _airport_bridge_height(x: float) -> float:
 	var profile: Array[Vector2] = [
-		Vector2(2500.0, 0.0), Vector2(2630.0, 5.0), Vector2(2810.0, 9.0),
-		Vector2(3010.0, 12.0), Vector2(3210.0, 12.0), Vector2(3370.0, 8.0), Vector2(3490.0, 0.0)
+		Vector2(2710.0, 0.0), Vector2(2840.0, 5.0), Vector2(3020.0, 9.0),
+		Vector2(3220.0, 12.0), Vector2(3420.0, 12.0), Vector2(3580.0, 8.0), Vector2(3700.0, 0.0)
 	]
 	for index in range(profile.size() - 1):
 		var start_point := profile[index]
@@ -135,6 +139,24 @@ func _airport_bridge_height(x: float) -> float:
 		if x <= end_point.x:
 			return lerpf(start_point.y, end_point.y, clampf(inverse_lerp(start_point.x, end_point.x, x), 0.0, 1.0))
 	return 0.0
+
+func _create_amusement_island() -> void:
+	# A physically separate entertainment island north of the mainland edge.
+	# Its only vehicle access is the dedicated 275 m sea bridge.
+	_add_route("جسر جزيرة الملاهي", "bridge", 22.0, [
+		Vector3(1750,0,3250), Vector3(1750,2,3340), Vector3(1750,3,3430),
+		Vector3(1750,2,3520), Vector3(1750,0,3525)])
+	for pier_z in [3330.0, 3415.0, 3500.0]:
+		_add_city_asset("roads/highway-bridge-pier.glb", Vector3(1750,0,pier_z), PI * 0.5, 0.78)
+	_add_city_asset("external/cc0_buildings/movie_theater_building.glb",
+		AMUSEMENT_ISLAND_CENTER + Vector3(-330,0,-80), 0.0, 0.72)
+	_add_city_asset("external/cc0_buildings/baseball_stadium.glb",
+		AMUSEMENT_ISLAND_CENTER + Vector3(260,0,-70), 0.0, 0.68)
+	_add_city_asset("external/cc0_buildings/restaurant_building.glb",
+		AMUSEMENT_ISLAND_CENTER + Vector3(-260,0,190), 0.0, 0.58)
+	_add_city_asset("external/cc0_buildings/hotel_building.glb",
+		AMUSEMENT_ISLAND_CENTER + Vector3(260,0,190), 0.0, 0.58)
+
 
 func _create_opposite_coast_port() -> void:
 	# Industrial harbor district occupies the opposite (western) shoreline.
@@ -262,6 +284,8 @@ func get_world_summary() -> Dictionary:
 		"mainland_size_m": MAINLAND_SIZE,
 		"airport_island_center": AIRPORT_ISLAND_CENTER,
 		"airport_island_size_m": AIRPORT_ISLAND_SIZE,
+		"amusement_island_center": AMUSEMENT_ISLAND_CENTER,
+		"amusement_island_size_m": AMUSEMENT_ISLAND_SIZE,
 		"airport_bridge_name": "جسر المطار البحري الطويل",
 		"airport_bridge_approx_length_m": 990.0,
 		"airport_bridge_guardrail_segments": _airport_bridge_guardrail_segments,
@@ -388,21 +412,21 @@ func _create_roads() -> void:
 		Vector3(0,0,-3300), Vector3(0,0,-2200), Vector3(0,0,-1100),
 		Vector3(0,0,0), Vector3(0,0,1100), Vector3(0,0,2200), Vector3(0,0,3300)])
 	_add_route("طريق الوصول الغربي إلى الميناء", "highway", 25.0, [
-		Vector3(-3200,0,0), Vector3(-3500,0,0), Vector3(-3800,0,0), Vector3(-4100,0,0)])
+		Vector3(-3200,0,0), Vector3(-3400,0,0), Vector3(-3500,0,0), Vector3(-3800,0,0), Vector3(-4100,0,0)])
 	_add_route("طريق الميناء الدائري", "arterial", 18.0, [
 		Vector3(-4100,0,-600), Vector3(-4300,0,-300), Vector3(-4300,0,300),
 		Vector3(-4100,0,600), Vector3(-3900,0,650), Vector3(-3650,0,500)])
 	# Airport island is separated by open sea; the elevated bridge is the only road link.
 	_add_route("جسر المطار البحري الطويل", "bridge", 32.0, [
-		Vector3(2500,0,0), Vector3(2630,5,0), Vector3(2810,9,0), Vector3(3010,12,0),
-		Vector3(3210,12,0), Vector3(3370,8,0), Vector3(3490,0,0)])
+		Vector3(2710,0,0), Vector3(2840,5,0), Vector3(3020,9,0), Vector3(3220,12,0),
+		Vector3(3420,12,0), Vector3(3580,8,0), Vector3(3700,0,0)])
 	_add_route("طريق المطار الداخلي", "arterial", 20.0, [
-		Vector3(3490,0,0), Vector3(3700,0,0), Vector3(4000,0,0), Vector3(4300,0,0)])
+		Vector3(3700,0,0), Vector3(3900,0,0), Vector3(4100,0,0), Vector3(4400,0,0)])
 	_add_route("مدرج مطار وايز الدولي", "runway", 48.0, [
-		Vector3(4300,0,-570), Vector3(4300,0,-285), Vector3(4300,0,0),
-		Vector3(4300,0,285), Vector3(4300,0,570)])
+		Vector3(4400,0,-570), Vector3(4400,0,-285), Vector3(4400,0,0),
+		Vector3(4400,0,285), Vector3(4400,0,570)])
 	_add_route("ممر الطائرات إلى المدرج", "taxiway", 19.0, [
-		Vector3(3700,0,-90), Vector3(3900,0,-90), Vector3(4100,0,-90), Vector3(4300,0,-90)])
+		Vector3(3900,0,-90), Vector3(4100,0,-90), Vector3(4300,0,-90), Vector3(4400,0,-90)])
 	_add_route("جسر النهر الحضري", "bridge", 20.0, [
 		Vector3(-300,0,-450), Vector3(-150,2,-450), Vector3(0,2,-450), Vector3(150,2,-450), Vector3(300,0,-450)])
 
@@ -793,12 +817,37 @@ func _create_commercial_venues() -> void:
 		{"id": "legendary_dealership", "asset": "external/cc0_buildings/hotel_building.glb", "position": Vector3(300,0,190), "scale": 0.52},
 		{"id": "motorcycle_dealership", "asset": "external/cc0_buildings/corner_grocery_store.glb", "position": Vector3(-268,0,172), "scale": 0.60},
 		{"id": "night_lounge", "asset": "external/cc0_buildings/corner_cafe_building.glb", "position": Vector3(-150,0,190), "scale": 0.62},
-		{"id": "gang_headquarters", "asset": "external/cc0_buildings/industrial_metal_warehouse.glb", "position": Vector3(-260,0,225), "scale": 0.62},
 		{"id": "sports_dealership", "asset": "external/cc0_buildings/modern_office_skyscraper.glb", "position": Vector3(412,0,342), "scale": 0.50}
 	]
 	for venue in venues:
 		_add_commercial_venue(str(venue["id"]), str(venue["asset"]),
 			venue["position"] as Vector3, float(venue["scale"]))
+	_create_ten_gang_headquarters()
+
+
+func _create_ten_gang_headquarters() -> void:
+	var gang_hqs: Array[Dictionary] = [
+		{"id":"gang_hq_01","asset":"external/cc0_buildings/industrial_metal_warehouse.glb","position":Vector3(-2320,0,-2320)},
+		{"id":"gang_hq_02","asset":"external/cc0_buildings/industrial_factory_building.glb","position":Vector3(-1070,0,-2320)},
+		{"id":"gang_hq_03","asset":"external/cc0_buildings/city_block_corner_building.glb","position":Vector3(180,0,-2320)},
+		{"id":"gang_hq_04","asset":"external/cc0_buildings/downtown_storefront_row.glb","position":Vector3(1430,0,-2320)},
+		{"id":"gang_hq_05","asset":"external/cc0_buildings/modern_office_skyscraper.glb","position":Vector3(2680,0,-2320)},
+		{"id":"gang_hq_06","asset":"external/cc0_buildings/apartment_tower_block.glb","position":Vector3(-2320,0,2680)},
+		{"id":"gang_hq_07","asset":"external/cc0_buildings/mid_rise_office_building.glb","position":Vector3(-1070,0,2680)},
+		{"id":"gang_hq_08","asset":"external/cc0_buildings/restaurant_building.glb","position":Vector3(180,0,2680)},
+		{"id":"gang_hq_09","asset":"external/cc0_buildings/corner_grocery_store.glb","position":Vector3(1430,0,2680)},
+		{"id":"gang_hq_10","asset":"external/cc0_buildings/art_deco_skyscraper.glb","position":Vector3(2680,0,2680)}
+	]
+	for venue in gang_hqs:
+		var hq := _add_city_asset(str(venue["asset"]), venue["position"] as Vector3, 0.0, 0.56)
+		if hq == null:
+			push_warning("[GangHQ] Failed to place " + str(venue["id"]))
+			continue
+		hq.name = "GangHeadquarters_" + str(venue["id"])
+		hq.add_to_group("gang_headquarters")
+		hq.set_meta("venue_id", str(venue["id"]))
+		hq.set_meta("gang_id", int(str(venue["id"]).trim_prefix("gang_hq_")))
+		hq.set_meta("asset_license_scope", "existing_project_asset")
 
 
 func _add_commercial_venue(venue_id: String, asset_path: String,
@@ -869,9 +918,7 @@ func _register_region_catalog() -> void:
 		["مطار وايز الدولي", "منطقة عامة", "public", AIRPORT_ISLAND_CENTER, Vector3(900,14,1050), Color(0.32,0.77,0.88), ""],
 		["منطقة السيطرة الغربية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(-650,0,0), Vector3(130,9,130), Color(0.92,0.29,0.25), "harbor_yard"],
 		["منطقة السيطرة الشرقية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(650,0,0), Vector3(130,9,130), Color(0.88,0.28,0.22), "eastside_turf"],
-		["منطقة السيطرة الجنوبية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(0,0,650), Vector3(130,9,130), Color(0.90,0.25,0.23), "north_market"],
-		["سوق الحي الشمالي الغربي", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(-650,0,-650), Vector3(130,9,130), Color(0.86,0.24,0.22), "west_market"],
-		["مستودع السكك الجنوبي الشرقي", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(650,0,650), Vector3(130,9,130), Color(0.84,0.22,0.20), "rail_depot"]
+		["منطقة السيطرة الجنوبية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(0,0,650), Vector3(130,9,130), Color(0.90,0.25,0.23), "north_market"]
 	]
 	for entry in entries:
 		_ensure_region_area(str(entry[0]), str(entry[1]), str(entry[2]), entry[3], entry[4], str(entry[6]))
