@@ -68,6 +68,7 @@ func build_world() -> void:
 	_create_opposite_coast_port()
 	_register_region_catalog()
 	_create_complete_city()
+	_create_commercial_venues()
 	_create_costa_vista_foliage()
 	_create_instanced_props()
 	_flush_geometry(false)
@@ -774,6 +775,40 @@ func _add_costa_vista_prop(relative_path: String, position: Vector3, target_heig
 	add_child(anchor)
 	anchor.add_child(visual)
 	return anchor
+
+
+## Place the catalogued public and commercial landmarks in the continuous city.
+## The catalogue coordinates are retained so existing gameplay entrances stay aligned.
+func _create_commercial_venues() -> void:
+	var venues: Array[Dictionary] = [
+		{"id": "city_car_market", "asset": "external/cc0_buildings/shopping_mall_building.glb", "position": Vector3(-14,0,-14), "scale": 0.54},
+		{"id": "standard_dealership", "asset": "external/cc0_buildings/downtown_storefront_row.glb", "position": Vector3(112,0,30), "scale": 0.62},
+		{"id": "city_theatre", "asset": "external/cc0_buildings/movie_theater_building.glb", "position": Vector3(62,0,14), "scale": 0.58},
+		{"id": "vehicle_auction", "asset": "external/cc0_buildings/concrete_parking_garage.glb", "position": Vector3(-120,0,-20), "scale": 0.62},
+		{"id": "investment_exchange", "asset": "external/cc0_buildings/neoclassical_bank_building.glb", "position": Vector3(62,0,-14), "scale": 0.62},
+		{"id": "restaurant_row", "asset": "external/cc0_buildings/restaurant_building.glb", "position": Vector3(150,0,-100), "scale": 0.58},
+		{"id": "luxury_dealership", "asset": "external/cc0_buildings/glass_skyscraper_tower.glb", "position": Vector3(300,0,88), "scale": 0.48},
+		{"id": "legendary_dealership", "asset": "external/cc0_buildings/hotel_building.glb", "position": Vector3(300,0,190), "scale": 0.52},
+		{"id": "motorcycle_dealership", "asset": "external/cc0_buildings/corner_grocery_store.glb", "position": Vector3(-268,0,172), "scale": 0.60},
+		{"id": "night_lounge", "asset": "external/cc0_buildings/corner_cafe_building.glb", "position": Vector3(-150,0,190), "scale": 0.62},
+		{"id": "gang_headquarters", "asset": "external/cc0_buildings/industrial_metal_warehouse.glb", "position": Vector3(-260,0,225), "scale": 0.62},
+		{"id": "sports_dealership", "asset": "external/cc0_buildings/modern_office_skyscraper.glb", "position": Vector3(412,0,342), "scale": 0.50}
+	]
+	for venue in venues:
+		_add_commercial_venue(str(venue["id"]), str(venue["asset"]),
+			venue["position"] as Vector3, float(venue["scale"]))
+
+
+func _add_commercial_venue(venue_id: String, asset_path: String,
+		world_position: Vector3, scale_value: float) -> void:
+	var landmark := _add_city_asset(asset_path, world_position, 0.0, scale_value)
+	if landmark == null:
+		push_warning("[CityVenues] Unable to place venue: " + venue_id)
+		return
+	landmark.name = "CommercialVenue_" + venue_id
+	landmark.add_to_group("wise_city_commercial_venues")
+	landmark.set_meta("venue_id", venue_id)
+	landmark.set_meta("venue_asset", asset_path)
 
 
 ## Place licensed agave clusters in the dry outer districts and mountain approaches.
