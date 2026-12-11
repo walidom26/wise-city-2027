@@ -38,7 +38,7 @@ class CityVenueTests(unittest.TestCase):
             "luxury_dealership": "Vector3(300,0,88)",
             "legendary_dealership": "Vector3(300,0,190)",
             "motorcycle_dealership": "Vector3(-268,0,172)",
-            "night_lounge": "Vector3(1750,0,3885)",
+            "night_lounge": "Vector3(1900,0,3885)",
             "gang_hq_01": "Vector3(-3200,0,1250)",
             "gang_hq_02": "Vector3(-2320,0,-1070)",
             "gang_hq_03": "Vector3(-1070,0,180)",
@@ -132,8 +132,8 @@ class CityVenueTests(unittest.TestCase):
         venues = {v["id"]: v for v in self.catalog["venues"]}
         bar = venues["night_lounge"]
         self.assertEqual(bar["district"], "جزيرة الملاهي")
-        self.assertEqual(bar["building_position"], [1750, 0, 3885])
-        self.assertEqual(bar["entry_position"], [1750, 0, 3870])
+        self.assertEqual(bar["building_position"], [1900, 0, 3885])
+        self.assertEqual(bar["entry_position"], [1900, 0, 3870])
         for i in range(1, 11):
             hq = venues[f"gang_hq_{i:02d}"]
             self.assertEqual(hq["category"], "gang_headquarters")
