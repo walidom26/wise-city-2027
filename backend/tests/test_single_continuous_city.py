@@ -84,6 +84,6 @@ def test_three_capture_squares_match_city_mountain_and_port_authority():
         assert "Vector3(-4200" in source, "port capture square must be on the port island"
         assert "Vector3(0,0,-3200)" in source or "Vector3(0.0, 0.04, -3200.0)" in source, "mountain capture square must be north"
         assert "Vector3(0,0,0)" in source or "Vector3(0.0, 0.04, 0.0)" in source, "city capture square must be in the city"
-    assert '"harbor_yard": (-3900.0, 0.0, 120.0)' in backend
+    assert '"harbor_yard": (-4200.0, 0.0, 120.0)' in backend
     assert '"desert_relay": (0.0, -3200.0, 120.0)' in backend
     assert '"north_market": (0.0, 0.0, 120.0)' in backend
