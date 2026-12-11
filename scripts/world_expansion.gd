@@ -931,9 +931,9 @@ func _register_region_catalog() -> void:
 		["ميناء وايز التجاري", "منطقة خطرة", "danger", PORT_COMPLEX_CENTER, Vector3(620,14,1100), Color(0.93,0.46,0.24), ""],
 		["مطار وايز الدولي", "منطقة عامة", "public", AIRPORT_ISLAND_CENTER, Vector3(700,14,1050), Color(0.32,0.77,0.88), ""],
 		["جزيرة الملاهي", "منطقة ترفيهية", "public", AMUSEMENT_ISLAND_CENTER, Vector3(1000,14,550), Color(0.32,0.77,0.88), ""],
-		["منطقة السيطرة الغربية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(-380,0,-28), Vector3(130,9,130), Color(0.92,0.29,0.25), "harbor_yard"],
-		["منطقة السيطرة الشرقية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(322,0,229), Vector3(130,9,130), Color(0.88,0.28,0.22), "desert_relay"],
-		["منطقة السيطرة الجنوبية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(-34,0,-375), Vector3(130,9,130), Color(0.90,0.25,0.23), "north_market"]
+		["منطقة السيطرة على الميناء", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(-3900,0,0), Vector3(240,9,240), Color(0.92,0.29,0.25), "harbor_yard"],
+		["منطقة السيطرة الجبلية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(0,0,-3200), Vector3(240,9,240), Color(0.88,0.28,0.22), "desert_relay"],
+		["منطقة السيطرة الحضرية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(0,0,0), Vector3(240,9,240), Color(0.90,0.25,0.23), "north_market"]
 	]
 	for entry in entries:
 		_ensure_region_area(str(entry[0]), str(entry[1]), str(entry[2]), entry[3], entry[4], str(entry[6]))
