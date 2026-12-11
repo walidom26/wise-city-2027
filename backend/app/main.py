@@ -3207,9 +3207,9 @@ def update_territory(territory_id:int,data:TerritoryUpdateIn,actor:Account=Depen
     return {"success":True,"key":row.territory_key,"gang":row.controlling_gang,"influence":row.influence}
 
 GANG_TERRITORY_CAPTURE_POINTS = {
-    "harbor_yard": (-380.0, -28.0, 50.0),
-    "desert_relay": (322.0, 229.0, 42.0),
-    "north_market": (-34.0, -375.0, 35.0),
+    "harbor_yard": (-4200.0, 0.0, 120.0),
+    "desert_relay": (0.0, -3200.0, 120.0),
+    "north_market": (0.0, 0.0, 120.0),
 }
 
 @app.post("/gangs/territories/{territory_key}/capture")

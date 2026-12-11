@@ -177,7 +177,6 @@ func _ready() -> void:
             capture_mode = true
     _build_environment()
     _build_city()
-    _build_district()
     _build_player()
     player.add_to_group("local_player")
     _setup_interaction_zones()
@@ -194,8 +193,6 @@ func _ready() -> void:
     add_child(challenge_course)
     challenge_course.configure(player, vehicle)
     challenge_course.checkpoint_reached.connect(_on_car_challenge_checkpoint_reached)
-    if is_instance_valid(world_expansion):
-        world_expansion.call("set_stream_focus", player.global_position)
     _build_hud()
     var recruitment_panel := FACTION_RECRUITMENT_PANEL.new()
     recruitment_panel.name = "FactionRecruitmentPanel"
@@ -265,6 +262,15 @@ func _ready() -> void:
         _apply_capture_hide()
     _set_status("جاهز — أكمل إعداد الحساب للمتابعة إلى المدينة")
 
+func _apply_capture_hide() -> void:
+    # Capture mode is diagnostic only: hide every CanvasLayer without changing
+    # the normal in-game HUD or gameplay scene.
+    _hidden_for_capture.clear()
+    for layer in find_children("*", "CanvasLayer", true, false):
+        if layer is CanvasLayer:
+            layer.visible = false
+            _hidden_for_capture.append(layer)
+
 func _setup_interaction_zones() -> void:
     if not InteractionZones.zone_activated.is_connected(_on_interaction_zone_activated):
         InteractionZones.zone_activated.connect(_on_interaction_zone_activated)
@@ -284,9 +290,9 @@ func _setup_interaction_zones() -> void:
 
 func _build_gang_territory_zones() -> void:
     var territories := [
-        {"key":"harbor_yard","title":"ساحة الميناء","position":Vector3(-380.0, 0.04, -28.0)},
-        {"key":"desert_relay","title":"محطة الإرسال الصحراوية","position":Vector3(322.0, 0.04, 229.0)},
-        {"key":"north_market","title":"السوق الشمالي","position":Vector3(-34.0, 0.04, -375.0)}
+        {"key":"harbor_yard","title":"ساحة السيطرة على الميناء","position":Vector3(-4200.0, 0.04, 0.0)},
+        {"key":"desert_relay","title":"ساحة السيطرة الجبلية","position":Vector3(0.0, 0.04, -3200.0)},
+        {"key":"north_market","title":"ساحة السيطرة الحضرية","position":Vector3(0.0, 0.04, 0.0)}
     ]
     for territory in territories:
         var key := str(territory["key"])
@@ -425,350 +431,9 @@ func _build_environment() -> void:
     add_child(sun)
 
 func _build_city() -> void:
-    _box("Terrain", Vector3(0, -0.45, 0), Vector3(560, 0.8, 560), Color(0.20, 0.36, 0.22))
-    # Premium downtown grid: the two principal avenues are divided boulevards;
-    # secondary streets stay compact so the tight blocks remain navigable.
-    var asphalt := Color(0.105, 0.115, 0.13)
-    var curb := Color(0.56, 0.56, 0.52)
-    var boulevard_island := Color(0.34, 0.36, 0.34)
-    for z in [-72, -48, -24, 0, 24, 48, 72]:
-        var boulevard: bool = int(z) == 0
-        var road_width := 12.8 if boulevard else 8.0
-        _box("Street", Vector3(0, -0.02, z), Vector3(220, 0.14, road_width), asphalt)
-        var sidewalk_offset := road_width * 0.5 + 1.35
-        if boulevard:
-            _box("BoulevardMedian", Vector3(0, 0.075, z), Vector3(220, 0.16, 1.35), boulevard_island)
-            for lane_offset in [-4.15, 4.15]:
-                _box("LaneDivider", Vector3(0, 0.075, z + lane_offset), Vector3(220, 0.025, 0.09), Color(0.86, 0.87, 0.82))
-            sidewalk_offset = road_width * 0.5 + 1.35
-        else:
-            _box("CenterLine", Vector3(0, 0.06, z), Vector3(220, 0.025, 0.12), Color(0.95, 0.78, 0.38))
-        _box("Sidewalk", Vector3(0, 0.12, z + sidewalk_offset), Vector3(220, 0.22, 2.2), curb)
-        _box("Sidewalk", Vector3(0, 0.12, z - sidewalk_offset), Vector3(220, 0.22, 2.2), curb)
-    for x in [-72, -48, -24, 0, 24, 48, 72]:
-        var boulevard: bool = int(x) == 0
-        var road_width := 12.8 if boulevard else 8.0
-        _box("Street", Vector3(x, -0.01, 0), Vector3(road_width, 0.14, 220), asphalt)
-        var sidewalk_offset := road_width * 0.5 + 1.35
-        if boulevard:
-            _box("BoulevardMedian", Vector3(x, 0.075, 0), Vector3(1.35, 0.16, 220), boulevard_island)
-            for lane_offset in [-4.15, 4.15]:
-                _box("LaneDivider", Vector3(x + lane_offset, 0.075, 0), Vector3(0.09, 0.025, 220), Color(0.86, 0.87, 0.82))
-            sidewalk_offset = road_width * 0.5 + 1.35
-        _box("Sidewalk", Vector3(x + sidewalk_offset, 0.12, 0), Vector3(2.2, 0.22, 220), curb)
-        _box("Sidewalk", Vector3(x - sidewalk_offset, 0.12, 0), Vector3(2.2, 0.22, 220), curb)
-
-    var rng := RandomNumberGenerator.new()
-    rng.seed = 261026
-    var palettes: Array[Color] = [
-        Color(0.70, 0.68, 0.62), Color(0.56, 0.65, 0.73),
-        Color(0.75, 0.62, 0.49), Color(0.54, 0.66, 0.57),
-        Color(0.73, 0.73, 0.75), Color(0.66, 0.58, 0.53)
-    ]
-    # V27.1+: the procedural district supplies roads and residential fabric.
-    # Commercial/entertainment landmarks stream as fitted GLB buildings by sector;
-    # faction and civic landmarks remain in this base scene.
-    buildings.clear()
-
-    _make_landmark("POLICE HQ", Vector3(14, 2.5, 14), Vector3(14, 5, 11), Color(0.19, 0.30, 0.45), Color(0.1, 0.18, 0.28))
-    _make_landmark("WISE MOSQUE", Vector3(-14, 2.4, 14), Vector3(13, 4.8, 11), Color(0.81, 0.77, 0.65), Color(0.18, 0.49, 0.44))
-    _build_hospital_exterior()
-    _make_landmark("REPUBLICAN GUARD HQ", Vector3(-62, 2.5, -14), Vector3(18, 5, 14), Color(0.25, 0.29, 0.32), Color(0.80, 0.70, 0.35))
-    # Three visible levels mark the Republican Guard HQ. Detailed interiors are a later build phase.
-    for floor_y in [1.2, 3.4, 5.6]:
-        _box("GuardHQ_Floor", Vector3(-62, floor_y, -14), Vector3(17.6, 0.12, 13.6), Color(0.72, 0.70, 0.61))
-    # Small park
-    _box("Park", Vector3(0, 0.03, 36), Vector3(15, 0.1, 15), Color(0.17, 0.46, 0.22))
-    for tree_pos in [Vector3(-5,0,32), Vector3(5,0,32), Vector3(-5,0,40), Vector3(5,0,40)]:
-        _tree(tree_pos)
-    _add_city_details()
-    _build_outer_districts()
-    pass
-    _build_v18_connected_regions()
-    _place_downtown_road_assets()
-    _flush_decorations()
-
-func _place_downtown_road_assets() -> void:
-    # Break the imported median at each cross-street, preserving open junctions.
-    var median_path := "res://assets/models/roads/median-barrier-glare-screen.glb"
-    if not ResourceLoader.exists(median_path):
-        push_warning("Road asset missing: " + median_path)
-        return
-    var packed := load(median_path) as PackedScene
-    if packed == null:
-        push_warning("Unable to load road median: " + median_path)
-        return
-    for axis in [0, 1]:
-        for distance in range(-108, 109, 12):
-            if absi(distance) % 24 < 9:
-                continue
-            var instance := packed.instantiate() as Node3D
-            if instance == null:
-                continue
-            instance.name = "DowntownMedianBarrier"
-            if axis == 0:
-                instance.position = Vector3(float(distance), 0.02, 0)
-                instance.rotation.y = 0.0
-            else:
-                instance.position = Vector3(0, 0.02, float(distance))
-                instance.rotation.y = PI * 0.5
-            instance.scale = Vector3.ONE * 0.72
-            add_child(instance)
-    var lamp_path := "res://assets/models/roads/twin-arm-highway-light.glb"
-    if ResourceLoader.exists(lamp_path):
-        var lamp_scene := load(lamp_path) as PackedScene
-        if lamp_scene != null:
-            for axis in [0, 1]:
-                for distance in [-84, -36, 36, 84]:
-                    for side in [-1.0, 1.0]:
-                        var lamp := lamp_scene.instantiate() as Node3D
-                        if lamp == null:
-                            continue
-                        lamp.name = "BoulevardTwinArmLight"
-                        if axis == 0:
-                            lamp.position = Vector3(float(distance), 0.0, side * 8.4)
-                            lamp.rotation.y = 0.0
-                        else:
-                            lamp.position = Vector3(side * 8.4, 0.0, float(distance))
-                            lamp.rotation.y = PI * 0.5
-                        lamp.scale = Vector3.ONE * 0.48
-                        add_child(lamp)
-
-func _build_district() -> void:
-    # The district is created exactly once, no matter how often this runs.
-    if is_instance_valid(district):
-        return
-    district = Node3D.new()
-    district.name = "RealisticDistrict"
-    district.set_script(DISTRICT_BUILDER)
-    add_child(district)
-    # V26.2 already owns the terrain and the street grid, so the district adds
-    # only the buildings, props and vegetation on top of it.
-    district.build(Vector3.ZERO, false, _v26_occupied_spots())
-    district.set_night(district_night)
-
-## Reserved legacy and V54 venue footprints excluded from procedural building placement.
-func _v26_occupied_spots() -> Array[Vector3]:
-    return [
-        Vector3(14, 0, 14), Vector3(-14, 0, 14), Vector3(14, 0, -14),
-        Vector3(-14, 0, -14), Vector3(62, 0, 14), Vector3(-62, 0, 14),
-        Vector3(62, 0, -14), Vector3(-62, 0, -14), Vector3(0, 0, 36),
-        Vector3(82, 0, -48), Vector3(-82, 0, 48), Vector3(82, 0, 48),
-        Vector3(-82, 0, -48), Vector3(165, 0, -225), Vector3(0, 0, 0),
-        Vector3(112, 0, 30), Vector3(300, 0, 88), Vector3(-268, 0, 172),
-        Vector3(412, 0, 342), Vector3(300, 0, 190), Vector3(150, 0, -100),
-        Vector3(-150, 0, 190), Vector3(-260, 0, 225), Vector3(-120, 0, -20),
-    ]
-
-func _set_district_night(on: bool) -> void:
-    district_night = on
-    if is_instance_valid(district):
-        district.set_night(on)
-    if is_instance_valid(world_expansion):
-        world_expansion.call("set_night_lighting", on)
-
-## Applies capture hiding after _ready has built every layer.
-func _apply_capture_hide() -> void:
-    await get_tree().process_frame
-    set_capture_mode(true)
-
-## Hides or restores the HUD/overlay layers. Only used by the screenshot tool;
-## nothing is freed or modified, so normal UI behaviour is untouched.
-func set_capture_mode(on: bool) -> void:
-    capture_mode = on
-    if on:
-        for node in get_children():
-            if node is CanvasLayer and node.visible:
-                node.visible = false
-                _hidden_for_capture.append(node)
-        print("[Capture] hidden UI layers: ", _hidden_for_capture.size())
-    else:
-        for layer in _hidden_for_capture:
-            if is_instance_valid(layer):
-                layer.visible = true
-        _hidden_for_capture.clear()
-
-## Turns the recorded decorative boxes into one MultiMesh per label/size/colour.
-func _flush_decorations() -> void:
-    var made := 0
-    for key in _deco_queue:
-        var e: Dictionary = _deco_queue[key]
-        var spots: Array[Transform3D] = e["spots"]
-        if spots.is_empty():
-            continue
-        var bm := BoxMesh.new()
-        bm.size = e["size"]
-        var mm := MultiMesh.new()
-        mm.transform_format = MultiMesh.TRANSFORM_3D
-        mm.mesh = bm
-        mm.instance_count = spots.size()
-        for i in range(spots.size()):
-            mm.set_instance_transform(i, spots[i])
-        var mmi := MultiMeshInstance3D.new()
-        mmi.name = "Deco_" + str(e["label"])
-        mmi.multimesh = mm
-        mmi.material_override = _box_material(e["color"])
-        mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        add_child(mmi)
-        made += 1
-    print("[Deco] batched labels=", made, " boxes=", _deco_queue.size())
-    _deco_queue.clear()
-
-func _add_city_details() -> void:
-    # Street furniture and road markings give the grid a readable city scale.
-    for z in [-60, -36, -12, 12, 36, 60]:
-        for x in [-84, -60, -36, -12, 12, 36, 60, 84]:
-            _streetlight(Vector3(x, 0, z + 3.8))
-    for cross_x in [-48, -24, 0, 24, 48, 72]:
-        for stripe in range(6):
-            # Crosswalks belong inside the road at the intersection, not on the sidewalk.
-            _box("CrosswalkStripe", Vector3(cross_x - 2.5 + stripe, 0.085, 0.0), Vector3(0.55, 0.025, 3.2), Color(0.88, 0.89, 0.86))
-    # The central square uses one detailed imported bench model, instanced at three seats.
-    _park_bench(Vector3(-7, 0, 35), PI * 0.5)
-    _park_bench(Vector3(7, 0, 35), -PI * 0.5)
-    _park_bench(Vector3(0, 0, 43), 0.0)
-    # Parked traffic now sits in marked curbside pockets, never on a driving lane or sidewalk.
-    _parked_car(Vector3(9,0.28,20.9), Color(0.12,0.32,0.72), "sport_coupe")
-    _parked_car(Vector3(-9,0.28,-20.9), Color(0.84,0.72,0.18), "compact_sedan")
-    _parked_car(Vector3(38.5,0.28,8.0), Color(0.18,0.52,0.36), "family_suv")
-    _parked_car(Vector3(-38.5,0.28,-8.0), Color(0.68,0.22,0.16), "economy_hatch")
-
-
-func _park_bench(pos: Vector3, yaw: float) -> void:
-    const BENCH_PATH := "res://assets/models/props/urban_bench/wise_city_modern_park_bench.glb"
-    if not ResourceLoader.exists(BENCH_PATH):
-        push_warning("[City] urban bench asset unavailable; using the preserved primitive fallback")
-        _legacy_park_bench(pos)
-        return
-    var packed := load(BENCH_PATH) as PackedScene
-    if packed == null:
-        push_warning("[City] urban bench asset failed to load; using the preserved primitive fallback")
-        _legacy_park_bench(pos)
-        return
-    var instance := packed.instantiate()
-    if not instance is Node3D:
-        instance.free()
-        push_warning("[City] urban bench root is not Node3D; using the preserved primitive fallback")
-        _legacy_park_bench(pos)
-        return
-    var body := StaticBody3D.new()
-    body.name = "UrbanBench_%d_%d" % [int(pos.x), int(pos.z)]
-    body.position = pos
-    body.rotation.y = yaw
-    var visual := instance as Node3D
-    visual.name = "BenchVisual"
-    # The generated mesh is centred vertically; raise its bottom edge to ground level.
-    visual.position.y = 0.45
-    body.add_child(visual)
-    var collision := CollisionShape3D.new()
-    var shape := BoxShape3D.new()
-    shape.size = Vector3(0.9, 0.9, 1.85)
-    collision.shape = shape
-    collision.position.y = 0.43
-    body.add_child(collision)
-    add_child(body)
-
-
-func _legacy_park_bench(pos: Vector3) -> void:
-    _box("ParkBenchSeat", pos + Vector3(0, 0.55, 0), Vector3(2.0, 0.16, 0.55), Color(0.36, 0.20, 0.11))
-    _box("ParkBenchLeg", pos + Vector3(-0.65, 0.28, 0), Vector3(0.12, 0.55, 0.12), Color(0.12, 0.13, 0.14))
-    _box("ParkBenchLeg", pos + Vector3(0.65, 0.28, 0), Vector3(0.12, 0.55, 0.12), Color(0.12, 0.13, 0.14))
-
-
-func _build_outer_districts() -> void:
-    # Extended districts around the central grid: industrial, residential, port and rural edge.
-    for z in [-108, 108]:
-        _box("OuterBoulevard", Vector3(0, -0.02, z), Vector3(300, 0.16, 10), Color(0.10,0.11,0.13))
-        for x in range(-140, 141, 12):
-            _box("BoulevardDash", Vector3(x,0.075,z), Vector3(5,0.025,0.16), Color(0.92,0.85,0.63))
-    for x in [-108,108]:
-        _box("OuterBoulevard", Vector3(x,-0.02,0), Vector3(10,0.16,300), Color(0.10,0.11,0.13))
-    # Industrial zone and warehouse yards.
-    for i in range(5):
-        var x := -96.0 + i * 12.0
-        _box("IndustrialWarehouse", Vector3(x,3.0,-78), Vector3(9,6,14), [Color(0.45,0.48,0.49),Color(0.53,0.43,0.32),Color(0.36,0.43,0.48)][i%3])
-        _box("WarehouseRollDoor", Vector3(x,1.5,-70.88), Vector3(4.0,3.0,0.12), Color(0.17,0.19,0.21))
-    # Residential block with smaller homes, gardens and fences.
-    for i in range(6):
-        var x := 76.0 + (i%3)*12.0
-        var z := 70.0 + floori(float(i)/3.0)*14.0
-        _box("ResidentialHouse", Vector3(x,2.0,z), Vector3(8,4,8), [Color(0.77,0.69,0.56),Color(0.68,0.74,0.72),Color(0.73,0.61,0.52)][i%3])
-        _box("HouseRoof", Vector3(x,4.35,z), Vector3(8.8,0.45,8.8), Color(0.28,0.24,0.22))
-        _box("HouseDoor", Vector3(x,1.0,z-4.08), Vector3(1.1,2.0,0.12), Color(0.24,0.17,0.12))
-        _tree(Vector3(x+5,0,z+3))
-    # Port/containers and a runway-like airport apron.
-    _box("PortApron", Vector3(-130,-0.18,40), Vector3(50,0.2,68), Color(0.38,0.40,0.40))
-    for i in range(12):
-        var x := -148.0 + (i%4)*12.0
-        var z := 18.0 + floori(float(i)/4.0)*15.0
-        _box("ShippingContainer", Vector3(x,1.3,z), Vector3(10,2.6,12), [Color(0.57,0.20,0.14),Color(0.16,0.34,0.52),Color(0.73,0.53,0.18)][i%3])
-    _box("AirportRunway", Vector3(130,-0.12,30), Vector3(25,0.18,120), Color(0.13,0.14,0.15))
-    for z in range(-20,81,12):
-        _box("RunwayMarking", Vector3(130,0.0,z), Vector3(0.7,0.025,5), Color(0.92,0.92,0.88))
-    _make_landmark("MECHANIC GARAGE", Vector3(82,2.4,-48), Vector3(16,4.8,12), Color(0.32,0.37,0.40), Color(0.95,0.57,0.19))
-    _make_landmark("CITY HALL", Vector3(-82,3.0,48), Vector3(18,6,13), Color(0.70,0.69,0.63), Color(0.23,0.40,0.56))
-    _make_landmark("EMS CLINIC", Vector3(82,2.4,48), Vector3(15,4.8,12), Color(0.82,0.84,0.82), Color(0.72,0.16,0.18))
-    _make_landmark("TAXI DEPOT", Vector3(-82,2.3,-48), Vector3(15,4.6,12), Color(0.72,0.63,0.28), Color(0.16,0.18,0.20))
-    for i in range(8):
-        _tree(Vector3(-142 + i*4,0,88))
-
-func _build_v18_connected_regions() -> void:
-    # A continuous outer ring and branch roads connect the existing city blocks to the new districts.
-    _box("NorthSouthHighway", Vector3(0, -0.01, 0), Vector3(8.5, 0.18, 520), Color(0.075, 0.085, 0.095))
-    _box("EastWestHighway", Vector3(0, -0.01, 0), Vector3(520, 0.18, 8.5), Color(0.075, 0.085, 0.095))
-    for z in range(-240, 241, 18):
-        _box("HighwayDash", Vector3(0, 0.09, z), Vector3(0.18, 0.025, 7), Color(0.94, 0.86, 0.65))
-    for x in range(-240, 241, 18):
-        _box("HighwayDash", Vector3(x, 0.09, 0), Vector3(7, 0.025, 0.18), Color(0.94, 0.86, 0.65))
-    # Elevated bridge toward the port and airport side.
-    _box("HarborBridgeDeck", Vector3(-150, 3.2, 0), Vector3(12, 0.45, 170), Color(0.28, 0.31, 0.34))
-    for z in range(-80, 81, 20):
-        _box("BridgePillar", Vector3(-150, 1.4, z), Vector3(1.2, 3.2, 1.2), Color(0.48, 0.49, 0.48))
-    # Mountain sector to the north-east with a connected access road and military outpost.
-    _box("MountainGround", Vector3(155, -0.18, -220), Vector3(150, 0.25, 120), Color(0.35, 0.39, 0.36))
-    _box("MountainAccessRoad", Vector3(155, 0.0, -150), Vector3(9, 0.16, 150), Color(0.12, 0.13, 0.14))
-    for i in range(7):
-        var h := 18.0 + float((i * 7) % 5) * 5.0
-        var x := 105.0 + float(i % 4) * 24.0
-        var z := -230.0 + float(i / 4) * 34.0
-        var mountain := MeshInstance3D.new()
-        var mountain_mesh := PrismMesh.new()
-        mountain_mesh.size = Vector3(48, h, 52)
-        mountain.mesh = mountain_mesh
-        mountain.position = Vector3(x, h * 0.5 - 1.0, z)
-        var mountain_mat := StandardMaterial3D.new()
-        mountain_mat.albedo_color = Color(0.34, 0.38, 0.37)
-        mountain.material_override = mountain_mat
-        mountain.visibility_range_end = 420.0
-        add_child(mountain)
-    _make_landmark("MOUNTAIN MILITARY OUTPOST", Vector3(165, 2.2, -225), Vector3(20, 4.4, 16), Color(0.30, 0.35, 0.31), Color(0.72, 0.70, 0.55))
-    # Desert district: keep its landforms south of the residential neighborhoods.
-    _box("DesertGround", Vector3(190, -0.20, 410), Vector3(180, 0.25, 150), Color(0.69, 0.56, 0.36))
-    for i in range(9):
-        var dune := MeshInstance3D.new()
-        var dune_mesh := SphereMesh.new()
-        dune_mesh.radius = 1.0
-        dune_mesh.height = 1.0
-        dune.mesh = dune_mesh
-        dune.scale = Vector3(12.0 + float(i % 3) * 2.0, 1.5, 8.0 + float(i % 4) * 1.5)
-        dune.position = Vector3(135.0 + float(i % 3) * 38.0, 0.75, 330.0 + float(i / 3) * 35.0)
-        var dune_mat := StandardMaterial3D.new()
-        dune_mat.albedo_color = Color(0.78, 0.64, 0.42)
-        dune.material_override = dune_mat
-        dune.visibility_range_end = 380.0
-        add_child(dune)
-    _make_landmark("DESERT RACE OUTPOST", Vector3(245, 2.0, 420), Vector3(18, 4, 14), Color(0.53, 0.39, 0.25), Color(0.91, 0.69, 0.32))
-    # Snow region in the far north-west, reached by a dedicated road.
-    _box("SnowAccessRoad", Vector3(-170, 0.0, -155), Vector3(10, 0.18, 160), Color(0.19, 0.20, 0.22))
-    _box("SnowDistrictGround", Vector3(-185, -0.12, -235), Vector3(150, 0.22, 100), Color(0.78, 0.84, 0.88))
-    _make_landmark("NORTHERN WINTER PALACE", Vector3(-185, 3.0, -235), Vector3(24, 6, 18), Color(0.75, 0.79, 0.82), Color(0.42, 0.60, 0.75))
-    _box("WinterFestivalSquare", Vector3(-145, 0.02, -205), Vector3(34, 0.18, 28), Color(0.84, 0.88, 0.90))
-    # A tunnel segment makes the highway continue through the ridge instead of ending at a prop.
-    _box("TunnelRoad", Vector3(60, -0.02, -165), Vector3(12, 0.18, 72), Color(0.10, 0.11, 0.12))
-    _box("TunnelRoof", Vector3(60, 5.0, -165), Vector3(14, 0.5, 72), Color(0.34, 0.36, 0.37))
-    _box("TunnelLeftWall", Vector3(53.2, 2.5, -165), Vector3(0.5, 5, 72), Color(0.38, 0.40, 0.41))
-    _box("TunnelRightWall", Vector3(66.8, 2.5, -165), Vector3(0.5, 5, 72), Color(0.38, 0.40, 0.41))
-    # V37 open-world extension: connected driveable routes and original districts.
+    # WISE METRO replaces the former disconnected desert/snow/mountain map.
+    # The complete city terrain, road network and all neighborhoods are built
+    # together under one WorldExpansion root; no separate maps are created.
     world_expansion = Node3D.new()
     world_expansion.name = "WorldExpansion"
     world_expansion.set_script(WORLD_EXPANSION)
@@ -2978,9 +2643,9 @@ func _nearest_gang_territory_key() -> String:
     if not is_instance_valid(player):
         return ""
     var territories := [
-        {"key":"harbor_yard","position":Vector3(-380,0,-28),"radius":50.0},
-        {"key":"desert_relay","position":Vector3(322,0,229),"radius":42.0},
-        {"key":"north_market","position":Vector3(-34,0,-375),"radius":35.0}
+        {"key":"harbor_yard","position":Vector3(-4200,0,0),"radius":120.0},
+        {"key":"desert_relay","position":Vector3(0,0,-3200),"radius":120.0},
+        {"key":"north_market","position":Vector3(0,0,0),"radius":120.0}
     ]
     var best_key := ""
     var best_distance := 999999.0
@@ -3017,6 +2682,8 @@ func _load_city_venue_landmarks() -> Array[Dictionary]:
     return result
 
 func _landmark_access(role: String) -> Dictionary:
+    if role.begins_with("Gang HQ "):
+        return {"faction_id":"gang", "room_id":"crew_room"}
     # Public reception rooms are still checked by the authoritative server.
     # This mapping links existing city entrances to their actual faction room IDs.
     match role:
@@ -3064,6 +2731,18 @@ func _add_interview_room_marker(local_position: Vector3, marker_color: Color) ->
 
 func _interior_offset_for_role(role: String) -> Vector3:
     var offset_y := -3000.0
+    if role.begins_with("Gang HQ "):
+        offset_y = -3200.0 - float(role.get_slice(" ", 2).to_int()) * 60.0
+    elif role.begins_with("Weapon Shop "):
+        offset_y = -4000.0 - float(role.get_slice(" ", 2).to_int()) * 60.0
+    elif role.begins_with("Pharmacy "):
+        offset_y = -4400.0 - float(role.get_slice(" ", 1).to_int()) * 60.0
+    elif role.begins_with("Clothing Store "):
+        offset_y = -4800.0 - float(role.get_slice(" ", 2).to_int()) * 60.0
+    elif role.begins_with("Fuel Station "):
+        offset_y = -5200.0 - float(role.get_slice(" ", 2).to_int()) * 60.0
+    elif role == "Bar":
+        offset_y = -5900.0
     match role:
         "Police": offset_y = -150.0
         "Mountain Military": offset_y = -300.0
@@ -4016,16 +3695,17 @@ func _issue_hospital_medical_supply() -> void:
 func _use_hospital_elevator() -> void:
     hospital_floor = (hospital_floor + 1) % 3
     var floor_y := -4.7 if hospital_floor == 0 else (0.3 if hospital_floor == 1 else 4.9)
-    # Keep the generated-interior coordinate contract explicit: the hospital
-    # room is authored below the interior root's remote staging level.
-    # The runtime offset remains hospital_interior_offset for compatibility
-    # with the existing generated collision and interaction nodes.
-    # interior_root.global_position + Vector3(0,-150.0+floor_y,8.0)
     player.global_position = hospital_interior_offset + Vector3(0,floor_y,8.0)
     var floor_label := "المرآب ومخزن المستلزمات" if hospital_floor == 0 else ("الطوارئ والاستقبال والعيادات" if hospital_floor == 1 else "أجنحة المرضى والإدارة والاجتماعات")
     _set_status("المصعد: وصلت إلى " + floor_label + ".")
 
 func _interior_subtitle(role: String) -> String:
+    if role.begins_with("Gang HQ "): return "مقر عصابة مستقل • غرفة القيادة • موقف خاص"
+    if role.begins_with("Weapon Shop "): return "الأسلحة والذخيرة • متجر المدينة"
+    if role.begins_with("Pharmacy "): return "الدم والأدوية الطبية • المستلزمات الصحية"
+    if role.begins_with("Clothing Store "): return "الأزياء اليومية والرسمية"
+    if role.begins_with("Fuel Station "): return "محطة الوقود • خدمات المركبات"
+    if role == "Bar": return "الحانة • جزيرة الملاهي"
     match role:
         "Police": return "الاستقبال • البلاغات • مكاتب الضباط"
         "Mosque": return "قاعة الصلاة"
@@ -4445,9 +4125,6 @@ func _exit_interior() -> void:
 func _process(delta: float) -> void:
     if is_instance_valid(player) and interior_active:
         FactionRecruitmentSystem.update_local_position(player.global_position, active_interior_role, delta)
-    if is_instance_valid(world_expansion) and is_instance_valid(player):
-        var stream_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
-        world_expansion.call("set_stream_focus", stream_target.global_position)
     _position_save_elapsed += delta
     var race_position_target: Node3D = vehicle if in_vehicle and is_instance_valid(vehicle) else player
     if is_instance_valid(racing_dashboard) and is_instance_valid(race_position_target):
@@ -5649,3 +5326,10 @@ func _show_guard_elevator() -> void:
             ui.window.queue_free())
         column.add_child(button)
     ui.window.popup_centered()
+
+
+## Propagate the authoritative day/night state to streamed city lighting.
+func _set_district_night(on: bool) -> void:
+    district_night = on
+    if is_instance_valid(world_expansion):
+        world_expansion.call("set_night_lighting", on)
