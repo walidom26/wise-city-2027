@@ -43,10 +43,35 @@ def test_port_is_on_the_opposite_western_coast_and_connected_to_city():
 def test_city_scale_and_neighborhood_grid_are_expanded():
     world = Path("scripts/world_expansion.gd").read_text(encoding="utf-8")
     assert "WORLD_SIZE := Vector2(9000.0, 8500.0)" in world
-    assert "MAINLAND_SIZE := Vector2(7000.0, 8500.0)" in world
+    assert "MAINLAND_SIZE := Vector2(6800.0, 7000.0)" in world
     assert "CITY_NEIGHBORHOOD_SPACING := 1250.0" in world
     assert "CITY_NEIGHBORHOOD_COUNT := 5" in world
     assert "WORLD_SIZE" in world
     assert '"world_east_west_span_m": WORLD_SIZE.x' in world
     assert '"world_bounds_area_km2": 76.5' in world
     assert "func get_world_summary" in world
+
+
+def test_airport_port_and_amusement_islands_have_open_water_gaps_and_bridges():
+    world = Path("scripts/world_expansion.gd").read_text(encoding="utf-8")
+    assert "AIRPORT_ISLAND_CENTER := Vector3(4100.0, 0.0, 0.0)" in world
+    assert "AMUSEMENT_ISLAND_CENTER := Vector3(1750.0, 0.0, 3850.0)" in world
+    assert '"airport_water_gap_m": AIRPORT_ISLAND_CENTER.x - AIRPORT_ISLAND_SIZE.x * 0.5 - MAINLAND_SIZE.x * 0.5' in world
+    assert '"port_water_gap_m": -MAINLAND_SIZE.x * 0.5 - (PORT_COMPLEX_CENTER.x + PORT_COMPLEX_SIZE.x * 0.5)' in world
+    assert '"amusement_water_gap_m": AMUSEMENT_ISLAND_CENTER.z - AMUSEMENT_ISLAND_SIZE.y * 0.5 - MAINLAND_SIZE.y * 0.5' in world
+    assert '"جسر جزيرة الملاهي"' in world
+    assert '"AmusementIsland"' in world
+
+
+def test_exactly_three_capture_territories_and_ten_gang_headquarters():
+    world = Path("scripts/world_expansion.gd").read_text(encoding="utf-8")
+    main = Path("scripts/main.gd").read_text(encoding="utf-8")
+    region_builder = world.split("func _register_region_catalog() -> void:", 1)[1].split("func _ensure_region_area", 1)[0]
+    assert region_builder.count('"gang", Vector3(') == 3
+    assert '"harbor_yard"' in region_builder
+    assert '"desert_relay"' in region_builder
+    assert '"north_market"' in region_builder
+    hq_builder = world.split("func _create_ten_gang_headquarters() -> void:", 1)[1].split("func _add_commercial_venue", 1)[0]
+    assert hq_builder.count('"id":"gang_hq_') == 10
+    assert 'hq.add_to_group("gang_headquarters")' in hq_builder
+    assert 'func _build_gang_territory_zones()' in main
