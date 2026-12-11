@@ -841,16 +841,16 @@ func _create_commercial_venues() -> void:
 
 func _create_ten_gang_headquarters() -> void:
 	var gang_hqs: Array[Dictionary] = [
-		{"id":"gang_hq_01","asset":"external/cc0_buildings/industrial_metal_warehouse.glb","position":Vector3(-260,0,225)},
-		{"id":"gang_hq_02","asset":"external/cc0_buildings/industrial_factory_building.glb","position":Vector3(-1070,0,-2320)},
-		{"id":"gang_hq_03","asset":"external/cc0_buildings/city_block_corner_building.glb","position":Vector3(180,0,-2320)},
-		{"id":"gang_hq_04","asset":"external/cc0_buildings/downtown_storefront_row.glb","position":Vector3(1430,0,-2320)},
-		{"id":"gang_hq_05","asset":"external/cc0_buildings/modern_office_skyscraper.glb","position":Vector3(2680,0,-2320)},
-		{"id":"gang_hq_06","asset":"external/cc0_buildings/apartment_tower_block.glb","position":Vector3(-2320,0,2680)},
-		{"id":"gang_hq_07","asset":"external/cc0_buildings/mid_rise_office_building.glb","position":Vector3(-1070,0,2680)},
-		{"id":"gang_hq_08","asset":"external/cc0_buildings/restaurant_building.glb","position":Vector3(180,0,2680)},
-		{"id":"gang_hq_09","asset":"external/cc0_buildings/corner_grocery_store.glb","position":Vector3(1430,0,2680)},
-		{"id":"gang_hq_10","asset":"external/cc0_buildings/art_deco_skyscraper.glb","position":Vector3(2680,0,2680)}
+		{"id":"gang_hq_01","asset":"external/cc0_buildings/industrial_metal_warehouse.glb","position":Vector3(-3200,0,1250)},
+		{"id":"gang_hq_02","asset":"external/cc0_buildings/industrial_factory_building.glb","position":Vector3(-2320,0,-1070)},
+		{"id":"gang_hq_03","asset":"external/cc0_buildings/city_block_corner_building.glb","position":Vector3(-1070,0,180)},
+		{"id":"gang_hq_04","asset":"external/cc0_buildings/downtown_storefront_row.glb","position":Vector3(180,0,2680)},
+		{"id":"gang_hq_05","asset":"external/cc0_buildings/modern_office_skyscraper.glb","position":Vector3(2680,0,2680)},
+		{"id":"gang_hq_06","asset":"external/cc0_buildings/apartment_tower_block.glb","position":Vector3(-2320,0,-2320)},
+		{"id":"gang_hq_07","asset":"external/cc0_buildings/mid_rise_office_building.glb","position":Vector3(180,0,-2320)},
+		{"id":"gang_hq_08","asset":"external/cc0_buildings/restaurant_building.glb","position":Vector3(2680,0,180)},
+		{"id":"gang_hq_09","asset":"external/cc0_buildings/corner_grocery_store.glb","position":Vector3(1430,0,1430)},
+		{"id":"gang_hq_10","asset":"external/cc0_buildings/art_deco_skyscraper.glb","position":Vector3(-2320,0,1430)}
 	]
 	for venue in gang_hqs:
 		var hq := _add_city_asset(str(venue["asset"]), venue["position"] as Vector3, 0.0, 0.56)
