@@ -39,7 +39,7 @@ class CityVenueTests(unittest.TestCase):
             "legendary_dealership": "Vector3(300,0,190)",
             "motorcycle_dealership": "Vector3(-268,0,172)",
             "night_lounge": "Vector3(-150,0,190)",
-            "gang_headquarters": "Vector3(-260,0,225)",
+            "gang_headquarters": "Vector3(-3200,0,1250)",
             "sports_dealership": "Vector3(412,0,342)",
         }
         venues = {v["id"]: v for v in self.catalog["venues"]}
