@@ -72,6 +72,7 @@ func build_world() -> void:
 	_create_airport_access_and_runway()
 	_create_opposite_coast_port()
 	_register_region_catalog()
+	_create_onestate_capture_points()
 	_create_complete_city()
 	_create_commercial_venues()
 	_create_costa_vista_foliage()
@@ -153,6 +154,8 @@ func _create_amusement_island() -> void:
 		AMUSEMENT_ISLAND_CENTER + Vector3(-260,0,190), 0.0, 0.58)
 	_add_city_asset("external/cc0_buildings/hotel_building.glb",
 		AMUSEMENT_ISLAND_CENTER + Vector3(260,0,190), 0.0, 0.58)
+	_add_commercial_venue("night_lounge", "external/cc0_buildings/corner_cafe_building.glb",
+		AMUSEMENT_ISLAND_CENTER + Vector3(0,0,35), 0.66)
 
 
 func _create_opposite_coast_port() -> void:
@@ -278,6 +281,14 @@ func _create_neighborhood_furniture(center: Vector3, neighborhood_name: String, 
 func get_world_summary() -> Dictionary:
 	return {
 		"world_mode": "single_continuous_city",
+		"onestate_capture_points": get_tree().get_nodes_in_group("onestate_capture_points").size(),
+		"gang_headquarters": get_tree().get_nodes_in_group("gang_headquarters").size(),
+		"gang_hq_parking": get_tree().get_nodes_in_group("gang_headquarters_parking").size(),
+		"weapon_shops": get_tree().get_nodes_in_group("wise_city_commercial_venues").filter(func(n): return str(n.get_meta("venue_id", "")).begins_with("weapon_shop_")).size(),
+		"pharmacies": get_tree().get_nodes_in_group("wise_city_commercial_venues").filter(func(n): return str(n.get_meta("venue_id", "")).begins_with("pharmacy_")).size(),
+		"clothing_shops": get_tree().get_nodes_in_group("wise_city_commercial_venues").filter(func(n): return str(n.get_meta("venue_id", "")).begins_with("clothing_shop_")).size(),
+		"fuel_stations": get_tree().get_nodes_in_group("wise_city_fuel_stations").size(),
+		"service_garages": get_tree().get_nodes_in_group("wise_city_service_garages").size(),
 		"neighborhoods": CITY_NEIGHBORHOOD_COUNT * CITY_NEIGHBORHOOD_COUNT,
 		"buildings": _building_count,
 		"mainland_size_m": MAINLAND_SIZE,
@@ -834,13 +845,13 @@ func _create_commercial_venues() -> void:
 		{"id": "luxury_dealership", "asset": "external/cc0_buildings/glass_skyscraper_tower.glb", "position": Vector3(300,0,88), "scale": 0.48},
 		{"id": "legendary_dealership", "asset": "external/cc0_buildings/hotel_building.glb", "position": Vector3(300,0,190), "scale": 0.52},
 		{"id": "motorcycle_dealership", "asset": "external/cc0_buildings/corner_grocery_store.glb", "position": Vector3(-268,0,172), "scale": 0.60},
-		{"id": "night_lounge", "asset": "external/cc0_buildings/corner_cafe_building.glb", "position": Vector3(-150,0,190), "scale": 0.62},
 		{"id": "sports_dealership", "asset": "external/cc0_buildings/modern_office_skyscraper.glb", "position": Vector3(412,0,342), "scale": 0.50}
 	]
 	for venue in venues:
 		_add_commercial_venue(str(venue["id"]), str(venue["asset"]),
 			venue["position"] as Vector3, float(venue["scale"]))
 	_create_ten_gang_headquarters()
+	_create_city_retail_and_fuel_network()
 
 
 func _create_ten_gang_headquarters() -> void:
@@ -866,6 +877,209 @@ func _create_ten_gang_headquarters() -> void:
 		hq.set_meta("venue_id", str(venue["id"]))
 		hq.set_meta("gang_id", int(str(venue["id"]).trim_prefix("gang_hq_")))
 		hq.set_meta("asset_license_scope", "existing_project_asset")
+
+
+	for venue in gang_hqs:
+		var venue_id := str(venue["id"])
+		var hq_position: Vector3 = venue["position"]
+		var hq := _add_city_asset(str(venue["asset"]), hq_position, 0.0, 0.56)
+		if hq == null:
+			push_warning("[GangHQ] Failed to place " + venue_id)
+			continue
+		hq.name = "GangHeadquarters_" + venue_id
+		hq.add_to_group("gang_headquarters")
+		hq.set_meta("venue_id", venue_id)
+		hq.set_meta("gang_id", int(venue_id.trim_prefix("gang_hq_")))
+		hq.set_meta("asset_license_scope", "existing_project_asset")
+		_create_gang_hq_parking(venue_id, hq_position + Vector3(42.0, 0.0, 34.0))
+
+
+func _create_gang_hq_parking(venue_id: String, center: Vector3) -> void:
+	var parking := Node3D.new()
+	parking.name = "GangHQParking_" + venue_id
+	parking.position = center
+	parking.add_to_group("gang_headquarters_parking")
+	parking.set_meta("venue_id", venue_id)
+	parking.set_meta("parking_spaces", 3)
+	add_child(parking)
+	_ground_patch("GangHQParkingSurface_" + venue_id, center + Vector3(0.0, -0.025, 0.0), Vector2(28.0, 20.0), CONCRETE)
+	for x_offset in [-9.0, 0.0, 9.0]:
+		_add_box(PAINT, center + Vector3(x_offset - 4.4, 0.045, 0.0), Vector3(0.16, 0.035, 15.0))
+	_add_box(PAINT, center + Vector3(0.0, 0.045, -7.5), Vector3(27.0, 0.035, 0.16))
+	_add_box(PAINT, center + Vector3(0.0, 0.045, 7.5), Vector3(27.0, 0.035, 0.16))
+	for x_offset in [-12.0, 12.0]:
+		_add_cylinder_visual(METAL, center + Vector3(x_offset, 0.0, 9.0), 0.24, 0.8, 10)
+
+
+func _create_city_retail_and_fuel_network() -> void:
+	var shops: Array[Dictionary] = [
+		{"id":"weapon_shop_01","name":"متجر الأسلحة والذخيرة 1","role":"Weapon Shop 01","kind":"weapon","asset":"external/cc0_buildings/downtown_storefront_row.glb","position":Vector3(-2690,0,-190),"scale":0.44},
+		{"id":"weapon_shop_02","name":"متجر الأسلحة والذخيرة 2","role":"Weapon Shop 02","kind":"weapon","asset":"external/cc0_buildings/corner_grocery_store.glb","position":Vector3(-1440,0,2310),"scale":0.48},
+		{"id":"weapon_shop_03","name":"متجر الأسلحة والذخيرة 3","role":"Weapon Shop 03","kind":"weapon","asset":"external/cc0_buildings/corner_cafe_building.glb","position":Vector3(-190,0,-2690),"scale":0.48},
+		{"id":"weapon_shop_04","name":"متجر الأسلحة والذخيرة 4","role":"Weapon Shop 04","kind":"weapon","asset":"external/cc0_buildings/supermarket_building.glb","position":Vector3(2310,0,2310),"scale":0.40},
+		{"id":"pharmacy_01","name":"صيدلية 1","role":"Pharmacy 01","kind":"pharmacy","asset":"external/cc0_buildings/corner_cafe_building.glb","position":Vector3(-2690,0,1060),"scale":0.46},
+		{"id":"pharmacy_02","name":"صيدلية 2","role":"Pharmacy 02","kind":"pharmacy","asset":"external/cc0_buildings/corner_grocery_store.glb","position":Vector3(-1440,0,-2690),"scale":0.46},
+		{"id":"pharmacy_03","name":"صيدلية 3","role":"Pharmacy 03","kind":"pharmacy","asset":"external/cc0_buildings/downtown_storefront_row.glb","position":Vector3(-190,0,2310),"scale":0.42},
+		{"id":"pharmacy_04","name":"صيدلية 4","role":"Pharmacy 04","kind":"pharmacy","asset":"external/cc0_buildings/supermarket_building.glb","position":Vector3(1060,0,-1440),"scale":0.40},
+		{"id":"clothing_shop_01","name":"متجر الملابس 1","role":"Clothing Store 01","kind":"clothing","asset":"external/cc0_buildings/city_block_corner_building.glb","position":Vector3(-1440,0,1060),"scale":0.44},
+		{"id":"clothing_shop_02","name":"متجر الملابس 2","role":"Clothing Store 02","kind":"clothing","asset":"external/cc0_buildings/shopping_mall_building.glb","position":Vector3(-190,0,-190),"scale":0.38},
+		{"id":"clothing_shop_03","name":"متجر الملابس 3","role":"Clothing Store 03","kind":"clothing","asset":"external/cc0_buildings/corner_grocery_store.glb","position":Vector3(1060,0,-190),"scale":0.48},
+		{"id":"clothing_shop_04","name":"متجر الملابس 4","role":"Clothing Store 04","kind":"clothing","asset":"external/cc0_buildings/downtown_storefront_row.glb","position":Vector3(2310,0,-2690),"scale":0.42}
+	]
+	for shop in shops:
+		var landmark := _add_commercial_venue(str(shop["id"]), str(shop["asset"]), shop["position"], float(shop["scale"]))
+		if landmark != null:
+			landmark.set_meta("shop_name_ar", str(shop["name"]))
+			landmark.set_meta("shop_kind", str(shop["kind"]))
+			landmark.set_meta("shop_role", str(shop["role"]))
+	var premium_fuel: Array[Dictionary] = [
+		{"id":"fuel_station_premium_01","position":Vector3(-2690,0,-2690)},
+		{"id":"fuel_station_premium_02","position":Vector3(-1440,0,-190)},
+		{"id":"fuel_station_premium_03","position":Vector3(1060,0,2310)},
+		{"id":"fuel_station_premium_04","position":Vector3(2310,0,-1440)}
+	]
+	var standard_fuel: Array[Dictionary] = [
+		{"id":"fuel_station_standard_01","position":Vector3(-2690,0,2310)},
+		{"id":"fuel_station_standard_02","position":Vector3(-1440,0,-1440)},
+		{"id":"fuel_station_standard_03","position":Vector3(-190,0,1060)},
+		{"id":"fuel_station_standard_04","position":Vector3(1060,0,-2690)},
+		{"id":"fuel_station_standard_05","position":Vector3(2310,0,1060)}
+	]
+	for station in premium_fuel:
+		_create_fuel_station(str(station["id"]), station["position"], true)
+	for station in standard_fuel:
+		_create_fuel_station(str(station["id"]), station["position"], false)
+
+
+func _create_fuel_station(station_id: String, center: Vector3, has_service_garages: bool) -> void:
+	var station := Node3D.new()
+	station.name = "FuelStation_" + station_id
+	station.position = center
+	station.add_to_group("wise_city_fuel_stations")
+	station.set_meta("station_id", station_id)
+	station.set_meta("station_class", "full_service" if has_service_garages else "fuel_only")
+	station.set_meta("has_tuning_garage", has_service_garages)
+	station.set_meta("has_repair_garage", has_service_garages)
+	station.set_meta("pump_count", 4 if has_service_garages else 2)
+	add_child(station)
+	var shop := _add_city_asset("external/cc0_buildings/corner_grocery_store.glb", center + Vector3(-42.0,0.0,0.0), 0.0, 0.36)
+	if shop != null:
+		shop.name = "FuelStationShop_" + station_id
+		shop.add_to_group("wise_city_fuel_station_shops")
+		shop.set_meta("station_id", station_id)
+	var canopy := MeshInstance3D.new()
+	canopy.name = "FuelCanopy"
+	var canopy_mesh := BoxMesh.new()
+	canopy_mesh.size = Vector3(62.0, 0.7, 32.0)
+	canopy.mesh = canopy_mesh
+	canopy.position = Vector3(24.0, 5.8, 0.0)
+	canopy.material_override = _colored_material(Color("#d8d9d4"), 0.18, 0.5)
+	station.add_child(canopy)
+	for x in [-5.0, 53.0]:
+		for z in [-13.0, 13.0]:
+			var post := MeshInstance3D.new()
+			var post_mesh := BoxMesh.new()
+			post_mesh.size = Vector3(0.55, 5.5, 0.55)
+			post.mesh = post_mesh
+			post.position = Vector3(x, 2.75, z)
+			post.material_override = _colored_material(Color("#777f83"), 0.72, 0.42)
+			station.add_child(post)
+	for pump_index in range(4 if has_service_garages else 2):
+		var pump := Node3D.new()
+		pump.name = "FuelPump_%02d" % (pump_index + 1)
+		pump.position = Vector3(8.0 + float(pump_index % 2) * 22.0, 0.0, -7.0 if pump_index < 2 else 7.0)
+		station.add_child(pump)
+		var pedestal := MeshInstance3D.new()
+		var pedestal_mesh := BoxMesh.new()
+		pedestal_mesh.size = Vector3(1.15, 1.8, 0.9)
+		pedestal.mesh = pedestal_mesh
+		pedestal.position.y = 0.95
+		pedestal.material_override = _colored_material(Color("#e4e8e8"), 0.08, 0.35)
+		pump.add_child(pedestal)
+		var display := MeshInstance3D.new()
+		var display_mesh := BoxMesh.new()
+		display_mesh.size = Vector3(0.72, 0.42, 0.08)
+		display.mesh = display_mesh
+		display.position = Vector3(0.0, 1.35, -0.49)
+		display.material_override = _colored_material(Color("#123d45"), 0.1, 0.2)
+		pump.add_child(display)
+		var hose := MeshInstance3D.new()
+		var hose_mesh := CylinderMesh.new()
+		hose_mesh.top_radius = 0.045
+		hose_mesh.bottom_radius = 0.045
+		hose_mesh.height = 1.15
+		hose.mesh = hose_mesh
+		hose.position = Vector3(0.67, 0.92, 0.0)
+		hose.material_override = _colored_material(Color("#202326"), 0.0, 0.8)
+		pump.add_child(hose)
+	if has_service_garages:
+		var tuning := _add_city_asset("user_pack/new_city_bundle/buildings/workshop_building.glb", center + Vector3(92.0,0.0,-35.0), PI * 0.5, 0.34)
+		var repair := _add_city_asset("user_pack/new_city_bundle/buildings/workshop_building.glb", center + Vector3(92.0,0.0,45.0), PI * 0.5, 0.34)
+		if tuning != null:
+			tuning.name = "FuelTuningGarage_" + station_id
+			tuning.add_to_group("wise_city_service_garages")
+			tuning.set_meta("station_id", station_id)
+			tuning.set_meta("garage_service", "vehicle_tuning")
+		if repair != null:
+			repair.name = "FuelRepairGarage_" + station_id
+			repair.add_to_group("wise_city_service_garages")
+			repair.set_meta("station_id", station_id)
+			repair.set_meta("garage_service", "vehicle_repair")
+	var sign := Label3D.new()
+	sign.name = "FuelStationSign"
+	sign.text = "WISE FUEL" if has_service_garages else "FUEL"
+	sign.position = Vector3(24.0, 8.0, -18.0)
+	sign.font_size = 32
+	sign.outline_size = 5
+	sign.modulate = Color("#f1d18b")
+	station.add_child(sign)
+
+
+func _create_onestate_capture_points() -> void:
+	var points: Array[Dictionary] = [
+		{"id":"onestate_capture_01","name":"نقطة الاستيلاء الأولى","position":Vector3(-1000,0,-1000)},
+		{"id":"onestate_capture_02","name":"نقطة الاستيلاء الثانية","position":Vector3(1500,0,1500)},
+		{"id":"onestate_capture_03","name":"نقطة الاستيلاء الثالثة","position":Vector3(0,0,3000)}
+	]
+	for point in points:
+		var area := Area3D.new()
+		area.name = "OneStateCapturePoint_" + str(point["id"])
+		area.position = point["position"]
+		area.monitoring = false
+		area.monitorable = true
+		area.add_to_group("onestate_capture_points")
+		area.add_to_group("world_control_points")
+		area.set_meta("control_point_id", str(point["id"]))
+		area.set_meta("control_point_name", str(point["name"]))
+		area.set_meta("capture_mode", "onestate_style_faction_control")
+		area.set_meta("capture_radius_m", 85.0)
+		var shape := CollisionShape3D.new()
+		var cylinder := CylinderShape3D.new()
+		cylinder.radius = 85.0
+		cylinder.height = 12.0
+		shape.shape = cylinder
+		area.add_child(shape)
+		add_child(area)
+		var marker := MeshInstance3D.new()
+		marker.name = "OneStateCaptureMarker_" + str(point["id"])
+		var ring := TorusMesh.new()
+		ring.inner_radius = 5.5
+		ring.outer_radius = 6.2
+		ring.rings = 12
+		ring.ring_segments = 32
+		marker.mesh = ring
+		marker.position = point["position"] + Vector3(0.0, 0.25, 0.0)
+		marker.material_override = _colored_material(Color("#e3b64c"), 0.12, 0.38)
+		add_child(marker)
+		var label := Label3D.new()
+		label.name = "OneStateCaptureLabel_" + str(point["id"])
+		label.text = str(point["name"])
+		label.position = point["position"] + Vector3(0.0, 4.0, 0.0)
+		label.font_size = 28
+		label.outline_size = 5
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.modulate = Color("#f5d78d")
+		add_child(label)
 
 
 func _add_commercial_venue(venue_id: String, asset_path: String,
