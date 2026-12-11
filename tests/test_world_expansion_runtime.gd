@@ -52,8 +52,8 @@ func _run() -> void:
         "وجود جزيرة الملاهي المنفصلة عن البر الرئيسي")
     _check(is_equal_approx(float(summary.get("airport_water_gap_m", 0.0)), 300.0),
         "فاصل مائي 300 متر بين البر الرئيسي وجزيرة المطار")
-    _check(is_equal_approx(float(summary.get("port_water_gap_m", 0.0)), 100.0),
-        "فاصل مائي 100 متر بين البر الرئيسي ومنطقة الميناء")
+    _check(is_equal_approx(float(summary.get("port_water_gap_m", 0.0)), 500.0),
+        "فاصل مائي 500 متر بين البر الرئيسي وجزيرة الميناء")
     _check(is_equal_approx(float(summary.get("amusement_water_gap_m", 0.0)), 25.0),
         "فاصل مائي 25 متراً بين البر الرئيسي وجزيرة الملاهي")
 
@@ -62,8 +62,8 @@ func _run() -> void:
     for segment in routes:
         if str(segment.get("name", "")) == "جسر الوصول إلى الميناء":
             port_bridge_length += float(segment.get("length", 0.0))
-    _check(absf(port_bridge_length - 100.0) < 1.0,
-        "جسر الوصول إلى الميناء يعبر الفاصل المائي بطول 100 م (%.1f م)" % port_bridge_length)
+    _check(absf(port_bridge_length - 500.0) < 1.0,
+        "جسر الوصول إلى الميناء يعبر الفاصل المائي بطول 500 م (%.1f م)" % port_bridge_length)
     _check(routes.size() >= 300,
         "شبكة شوارع حضرية واسعة ومتصلة (%d مقطعاً)" % routes.size())
     _check(int(summary.get("road_triangles", 0)) >= 1000,
@@ -101,7 +101,7 @@ func _run() -> void:
     var harbor_center: Vector3 = capture_centers.get("harbor_yard", Vector3.ZERO)
     var mountain_center: Vector3 = capture_centers.get("desert_relay", Vector3.ZERO)
     var city_center: Vector3 = capture_centers.get("north_market", Vector3.ZERO)
-    _check(capture_centers.has("harbor_yard") and harbor_center.distance_to(Vector3(-3900,0,0)) < 1.0,
+    _check(capture_centers.has("harbor_yard") and harbor_center.distance_to(Vector3(-4200,0,0)) < 1.0,
         "ساحة الاستيلاء الأولى داخل جزيرة الميناء")
     _check(capture_centers.has("desert_relay") and mountain_center.distance_to(Vector3(0,0,-3200)) < 1.0,
         "ساحة الاستيلاء الثانية داخل المنطقة الجبلية الشمالية")
