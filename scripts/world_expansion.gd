@@ -68,6 +68,7 @@ func build_world() -> void:
 	_create_opposite_coast_port()
 	_register_region_catalog()
 	_create_complete_city()
+	_create_costa_vista_foliage()
 	_create_instanced_props()
 	_flush_geometry(false)
 	print("[WISE METRO] world=single_continuous_city mainland=%s airport_island=%s bridge_m=990 port=west neighborhoods=%d buildings=%d roads=%d" % [
@@ -773,6 +774,27 @@ func _add_costa_vista_prop(relative_path: String, position: Vector3, target_heig
 	add_child(anchor)
 	anchor.add_child(visual)
 	return anchor
+
+
+## Place licensed agave clusters in the dry outer districts and mountain approaches.
+## These are separate from the urban park palms and use the same measured-bounds fitter.
+func _create_costa_vista_foliage() -> void:
+	var desert_clusters: Array[Vector3] = [
+		Vector3(-1320.0, 0.0, 1080.0), Vector3(-1240.0, 0.0, 1160.0),
+		Vector3(-1400.0, 0.0, 1200.0), Vector3(-1120.0, 0.0, 1280.0),
+		Vector3(-980.0, 0.0, 1160.0), Vector3(-1480.0, 0.0, 980.0)
+	]
+	var mountain_approach_clusters: Array[Vector3] = [
+		Vector3(1120.0, 0.0, -1260.0), Vector3(1240.0, 0.0, -1180.0),
+		Vector3(1360.0, 0.0, -1300.0), Vector3(980.0, 0.0, -1380.0),
+		Vector3(1440.0, 0.0, -1120.0), Vector3(1080.0, 0.0, -1080.0)
+	]
+	for index in range(desert_clusters.size()):
+		var desert_scale := 0.82 + float(index % 3) * 0.12
+		_add_costa_vista_prop("models/nature/plant_agave.glb", desert_clusters[index], 1.25 * desert_scale)
+	for index in range(mountain_approach_clusters.size()):
+		var mountain_scale := 0.90 + float(index % 2) * 0.16
+		_add_costa_vista_prop("models/nature/plant_agave.glb", mountain_approach_clusters[index], 1.35 * mountain_scale)
 
 
 func _create_road_collision() -> void:
