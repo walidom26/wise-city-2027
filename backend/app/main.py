@@ -3207,7 +3207,7 @@ def update_territory(territory_id:int,data:TerritoryUpdateIn,actor:Account=Depen
     return {"success":True,"key":row.territory_key,"gang":row.controlling_gang,"influence":row.influence}
 
 GANG_TERRITORY_CAPTURE_POINTS = {
-    "harbor_yard": (-3900.0, 0.0, 120.0),
+    "harbor_yard": (-4200.0, 0.0, 120.0),
     "desert_relay": (0.0, -3200.0, 120.0),
     "north_market": (0.0, 0.0, 120.0),
 }
