@@ -1074,7 +1074,7 @@ func _create_onestate_capture_points() -> void:
 		var area := Area3D.new()
 		area.name = "OneStateCapturePoint_" + str(point["id"])
 		area.position = point["position"]
-		area.monitoring = false
+		area.monitoring = true
 		area.monitorable = true
 		area.add_to_group("onestate_capture_points")
 		area.add_to_group("world_control_points")
