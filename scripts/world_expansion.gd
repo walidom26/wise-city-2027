@@ -15,12 +15,13 @@ const ROOF := "roof"
 const ROAD_MEDIAN_PATH := "res://assets/models/roads/median-barrier-glare-screen.glb"
 const CITY_MODEL_ROOT := "res://assets/models/"
 const USER_MATERIAL_FITTER := preload("res://scripts/user_material_fitter.gd")
-const CITY_NEIGHBORHOOD_SPACING := 500.0
+const CITY_NEIGHBORHOOD_SPACING := 1250.0
 const CITY_NEIGHBORHOOD_COUNT := 5
-const MAINLAND_SIZE := Vector2(3200.0, 3200.0)
-const AIRPORT_ISLAND_CENTER := Vector3(2950.0, 0.0, 0.0)
-const AIRPORT_ISLAND_SIZE := Vector2(1200.0, 1400.0)
-const PORT_COMPLEX_CENTER := Vector3(-1700.0, 0.0, 0.0)
+const WORLD_SIZE := Vector2(9000.0, 8500.0)
+const MAINLAND_SIZE := Vector2(7000.0, 8500.0)
+const AIRPORT_ISLAND_CENTER := Vector3(4000.0, 0.0, 0.0)
+const AIRPORT_ISLAND_SIZE := Vector2(1000.0, 1400.0)
+const PORT_COMPLEX_CENTER := Vector3(-3900.0, 0.0, 0.0)
 const PORT_COMPLEX_SIZE := Vector2(800.0, 1500.0)
 
 var _materials: Dictionary = {}
@@ -60,7 +61,7 @@ func build_world() -> void:
 	_create_roads()
 	_flush_geometry(true)
 	_create_road_collision()
-	_water_surface("OpenOcean", Vector3(0, -0.52, 0), Vector2(8000, 7000))
+	_water_surface("OpenOcean", Vector3(0, -0.52, 0), WORLD_SIZE)
 	_ground_patch("ContinuousMetroMainland", Vector3(0, -0.18, 0), MAINLAND_SIZE, GRASS)
 	_ground_patch("WesternPortReclaimedCoast", Vector3(PORT_COMPLEX_CENTER.x, -0.17, PORT_COMPLEX_CENTER.z), PORT_COMPLEX_SIZE, GRASS)
 	_ground_patch("EasternAirportIsland", Vector3(AIRPORT_ISLAND_CENTER.x, -0.18, AIRPORT_ISLAND_CENTER.z), AIRPORT_ISLAND_SIZE, GRASS)
@@ -95,12 +96,12 @@ func _create_airport_access_and_runway() -> void:
 	# The island is physically separated from the mainland by open water.
 	# The 990 m elevated bridge is the only land access in this layout.
 	var pier_path := "roads/highway-bridge-pier.glb"
-	for pier_x in [1600.0, 1760.0, 1920.0, 2080.0, 2240.0]:
+	for pier_x in [2650.0, 2810.0, 2970.0, 3130.0, 3290.0]:
 		_add_city_asset(pier_path, Vector3(pier_x, 0.0, 0.0), 0.0, 1.0)
 	# Continuous double-height metal guardrails and evenly spaced posts keep the full 990 m deck readable.
 	for side in [-1.0, 1.0]:
 		for segment_index in range(45):
-			var segment_start := 1450.0 + float(segment_index) * 22.0
+			var segment_start := 2500.0 + float(segment_index) * 22.0
 			var segment_end := segment_start + 22.0
 			var start_height := _airport_bridge_height(segment_start)
 			var end_height := _airport_bridge_height(segment_end)
@@ -111,22 +112,22 @@ func _create_airport_access_and_runway() -> void:
 			_add_box(METAL, Vector3(segment_start, start_height + 0.72, side * 15.6), Vector3(0.34, 1.44, 0.34))
 			_airport_bridge_guardrail_segments += 1
 			_airport_bridge_guardrail_posts += 1
-		_add_box(METAL, Vector3(2440.0, _airport_bridge_height(2440.0) + 0.72, side * 15.6), Vector3(0.34, 1.44, 0.34))
+		_add_box(METAL, Vector3(3490.0, _airport_bridge_height(3490.0) + 0.72, side * 15.6), Vector3(0.34, 1.44, 0.34))
 		_airport_bridge_guardrail_posts += 1
 	_add_city_asset("external/cc0_buildings/airport_terminal_building.glb",
-		Vector3(2620.0, 0.0, -140.0), 0.0, 0.82)
+		Vector3(4050.0, 0.0, -140.0), 0.0, 0.82)
 	_add_city_asset("external/cc0_buildings/airport_control_tower.glb",
-		Vector3(2630.0, 0.0, 180.0), 0.0, 0.78)
+		Vector3(4050.0, 0.0, 180.0), 0.0, 0.78)
 	_add_city_asset("external/cc0_buildings/concrete_parking_garage.glb",
-		Vector3(2800.0, 0.0, -300.0), 0.0, 0.72)
+		Vector3(4250.0, 0.0, -300.0), 0.0, 0.72)
 	_add_city_asset("external/cc0_buildings/hotel_building.glb",
-		Vector3(2490.0, 0.0, -300.0), 0.0, 0.62)
+		Vector3(3900.0, 0.0, -300.0), 0.0, 0.62)
 
 
 func _airport_bridge_height(x: float) -> float:
 	var profile: Array[Vector2] = [
-		Vector2(1450.0, 0.0), Vector2(1580.0, 5.0), Vector2(1760.0, 9.0),
-		Vector2(1960.0, 12.0), Vector2(2160.0, 12.0), Vector2(2320.0, 8.0), Vector2(2440.0, 0.0)
+		Vector2(2500.0, 0.0), Vector2(2630.0, 5.0), Vector2(2810.0, 9.0),
+		Vector2(3010.0, 12.0), Vector2(3210.0, 12.0), Vector2(3370.0, 8.0), Vector2(3490.0, 0.0)
 	]
 	for index in range(profile.size() - 1):
 		var start_point := profile[index]
@@ -137,19 +138,19 @@ func _airport_bridge_height(x: float) -> float:
 
 func _create_opposite_coast_port() -> void:
 	# Industrial harbor district occupies the opposite (western) shoreline.
-	_water_surface("WesternHarborBasin", Vector3(-2225.0, -0.50, 0.0), Vector2(250.0, 1100.0))
+	_water_surface("WesternHarborBasin", Vector3(-4400.0, -0.50, 0.0), Vector2(250.0, 1100.0))
 	_add_city_asset("external/cc0_buildings/industrial_factory_building.glb",
-		Vector3(-1750.0, 0.0, -420.0), 0.0, 0.92)
+		Vector3(-3850.0, 0.0, -420.0), 0.0, 0.92)
 	_add_city_asset("external/cc0_buildings/industrial_metal_warehouse.glb",
-		Vector3(-1750.0, 0.0, -150.0), 0.0, 0.88)
+		Vector3(-3850.0, 0.0, -150.0), 0.0, 0.88)
 	_add_city_asset("external/cc0_buildings/industrial_factory_building.glb",
-		Vector3(-1750.0, 0.0, 150.0), PI * 0.5, 0.88)
+		Vector3(-3850.0, 0.0, 150.0), PI * 0.5, 0.88)
 	_add_city_asset("external/cc0_buildings/industrial_metal_warehouse.glb",
-		Vector3(-1750.0, 0.0, 430.0), PI * 0.5, 0.84)
-	_add_city_asset("vehicles/cargo_truck.glb", Vector3(-1950.0, 0.0, -280.0), PI * 0.5, 0.9)
-	_add_city_asset("vehicles/cargo_truck.glb", Vector3(-1950.0, 0.0, 280.0), PI * 0.5, 0.9)
+		Vector3(-3850.0, 0.0, 430.0), PI * 0.5, 0.84)
+	_add_city_asset("vehicles/cargo_truck.glb", Vector3(-4050.0, 0.0, -280.0), PI * 0.5, 0.9)
+	_add_city_asset("vehicles/cargo_truck.glb", Vector3(-4050.0, 0.0, 280.0), PI * 0.5, 0.9)
 	_add_city_asset("external/cc0_buildings/concrete_parking_garage.glb",
-		Vector3(-1500.0, 0.0, 600.0), PI * 0.5, 0.72)
+		Vector3(-3650.0, 0.0, 600.0), PI * 0.5, 0.72)
 
 
 func _create_complete_city() -> void:
@@ -267,9 +268,10 @@ func get_world_summary() -> Dictionary:
 		"airport_bridge_guardrail_posts": _airport_bridge_guardrail_posts,
 		"port_center": PORT_COMPLEX_CENTER,
 		"port_side": "west_opposite_airport",
-		"world_east_west_span_m": 5650.0,
-		"world_north_south_span_m": 3200.0,
-		"estimated_playable_land_area_km2": 12.67,
+		"world_size_m": WORLD_SIZE,
+		"world_east_west_span_m": WORLD_SIZE.x,
+		"world_north_south_span_m": WORLD_SIZE.y,
+		"estimated_playable_land_area_km2": 76.5,
 		"roads": _road_records.duplicate(true),
 		"regions": _region_records.duplicate(true),
 		"road_triangles": _road_faces.size() / 3
@@ -365,15 +367,15 @@ func _get_material(key: String) -> Material:
 func _create_roads() -> void:
 	# 3.2 km mainland arterial/local grid with a complete outer expressway.
 	for lane in range(-13, 14):
-		var coordinate := float(lane) * 100.0
+		var coordinate := float(lane) * 250.0
 		var road_type := "arterial" if lane % 3 == 0 else "local"
 		var width := 19.0 if road_type == "arterial" else 11.0
 		_add_route("محور حضري شرقي-غربي %d" % lane, road_type, width, [
-			Vector3(-1300,0,coordinate), Vector3(-900,0,coordinate), Vector3(-450,0,coordinate),
-			Vector3(0,0,coordinate), Vector3(450,0,coordinate), Vector3(900,0,coordinate), Vector3(1300,0,coordinate)])
+			Vector3(-3250,0,coordinate), Vector3(-2500,0,coordinate), Vector3(-1250,0,coordinate),
+			Vector3(0,0,coordinate), Vector3(1250,0,coordinate), Vector3(2500,0,coordinate), Vector3(3250,0,coordinate)])
 		_add_route("شارع حضري شمالي-جنوبي %d" % lane, road_type, width, [
-			Vector3(coordinate,0,-1300), Vector3(coordinate,0,-900), Vector3(coordinate,0,-450),
-			Vector3(coordinate,0,0), Vector3(coordinate,0,450), Vector3(coordinate,0,900), Vector3(coordinate,0,1300)])
+			Vector3(coordinate,0,-3250), Vector3(coordinate,0,-2500), Vector3(coordinate,0,-1250),
+			Vector3(coordinate,0,0), Vector3(coordinate,0,1250), Vector3(coordinate,0,2500), Vector3(coordinate,0,3250)])
 	_add_route("الحزام السريع للمدينة", "highway", 27.0, [
 		Vector3(-1320,0,-1320), Vector3(-660,0,-1320), Vector3(0,0,-1320), Vector3(660,0,-1320), Vector3(1320,0,-1320),
 		Vector3(1320,0,-660), Vector3(1320,0,0), Vector3(1320,0,660), Vector3(1320,0,1320),
@@ -392,8 +394,8 @@ func _create_roads() -> void:
 		Vector3(-2000,0,600), Vector3(-1700,0,650), Vector3(-1450,0,500)])
 	# Airport island is separated by open sea; the elevated bridge is the only road link.
 	_add_route("جسر المطار البحري الطويل", "bridge", 32.0, [
-		Vector3(1450,0,0), Vector3(1580,5,0), Vector3(1760,9,0), Vector3(1960,12,0),
-		Vector3(2160,12,0), Vector3(2320,8,0), Vector3(2440,0,0)])
+		Vector3(2500,0,0), Vector3(2630,5,0), Vector3(2810,9,0), Vector3(3010,12,0),
+		Vector3(3210,12,0), Vector3(3370,8,0), Vector3(3490,0,0)])
 	_add_route("طريق المطار الداخلي", "arterial", 20.0, [
 		Vector3(2400,0,0), Vector3(2600,0,0), Vector3(2800,0,0), Vector3(3000,0,0)])
 	_add_route("مدرج مطار وايز الدولي", "runway", 48.0, [
