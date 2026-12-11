@@ -428,6 +428,22 @@ jobs:
             exit 1
           fi
 
+      - name: Verify continuous metropolitan world expansion at runtime
+        run: |
+          set -o pipefail
+          GODOT_BIN="$(find "$HOME/.local/share/godot/godot_executable" -maxdepth 1 -type f -name 'Godot*linux.x86_64' -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable was not found before world expansion validation."
+            exit 1
+          fi
+          chmod +x "$GODOT_BIN"
+          "$GODOT_BIN" --headless --path . --script tests/test_world_expansion_runtime.gd 2>&1 | tee /tmp/godot-world-expansion.log
+          if grep -E '^(ERROR:|SCRIPT ERROR:|Parse Error:|WORLD_EXPANSION_TESTS_FAILED|FAIL:)' /tmp/godot-world-expansion.log; then
+            echo "Continuous metropolitan world expansion runtime validation failed."
+            exit 1
+          fi
+          grep -q 'WORLD_EXPANSION_TESTS_PASSED' /tmp/godot-world-expansion.log
+
       - name: Split verified Android APK for reliable download
         run: |
           set -euo pipefail
