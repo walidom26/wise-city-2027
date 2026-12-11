@@ -868,18 +868,6 @@ func _create_ten_gang_headquarters() -> void:
 		{"id":"gang_hq_10","asset":"external/cc0_buildings/art_deco_skyscraper.glb","position":Vector3(-2320,0,1430)}
 	]
 	for venue in gang_hqs:
-		var hq := _add_city_asset(str(venue["asset"]), venue["position"] as Vector3, 0.0, 0.56)
-		if hq == null:
-			push_warning("[GangHQ] Failed to place " + str(venue["id"]))
-			continue
-		hq.name = "GangHeadquarters_" + str(venue["id"])
-		hq.add_to_group("gang_headquarters")
-		hq.set_meta("venue_id", str(venue["id"]))
-		hq.set_meta("gang_id", int(str(venue["id"]).trim_prefix("gang_hq_")))
-		hq.set_meta("asset_license_scope", "existing_project_asset")
-
-
-	for venue in gang_hqs:
 		var venue_id := str(venue["id"])
 		var hq_position: Vector3 = venue["position"]
 		var hq := _add_city_asset(str(venue["asset"]), hq_position, 0.0, 0.56)
