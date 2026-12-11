@@ -66,6 +66,18 @@ func _run() -> void:
         "جسر الوصول إلى الميناء يعبر الفاصل المائي بطول 500 م (%.1f م)" % port_bridge_length)
     _check(routes.size() >= 300,
         "شبكة شوارع حضرية واسعة ومتصلة (%d مقطعاً)" % routes.size())
+    var airport_connector_length := 0.0
+    var amusement_access_length := 0.0
+    for segment in routes:
+        if str(segment.get("name", "")) == "وصلة الطريق إلى جسر المطار":
+            airport_connector_length += float(segment.get("length", 0.0))
+        if str(segment.get("name", "")) == "طريق جزيرة الملاهي الداخلي":
+            amusement_access_length += float(segment.get("length", 0.0))
+    _check(absf(airport_connector_length - 40.0) < 0.1,
+        "وصلة جسر المطار متصلة بالشريان الرئيسي (%0.1f م)" % airport_connector_length)
+    _check(absf(amusement_access_length - 525.0) < 0.1,
+        "شبكة الطريق الداخلي تصل من جسر جزيرة الملاهي إلى مرافقها (%0.1f م)" % amusement_access_length)
+
     _check(int(summary.get("road_triangles", 0)) >= 1000,
         "توليد أسطح الطرق كشبكة مثلثات قابلة للتصادم")
 
