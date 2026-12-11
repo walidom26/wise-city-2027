@@ -506,7 +506,7 @@ func _add_city_asset(relative_path: String, position: Vector3, yaw: float = 0.0,
 		(collision_object as CollisionObject3D).collision_mask = 0
 	# Imported building meshes keep their own appearance; the city root supplies
 	# a simple authoritative static blocker so vehicles and pedestrians cannot pass through.
-	if relative_path.begins_with("external/cc0_buildings/"):
+	if relative_path.begins_with("external/cc0_buildings/") or relative_path == "user_pack/new_city_bundle/buildings/workshop_building.glb":
 		var blocker := StaticBody3D.new()
 		blocker.name = "CityBuildingCollision"
 		var blocker_shape := CollisionShape3D.new()
