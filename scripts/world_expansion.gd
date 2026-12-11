@@ -365,7 +365,7 @@ func _get_material(key: String) -> Material:
 
 
 func _create_roads() -> void:
-	# 3.2 km mainland arterial/local grid with a complete outer expressway.
+	# 9 x 8.5 km seamless metropolitan world with a full-scale arterial grid.
 	for lane in range(-13, 14):
 		var coordinate := float(lane) * 250.0
 		var road_type := "arterial" if lane % 3 == 0 else "local"
@@ -377,32 +377,32 @@ func _create_roads() -> void:
 			Vector3(coordinate,0,-3250), Vector3(coordinate,0,-2500), Vector3(coordinate,0,-1250),
 			Vector3(coordinate,0,0), Vector3(coordinate,0,1250), Vector3(coordinate,0,2500), Vector3(coordinate,0,3250)])
 	_add_route("الحزام السريع للمدينة", "highway", 27.0, [
-		Vector3(-1320,0,-1320), Vector3(-660,0,-1320), Vector3(0,0,-1320), Vector3(660,0,-1320), Vector3(1320,0,-1320),
-		Vector3(1320,0,-660), Vector3(1320,0,0), Vector3(1320,0,660), Vector3(1320,0,1320),
-		Vector3(660,0,1320), Vector3(0,0,1320), Vector3(-660,0,1320), Vector3(-1320,0,1320),
-		Vector3(-1320,0,660), Vector3(-1320,0,0), Vector3(-1320,0,-660), Vector3(-1320,0,-1320)])
+		Vector3(-3300,0,-3300), Vector3(-1650,0,-3300), Vector3(0,0,-3300), Vector3(1650,0,-3300), Vector3(3300,0,-3300),
+		Vector3(3300,0,-1650), Vector3(3300,0,0), Vector3(3300,0,1650), Vector3(3300,0,3300),
+		Vector3(1650,0,3300), Vector3(0,0,3300), Vector3(-1650,0,3300), Vector3(-3300,0,3300),
+		Vector3(-3300,0,1650), Vector3(-3300,0,0), Vector3(-3300,0,-1650), Vector3(-3300,0,-3300)])
 	_add_route("طريق الواجهة الساحلية الشمالية", "arterial", 22.0, [
-		Vector3(-1400,0,-1100), Vector3(-900,0,-1100), Vector3(-450,0,-1100),
-		Vector3(0,0,-1100), Vector3(450,0,-1100), Vector3(900,0,-1100), Vector3(1400,0,-1100)])
+		Vector3(-3300,0,-2700), Vector3(-2200,0,-2700), Vector3(-1100,0,-2700),
+		Vector3(0,0,-2700), Vector3(1100,0,-2700), Vector3(2200,0,-2700), Vector3(3300,0,-2700)])
 	_add_route("محور وسط الأعمال", "arterial", 23.0, [
-		Vector3(0,0,-1300), Vector3(0,0,-900), Vector3(0,0,-450),
-		Vector3(0,0,0), Vector3(0,0,450), Vector3(0,0,900), Vector3(0,0,1300)])
+		Vector3(0,0,-3300), Vector3(0,0,-2200), Vector3(0,0,-1100),
+		Vector3(0,0,0), Vector3(0,0,1100), Vector3(0,0,2200), Vector3(0,0,3300)])
 	_add_route("طريق الوصول الغربي إلى الميناء", "highway", 25.0, [
-		Vector3(-1100,0,0), Vector3(-1400,0,0), Vector3(-1700,0,0), Vector3(-2000,0,0)])
+		Vector3(-3200,0,0), Vector3(-3500,0,0), Vector3(-3800,0,0), Vector3(-4100,0,0)])
 	_add_route("طريق الميناء الدائري", "arterial", 18.0, [
-		Vector3(-2000,0,-600), Vector3(-2100,0,-300), Vector3(-2100,0,300),
-		Vector3(-2000,0,600), Vector3(-1700,0,650), Vector3(-1450,0,500)])
+		Vector3(-4100,0,-600), Vector3(-4300,0,-300), Vector3(-4300,0,300),
+		Vector3(-4100,0,600), Vector3(-3900,0,650), Vector3(-3650,0,500)])
 	# Airport island is separated by open sea; the elevated bridge is the only road link.
 	_add_route("جسر المطار البحري الطويل", "bridge", 32.0, [
 		Vector3(2500,0,0), Vector3(2630,5,0), Vector3(2810,9,0), Vector3(3010,12,0),
 		Vector3(3210,12,0), Vector3(3370,8,0), Vector3(3490,0,0)])
 	_add_route("طريق المطار الداخلي", "arterial", 20.0, [
-		Vector3(2400,0,0), Vector3(2600,0,0), Vector3(2800,0,0), Vector3(3000,0,0)])
+		Vector3(3490,0,0), Vector3(3700,0,0), Vector3(4000,0,0), Vector3(4300,0,0)])
 	_add_route("مدرج مطار وايز الدولي", "runway", 48.0, [
-		Vector3(3130,0,-570), Vector3(3130,0,-285), Vector3(3130,0,0),
-		Vector3(3130,0,285), Vector3(3130,0,570)])
+		Vector3(4300,0,-570), Vector3(4300,0,-285), Vector3(4300,0,0),
+		Vector3(4300,0,285), Vector3(4300,0,570)])
 	_add_route("ممر الطائرات إلى المدرج", "taxiway", 19.0, [
-		Vector3(2600,0,-90), Vector3(2780,0,-90), Vector3(2960,0,-90), Vector3(3130,0,-90)])
+		Vector3(3700,0,-90), Vector3(3900,0,-90), Vector3(4100,0,-90), Vector3(4300,0,-90)])
 	_add_route("جسر النهر الحضري", "bridge", 20.0, [
 		Vector3(-300,0,-450), Vector3(-150,2,-450), Vector3(0,2,-450), Vector3(150,2,-450), Vector3(300,0,-450)])
 
