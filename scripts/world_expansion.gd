@@ -1092,10 +1092,10 @@ func _create_onestate_capture_points() -> void:
 		var marker := MeshInstance3D.new()
 		marker.name = "OneStateCaptureMarker_" + str(point["id"])
 		var ring := TorusMesh.new()
-		ring.inner_radius = 5.5
-		ring.outer_radius = 6.2
-		ring.rings = 12
-		ring.ring_segments = 32
+		ring.inner_radius = 82.0
+		ring.outer_radius = 85.0
+		ring.rings = 4
+		ring.ring_segments = 64
 		marker.mesh = ring
 		marker.position = point["position"] + Vector3(0.0, 0.25, 0.0)
 		marker.material_override = _colored_material(Color("#e3b64c"), 0.12, 0.38)
