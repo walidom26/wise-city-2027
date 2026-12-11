@@ -41,8 +41,15 @@ func _run() -> void:
     _check(onestate_points.size() == 3 and onestate_point_ids.size() == 3,
         "ثلاث نقاط استيلاء مستقلة مثل OneState وليست مناطق نفوذ العصابات")
     var gang_territories_for_separation := get_nodes_in_group("gang_territory")
-    _check(gang_territories_for_separation.size() == 3 and gang_territories_for_separation.size() != onestate_points.size() + 1,
-        "مناطق العصابات تبقى منفصلة عن نقاط الاستيلاء الثلاث")
+    var control_points_are_separate := true
+    for point in onestate_points:
+        if point.is_in_group("gang_territory") or point.is_in_group("capture_territory"):
+            control_points_are_separate = false
+    for territory in gang_territories_for_separation:
+        if territory.is_in_group("onestate_capture_points"):
+            control_points_are_separate = false
+    _check(gang_territories_for_separation.size() == 3 and control_points_are_separate,
+        "مناطق العصابات تبقى منفصلة تماماً عن نقاط الاستيلاء الثلاث")
 
     var mainland: Vector2 = summary.get("mainland_size_m", Vector2.ZERO)
     _check(is_equal_approx(mainland.x, 6800.0) and is_equal_approx(mainland.y, 7000.0),
