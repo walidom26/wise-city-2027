@@ -145,7 +145,7 @@ character_source = (ROOT / "scripts/character_visual.gd").read_text(encoding="ut
 require("Skeleton3D" in character_source and '"LeftUpperLeg"' in character_source and '"RightUpperArm"' in character_source, "V18 articulated Skeleton3D rig and limb bones exist")
 main_source = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
 world_expansion_source = (ROOT / "scripts/world_expansion.gd").read_text(encoding="utf-8")
-require("WORLD_EXPANSION" in main_source and "world_expansion.call(\\\"build_world\\\")" in main_source, "continuous metropolitan world builder is mounted in the live game")
+require("WORLD_EXPANSION" in main_source and "world_expansion.call(" in main_source and '"build_world"' in main_source, "continuous metropolitan world builder is mounted in the live game")
 require("func _create_complete_city()" in world_expansion_source and "CITY_NEIGHBORHOOD_COUNT := 5" in world_expansion_source, "continuous world contains the complete 25-neighborhood city")
 require("SECTOR_CENTERS" not in world_expansion_source and "_unload_sector" not in world_expansion_source, "legacy sector streaming is absent from the continuous world")
 require('"Winter Palace"' in main_source and '"Mountain Military"' in main_source, "V18 winter and mountain interiors are addressable")
