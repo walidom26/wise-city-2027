@@ -901,8 +901,8 @@ func _create_gang_hq_parking(venue_id: String, center: Vector3) -> void:
 	parking.set_meta("parking_spaces", 3)
 	add_child(parking)
 	_ground_patch("GangHQParkingSurface_" + venue_id, center + Vector3(0.0, -0.025, 0.0), Vector2(28.0, 20.0), CONCRETE)
-	for x_offset in [-9.0, 0.0, 9.0]:
-		_add_box(PAINT, center + Vector3(x_offset - 4.4, 0.045, 0.0), Vector3(0.16, 0.035, 15.0))
+	for x_offset in [-13.5, -4.5, 4.5, 13.5]:
+		_add_box(PAINT, center + Vector3(x_offset, 0.045, 0.0), Vector3(0.16, 0.035, 15.0))
 	_add_box(PAINT, center + Vector3(0.0, 0.045, -7.5), Vector3(27.0, 0.035, 0.16))
 	_add_box(PAINT, center + Vector3(0.0, 0.045, 7.5), Vector3(27.0, 0.035, 0.16))
 	for x_offset in [-12.0, 12.0]:
