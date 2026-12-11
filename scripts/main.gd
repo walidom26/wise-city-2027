@@ -177,7 +177,6 @@ func _ready() -> void:
             capture_mode = true
     _build_environment()
     _build_city()
-    _build_district()
     _build_player()
     player.add_to_group("local_player")
     _setup_interaction_zones()
@@ -262,6 +261,15 @@ func _ready() -> void:
     if capture_mode:
         _apply_capture_hide()
     _set_status("جاهز — أكمل إعداد الحساب للمتابعة إلى المدينة")
+
+func _apply_capture_hide() -> void:
+    # Capture mode is diagnostic only: hide every CanvasLayer without changing
+    # the normal in-game HUD or gameplay scene.
+    _hidden_for_capture.clear()
+    for layer in find_children("*", "CanvasLayer", true, false):
+        if layer is CanvasLayer:
+            layer.visible = false
+            _hidden_for_capture.append(layer)
 
 func _setup_interaction_zones() -> void:
     if not InteractionZones.zone_activated.is_connected(_on_interaction_zone_activated):
