@@ -127,6 +127,15 @@ jobs:
           cp -a "$unpack/templates/." "$version_dir/"
           test -f "$version_dir/android_debug.apk"
           ls -lh "$version_dir/android_debug.apk" "$version_dir/android_source.zip"
+          # The preset enables gradle_build/use_gradle_build, which requires
+          # the project-local Android Gradle template as well as the APK
+          # export template. This is what Project > Install Android Build
+          # Template creates in a Godot editor session.
+          rm -rf android
+          mkdir -p android
+          unzip -q "$version_dir/android_source.zip" -d android
+          test -f android/build.gradle
+          test -f android/gradlew
 
       - name: Install pinned Godot LiveKit Android GDExtension
         run: python tools/fetch_godot_livekit.py
