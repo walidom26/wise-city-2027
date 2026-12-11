@@ -75,3 +75,15 @@ def test_exactly_three_capture_territories_and_ten_gang_headquarters():
     assert hq_builder.count('"id":"gang_hq_') == 10
     assert 'hq.add_to_group("gang_headquarters")' in hq_builder
     assert 'func _build_gang_territory_zones()' in main
+
+def test_three_capture_squares_match_city_mountain_and_port_authority():
+    world = Path("scripts/world_expansion.gd").read_text(encoding="utf-8")
+    main = Path("scripts/main.gd").read_text(encoding="utf-8")
+    backend = Path("backend/app/main.py").read_text(encoding="utf-8")
+    for source in (world, main):
+        assert "Vector3(-3900" in source, "port capture square must be on the port island"
+        assert "Vector3(0,0,-3200)" in source or "Vector3(0.0, 0.04, -3200.0)" in source, "mountain capture square must be north"
+        assert "Vector3(0,0,0)" in source or "Vector3(0.0, 0.04, 0.0)" in source, "city capture square must be in the city"
+    assert '"harbor_yard": (-3900.0, 0.0, 120.0)' in backend
+    assert '"desert_relay": (0.0, -3200.0, 120.0)' in backend
+    assert '"north_market": (0.0, 0.0, 120.0)' in backend
