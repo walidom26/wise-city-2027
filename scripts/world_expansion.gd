@@ -696,6 +696,42 @@ func _create_commercial_venues(sector_id: String) -> void:
 			pass
 	for venue in venues:
 		_add_commercial_venue(venue)
+	_create_service_landmarks(sector_id)
+
+
+## Add the distributed service destinations from the reviewed world catalog. These are
+## clearly named physical landmarks; their gameplay services remain owned by their
+## existing interaction/backend systems and are not fabricated here.
+func _create_service_landmarks(sector_id: String) -> void:
+	var file := FileAccess.open("res://data/world_services_catalog.json", FileAccess.READ)
+	if file == null:
+		push_warning("[WorldServices] Missing data/world_services_catalog.json")
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if not parsed is Dictionary:
+		push_warning("[WorldServices] Invalid service catalog JSON")
+		return
+	for row in parsed.get("venues", []):
+		if str(row.get("district", "")) != sector_id:
+			continue
+		var relative_asset := str(row.get("asset", "buildings/corner_shop_block"))
+		var asset_path := "res://assets/models/user_pack/new_city_bundle/" + relative_asset + ".glb"
+		var marker := Label3D.new()
+		marker.name = "WorldServiceSign_" + str(row.get("id", "venue"))
+		marker.text = str(row.get("name_ar", "WISE SERVICE"))
+		marker.position = Vector3(row.position[0], 12.0, row.position[2])
+		marker.font_size = 30
+		marker.outline_size = 6
+		marker.pixel_size = 0.012
+		marker.modulate = Color(0.98, 0.87, 0.58)
+		marker.set_meta("venue_id", str(row.get("id", "")))
+		marker.set_meta("venue_type", str(row.get("type", "")))
+		marker.set_meta("catalog_only", true)
+		add_child(marker)
+		if ResourceLoader.exists(asset_path):
+			_add_commercial_venue({"id":row.id,"label":row.name_ar,"asset":relative_asset,"position":Vector3(row.position[0],row.position[1],row.position[2]),"target":Vector3(17,9,14)})
+		else:
+			push_warning("[WorldServices] Missing licensed venue asset: " + asset_path)
 
 
 func _add_commercial_venue(venue: Dictionary) -> void:
