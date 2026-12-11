@@ -1044,7 +1044,7 @@ func _create_fuel_station(station_id: String, center: Vector3, has_service_garag
 			_add_venue_sign(repair, "كراج تصليح السيارات")
 	var sign := Label3D.new()
 	sign.name = "FuelStationSign"
-	sign.text = "WISE FUEL" if has_service_garages else "FUEL"
+	sign.text = "محطة وايز المتكاملة" if has_service_garages else "محطة وقود"
 	sign.position = Vector3(24.0, 8.0, -18.0)
 	sign.font_size = 32
 	sign.outline_size = 5
