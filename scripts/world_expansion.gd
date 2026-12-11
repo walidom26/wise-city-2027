@@ -969,7 +969,7 @@ func _create_fuel_station(station_id: String, center: Vector3, has_service_garag
 	station.set_meta("has_repair_garage", has_service_garages)
 	station.set_meta("pump_count", 4 if has_service_garages else 2)
 	add_child(station)
-	_ground_patch("FuelStationForecourt_" + station_id, center + Vector3(50.0, -0.03, 20.0), Vector2(200.0, 120.0), ASPHALT)
+	_ground_patch("FuelStationForecourt_" + station_id, center + Vector3(25.0, -0.03, 20.0), Vector2(180.0, 120.0), ASPHALT)
 	var station_shop_assets: Array[String] = [
 		"external/cc0_buildings/corner_grocery_store.glb",
 		"external/cc0_buildings/corner_cafe_building.glb",
