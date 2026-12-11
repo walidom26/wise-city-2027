@@ -1,5 +1,7 @@
 extends Resource
 class_name PlayerData
+
+const FACTION_DATA := preload("res://scripts/factions/faction_data.gd")
 ## Client profile cache. Sensitive balances and permissions must be reconciled with the backend.
 
 @export var account_id: int = 0
@@ -12,8 +14,8 @@ class_name PlayerData
 @export var debug_profile_enabled: bool = false
 
 func set_faction_rank(next_faction: String, next_rank: int) -> void:
-    faction_id = next_faction if FactionData.FACTIONS.has(next_faction) else "civilian"
-    rank = clampi(next_rank, 1, FactionData.MAX_RANK)
+    faction_id = next_faction if FACTION_DATA.FACTIONS.has(next_faction) else "civilian"
+    rank = clampi(next_rank, 1, FACTION_DATA.MAX_RANK)
 
 func apply_server_snapshot(snapshot: Dictionary) -> void:
     account_id = int(snapshot.get("account_id", account_id))
