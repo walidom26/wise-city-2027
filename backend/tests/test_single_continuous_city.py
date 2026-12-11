@@ -42,10 +42,11 @@ def test_port_is_on_the_opposite_western_coast_and_connected_to_city():
 
 def test_city_scale_and_neighborhood_grid_are_expanded():
     world = Path("scripts/world_expansion.gd").read_text(encoding="utf-8")
-    assert "MAINLAND_SIZE := Vector2(3200.0, 3200.0)" in world
-    assert "CITY_NEIGHBORHOOD_SPACING := 500.0" in world
+    assert "WORLD_SIZE := Vector2(9000.0, 8500.0)" in world
+    assert "MAINLAND_SIZE := Vector2(7000.0, 8500.0)" in world
+    assert "CITY_NEIGHBORHOOD_SPACING := 1250.0" in world
     assert "CITY_NEIGHBORHOOD_COUNT := 5" in world
-    assert "Vector2(8000, 7000)" in world
-    assert '"world_east_west_span_m": 5650.0' in world
-    assert '"estimated_playable_land_area_km2": 12.67' in world
+    assert "WORLD_SIZE" in world
+    assert '"world_east_west_span_m": WORLD_SIZE.x' in world
+    assert '"world_bounds_area_km2": 76.5' in world
     assert "func get_world_summary" in world
