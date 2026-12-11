@@ -116,6 +116,12 @@ func _run() -> void:
             complete_square_boundaries += 1
     _check(complete_square_boundaries == 3,
         "كل منطقة استيلاء لها أربعة أضلاع مرئية (%d/3)" % complete_square_boundaries)
+    var correct_capture_sizes := 0
+    for boundary in capture_boundaries:
+        if is_equal_approx(float(boundary.get_meta("world_width", 0.0)), 240.0) and is_equal_approx(float(boundary.get_meta("world_depth", 0.0)), 240.0):
+            correct_capture_sizes += 1
+    _check(correct_capture_sizes == 3,
+        "مناطق السيطرة الثلاث مربعات فعلية بقياس 240 × 240 م (%d/3)" % correct_capture_sizes)
     var gang_headquarters := get_nodes_in_group("gang_headquarters")
     _check(gang_headquarters.size() == 10,
         "إنشاء عشرة مقرات عصابات مستقلة (%d/10)" % gang_headquarters.size())
@@ -124,6 +130,18 @@ func _run() -> void:
         gang_hq_assets[str(hq.get_meta("city_asset_source", ""))] = true
     _check(gang_hq_assets.size() == 10,
         "مقرات العصابات العشرة تستخدم عشرة نماذج مبانٍ مختلفة (%d/10)" % gang_hq_assets.size())
+    var gang_hq_ids := {}
+    var gang_hq_positions: Array[Vector3] = []
+    for hq in gang_headquarters:
+        gang_hq_ids[str(hq.get_meta("venue_id", ""))] = true
+        gang_hq_positions.append(hq.global_position)
+    var gang_hq_plots_separated := true
+    for i in range(gang_hq_positions.size()):
+        for j in range(i + 1, gang_hq_positions.size()):
+            if gang_hq_positions[i].distance_to(gang_hq_positions[j]) < 50.0:
+                gang_hq_plots_separated = false
+    _check(gang_hq_ids.size() == 10 and gang_hq_plots_separated,
+        "معرّفات مقرات العصابات العشرة فريدة وقطعها غير متداخلة")
     var building_nodes := get_nodes_in_group("wise_metro_buildings")
     _check(building_nodes.size() >= 100,
         "تحميل نماذج مبانٍ حضرية فعلية (%d)" % building_nodes.size())
