@@ -35,9 +35,14 @@ func _run() -> void:
     var onestate_points := get_nodes_in_group("onestate_capture_points")
     var onestate_point_ids := {}
     for point in onestate_points:
-        onestate_point_ids[str(point.get_meta("control_point_id", ""))] = true
-        _check(str(point.get_meta("capture_mode", "")) == "onestate_style_faction_control",
-            "نقاط الاستيلاء المستقلة تستخدم نظام سيطرة الفصائل")
+        var point_id := str(point.get_meta("control_point_id", ""))
+        onestate_point_ids[point_id] = true
+        _check(str(point.get_meta("capture_mode", "")) == "onestate_style_faction_control" and point.monitoring,
+            "نقاط الاستيلاء المستقلة تراقب اللاعبين بنظام سيطرة الفصائل")
+        var point_marker := expansion.get_node_or_null("OneStateCaptureMarker_" + point_id) as MeshInstance3D
+        var point_ring := point_marker.mesh as TorusMesh if point_marker != null else null
+        _check(point_ring != null and is_equal_approx(point_ring.outer_radius, 85.0),
+            "حدود نقطة الاستيلاء مرئية بكامل نصف قطر 85 متراً")
     _check(onestate_points.size() == 3 and onestate_point_ids.size() == 3,
         "ثلاث نقاط استيلاء مستقلة مثل OneState وليست مناطق نفوذ العصابات")
     var capture_points_clear_of_gang_hqs := true
