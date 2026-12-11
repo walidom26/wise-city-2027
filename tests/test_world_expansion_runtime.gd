@@ -28,9 +28,9 @@ func _run() -> void:
     var initial_stream: Dictionary = expansion.call("get_streaming_summary")
     var initial_loaded: Array = initial_stream.get("loaded", [])
     var world_size: Vector2 = initial_stream.get("world_size_m", Vector2.ZERO)
-    _check(bool(initial_stream.get("seamless", false)) and world_size.x >= 8400.0 and world_size.y >= 8000.0
+    _check(bool(initial_stream.get("seamless", false)) and world_size == Vector2(9000.0, 8500.0)
         and initial_loaded == ["open_world"],
-        "تهيئة جذر OpenWorld واحد أكبر من 8.4×8.0 كم (%s)" % str(world_size))
+        "تهيئة جذر OpenWorld بقياس 9×8.5 كم بالضبط (%s)" % str(world_size))
     var legacy_root_names: Array[String] = []
     for child in expansion.get_children():
         var child_name := str(child.name)
