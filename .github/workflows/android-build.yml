@@ -116,6 +116,14 @@ jobs:
           GODOT_BIN="$(find /tmp/godot-cli -maxdepth 2 -type f -name 'Godot*linux.x86_64' -print -quit)"
           test -n "$GODOT_BIN"
           chmod +x "$GODOT_BIN"
+          # Build the global script-class cache before any project scripts are
+          # loaded by export/template commands. This also fails fast on GDScript
+          # parse errors instead of leaving a broken APK to a later step.
+          "$GODOT_BIN" --headless --editor --path . --import 2>&1 | tee /tmp/godot-pre-export-import.log
+          if grep -E '(ERROR:|SCRIPT ERROR:|Parse Error:|ERR_PARSE_ERROR|Failed to load script)' /tmp/godot-pre-export-import.log; then
+            echo "Godot reported a project import or script parse error before Android export."
+            exit 1
+          fi
           "$GODOT_BIN" --headless --path . --install-android-build-template
 
       - name: Export Android debug APK
