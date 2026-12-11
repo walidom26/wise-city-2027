@@ -21,8 +21,8 @@ const WORLD_SIZE := Vector2(9000.0, 8500.0)
 const MAINLAND_SIZE := Vector2(6800.0, 7000.0)
 const AIRPORT_ISLAND_CENTER := Vector3(4100.0, 0.0, 0.0)
 const AIRPORT_ISLAND_SIZE := Vector2(800.0, 1400.0)
-const PORT_COMPLEX_CENTER := Vector3(-3900.0, 0.0, 0.0)
-const PORT_COMPLEX_SIZE := Vector2(800.0, 1500.0)
+const PORT_COMPLEX_CENTER := Vector3(-4200.0, 0.0, 0.0)
+const PORT_COMPLEX_SIZE := Vector2(600.0, 1500.0)
 const AMUSEMENT_ISLAND_CENTER := Vector3(1750.0, 0.0, 3850.0)
 const AMUSEMENT_ISLAND_SIZE := Vector2(1100.0, 650.0)
 
@@ -158,20 +158,20 @@ func _create_amusement_island() -> void:
 func _create_opposite_coast_port() -> void:
 	# Industrial harbor district occupies the opposite (western) shoreline.
 	_water_surface("WesternHarborBasin", Vector3(-4400.0, -0.50, 0.0), Vector2(250.0, 1100.0))
-	for pier_x in [-3440.0, -3480.0]:
+	for pier_x in [-3500.0, -3650.0, -3800.0]:
 		_add_city_asset("roads/highway-bridge-pier.glb", Vector3(pier_x,0,0), PI * 0.5, 0.78)
 	_add_city_asset("external/cc0_buildings/industrial_factory_building.glb",
-		Vector3(-3850.0, 0.0, -420.0), 0.0, 0.92)
+		Vector3(-4250.0, 0.0, -420.0), 0.0, 0.92)
 	_add_city_asset("external/cc0_buildings/industrial_metal_warehouse.glb",
-		Vector3(-3850.0, 0.0, -150.0), 0.0, 0.88)
+		Vector3(-4250.0, 0.0, -150.0), 0.0, 0.88)
 	_add_city_asset("external/cc0_buildings/industrial_factory_building.glb",
-		Vector3(-3850.0, 0.0, 150.0), PI * 0.5, 0.88)
+		Vector3(-4250.0, 0.0, 150.0), PI * 0.5, 0.88)
 	_add_city_asset("external/cc0_buildings/industrial_metal_warehouse.glb",
-		Vector3(-3850.0, 0.0, 430.0), PI * 0.5, 0.84)
-	_add_city_asset("vehicles/cargo_truck.glb", Vector3(-4050.0, 0.0, -280.0), PI * 0.5, 0.9)
-	_add_city_asset("vehicles/cargo_truck.glb", Vector3(-4050.0, 0.0, 280.0), PI * 0.5, 0.9)
+		Vector3(-4250.0, 0.0, 430.0), PI * 0.5, 0.84)
+	_add_city_asset("vehicles/cargo_truck.glb", Vector3(-4380.0, 0.0, -280.0), PI * 0.5, 0.9)
+	_add_city_asset("vehicles/cargo_truck.glb", Vector3(-4380.0, 0.0, 280.0), PI * 0.5, 0.9)
 	_add_city_asset("external/cc0_buildings/concrete_parking_garage.glb",
-		Vector3(-3650.0, 0.0, 600.0), PI * 0.5, 0.72)
+		Vector3(-4050.0, 0.0, 600.0), PI * 0.5, 0.72)
 
 
 func _create_complete_city() -> void:
@@ -421,12 +421,12 @@ func _create_roads() -> void:
 	_add_route("طريق الوصول الغربي إلى الميناء", "highway", 25.0, [
 		Vector3(-3200,0,0), Vector3(-3400,0,0)])
 	_add_route("جسر الوصول إلى الميناء", "bridge", 25.0, [
-		Vector3(-3400,0,0), Vector3(-3450,1,0), Vector3(-3500,0,0)])
+		Vector3(-3400,0,0), Vector3(-3525,2,0), Vector3(-3650,3,0), Vector3(-3775,2,0), Vector3(-3900,0,0)])
 	_add_route("طريق الميناء الداخلي", "highway", 25.0, [
-		Vector3(-3500,0,0), Vector3(-3800,0,0), Vector3(-4100,0,0)])
+		Vector3(-3900,0,0), Vector3(-4200,0,0), Vector3(-4400,0,0)])
 	_add_route("طريق الميناء الدائري", "arterial", 18.0, [
-		Vector3(-4100,0,-600), Vector3(-4300,0,-300), Vector3(-4300,0,300),
-		Vector3(-4100,0,600), Vector3(-3900,0,650), Vector3(-3650,0,500)])
+		Vector3(-4200,0,-600), Vector3(-4400,0,-300), Vector3(-4400,0,300),
+		Vector3(-4200,0,600), Vector3(-4000,0,650), Vector3(-3900,0,500)])
 	# Airport island is separated by open sea; the elevated bridge is the only road link.
 	_add_route("جسر المطار البحري الطويل", "bridge", 32.0, [
 		Vector3(2710,0,0), Vector3(2840,5,0), Vector3(3020,9,0), Vector3(3220,12,0),
@@ -931,7 +931,7 @@ func _register_region_catalog() -> void:
 		["ميناء وايز التجاري", "منطقة خطرة", "danger", PORT_COMPLEX_CENTER, Vector3(620,14,1100), Color(0.93,0.46,0.24), ""],
 		["مطار وايز الدولي", "منطقة عامة", "public", AIRPORT_ISLAND_CENTER, Vector3(700,14,1050), Color(0.32,0.77,0.88), ""],
 		["جزيرة الملاهي", "منطقة ترفيهية", "public", AMUSEMENT_ISLAND_CENTER, Vector3(1000,14,550), Color(0.32,0.77,0.88), ""],
-		["منطقة السيطرة على الميناء", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(-3900,0,0), Vector3(240,9,240), Color(0.92,0.29,0.25), "harbor_yard"],
+		["منطقة السيطرة على الميناء", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(-4200,0,0), Vector3(240,9,240), Color(0.92,0.29,0.25), "harbor_yard"],
 		["منطقة السيطرة الجبلية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(0,0,-3200), Vector3(240,9,240), Color(0.88,0.28,0.22), "desert_relay"],
 		["منطقة السيطرة الحضرية", "منطقة عصابات — قتال وسيطرة", "gang", Vector3(0,0,0), Vector3(240,9,240), Color(0.90,0.25,0.23), "north_market"]
 	]
