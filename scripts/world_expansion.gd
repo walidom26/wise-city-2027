@@ -271,7 +271,7 @@ func get_world_summary() -> Dictionary:
 		"world_size_m": WORLD_SIZE,
 		"world_east_west_span_m": WORLD_SIZE.x,
 		"world_north_south_span_m": WORLD_SIZE.y,
-		"estimated_playable_land_area_km2": 76.5,
+		"world_bounds_area_km2": 76.5,
 		"roads": _road_records.duplicate(true),
 		"regions": _region_records.duplicate(true),
 		"road_triangles": _road_faces.size() / 3
@@ -724,7 +724,7 @@ func _add_lamp(pos: Vector3) -> void:
 	add_child(glow)
 
 
-## Called by the root's authoritative day/night state. Only streamed lamps exist.
+## Called by the root's authoritative day/night state. Lamps belong to the unified world root.
 func set_night_lighting(enabled: bool) -> void:
 	_night_lighting_enabled = enabled
 	for node in get_tree().get_nodes_in_group("world_street_lamp_light"):
@@ -738,7 +738,7 @@ func _add_tree(pos: Vector3, scale_value: float) -> void:
 	_add_costa_vista_prop("models/nature/palm_tall.glb", pos, 8.0 * scale_value)
 
 
-## Build streamed street furniture from the Costa Vista CC0 pack.
+## Build reusable street furniture from the Costa Vista CC0 pack.
 ## Reusable environment props placed directly in the unified city root.
 func _add_costa_vista_prop(relative_path: String, position: Vector3, target_height: float) -> Node3D:
 	var path := "res://assets/models/user_pack/costa_vista_cc0/" + relative_path
