@@ -143,9 +143,6 @@ func _airport_bridge_height(x: float) -> float:
 func _create_amusement_island() -> void:
 	# A physically separate entertainment island north of the mainland edge.
 	# Its only vehicle access is the dedicated 275 m sea bridge.
-	_add_route("جسر جزيرة الملاهي", "bridge", 22.0, [
-		Vector3(1750,0,3250), Vector3(1750,2,3340), Vector3(1750,3,3430),
-		Vector3(1750,2,3520), Vector3(1750,0,3525)])
 	for pier_z in [3330.0, 3415.0, 3500.0]:
 		_add_city_asset("roads/highway-bridge-pier.glb", Vector3(1750,0,pier_z), PI * 0.5, 0.78)
 	_add_city_asset("external/cc0_buildings/movie_theater_building.glb",
@@ -429,6 +426,9 @@ func _create_roads() -> void:
 		Vector3(3900,0,-90), Vector3(4100,0,-90), Vector3(4300,0,-90), Vector3(4400,0,-90)])
 	_add_route("جسر النهر الحضري", "bridge", 20.0, [
 		Vector3(-300,0,-450), Vector3(-150,2,-450), Vector3(0,2,-450), Vector3(150,2,-450), Vector3(300,0,-450)])
+	_add_route("جسر جزيرة الملاهي", "bridge", 22.0, [
+		Vector3(1750,0,3250), Vector3(1750,2,3340), Vector3(1750,3,3430),
+		Vector3(1750,2,3520), Vector3(1750,0,3525)])
 
 
 func _add_city_asset(relative_path: String, position: Vector3, yaw: float = 0.0,
