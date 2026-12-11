@@ -221,7 +221,9 @@ func _run() -> void:
         if not garage_pairs_by_station.has(station_id):
             garage_pairs_by_station[station_id] = {"vehicle_tuning":0,"vehicle_repair":0}
         var service := str(garage.get_meta("garage_service", ""))
-        garage_pairs_by_station[station_id][service] = int(garage_pairs_by_station[station_id].get(service, 0)) + 1
+        var station_pair: Dictionary = garage_pairs_by_station[station_id]
+        station_pair[service] = int(station_pair.get(service, 0)) + 1
+        garage_pairs_by_station[station_id] = station_pair
         if garage.get_node_or_null("VenueSign") == null:
             garages_have_signs = false
     var every_station_has_two_distinct_garages := garage_pairs_by_station.size() == 4
