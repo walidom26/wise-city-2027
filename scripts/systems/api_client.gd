@@ -534,8 +534,6 @@ func dispatch_faction_vehicle(model_id: String) -> Error:
 func return_faction_vehicle(lease_token: String) -> Error:
     if lease_token.length() < 32: return ERR_INVALID_PARAMETER
     return _send("faction_vehicle_return", "/factions/garage/return", HTTPClient.METHOD_POST, {"lease_token":lease_token}, true)
-func use_inventory_item(item_id: String) -> Error:
-    return _send("inventory_use", "/inventory/use", HTTPClient.METHOD_POST, {"item_id":item_id}, true)
 
 func issue_medical_supply() -> Error:
     return _send("medical_supply_issue", "/medical/supplies/issue", HTTPClient.METHOD_POST, {}, true)
