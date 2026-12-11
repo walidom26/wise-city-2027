@@ -95,6 +95,15 @@ func _run() -> void:
     var gang_zones := get_nodes_in_group("gang_territory")
     _check(gang_zones.size() == 3,
         "وجود ثلاث مناطق استيلاء فقط داخل المدينة المتصلة (%d)" % gang_zones.size())
+    var capture_centers := {}
+    for zone in gang_zones:
+        capture_centers[str(zone.get_meta("zone_id", ""))] = zone.position
+    _check(capture_centers.has("harbor_yard") and (capture_centers["harbor_yard"] as Vector3).distance_to(Vector3(-3900,0,0)) < 1.0,
+        "ساحة الاستيلاء الأولى داخل جزيرة الميناء")
+    _check(capture_centers.has("desert_relay") and (capture_centers["desert_relay"] as Vector3).distance_to(Vector3(0,0,-3200)) < 1.0,
+        "ساحة الاستيلاء الثانية داخل المنطقة الجبلية الشمالية")
+    _check(capture_centers.has("north_market") and (capture_centers["north_market"] as Vector3).distance_to(Vector3.ZERO) < 1.0,
+        "ساحة الاستيلاء الثالثة داخل المدينة")
     var capture_boundaries := get_nodes_in_group("capture_territory_boundary")
     _check(capture_boundaries.size() == 3,
         "ظهور حدود مربعة مرئية لمناطق الاستيلاء الثلاث (%d)" % capture_boundaries.size())
