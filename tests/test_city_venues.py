@@ -148,7 +148,7 @@ class CityVenueTests(unittest.TestCase):
             "ApiClient.bid_auction", "ApiClient.buy_auction_now",
             "ApiClient.capture_gang_territory", "ApiClient.fetch_v22_businesses()",
             "ApiClient.create_vehicle_sale_offer", "ApiClient.confirm_vehicle_sale_offer",
-            '"Gang HQ": return {"faction_id":"gang"',
+            'role.begins_with("Gang HQ ")',
         ]:
             self.assertIn(marker, self.main, marker)
         # The continuous-city builder owns one catalogued venue pass; it must
