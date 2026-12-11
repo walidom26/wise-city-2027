@@ -62,7 +62,7 @@ func _run() -> void:
     for segment in routes:
         if str(segment.get("name", "")) == "جسر الوصول إلى الميناء":
             port_bridge_length += float(segment.get("length", 0.0))
-    _check(absf(port_bridge_length - 100.02) < 1.0,
+    _check(absf(port_bridge_length - 100.0) < 1.0,
         "جسر الوصول إلى الميناء يعبر الفاصل المائي بطول 100 م (%.1f م)" % port_bridge_length)
     _check(routes.size() >= 300,
         "شبكة شوارع حضرية واسعة ومتصلة (%d مقطعاً)" % routes.size())
