@@ -202,13 +202,17 @@ require('world_expansion.call("build_world")' in main_source, "continuous metrop
 require('func _create_complete_city()' in world_expansion_source, "continuous metropolitan city builder exists")
 require('CITY_NEIGHBORHOOD_COUNT := 5' in world_expansion_source and 'CITY_NEIGHBORHOOD_SPACING := 1250.0' in world_expansion_source, "continuous city has a 5x5 neighborhood layout at 1.25 km spacing")
 require('WORLD_SIZE := Vector2(9000.0, 8500.0)' in world_expansion_source, "continuous world bounds are 9 km by 8.5 km (76.5 km²)")
-require('MAINLAND_SIZE := Vector2(7000.0, 8500.0)' in world_expansion_source, "continuous city mainland dimensions preserve the large mainland")
+require('MAINLAND_SIZE := Vector2(6800.0, 7000.0)' in world_expansion_source, "continuous city mainland is separated from the three offshore landmasses")
 require((api_client.count("func set_owned_vehicle_lock(") == 1), "owned vehicle lock API method is declared exactly once")
 require('"ConnectedDriveableRoadNetwork"' in world_expansion_source and 'shape.set_faces(_road_faces)' in world_expansion_source, "continuous roads have a collision mesh")
 require('func _create_airport_access_and_runway()' in world_expansion_source and 'func _create_opposite_coast_port()' in world_expansion_source, "airport island bridge and opposite-coast port builders exist")
 require('func _register_region_catalog()' in world_expansion_source and '"capture_territory"' in world_expansion_source, "continuous world registers functional capture territories")
 require((ROOT / "tests/test_world_expansion_runtime.gd").is_file(), "continuous world Godot runtime test exists")
 require("SECTOR_CENTERS" not in world_expansion_source and "_unload_sector" not in world_expansion_source, "retired sector unload architecture is absent")
+require('AMUSEMENT_ISLAND_CENTER := Vector3(1750.0, 0.0, 3850.0)' in world_expansion_source and 'func _create_amusement_island()' in world_expansion_source, "separate amusement island and dedicated access bridge are built")
+require('"airport_water_gap_m"' in world_expansion_source and '"port_water_gap_m"' in world_expansion_source and '"amusement_water_gap_m"' in world_expansion_source, "airport, port and amusement island water gaps are measured")
+require('func _create_ten_gang_headquarters()' in world_expansion_source and world_expansion_source.count('"id":"gang_hq_') == 10, "ten distinct gang headquarters are registered")
+require(world_expansion_source.count('"gang", Vector3(') == 3, "exactly three capture territories are registered")
 print("Continuous metropolitan world static checks passed; Godot runtime and Android device validation remain external.")
 
 # Current continuous-world GLB audit: validate the actual assets referenced by its builder.
