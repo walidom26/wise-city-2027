@@ -93,12 +93,12 @@ func _run() -> void:
     var parking_markers := get_nodes_in_group("wise_city_parking_markers")
     _check(parking_markers.size() >= 35,
         "مواقف شخصية متفرقة مرتبطة بشعارات إخراج المركبات (%d)" % parking_markers.size())
-    var parking_ids := {}
+    var city_parking_ids := {}
     for parking_marker in parking_markers:
-        parking_ids[str(parking_marker.get("zone_id"))] = true
+        city_parking_ids[str(parking_marker.get("zone_id"))] = true
         _check(bool(parking_marker.get("parking_style")),
             "كل موقف يعرض إطار الموقف والشعار الدائري")
-    _check(parking_ids.size() == parking_markers.size(),
+    _check(city_parking_ids.size() == parking_markers.size(),
         "معرّفات المواقف فريدة ولا توجد علامات مكررة")
     var faction_garage_markers := get_nodes_in_group("wise_city_faction_garage_markers")
     _check(faction_garage_markers.size() >= 4,
