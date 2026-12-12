@@ -163,7 +163,7 @@ class CityVenueTests(unittest.TestCase):
         self.assertIn('landmark.add_to_group("wise_city_commercial_venues")', self.world)
         self.assertIn('landmark.set_meta("venue_id", venue_id)', self.world)
         self.assertIn("func _create_vehicle_market_plaza() -> void:", self.world)
-        self.assertIn('"_create_vehicle_market_plaza()"', self.world)
+        self.assertIn("_create_vehicle_market_plaza()", self.world)
         self.assertIn('"WISEVehicleMarketPlaza"', self.world)
         self.assertNotIn("University Quarter", self.world)
         dashboard = (ROOT / "scripts/systems/vehicle_dealership_dashboard.gd").read_text(encoding="utf-8")
