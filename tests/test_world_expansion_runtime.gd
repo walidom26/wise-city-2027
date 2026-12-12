@@ -94,9 +94,24 @@ func _run() -> void:
     var city_entries := get_nodes_in_group("wise_city_entry_markers")
     _check(city_entries.size() >= 35,
         "شعارات دخول مضيئة موزعة على مداخل المباني القابلة للدخول (%d)" % city_entries.size())
+    var amusement_theatre_entry_exists := false
+    for entry_marker in city_entries:
+        if str(entry_marker.get("zone_id")) == "CityEntry_amusement_theatre":
+            amusement_theatre_entry_exists = true
+    _check(amusement_theatre_entry_exists,
+        "مسرح جزيرة الملاهي له شعار دخول مستقل")
     var parking_markers := get_nodes_in_group("wise_city_parking_markers")
     _check(parking_markers.size() >= 35,
         "مواقف شخصية متفرقة مرتبطة بشعارات إخراج المركبات (%d)" % parking_markers.size())
+    var amusement_theatre_parking_exists := false
+    var downtown_theatre_parking_exists := false
+    for parking_marker in parking_markers:
+        if str(parking_marker.get("zone_id")) == "Parking_theatre_front":
+            amusement_theatre_parking_exists = true
+        if str(parking_marker.get("zone_id")) == "Parking_downtown_theatre_front":
+            downtown_theatre_parking_exists = true
+    _check(amusement_theatre_parking_exists and downtown_theatre_parking_exists,
+        "مواقف المسرح على جزيرة الملاهي والمسرح وسط المدينة موجودة")
     var city_parking_ids := {}
     for parking_marker in parking_markers:
         city_parking_ids[str(parking_marker.get("zone_id"))] = true
