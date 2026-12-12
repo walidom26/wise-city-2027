@@ -249,10 +249,20 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 			if lot_col < 3:
 				_add_box(CONCRETE, Vector3(lot.x + 27.0, -0.02, lot.z + 25.0), Vector3(3.0, 0.12, 42.0))
 	if is_core:
-		_add_city_asset("external/cc0_buildings/domed_government_capitol.glb", center + Vector3(0,0,-112), 0.0, 0.82)
+		var city_hall := _add_city_asset("external/cc0_buildings/domed_government_capitol.glb", center + Vector3(0,0,-112), 0.0, 0.82)
+		if city_hall != null:
+			city_hall.name = "CentralCityHall"
+			city_hall.add_to_group("wise_city_civic_landmarks")
+			city_hall.set_meta("landmark_id", "city_hall")
+			city_hall.set_meta("landmark_role", "Government")
 		_add_city_asset("external/cc0_buildings/neoclassical_bank_building.glb", center + Vector3(112,0,0), 0.0, 0.76)
 	elif row == 1 and col == 2:
-		_add_city_asset("user_pack/new_city_bundle/buildings/hospital_building.glb", center + Vector3(0,0,-112), 0.0, 0.76)
+		var hospital := _add_city_asset("user_pack/new_city_bundle/buildings/hospital_building.glb", center + Vector3(0,0,-112), 0.0, 0.76)
+		if hospital != null:
+			hospital.name = "CentralHospital"
+			hospital.add_to_group("wise_city_civic_landmarks")
+			hospital.set_meta("landmark_id", "hospital")
+			hospital.set_meta("landmark_role", "Hospital")
 	elif row == 3 and col == 2:
 		_add_city_asset("external/cc0_buildings/brick_train_station.glb", center + Vector3(0,0,-112), 0.0, 0.72)
 	elif is_port:
