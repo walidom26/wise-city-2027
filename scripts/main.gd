@@ -358,11 +358,11 @@ func _create_city_entry_markers() -> void:
     ]
     for site in civic_entries:
         var pos: Vector3 = site["position"]
-        var marker := _create_city_marker("CityEntry_" + str(site["id"]), "دخول • " + str(site["name"]),
+        var civic_marker := _create_city_marker("CityEntry_" + str(site["id"]), "دخول • " + str(site["name"]),
             "landmark_entry", pos, {"name":str(site["name"]),"role":str(site["role"]),"position":pos,"venue_id":str(site["id"])},
             Color("#54D6A0"), "E", false, 4.8)
-        if is_instance_valid(marker):
-            marker.add_to_group("wise_city_entry_markers")
+        if is_instance_valid(civic_marker):
+            civic_marker.add_to_group("wise_city_entry_markers")
 
 func _create_city_parking_markers() -> void:
     var sites: Array[Dictionary] = [
@@ -416,10 +416,10 @@ func _create_city_parking_markers() -> void:
             venue_parking_position += Vector3(28.0, 0.0, 30.0)
         else:
             continue
-        var marker := _create_city_marker("Parking_" + id, "موقف • " + str(record.get("name_ar", id)),
+        var venue_marker := _create_city_marker("Parking_" + id, "موقف • " + str(record.get("name_ar", id)),
             "personal_garage", venue_parking_position, {"spawn_position":venue_parking_position}, Color("#F2C94C"), "P", true, 4.5)
-        if is_instance_valid(marker):
-            marker.add_to_group("wise_city_parking_markers")
+        if is_instance_valid(venue_marker):
+            venue_marker.add_to_group("wise_city_parking_markers")
 func _create_vehicle_market_markers() -> void:
     var dealer_sites: Array[Dictionary] = [
         {"id":"regular","title":"معرض السيارات العادية","pos":Vector3(-84,0,-104),"icon":"1"},
