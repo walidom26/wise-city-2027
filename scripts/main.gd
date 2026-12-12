@@ -2101,6 +2101,8 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             player.collision_layer = _player_collision_layer_before_vehicle
             player.collision_mask = _player_collision_mask_before_vehicle
             if is_instance_valid(camera_pivot) and is_instance_valid(player): camera_pivot.reparent(player)
+            camera_pivot.position = Vector3(0, 1.45, 0)
+            player.global_position = vehicle.global_position + vehicle.global_basis.x * 2.5
             player.set_physics_process(true); player.visible = true
             for child in vehicle.get_children():
                 if child is SpotLight3D: child.visible = false
@@ -2151,7 +2153,8 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             if in_vehicle:
                 in_vehicle = false
                 vehicle.remove_from_group("local_player")
-                player.add_to_group("local_player")
+                player.collision_layer = _player_collision_layer_before_vehicle
+                player.collision_mask = _player_collision_mask_before_vehicle
                 if is_instance_valid(camera_pivot) and is_instance_valid(player): camera_pivot.reparent(player)
                 camera_pivot.position = Vector3(0, 1.45, 0)
                 player.global_position = vehicle.global_position + vehicle.global_basis.x * 2.5
