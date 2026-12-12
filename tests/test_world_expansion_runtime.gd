@@ -310,8 +310,23 @@ func _run() -> void:
 
 
     var building_nodes := get_nodes_in_group("wise_metro_buildings")
-    _check(building_nodes.size() >= 100,
-        "تحميل نماذج مبانٍ حضرية فعلية (%d)" % building_nodes.size())
+    _check(building_nodes.size() >= 500,
+        "تحميل 500 مبنى حضري فعلي على الأقل موزع على المدينة (%d)" % building_nodes.size())
+    _check(float(summary.get("city_block_spacing_m", 0.0)) == 250.0
+        and int(summary.get("city_reserved_site_count", 0)) >= 50,
+        "تخطيط مباني على شبكة بلوكات 250 متراً مع حجز قطع المعالم والحدائق")
+    var city_min_x := 999999.0
+    var city_max_x := -999999.0
+    var city_min_z := 999999.0
+    var city_max_z := -999999.0
+    for building in building_nodes:
+        city_min_x = minf(city_min_x, building.global_position.x)
+        city_max_x = maxf(city_max_x, building.global_position.x)
+        city_min_z = minf(city_min_z, building.global_position.z)
+        city_max_z = maxf(city_max_z, building.global_position.z)
+    _check(city_min_x < -2500.0 and city_max_x > 2800.0
+        and city_min_z < -2500.0 and city_max_z > 2500.0,
+        "المباني موزعة على كامل الامتداد الحضري بدل تجمعها حول 25 نقطة فقط")
 
     var road_collision := expansion.get_node_or_null("ConnectedDriveableRoadNetwork")
     _check(road_collision is StaticBody3D and (road_collision as StaticBody3D).collision_layer == (1 << 19),
