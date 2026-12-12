@@ -283,6 +283,9 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 		"external/cc0_buildings/modern_office_skyscraper.glb",
 		"external/cc0_buildings/mid_rise_office_building.glb",
 		"external/cc0_buildings/apartment_tower_block.glb",
+		"user_pack/new_city_bundle/buildings/apartment_block.glb",
+		"user_pack/new_city_bundle/buildings/corner_shop_block.glb",
+		"user_pack/new_city_bundle/buildings/workshop_building.glb",
 		"external/cc0_buildings/hotel_building.glb",
 		"external/cc0_buildings/city_block_corner_building.glb",
 		"external/cc0_buildings/downtown_storefront_row.glb",
@@ -615,7 +618,7 @@ func _add_city_asset(relative_path: String, position: Vector3, yaw: float = 0.0,
 		(collision_object as CollisionObject3D).collision_mask = 0
 	# Imported building meshes keep their own appearance; the city root supplies
 	# a simple authoritative static blocker so vehicles and pedestrians cannot pass through.
-	if relative_path.begins_with("external/cc0_buildings/") or relative_path == "user_pack/new_city_bundle/buildings/workshop_building.glb":
+	if relative_path.begins_with("external/cc0_buildings/") or relative_path.begins_with("user_pack/new_city_bundle/buildings/"):
 		var blocker := StaticBody3D.new()
 		blocker.name = "CityBuildingCollision"
 		var blocker_shape := CollisionShape3D.new()
@@ -625,7 +628,7 @@ func _add_city_asset(relative_path: String, position: Vector3, yaw: float = 0.0,
 		blocker_shape.position = Vector3(0.0, bounds.size.y * 0.5, 0.0)
 		blocker.add_child(blocker_shape)
 		anchor.add_child(blocker)
-	if relative_path.begins_with("external/cc0_buildings/"):
+	if relative_path.begins_with("external/cc0_buildings/") or relative_path.begins_with("user_pack/new_city_bundle/buildings/"):
 		_building_count += 1
 	return anchor
 
