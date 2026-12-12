@@ -38,8 +38,17 @@ class CityVenueTests(unittest.TestCase):
             "luxury_dealership": "Vector3(300,0,88)",
             "legendary_dealership": "Vector3(300,0,190)",
             "motorcycle_dealership": "Vector3(-268,0,172)",
-            "night_lounge": "Vector3(720,0,268)",
-            "gang_headquarters": "Vector3(-260,0,225)",
+            "night_lounge": "Vector3(1900,0,3885)",
+            "gang_hq_01": "Vector3(-3200,0,1250)",
+            "gang_hq_02": "Vector3(-2320,0,-1070)",
+            "gang_hq_03": "Vector3(-1070,0,180)",
+            "gang_hq_04": "Vector3(180,0,2680)",
+            "gang_hq_05": "Vector3(2680,0,2680)",
+            "gang_hq_06": "Vector3(-2320,0,-2320)",
+            "gang_hq_07": "Vector3(180,0,-2320)",
+            "gang_hq_08": "Vector3(2680,0,180)",
+            "gang_hq_09": "Vector3(1430,0,1430)",
+            "gang_hq_10": "Vector3(-2320,0,1430)",
             "sports_dealership": "Vector3(412,0,342)",
         }
         venues = {v["id"]: v for v in self.catalog["venues"]}
@@ -94,10 +103,42 @@ class CityVenueTests(unittest.TestCase):
     def test_social_and_business_venues_are_catalogued(self):
         venues = {v["id"]: v for v in self.catalog["venues"]}
         for venue_id in ["restaurant_row", "night_lounge", "city_theatre", "investment_exchange",
-                         "vehicle_auction", "gang_headquarters", "city_car_market"]:
+                         "vehicle_auction", "city_car_market"] + [f"gang_hq_{i:02d}" for i in range(1, 11)]:
             self.assertIn(venue_id, venues)
-        self.assertEqual(venues["gang_headquarters"]["role"], "Gang HQ")
+        self.assertEqual(sum(1 for v in venues.values() if v["category"] == "gang_headquarters"), 10)
+        self.assertTrue(all(venues[f"gang_hq_{i:02d}"]["role"].startswith("Gang HQ ") for i in range(1, 11)))
         self.assertEqual(venues["investment_exchange"]["role"], "Trading Center")
+
+
+    def test_requested_city_retail_and_fuel_distribution(self):
+        venues = {v["id"]: v for v in self.catalog["venues"]}
+        self.assertEqual(sum(1 for v in venues.values() if v["category"] == "weapon_shop"), 4)
+        self.assertEqual(sum(1 for v in venues.values() if v["category"] == "pharmacy_shop"), 4)
+        self.assertEqual(sum(1 for v in venues.values() if v["category"] == "clothing_shop"), 4)
+        self.assertEqual(sum(1 for v in venues.values() if v["category"] == "fuel_station"), 9)
+        for i in range(1, 5):
+            self.assertIn(f"weapon_shop_{i:02d}", venues)
+            self.assertIn(f"pharmacy_{i:02d}", venues)
+            self.assertIn(f"clothing_shop_{i:02d}", venues)
+            self.assertIn(f"fuel_station_premium_{i:02d}", venues)
+        for i in range(1, 6):
+            self.assertIn(f"fuel_station_standard_{i:02d}", venues)
+        premium = [v for v in venues.values() if v["id"].startswith("fuel_station_premium_")]
+        for station in premium:
+            self.assertIn("كراج مستقل لتعديل السيارات", station["features"])
+            self.assertIn("كراج مستقل لتصليح السيارات", station["features"])
+
+    def test_bar_is_on_amusement_island_and_gang_hqs_have_individual_parking(self):
+        venues = {v["id"]: v for v in self.catalog["venues"]}
+        bar = venues["night_lounge"]
+        self.assertEqual(bar["district"], "جزيرة الملاهي")
+        self.assertEqual(bar["building_position"], [1900, 0, 3885])
+        self.assertEqual(bar["entry_position"], [1900, 0, 3870])
+        for i in range(1, 11):
+            hq = venues[f"gang_hq_{i:02d}"]
+            self.assertEqual(hq["category"], "gang_headquarters")
+            self.assertIn("موقف سيارات خارجي خاص بثلاثة أماكن", hq["features"])
+            self.assertNotEqual(hq["building_position"], hq["entry_position"])
 
     def test_gameplay_uses_catalog_and_authoritative_apis(self):
         for marker in [
@@ -107,12 +148,17 @@ class CityVenueTests(unittest.TestCase):
             "ApiClient.bid_auction", "ApiClient.buy_auction_now",
             "ApiClient.capture_gang_territory", "ApiClient.fetch_v22_businesses()",
             "ApiClient.create_vehicle_sale_offer", "ApiClient.confirm_vehicle_sale_offer",
-            '"Gang HQ": return {"faction_id":"gang"',
+            'role.begins_with("Gang HQ ")',
         ]:
             self.assertIn(marker, self.main, marker)
-        self.assertIn("_create_commercial_venues(sector_id)", self.world)
+        # The continuous-city builder owns one catalogued venue pass; it must
+        # not reintroduce the retired sector-by-sector world construction.
+        self.assertIn("_create_commercial_venues()", self.world)
+        self.assertIn("func _create_commercial_venues() -> void:", self.world)
         self.assertIn("func _add_commercial_venue", self.world)
-        self.assertIn("USER_MATERIAL_FITTER.create_fitted", self.world)
+        self.assertIn('landmark.add_to_group("wise_city_commercial_venues")', self.world)
+        self.assertIn('landmark.set_meta("venue_id", venue_id)', self.world)
+        self.assertNotIn("_create_commercial_venues(sector_id)", self.world)
         for placeholder in ['_make_landmark("CAR MARKET"', '_make_landmark("WISE THEATRE"',
                             '_make_landmark("CAR AUCTION HALL"', '_make_landmark("TRADING CENTER"']:
             self.assertNotIn(placeholder, self.main)

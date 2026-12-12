@@ -135,7 +135,7 @@ func _refresh_hud() -> void:
     _hint.visible = true
 
 
-func _on_permission_profile_changed(_profile: PlayerData) -> void:
+func _on_permission_profile_changed(_profile: Resource) -> void:
     _refresh_hud()
 
 func _on_permission_denied(message: String) -> void:
