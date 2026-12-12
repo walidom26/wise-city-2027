@@ -159,6 +159,7 @@ var hospital_floor := 0
 var hospital_interior_offset := Vector3(0, -600, 0)
 var auction_list_container: VBoxContainer
 var vehicle_sale_offer_container: VBoxContainer
+var _showroom_price_cache: Dictionary = {}
 var challenge_course: Node3D
 var challenge_panel: PanelContainer
 var challenge_event_select: OptionButton
@@ -3644,6 +3645,27 @@ func _showroom_model_label(model_id: String) -> String:
     return str(labels.get(model_id, model_id))
 
 
+func _showroom_model_price(model_id: String) -> int:
+    if _showroom_price_cache.has(model_id):
+        return int(_showroom_price_cache[model_id])
+    var catalog_path := "res://data/vehicles_catalog.json"
+    if not FileAccess.file_exists(catalog_path):
+        push_warning("[Showroom] Vehicle price catalogue is missing.")
+        return 0
+    var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(catalog_path))
+    if not parsed is Dictionary:
+        push_warning("[Showroom] Vehicle price catalogue is invalid.")
+        return 0
+    for entry in parsed.get("models", []):
+        if entry is Dictionary and str(entry.get("id", "")) == model_id:
+            var price := int(entry.get("price", 0))
+            _showroom_price_cache[model_id] = price
+            return price
+    _showroom_price_cache[model_id] = 0
+    push_warning("[Showroom] No price found for vehicle model: " + model_id)
+    return 0
+
+
 func _build_dealership_interior(offset: Vector3, role: String) -> void:
     var model_ids := _showroom_models_for_role(role)
     INTERACTION_ZONE_CATALOG.make_custom_zone(interior_root, "DealershipInteraction_" + role.replace(" ", "_"), "معرض السيارات • عرض وشراء", "vehicle_market", Color("#FFD600"), "", 1, "", offset + Vector3(0, 0.08, 8.0), {"faction":"commerce","dealership":role}, "$")
@@ -3675,7 +3697,7 @@ func _build_dealership_interior(offset: Vector3, role: String) -> void:
             push_warning("[Showroom] Vehicle model unavailable: " + model_id)
         display.set_meta("showroom_model_id", model_id)
         var label := Label3D.new()
-        label.text = _showroom_model_label(model_id)
+        label.text = _showroom_model_label(model_id) + "\nالسعر: " + str(_showroom_model_price(model_id)) + " WC$"
         label.position = display_position + Vector3(0,1.5,-3.8)
         label.font_size = 25
         label.outline_size = 5
