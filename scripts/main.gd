@@ -278,7 +278,7 @@ func _setup_interaction_zones() -> void:
 
 func _create_city_marker(zone_id: String, title: String, action: String, position: Vector3,
         payload: Dictionary = {}, marker_color: Color = Color("#F2C94C"), icon: String = "E",
-        parking_style: bool = false, radius: float = 4.2) -> Area3D:
+        parking_style: bool = false, radius: float = 4.2, parent: Node = null) -> Area3D:
     var zone := INTERACTION_ZONE_SCENE.instantiate() as Area3D
     if zone == null:
         push_warning("[CityMarkers] Unable to instantiate interaction marker: " + zone_id)
@@ -295,7 +295,8 @@ func _create_city_marker(zone_id: String, title: String, action: String, positio
     zone.set("icon_text", icon)
     zone.set("parking_style", parking_style)
     zone.set("detection_radius", radius)
-    add_child(zone)
+    var zone_parent: Node = self if parent == null else parent
+    zone_parent.add_child(zone)
     zone.global_position = position
     if parking_style:
         var pad := MeshInstance3D.new()
@@ -2102,7 +2103,7 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         "vehicle_upgrade": _online_feedback("تم تثبيت " + str(payload.get("upgrade", "")) + " للمستوى " + str(payload.get("level", 0)) + " بتكلفة WC$ " + str(payload.get("cost", 0)) + ".")
         "vehicle_insurance": _online_feedback("تم تحديث التأمين/المطالبة: " + str(payload))
         "vehicle_lock": _online_feedback("تم تحديث قفل المركبة على الخادم.")
-        "faction_vehicle_garage": _online_feedback("مرآب الفصيل: " + str(payload.get("faction_id", "")) + " | " + str(payload.get("vehicles", [])))
+        "faction_vehicle_garage": _show_faction_vehicle_garage(payload)
         "faction_vehicle_dispatch":
             active_faction_lease_token = str(payload.get("lease_token", ""))
             var faction_model_id := str(payload.get("model_id", ""))
@@ -2141,6 +2142,8 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             vehicle.set("drive_enabled", false)
             if in_vehicle:
                 in_vehicle = false
+                vehicle.remove_from_group("local_player")
+                player.add_to_group("local_player")
                 if is_instance_valid(camera_pivot) and is_instance_valid(player): camera_pivot.reparent(player)
                 camera_pivot.position = Vector3(0, 1.45, 0)
                 player.global_position = vehicle.global_position + vehicle.global_basis.x * 2.5
@@ -2983,7 +2986,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
     var offset := _interior_offset_for_role(role)
     var exit_marker := _create_city_marker("InteriorExit_" + str(Time.get_ticks_msec()),
         "خروج إلى المدينة", "landmark_exit", offset + Vector3(0.0, 0.05, 7.5),
-        {"return_to_city":true}, Color("#43D9FF"), "E", false, 4.2)
+        {"return_to_city":true}, Color("#43D9FF"), "E", false, 4.2, interior_root)
     if is_instance_valid(exit_marker):
         exit_marker.add_to_group("wise_city_interior_exit_markers")
     if role == "Police":
@@ -4244,6 +4247,58 @@ func _show_police_fines(payload: Dictionary) -> void:
             if err != OK: _set_status("تعذر تسوية المخالفة: " + str(err))
         )
         list.add_child(button)
+    window.popup_centered()
+
+func _show_faction_vehicle_garage(payload: Dictionary) -> void:
+    var window := Window.new()
+    window.title = "مرآب مركبات الفصيل • " + str(payload.get("faction_id", ""))
+    window.size = Vector2i(480, 520)
+    add_child(window)
+    var column := VBoxContainer.new()
+    column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    column.add_theme_constant_override("separation", 8)
+    window.add_child(column)
+    var heading := Label.new()
+    heading.text = "المركبات المسموح بها حسب الفصيل والرتبة والدوام. الاستلام وإرجاع المركبة موثقان على الخادم."
+    heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(heading)
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    column.add_child(scroll)
+    var list := VBoxContainer.new()
+    list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(list)
+    var vehicles: Array = payload.get("vehicles", []) if payload.get("vehicles", []) is Array else []
+    if vehicles.is_empty():
+        var empty := Label.new()
+        empty.text = "لا توجد مركبات متاحة لهذه العضوية أو لم يتم تفعيل الدوام."
+        list.add_child(empty)
+    for entry in vehicles:
+        if not entry is Dictionary:
+            continue
+        var model_id := str(entry.get("id", ""))
+        if model_id.is_empty():
+            continue
+        var label := str(entry.get("label", entry.get("name", model_id)))
+        var button := Button.new()
+        button.text = "استلام • " + label
+        button.custom_minimum_size.y = 48
+        button.disabled = active_server_vehicle_id > 0 or not active_faction_lease_token.is_empty()
+        button.pressed.connect(func():
+            if active_server_vehicle_id > 0 or not active_faction_lease_token.is_empty():
+                _online_feedback("أعد المركبة الحالية أولاً قبل استلام مركبة فصيل أخرى.")
+                return
+            var dispatch_error: Error = ApiClient.dispatch_faction_vehicle(model_id)
+            if dispatch_error != OK:
+                _online_feedback("تعذر استلام المركبة: " + str(dispatch_error))
+            else:
+                window.queue_free()
+        )
+        list.add_child(button)
+    var close := Button.new()
+    close.text = "إغلاق المرآب"
+    close.pressed.connect(func(): window.queue_free())
+    column.add_child(close)
     window.popup_centered()
 
 func _show_police_fleet(payload: Dictionary) -> void:
