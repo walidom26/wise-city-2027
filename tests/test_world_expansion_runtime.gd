@@ -105,10 +105,10 @@ func _run() -> void:
         "مواقف شخصية متفرقة مرتبطة بشعارات إخراج المركبات (%d)" % parking_markers.size())
     var amusement_theatre_parking_exists := false
     var downtown_theatre_parking_exists := false
-    for parking_marker in parking_markers:
-        if str(parking_marker.get("zone_id")) == "Parking_theatre_front":
+    for theatre_parking_marker in parking_markers:
+        if str(theatre_parking_marker.get("zone_id")) == "Parking_theatre_front":
             amusement_theatre_parking_exists = true
-        if str(parking_marker.get("zone_id")) == "Parking_downtown_theatre_front":
+        if str(theatre_parking_marker.get("zone_id")) == "Parking_downtown_theatre_front":
             downtown_theatre_parking_exists = true
     _check(amusement_theatre_parking_exists and downtown_theatre_parking_exists,
         "مواقف المسرح على جزيرة الملاهي والمسرح وسط المدينة موجودة")
