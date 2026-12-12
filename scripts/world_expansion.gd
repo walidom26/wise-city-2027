@@ -1215,8 +1215,9 @@ func _register_region_catalog() -> void:
 	# Functional zones now sit inside one continuous metropolitan city.
 	var entries: Array = [
 		["مركز المدينة المالي", "منطقة عامة", "public", Vector3(0,0,0), Vector3(300,14,300), Color(0.12,0.74,0.75), ""],
-		["مقر البلدية", "منطقة آمنة", "safe", Vector3(0,0,120), Vector3(100,10,80), Color(0.26,0.84,0.55), ""],
-		["المستشفى المركزي", "منطقة آمنة", "safe", Vector3(0,0,-180), Vector3(90,12,75), Color(0.26,0.84,0.55), ""],
+		["مقر البلدية", "منطقة آمنة", "safe", Vector3(0,0,-112), Vector3(120,10,100), Color(0.26,0.84,0.55), ""],
+		["المستشفى المركزي", "منطقة آمنة", "safe", Vector3(0,0,-1362), Vector3(120,12,100), Color(0.26,0.84,0.55), ""],
+		["مركز الشرطة الرئيسي", "منطقة آمنة", "safe", Vector3(-2800,0,2800), Vector3(140,12,120), Color(0.26,0.84,0.55), ""],
 		["ميناء وايز التجاري", "منطقة خطرة", "danger", PORT_COMPLEX_CENTER, Vector3(620,14,1100), Color(0.93,0.46,0.24), ""],
 		["مطار وايز الدولي", "منطقة عامة", "public", AIRPORT_ISLAND_CENTER, Vector3(700,14,1050), Color(0.32,0.77,0.88), ""],
 		["جزيرة الملاهي", "منطقة ترفيهية", "public", AMUSEMENT_ISLAND_CENTER, Vector3(1000,14,550), Color(0.32,0.77,0.88), ""],
