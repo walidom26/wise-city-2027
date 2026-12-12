@@ -353,7 +353,7 @@ func _create_city_entry_markers() -> void:
         {"id":"city_hall","name":"مقر البلدية","role":"Government","position":Vector3(0,0,-104)},
         {"id":"hospital","name":"المستشفى المركزي","role":"Hospital","position":Vector3(0,0,-1354)},
         {"id":"ems_clinic","name":"عيادة الإسعاف","role":"EMS","position":Vector3(180,0,-1354)},
-        {"id":"guard_hq","name":"مقر الحرس الجمهوري","role":"Republican Guard","position":Vector3(2800,0,-2792)},
+        {"id":"guard_hq","name":"مقر الحرس الجمهوري","role":"Republican Guard","position":Vector3(2750,0,-3992)},
         {"id":"army_hq","name":"القاعدة العسكرية الرئيسية","role":"Mountain Military","position":Vector3(-2800,0,-2792)}
     ]
     for site in civic_entries:
@@ -368,7 +368,7 @@ func _create_city_parking_markers() -> void:
     var sites: Array[Dictionary] = [
         {"id":"police_front","name":"موقف أمام مركز الشرطة","pos":Vector3(-2845,0,2832)},
         {"id":"army_front","name":"موقف أمام القاعدة العسكرية","pos":Vector3(-2845,0,-2832)},
-        {"id":"guard_front","name":"موقف أمام الحرس الجمهوري","pos":Vector3(2845,0,-2832)},
+        {"id":"guard_front","name":"موقف أمام الحرس الجمهوري","pos":Vector3(2870,0,-3860)},
         {"id":"hospital_front","name":"موقف المستشفى والعيادة","pos":Vector3(205,0,-1390)},
         {"id":"theatre_front","name":"موقف المسرح","pos":Vector3(1420,0,3770)},
         {"id":"lounge_front","name":"موقف الحانة","pos":Vector3(1940,0,3925)},
@@ -2775,7 +2775,7 @@ func _try_enter_landmark() -> bool:
         {"name":"مقر البلدية","pos":Vector3(0,0,-104),"role":"Government"},
         {"name":"المستشفى المركزي","pos":Vector3(0,0,-1354),"role":"Hospital"},
         {"name":"عيادة الإسعاف","pos":Vector3(180,0,-1354),"role":"EMS"},
-        {"name":"مقر الحرس الجمهوري","pos":Vector3(2800,0,-2792),"role":"Republican Guard"},
+        {"name":"مقر الحرس الجمهوري","pos":Vector3(2750,0,-3992),"role":"Republican Guard"},
         {"name":"القاعدة العسكرية الرئيسية","pos":Vector3(-2800,0,-2792),"role":"Mountain Military"}
     ]
     landmarks.append_array(_load_city_venue_landmarks())
