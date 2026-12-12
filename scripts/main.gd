@@ -2097,8 +2097,10 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         "vehicle_sale_offer":
             vehicle_offer_input.text = str(payload.get("offer_id", ""))
             _online_feedback("أنشئ عرض البيع رقم " + str(payload.get("offer_id", "")) + ". لا تنتقل الملكية إلا بعد تأكيد الطرفين.")
-        "vehicle_sale_offers": _online_feedback("عروض البيع النشطة: " + str(payload.get("items", [])))
-        "vehicle_sale_confirm": _online_feedback("حالة عرض البيع: " + str(payload.get("status", "")) + " | تأكيد البائع: " + str(payload.get("seller_confirmed", false)) + " | تأكيد المشتري: " + str(payload.get("buyer_confirmed", false)))
+        "vehicle_sale_offers": _render_vehicle_sale_offers(payload)
+        "vehicle_sale_confirm":
+            _online_feedback("حالة عرض البيع: " + str(payload.get("status", "")) + " | تأكيد البائع: " + str(payload.get("seller_confirmed", false)) + " | تأكيد المشتري: " + str(payload.get("buyer_confirmed", false)))
+            ApiClient.fetch_vehicle_sale_offers()
         "vehicle_sale_cancel": _online_feedback("تم إلغاء عرض البيع.")
         "vehicle_custom": _online_feedback("تم حفظ التخصيص على الخادم بتكلفة WC$ " + str(payload.get("cost", 0)) + ".")
         "vehicle_upgrade": _online_feedback("تم تثبيت " + str(payload.get("upgrade", "")) + " للمستوى " + str(payload.get("level", 0)) + " بتكلفة WC$ " + str(payload.get("cost", 0)) + ".")
@@ -3476,6 +3478,79 @@ func _build_auction_interior(offset: Vector3) -> void:
         else: _set_status("تم إرسال طلب إنشاء المزاد إلى الخادم...")
     )
     column.add_child(create_button)
+    var sale_heading := Label.new()
+    sale_heading.text = "بيع مباشر بين اللاعبين • نقل ملكية آمن"
+    column.add_child(sale_heading)
+    var sale_vehicle_id := LineEdit.new()
+    sale_vehicle_id.placeholder_text = "رقم سيارتك المخزنة في المرآب"
+    sale_vehicle_id.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    column.add_child(sale_vehicle_id)
+    var sale_buyer_id := LineEdit.new()
+    sale_buyer_id.placeholder_text = "رقم حساب المشتري"
+    sale_buyer_id.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    column.add_child(sale_buyer_id)
+    var sale_price := LineEdit.new()
+    sale_price.placeholder_text = "سعر البيع WC$"
+    sale_price.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    column.add_child(sale_price)
+    var create_sale_offer := Button.new()
+    create_sale_offer.text = "إنشاء عرض بيع مباشر"
+    create_sale_offer.pressed.connect(func():
+        if ApiClient.access_token.is_empty():
+            _set_status("سجّل الدخول لإنشاء عرض بيع.")
+            return
+        var vehicle_value := int(sale_vehicle_id.text)
+        var buyer_value := int(sale_buyer_id.text)
+        var price_value := int(sale_price.text)
+        if vehicle_value <= 0 or buyer_value <= 0 or price_value <= 0:
+            _set_status("أدخل رقم مركبة مخزنة ورقم المشتري وسعراً صحيحاً.")
+            return
+        var sale_error: Error = ApiClient.create_vehicle_sale_offer(vehicle_value, buyer_value, price_value)
+        if sale_error != OK:
+            _set_status("تعذر إنشاء عرض البيع: " + str(sale_error))
+        else:
+            _set_status("أُرسل عرض البيع. لن تنتقل الملكية حتى يؤكد البائع والمشتري.")
+    )
+    column.add_child(create_sale_offer)
+    var sale_offer_id := LineEdit.new()
+    sale_offer_id.placeholder_text = "رقم عرض البيع لتأكيده أو إلغائه"
+    sale_offer_id.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    column.add_child(sale_offer_id)
+    var confirm_sale := Button.new()
+    confirm_sale.text = "تأكيد البيع / الشراء"
+    confirm_sale.pressed.connect(func():
+        var offer_value := int(sale_offer_id.text)
+        if offer_value <= 0:
+            _set_status("أدخل رقم عرض صحيحاً.")
+            return
+        var confirm_error: Error = ApiClient.confirm_vehicle_sale_offer(offer_value)
+        if confirm_error != OK:
+            _set_status("تعذر تأكيد العرض: " + str(confirm_error))
+    )
+    column.add_child(confirm_sale)
+    var cancel_sale := Button.new()
+    cancel_sale.text = "إلغاء عرض البيع"
+    cancel_sale.pressed.connect(func():
+        var offer_value := int(sale_offer_id.text)
+        if offer_value <= 0:
+            _set_status("أدخل رقم عرض صحيحاً.")
+            return
+        var cancel_error: Error = ApiClient.cancel_vehicle_sale_offer(offer_value)
+        if cancel_error != OK:
+            _set_status("تعذر إلغاء العرض: " + str(cancel_error))
+    )
+    column.add_child(cancel_sale)
+    var refresh_sale_offers := Button.new()
+    refresh_sale_offers.text = "تحديث عروض البيع"
+    refresh_sale_offers.pressed.connect(func():
+        var refresh_error: Error = ApiClient.fetch_vehicle_sale_offers()
+        if refresh_error != OK:
+            _set_status("تعذر تحميل عروض البيع: " + str(refresh_error))
+    )
+    column.add_child(refresh_sale_offers)
+    vehicle_sale_offer_container = VBoxContainer.new()
+    vehicle_sale_offer_container.name = "VehicleSaleOffersInMarket"
+    column.add_child(vehicle_sale_offer_container)
     var divider := HSeparator.new()
     column.add_child(divider)
     var list_title := Label.new()
@@ -3527,6 +3602,48 @@ func _render_auction_list(payload: Dictionary) -> void:
             card.add_child(buy_button)
         auction_list_container.add_child(card)
 
+
+func _render_vehicle_sale_offers(payload: Dictionary) -> void:
+    if not is_instance_valid(vehicle_sale_offer_container):
+        _online_feedback("تم تحديث عروض البيع على الخادم. افتح سوق السيارات لعرضها.")
+        return
+    for child in vehicle_sale_offer_container.get_children():
+        child.queue_free()
+    var items: Array = payload.get("items", []) if payload.get("items", []) is Array else []
+    if items.is_empty():
+        var empty := Label.new()
+        empty.text = "لا توجد عروض بيع مباشرة نشطة."
+        vehicle_sale_offer_container.add_child(empty)
+        return
+    for offer in items:
+        if not offer is Dictionary:
+            continue
+        var offer_id := int(offer.get("id", offer.get("offer_id", 0)))
+        var price := int(offer.get("price", 0))
+        var card := VBoxContainer.new()
+        var details := Label.new()
+        details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        details.text = "عرض #%d • مركبة #%s • السعر %s WC$\\nالبائع #%s ← المشتري #%s\\nتأكيد البائع: %s | تأكيد المشتري: %s | الحالة: %s" % [offer_id, str(offer.get("vehicle_id", "?")), str(price), str(offer.get("seller_id", "?")), str(offer.get("buyer_id", "?")), "نعم" if bool(offer.get("seller_confirmed", false)) else "لا", "نعم" if bool(offer.get("buyer_confirmed", false)) else "لا", str(offer.get("status", "pending"))]
+        card.add_child(details)
+        var confirm := Button.new()
+        confirm.text = "تأكيد هذا العرض"
+        confirm.disabled = str(offer.get("status", "pending")) != "pending"
+        confirm.pressed.connect(func():
+            var confirm_error: Error = ApiClient.confirm_vehicle_sale_offer(offer_id)
+            if confirm_error != OK:
+                _online_feedback("تعذر تأكيد عرض البيع: " + str(confirm_error))
+        )
+        card.add_child(confirm)
+        var cancel := Button.new()
+        cancel.text = "إلغاء العرض"
+        cancel.disabled = str(offer.get("status", "pending")) != "pending"
+        cancel.pressed.connect(func():
+            var cancel_error: Error = ApiClient.cancel_vehicle_sale_offer(offer_id)
+            if cancel_error != OK:
+                _online_feedback("تعذر إلغاء عرض البيع: " + str(cancel_error))
+        )
+        card.add_child(cancel)
+        vehicle_sale_offer_container.add_child(card)
 
 func _bid_on_auction(listing_id: int, amount: int) -> void:
     if ApiClient.access_token.is_empty():
