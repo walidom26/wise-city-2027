@@ -548,6 +548,9 @@ func can_spawn_personal_vehicle() -> bool:
     if not is_instance_valid(player):
         _set_status("موقف المركبات غير جاهز حالياً.")
         return false
+    if in_vehicle:
+        _set_status("أوقف المركبة الحالية واخرج منها قبل استدعاء مركبة أخرى من المرآب.")
+        return false
     var parking_position := active_parking_spawn_position
     if parking_position == Vector3.ZERO and is_instance_valid(personal_parking_zone):
         parking_position = personal_parking_zone.global_position
