@@ -382,9 +382,9 @@ func _create_city_parking_markers() -> void:
         {"id":"west_public_01","name":"موقف الحي الغربي","pos":Vector3(-2500,0,1250)}
     ]
     for site in sites:
-        var pos: Vector3 = site["pos"]
+        var site_position: Vector3 = site["pos"]
         var marker := _create_city_marker("Parking_" + str(site["id"]), str(site["name"]),
-            "personal_garage", pos, {"spawn_position":pos}, Color("#F2C94C"), "P", true, 4.5)
+            "personal_garage", site_position, {"spawn_position":site_position}, Color("#F2C94C"), "P", true, 4.5)
         if is_instance_valid(marker):
             marker.add_to_group("wise_city_parking_markers")
         if str(site["id"]) in ["police_front", "army_front", "guard_front", "hospital_front"]:
@@ -407,17 +407,17 @@ func _create_city_parking_markers() -> void:
         var building: Array = record.get("building_position", record.get("position", []))
         if building.size() != 3:
             continue
-        var pos := Vector3(float(building[0]), 0.0, float(building[2]))
+        var venue_parking_position := Vector3(float(building[0]), 0.0, float(building[2]))
         if category == "gang_headquarters":
-            pos += Vector3(42.0, 0.0, 34.0)
+            venue_parking_position += Vector3(42.0, 0.0, 34.0)
         elif category in ["weapon_shop", "pharmacy_shop", "clothing_shop"]:
-            pos += Vector3(22.0, 0.0, 24.0)
+            venue_parking_position += Vector3(22.0, 0.0, 24.0)
         elif category == "vehicle_dealership":
-            pos += Vector3(28.0, 0.0, 30.0)
+            venue_parking_position += Vector3(28.0, 0.0, 30.0)
         else:
             continue
         var marker := _create_city_marker("Parking_" + id, "موقف • " + str(record.get("name_ar", id)),
-            "personal_garage", pos, {"spawn_position":pos}, Color("#F2C94C"), "P", true, 4.5)
+            "personal_garage", venue_parking_position, {"spawn_position":venue_parking_position}, Color("#F2C94C"), "P", true, 4.5)
         if is_instance_valid(marker):
             marker.add_to_group("wise_city_parking_markers")
 func _create_vehicle_market_markers() -> void:
