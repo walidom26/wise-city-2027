@@ -474,7 +474,9 @@ func _on_interaction_zone_activated(zone_id: StringName, action_key: StringName,
         return
     if action_key == &"personal_garage":
         var requested_spawn: Variant = payload.get("spawn_position", Vector3.ZERO)
-        active_parking_spawn_position = requested_spawn if requested_spawn is Vector3 else Vector3.ZERO
+        active_parking_spawn_position = Vector3.ZERO
+        if typeof(requested_spawn) == TYPE_VECTOR3:
+            active_parking_spawn_position = requested_spawn
         if active_parking_spawn_position == Vector3.ZERO:
             var active_zone := get_node_or_null(NodePath(String(zone_id))) as Area3D
             if is_instance_valid(active_zone):
