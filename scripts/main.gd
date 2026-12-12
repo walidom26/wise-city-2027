@@ -385,7 +385,7 @@ func _create_city_parking_markers() -> void:
             "personal_garage", pos, {"spawn_position":pos}, Color("#F2C94C"), "P", true, 4.5)
         if is_instance_valid(marker):
             marker.add_to_group("wise_city_parking_markers")
-        if str(site["id"]) in ["police_front", "army_front", "guard_front"]:
+        if str(site["id"]) in ["police_front", "army_front", "guard_front", "hospital_front"]:
             var faction_marker := _create_city_marker("FactionGarage_" + str(site["id"]),
                 "مرآب مركبات الفصيل", "faction_garage", pos + Vector3(0.0,0.0,-6.0),
                 {"site":str(site["id"])}, Color("#54D6A0"), "F", false, 4.5)
@@ -418,17 +418,6 @@ func _create_city_parking_markers() -> void:
             "personal_garage", pos, {"spawn_position":pos}, Color("#F2C94C"), "P", true, 4.5)
         if is_instance_valid(marker):
             marker.add_to_group("wise_city_parking_markers")
-    var gang_positions: Array[Vector3] = [
-        Vector3(-3200,0,1250),Vector3(-2320,0,-1070),Vector3(-1070,0,180),Vector3(180,0,2680),Vector3(2680,0,2680),
-        Vector3(-2320,0,-2320),Vector3(180,0,-2320),Vector3(2680,0,180),Vector3(1430,0,1430),Vector3(-2320,0,1430)
-    ]
-    for index in range(gang_positions.size()):
-        var pos: Vector3 = gang_positions[index] + Vector3(42.0,0.0,34.0)
-        var marker := _create_city_marker("Parking_GangHQ_%02d" % (index + 1), "موقف مقر العصابة %d" % (index + 1),
-            "personal_garage", pos, {"spawn_position":pos}, Color("#F2C94C"), "P", true, 4.5)
-        if is_instance_valid(marker):
-            marker.add_to_group("wise_city_parking_markers")
-
 func _create_vehicle_market_markers() -> void:
     var dealer_sites: Array[Dictionary] = [
         {"id":"regular","title":"معرض السيارات العادية","pos":Vector3(-84,0,-104),"icon":"1"},
@@ -2095,6 +2084,8 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         "vehicle_store":
             vehicle.set("drive_enabled", false)
             in_vehicle = false
+            vehicle.remove_from_group("local_player")
+            player.add_to_group("local_player")
             if is_instance_valid(camera_pivot) and is_instance_valid(player): camera_pivot.reparent(player)
             player.set_physics_process(true); player.visible = true
             for child in vehicle.get_children():
@@ -2137,6 +2128,8 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             vehicle.set("drive_enabled", false)
             if in_vehicle:
                 in_vehicle = false
+                vehicle.remove_from_group("local_player")
+                player.add_to_group("local_player")
                 if is_instance_valid(camera_pivot) and is_instance_valid(player): camera_pivot.reparent(player)
                 camera_pivot.position = Vector3(0, 1.45, 0)
                 player.global_position = vehicle.global_position + vehicle.global_basis.x * 2.5
@@ -2990,7 +2983,7 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
     var offset := _interior_offset_for_role(role)
     var exit_marker := _create_city_marker("InteriorExit_" + str(Time.get_ticks_msec()),
         "خروج إلى المدينة", "landmark_exit", offset + Vector3(0.0, 0.05, 7.5),
-        {"return_to_city":true}, Color("#43D9FF"), "↗", false, 4.2)
+        {"return_to_city":true}, Color("#43D9FF"), "E", false, 4.2)
     if is_instance_valid(exit_marker):
         exit_marker.add_to_group("wise_city_interior_exit_markers")
     if role == "Police":
