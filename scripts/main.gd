@@ -356,7 +356,8 @@ func _create_city_entry_markers() -> void:
         {"id":"hospital","name":"المستشفى المركزي","role":"Hospital","position":Vector3(0,0,-1354)},
         {"id":"ems_clinic","name":"عيادة الإسعاف","role":"EMS","position":Vector3(180,0,-1354)},
         {"id":"guard_hq","name":"مقر الحرس الجمهوري","role":"Republican Guard","position":Vector3(2750,0,-4067)},
-        {"id":"army_hq","name":"القاعدة العسكرية الرئيسية","role":"Mountain Military","position":Vector3(-2800,0,-2792)}
+        {"id":"army_hq","name":"القاعدة العسكرية الرئيسية","role":"Mountain Military","position":Vector3(-2800,0,-2792)},
+        {"id":"amusement_theatre","name":"مسرح جزيرة الملاهي","role":"Theatre","position":Vector3(1420,0,3780)}
     ]
     for site in civic_entries:
         var pos: Vector3 = site["position"]
@@ -372,7 +373,8 @@ func _create_city_parking_markers() -> void:
         {"id":"army_front","name":"موقف أمام القاعدة العسكرية","pos":Vector3(-2845,0,-2832)},
         {"id":"guard_front","name":"موقف أمام الحرس الجمهوري","pos":Vector3(2825,0,-4040)},
         {"id":"hospital_front","name":"موقف المستشفى والعيادة","pos":Vector3(205,0,-1390)},
-        {"id":"theatre_front","name":"موقف المسرح","pos":Vector3(1420,0,3770)},
+        {"id":"theatre_front","name":"موقف مسرح جزيرة الملاهي","pos":Vector3(1470,0,3810)},
+        {"id":"downtown_theatre_front","name":"موقف المسرح وسط المدينة","pos":Vector3(110,0,48)},
         {"id":"lounge_front","name":"موقف الحانة","pos":Vector3(1940,0,3925)},
         {"id":"downtown_public_01","name":"موقف وسط المدينة 1","pos":Vector3(-650,0,-650)},
         {"id":"downtown_public_02","name":"موقف وسط المدينة 2","pos":Vector3(650,0,-650)},
@@ -2794,7 +2796,8 @@ func _try_enter_landmark() -> bool:
         {"name":"المستشفى المركزي","pos":Vector3(0,0,-1354),"role":"Hospital"},
         {"name":"عيادة الإسعاف","pos":Vector3(180,0,-1354),"role":"EMS"},
         {"name":"مقر الحرس الجمهوري","pos":Vector3(2750,0,-4067),"role":"Republican Guard"},
-        {"name":"القاعدة العسكرية الرئيسية","pos":Vector3(-2800,0,-2792),"role":"Mountain Military"}
+        {"name":"القاعدة العسكرية الرئيسية","pos":Vector3(-2800,0,-2792),"role":"Mountain Military"},
+        {"name":"مسرح جزيرة الملاهي","pos":Vector3(1420,0,3780),"role":"Theatre"}
     ]
     landmarks.append_array(_load_city_venue_landmarks())
     var nearest: Dictionary = {}
