@@ -5338,3 +5338,17 @@ func _apply_capture_hide() -> void:
 
 ## Hides or restores the HUD/overlay layers. Only used by the screenshot tool;
 ## nothing is freed or modified, so normal UI behaviour is untouched.
+func set_capture_mode(enabled: bool) -> void:
+    capture_mode = enabled
+    if enabled:
+        _hidden_for_capture.clear()
+        for node in get_tree().root.find_children("*", "CanvasLayer", true, false):
+            var layer := node as CanvasLayer
+            if is_instance_valid(layer) and layer.visible:
+                _hidden_for_capture.append(layer)
+                layer.visible = false
+        return
+    for layer in _hidden_for_capture:
+        if is_instance_valid(layer):
+            layer.visible = true
+    _hidden_for_capture.clear()
