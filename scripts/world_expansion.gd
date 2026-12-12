@@ -74,6 +74,7 @@ func build_world() -> void:
 	_register_region_catalog()
 	_create_onestate_capture_points()
 	_create_complete_city()
+	_create_civic_faction_landmarks()
 	_create_commercial_venues()
 	_create_costa_vista_foliage()
 	_create_instanced_props()
@@ -251,7 +252,7 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 		_add_city_asset("external/cc0_buildings/domed_government_capitol.glb", center + Vector3(0,0,-112), 0.0, 0.82)
 		_add_city_asset("external/cc0_buildings/neoclassical_bank_building.glb", center + Vector3(112,0,0), 0.0, 0.76)
 	elif row == 1 and col == 2:
-		_add_city_asset("external/cc0_buildings/hospital_building.glb", center + Vector3(0,0,-112), 0.0, 0.76)
+		_add_city_asset("user_pack/new_city_bundle/buildings/hospital_building.glb", center + Vector3(0,0,-112), 0.0, 0.76)
 	elif row == 3 and col == 2:
 		_add_city_asset("external/cc0_buildings/brick_train_station.glb", center + Vector3(0,0,-112), 0.0, 0.72)
 	elif is_port:
@@ -862,6 +863,36 @@ func _create_commercial_venues() -> void:
 			venue["position"] as Vector3, float(venue["scale"]))
 	_create_ten_gang_headquarters()
 	_create_city_retail_and_fuel_network()
+
+
+func _create_civic_faction_landmarks() -> void:
+	# Dedicated faction/civic exteriors stay separate from the commercial venues
+	# and use hydrated project GLBs instead of the retired compact-city boxes.
+	var sites: Array[Dictionary] = [
+		{"id":"police_hq","name":"مركز الشرطة الرئيسي","role":"Police","asset":"user_pack/faction_buildings/city-police-station.glb","position":Vector3(-2800,0,2800),"scale":0.66},
+		{"id":"army_hq","name":"القاعدة العسكرية الرئيسية","role":"Mountain Military","asset":"user_pack/new_city_bundle/buildings/aircraft_hangar.glb","position":Vector3(-2800,0,-2800),"scale":0.62},
+		{"id":"republican_guard_hq","name":"مقر الحرس الجمهوري","role":"Republican Guard","asset":"user_pack/landmarks/قصر/domed-palace.glb","position":Vector3(2800,0,-2800),"scale":0.58},
+		{"id":"ems_clinic","name":"عيادة الإسعاف","role":"EMS","asset":"external/cc0_buildings/hospital_building.glb","position":Vector3(180,0,-1362),"scale":0.46}
+	]
+	for site in sites:
+		var landmark := _add_city_asset(str(site["asset"]), site["position"] as Vector3, 0.0, float(site["scale"]))
+		if landmark == null:
+			push_warning("[CivicLandmark] Failed to place " + str(site["id"]))
+			continue
+		landmark.name = "CivicLandmark_" + str(site["id"])
+		landmark.add_to_group("wise_city_civic_landmarks")
+		landmark.set_meta("landmark_id", str(site["id"]))
+		landmark.set_meta("landmark_name_ar", str(site["name"]))
+		landmark.set_meta("landmark_role", str(site["role"]))
+		var sign := Label3D.new()
+		sign.name = "CivicLandmarkSign"
+		sign.text = str(site["name"])
+		sign.position = Vector3(0.0, 12.0, 0.0)
+		sign.font_size = 30
+		sign.outline_size = 5
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sign.modulate = Color("#f3e2b8")
+		landmark.add_child(sign)
 
 
 func _create_ten_gang_headquarters() -> void:
