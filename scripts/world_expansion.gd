@@ -967,7 +967,7 @@ func _create_city_retail_and_fuel_network() -> void:
 		{"id":"clothing_shop_04","name":"متجر الملابس 4","role":"Clothing Store 04","kind":"clothing","asset":"external/cc0_buildings/downtown_storefront_row.glb","position":Vector3(2310,0,-2690),"scale":0.42}
 	]
 	for shop in shops:
-		var landmark := _add_commercial_venue(str(shop["id"]), str(shop["asset"]), shop["position"] as Vector3, float(shop["scale"]))
+		var landmark: Node3D = _add_commercial_venue(str(shop["id"]), str(shop["asset"]), shop["position"] as Vector3, float(shop["scale"]))
 		if landmark != null:
 			landmark.set_meta("shop_name_ar", str(shop["name"]))
 			landmark.set_meta("shop_kind", str(shop["kind"]))
@@ -1154,15 +1154,16 @@ func _create_onestate_capture_points() -> void:
 
 
 func _add_commercial_venue(venue_id: String, asset_path: String,
-		world_position: Vector3, scale_value: float) -> void:
-	var landmark := _add_city_asset(asset_path, world_position, 0.0, scale_value)
+		world_position: Vector3, scale_value: float) -> Node3D:
+	var landmark: Node3D = _add_city_asset(asset_path, world_position, 0.0, scale_value)
 	if landmark == null:
 		push_warning("[CityVenues] Unable to place venue: " + venue_id)
-		return
+		return null
 	landmark.name = "CommercialVenue_" + venue_id
 	landmark.add_to_group("wise_city_commercial_venues")
 	landmark.set_meta("venue_id", venue_id)
 	landmark.set_meta("venue_asset", asset_path)
+	return landmark
 
 
 ## Place licensed agave clusters in the dry outer districts and mountain approaches.
