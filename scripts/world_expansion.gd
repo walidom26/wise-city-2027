@@ -325,7 +325,7 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 				building.add_to_group("wise_metro_buildings")
 				building.set_meta("land_use", "central_business" if is_core else ("waterfront" if is_waterfront else ("port_industrial" if is_port else "mixed_urban")))
 				building.set_meta("neighborhood", neighborhood_name)
-			if lot_col < 3:
+			if lot_col < 4:
 				_add_box(CONCRETE, Vector3(lot.x + 27.0, -0.02, lot.z + 25.0), Vector3(3.0, 0.12, 42.0))
 	if is_core:
 		var city_hall := _add_city_asset("external/cc0_buildings/domed_government_capitol.glb", center + Vector3(0,0,-112), 0.0, 0.82)
@@ -354,16 +354,17 @@ func _create_neighborhood_furniture(center: Vector3, neighborhood_name: String, 
 		_ground_patch("UrbanPark_%s" % neighborhood_name.replace(" ", "_"), park_center, Vector2(60, 60), GRASS)
 		for offset in [Vector3(-18,0,-16), Vector3(18,0,-16), Vector3(-18,0,16), Vector3(18,0,16)]:
 			_add_tree(park_center + offset, 0.78)
-	for offset in [Vector3(-105,0,-96), Vector3(105,0,-96), Vector3(-105,0,96), Vector3(105,0,96)]:
+	# Keep street furniture at the road junctions, clear of the 250 m building plots.
+	for offset in [Vector3(-30,0,-30), Vector3(30,0,-30), Vector3(-30,0,30), Vector3(30,0,30)]:
 		_add_lamp(center + offset)
-	for offset in [Vector3(-104,0,0), Vector3(104,0,0)]:
-		_add_city_asset("props/city_furniture/transit/bus-stop.glb", center + offset, PI * 0.5, 0.9)
-	_add_city_asset("props/city_furniture/emergency/fire-hydrant.glb", center + Vector3(-92,0,-92), 0.0, 0.9)
-	_add_city_asset("props/city_furniture/signs/stop-sign.glb", center + Vector3(92,0,92), PI, 0.9)
+	_add_city_asset("props/city_furniture/transit/bus-stop.glb", center + Vector3(-22,0,-34), PI * 0.5, 0.9)
+	_add_city_asset("props/city_furniture/transit/bus-stop.glb", center + Vector3(22,0,34), -PI * 0.5, 0.9)
+	_add_city_asset("props/city_furniture/emergency/fire-hydrant.glb", center + Vector3(-27,0,-27), 0.0, 0.9)
+	_add_city_asset("props/city_furniture/signs/stop-sign.glb", center + Vector3(27,0,27), PI, 0.9)
 	_add_city_asset("props/city_furniture/parks/litter-bin.glb", center + Vector3(18,0,18), 0.0, 0.9)
 	_add_city_asset("props/city_furniture/parks/bike-rack.glb", center + Vector3(-18,0,18), PI * 0.5, 0.9)
 	_add_city_asset("props/city_furniture/commerce/vending-machine.glb", center + Vector3(20,0,-20), PI, 0.9)
-	_add_city_asset("props/city_furniture/signs/street-name-sign.glb", center + Vector3(102,0,8), PI * 0.5, 0.9)
+	_add_city_asset("props/city_furniture/signs/street-name-sign.glb", center + Vector3(28,0,8), PI * 0.5, 0.9)
 	if row == 2 and col == 2:
 		for offset in [Vector3(-18,0,-18), Vector3(18,0,-18), Vector3(-18,0,18), Vector3(18,0,18)]:
 			_add_city_asset("props/city_furniture/traffic/traffic-signal.glb", center + offset, 0.0, 0.9)
