@@ -564,6 +564,8 @@ func _create_roads() -> void:
 		Vector3(3900,0,-90), Vector3(4100,0,-90), Vector3(4300,0,-90), Vector3(4400,0,-90)])
 	_add_route("جسر النهر الحضري", "bridge", 20.0, [
 		Vector3(-300,0,-450), Vector3(-150,2,-450), Vector3(0,2,-450), Vector3(150,2,-450), Vector3(300,0,-450)])
+	_add_route("طريق دخول سوق السيارات", "local", 18.0, [
+		Vector3(-14,0,-250), Vector3(-14,0,-235), Vector3(-14,0,-220)])
 	_add_route("وصلة طريق جزيرة الحرس", "arterial", 20.0, [
 		Vector3(2750,0,-3250), Vector3(2750,0,-3375), Vector3(2750,0,-3500)])
 	_add_route("جسر الحرس الجمهوري الفاخر", "bridge", 28.0, [
@@ -1003,20 +1005,21 @@ func _create_commercial_venues() -> void:
 func _create_vehicle_market_plaza() -> void:
 	# Open-air used-car exchange: cars can enter the lot and reach five category markers.
 	var center := Vector3(-14.0, 0.0, -14.0)
-	_ground_patch("WISEVehicleMarketPlaza", center + Vector3(0.0, -0.045, -78.0), Vector2(220.0, 150.0), ASPHALT)
+	# Place the drive-in lot north of the mall and connect it directly to the north arterial.
+	_ground_patch("WISEVehicleMarketPlaza", center + Vector3(0.0, -0.045, -166.0), Vector2(220.0, 120.0), ASPHALT)
 	for row in range(2):
 		for col in range(10):
 			var x := -86.0 + float(col) * 19.0
-			var z := -130.0 + float(row) * 24.0
+			var z := -218.0 + float(row) * 24.0
 			_add_box(PAINT, Vector3(x, 0.045, z), Vector3(0.14, 0.035, 18.0))
-	_add_box(PAINT, Vector3(-14.0, 0.045, -142.0), Vector3(190.0, 0.035, 0.16))
-	_add_box(PAINT, Vector3(-14.0, 0.045, -118.0), Vector3(190.0, 0.035, 0.16))
+	_add_box(PAINT, Vector3(-14.0, 0.045, -232.0), Vector3(190.0, 0.035, 0.16))
+	_add_box(PAINT, Vector3(-14.0, 0.045, -208.0), Vector3(190.0, 0.035, 0.16))
 	var canopy := MeshInstance3D.new()
 	canopy.name = "WISEVehicleMarketCanopy"
 	var canopy_mesh := BoxMesh.new()
 	canopy_mesh.size = Vector3(196.0, 0.55, 1.2)
 	canopy.mesh = canopy_mesh
-	canopy.position = Vector3(-14.0, 7.0, -151.0)
+	canopy.position = Vector3(-14.0, 7.0, -232.0)
 	canopy.material_override = _colored_material(Color("#183442"), 0.25, 0.4)
 	add_child(canopy)
 
