@@ -110,6 +110,12 @@ func _run() -> void:
     var market_logos := get_nodes_in_group("wise_city_market_showroom_markers")
     _check(market_logos.size() == 5,
         "خمسة شعارات مضيئة منفصلة لفئات سوق السيارات")
+    var market_logo_positions_clear := true
+    for market_logo in market_logos:
+        if not is_equal_approx(market_logo.global_position.z, -180.0):
+            market_logo_positions_clear = false
+    _check(market_logo_positions_clear,
+        "شعارات المعارض الخمسة داخل ساحة القيادة المفتوحة لا خلف مبنى السوق")
     _check(is_equal_approx(float(summary.get("airport_water_gap_m", 0.0)), 300.0),
         "فاصل مائي 300 متر بين البر الرئيسي وجزيرة المطار")
     _check(is_equal_approx(float(summary.get("port_water_gap_m", 0.0)), 500.0),
@@ -142,6 +148,12 @@ func _run() -> void:
         "شبكة الطريق الداخلي تصل من جسر جزيرة الملاهي إلى مرافقها (%0.1f م)" % amusement_access_length)
     _check(absf(bar_driveway_length - 150.0) < 0.1,
         "للحانة وصلة طريق مستقلة من الطريق الداخلي (%0.1f م)" % bar_driveway_length)
+    var market_driveway_length := 0.0
+    for segment in routes:
+        if str(segment.get("name", "")) == "طريق دخول سوق السيارات":
+            market_driveway_length += float(segment.get("length", 0.0))
+    _check(absf(market_driveway_length - 30.0) < 0.1,
+        "طريق دخول مستقل يربط سوق السيارات بالشريان الشمالي (%0.1f م)" % market_driveway_length)
 
     _check(int(summary.get("road_triangles", 0)) >= 1000,
         "توليد أسطح الطرق كشبكة مثلثات قابلة للتصادم")
