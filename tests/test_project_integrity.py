@@ -224,7 +224,14 @@ city_asset_paths = sorted(set(re.findall(r'_add_city_asset\("([^"]+\.glb)"', wor
 require(len(city_asset_paths) >= 10, "continuous city references 10+ detailed GLB assets")
 require('func _create_civic_faction_landmarks()' in world_source, "separate civic and faction HQ exteriors are integrated")
 for relative in city_asset_paths:
-    asset_path = ROOT / "assets/models" / relative
+    # Builder dictionaries may store paths relative to a dedicated asset pack.
+    # Costa Vista props are loaded by _add_costa_vista_prop(), which prefixes
+    # assets/models/user_pack/costa_vista_cc0/ at runtime; ordinary city GLBs
+    # are loaded from assets/models/.
+    asset_candidates = [ROOT / "assets/models" / relative]
+    if relative.startswith("models/props/"):
+        asset_candidates.append(ROOT / "assets/models/user_pack/costa_vista_cc0" / relative)
+    asset_path = next((candidate for candidate in asset_candidates if candidate.is_file()), asset_candidates[0])
     require(asset_path.is_file(), f"continuous city GLB exists: {relative}")
     if asset_path.is_file():
         require(asset_path.stat().st_size > 1_000, f"continuous city GLB is hydrated and non-empty: {relative}")
