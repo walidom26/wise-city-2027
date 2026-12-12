@@ -189,11 +189,12 @@ func _create_republican_guard_island() -> void:
 	_ground_patch("GuardIslandParadeGround", GUARD_ISLAND_CENTER + Vector3(0.0, -0.025, 95.0), Vector2(260.0, 150.0), CONCRETE)
 	for pier_z in [-3555.0, -3665.0, -3720.0]:
 		_add_city_asset("roads/highway-bridge-pier.glb", Vector3(2750.0, 0.0, pier_z), PI * 0.5, 0.9)
+	var bridge_rail_heights: Array[float] = [3.2, 6.7, 8.2, 6.7, 3.2]
 	for side in [-1.0, 1.0]:
 		for segment_index in range(5):
 			var start_z := -3500.0 - float(segment_index) * 55.0
 			var end_z := start_z - 55.0
-			var rail_y := 2.2 if segment_index in [0, 4] else 3.2
+			var rail_y := bridge_rail_heights[segment_index]
 			var rail_center := Vector3(2750.0 + side * 14.2, rail_y, (start_z + end_z) * 0.5)
 			_add_box(METAL, rail_center, Vector3(0.28, 0.28, 55.5))
 			_add_box(METAL, rail_center - Vector3(0.0, 0.62, 0.0), Vector3(0.22, 0.18, 55.5))
@@ -356,7 +357,7 @@ func get_world_summary() -> Dictionary:
 		"amusement_island_size_m": AMUSEMENT_ISLAND_SIZE,
 		"guard_island_center": GUARD_ISLAND_CENTER,
 		"guard_island_size_m": GUARD_ISLAND_SIZE,
-		"guard_island_water_gap_m": absf(GUARD_ISLAND_CENTER.z - GUARD_ISLAND_SIZE.y * 0.5 - (-MAINLAND_SIZE.y * 0.5)),
+		"guard_island_water_gap_m": absf(GUARD_ISLAND_CENTER.z + GUARD_ISLAND_SIZE.y * 0.5 - (-MAINLAND_SIZE.y * 0.5)),
 		"guard_bridge_approx_length_m": 275.0,
 		"amusement_bridge_length_m": 275.0,
 		"airport_water_gap_m": AIRPORT_ISLAND_CENTER.x - AIRPORT_ISLAND_SIZE.x * 0.5 - MAINLAND_SIZE.x * 0.5,
