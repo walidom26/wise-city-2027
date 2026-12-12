@@ -80,11 +80,12 @@ def test_three_capture_squares_match_city_mountain_and_port_authority():
     world = Path("scripts/world_expansion.gd").read_text(encoding="utf-8")
     main = Path("scripts/main.gd").read_text(encoding="utf-8")
     backend = Path("backend/app/main.py").read_text(encoding="utf-8")
-    # World coordinates live in the dedicated WorldExpansion script; main.gd
-    # must instantiate that script rather than duplicate map coordinates.
-    assert "Vector3(-4200" in world, "port capture square must be on the port island"
-    assert "Vector3(0,0,-3200)" in world, "mountain capture square must be north"
-    assert "Vector3(0,0,0)" in world, "city capture square must be in the city"
+    # The world builder, client interaction markers and backend authority
+    # must agree on all three capture centers.
+    for source in (world, main):
+        assert "Vector3(-4200" in source, "port capture square must be on the port island"
+        assert "Vector3(0,0,-3200)" in source or "Vector3(0.0, 0.04, -3200.0)" in source, "mountain capture square must be north"
+        assert "Vector3(0,0,0)" in source or "Vector3(0.0, 0.04, 0.0)" in source, "city capture square must be in the city"
     assert 'world_expansion.call("build_world")' in main
     assert '"harbor_yard": (-4200.0, 0.0, 120.0)' in backend
     assert '"desert_relay": (0.0, -3200.0, 120.0)' in backend
