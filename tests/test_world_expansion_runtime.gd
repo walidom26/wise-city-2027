@@ -84,6 +84,28 @@ func _run() -> void:
         "وجود منطقة الميناء المستصلحة على الساحل الغربي المقابل")
     _check(expansion.get_node_or_null("AmusementIsland") != null,
         "وجود جزيرة الملاهي المنفصلة عن البر الرئيسي")
+
+    _check(expansion.get_node_or_null("WISEVehicleMarketPlaza") != null,
+        "ساحة سوق سيارات مفتوحة قابلة لوصول المركبات")
+    var city_entries := get_nodes_in_group("wise_city_entry_markers")
+    _check(city_entries.size() >= 35,
+        "شعارات دخول مضيئة موزعة على مداخل المباني القابلة للدخول (%d)" % city_entries.size())
+    var parking_markers := get_nodes_in_group("wise_city_parking_markers")
+    _check(parking_markers.size() >= 35,
+        "مواقف شخصية متفرقة مرتبطة بشعارات إخراج المركبات (%d)" % parking_markers.size())
+    var parking_ids := {}
+    for parking_marker in parking_markers:
+        parking_ids[str(parking_marker.get("zone_id"))] = true
+        _check(bool(parking_marker.get("parking_style")),
+            "كل موقف يعرض إطار الموقف والشعار الدائري")
+    _check(parking_ids.size() == parking_markers.size(),
+        "معرّفات المواقف فريدة ولا توجد علامات مكررة")
+    var faction_garage_markers := get_nodes_in_group("wise_city_faction_garage_markers")
+    _check(faction_garage_markers.size() >= 4,
+        "شعارات مرائب الشرطة والجيش والحرس والإسعاف")
+    var market_logos := get_nodes_in_group("wise_city_market_showroom_markers")
+    _check(market_logos.size() == 5,
+        "خمسة شعارات مضيئة منفصلة لفئات سوق السيارات")
     _check(is_equal_approx(float(summary.get("airport_water_gap_m", 0.0)), 300.0),
         "فاصل مائي 300 متر بين البر الرئيسي وجزيرة المطار")
     _check(is_equal_approx(float(summary.get("port_water_gap_m", 0.0)), 500.0),
