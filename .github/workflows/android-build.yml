@@ -114,7 +114,8 @@ jobs:
       - name: Install and verify Godot Android export templates
         run: |
           set -euo pipefail
-          version_dir="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          template_version='4.7.2.stable'
+          version_dir="$HOME/.local/share/godot/export_templates/$template_version"
           archive=/tmp/Godot_v4.7.2-stable_export_templates.tpz
           unpack=/tmp/godot-export-templates
           rm -rf "$unpack"
@@ -138,11 +139,11 @@ jobs:
           test -f android/build/gradlew
           # Godot's ExportTemplateManager writes this marker in android/ (the
           # parent of android/build), and compares it with
-          # GODOT_VERSION_FULL_CONFIG, not the shorter export-template folder.
-          # Keep it aligned with the pinned 4.7.2-stable official binary.
-          printf '%s\n' '4.7.2.stable.official.ed1daf0bf' > android/.build_version
+          # GODOT_VERSION_FULL_CONFIG (4.7.2.stable), not the CLI's full
+          # official-build string, which also includes build type and hash.
+          printf '%s\n' "$template_version" > android/.build_version
           test -s android/.build_version
-          grep -qx '4.7.2.stable.official.ed1daf0bf' android/.build_version
+          grep -qx "$template_version" android/.build_version
 
       - name: Install pinned Godot LiveKit Android GDExtension
         run: python tools/fetch_godot_livekit.py

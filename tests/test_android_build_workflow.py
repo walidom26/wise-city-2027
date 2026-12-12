@@ -9,10 +9,12 @@ class AndroidBuildWorkflowTests(unittest.TestCase):
     def setUpClass(cls):
         cls.workflow = (ROOT / ".github/workflows/android-build.yml").read_text(encoding="utf-8")
 
-    def test_template_version_marker_matches_godot_full_version_identifier(self):
-        version_identifier = "4.7.2.stable.official.ed1daf0bf"
-        self.assertIn(f"printf '%s\\n' '{version_identifier}' > android/.build_version", self.workflow)
-        self.assertIn(f"grep -qx '{version_identifier}' android/.build_version", self.workflow)
+    def test_template_version_marker_matches_godot_full_config(self):
+        self.assertIn("template_version='4.7.2.stable'", self.workflow)
+        self.assertIn('version_dir="$HOME/.local/share/godot/export_templates/$template_version"', self.workflow)
+        self.assertIn('printf \'%s\\n\' "$template_version" > android/.build_version', self.workflow)
+        self.assertIn('grep -qx "$template_version" android/.build_version', self.workflow)
+        self.assertNotIn("4.7.2.stable.official.ed1daf0bf", self.workflow)
         self.assertNotIn("android/build/version.txt", self.workflow)
 
     def test_gradle_template_files_are_verified_before_export(self):
