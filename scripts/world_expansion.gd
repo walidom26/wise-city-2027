@@ -182,7 +182,7 @@ func _create_opposite_coast_port() -> void:
 func _create_complete_city() -> void:
 	var neighborhood_names := [
 		["Northwest Coast", "North Waterfront", "North Market", "Museum Mile", "East Heights"],
-		["West Residential", "Arts Quarter", "Old Market", "Civic Center", "University Quarter"],
+		["West Residential", "Arts Quarter", "Old Market", "Civic Center", "Residential Quarter"],
 		["Portside District", "Warehouse Quarter", "Central Business", "Grand Avenue", "East Downtown"],
 		["Westside Homes", "Stadium Quarter", "Medical District", "Financial East", "Eastside"],
 		["South Coast", "South Park", "South Market", "Garden District", "South Boulevard"]
@@ -900,6 +900,28 @@ func _create_commercial_venues() -> void:
 			venue["position"] as Vector3, float(venue["scale"]))
 	_create_ten_gang_headquarters()
 	_create_city_retail_and_fuel_network()
+	_create_vehicle_market_plaza()
+
+
+func _create_vehicle_market_plaza() -> void:
+	# Open-air used-car exchange: cars can enter the lot and reach five category markers.
+	var center := Vector3(-14.0, 0.0, -14.0)
+	_ground_patch("WISEVehicleMarketPlaza", center + Vector3(0.0, -0.045, -78.0), Vector2(220.0, 150.0), ASPHALT)
+	for row in range(2):
+		for col in range(10):
+			var x := -86.0 + float(col) * 19.0
+			var z := -130.0 + float(row) * 24.0
+			_add_box(PAINT, Vector3(x, 0.045, z), Vector3(0.14, 0.035, 18.0))
+	_add_box(PAINT, Vector3(-14.0, 0.045, -142.0), Vector3(190.0, 0.035, 0.16))
+	_add_box(PAINT, Vector3(-14.0, 0.045, -118.0), Vector3(190.0, 0.035, 0.16))
+	var canopy := MeshInstance3D.new()
+	canopy.name = "WISEVehicleMarketCanopy"
+	var canopy_mesh := BoxMesh.new()
+	canopy_mesh.size = Vector3(196.0, 0.55, 1.2)
+	canopy.mesh = canopy_mesh
+	canopy.position = Vector3(-14.0, 7.0, -151.0)
+	canopy.material_override = _colored_material(Color("#183442"), 0.25, 0.4)
+	add_child(canopy)
 
 
 func _create_civic_faction_landmarks() -> void:
