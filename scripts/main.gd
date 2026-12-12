@@ -2575,12 +2575,12 @@ func _toggle_vehicle() -> void:
 
 func _try_enter_landmark() -> bool:
     var landmarks := [
-        {"name":"مركز الشرطة الرئيسي","pos":Vector3(-2800,0,2830),"role":"Police"},
-        {"name":"مقر البلدية","pos":Vector3(0,0,-80),"role":"Government"},
-        {"name":"المستشفى المركزي","pos":Vector3(0,0,-1330),"role":"Hospital"},
-        {"name":"عيادة الإسعاف","pos":Vector3(180,0,-1330),"role":"EMS"},
-        {"name":"مقر الحرس الجمهوري","pos":Vector3(2800,0,-2770),"role":"Republican Guard"},
-        {"name":"القاعدة العسكرية الرئيسية","pos":Vector3(-2800,0,-2770),"role":"Mountain Military"}
+        {"name":"مركز الشرطة الرئيسي","pos":Vector3(-2800,0,2808),"role":"Police"},
+        {"name":"مقر البلدية","pos":Vector3(0,0,-104),"role":"Government"},
+        {"name":"المستشفى المركزي","pos":Vector3(0,0,-1354),"role":"Hospital"},
+        {"name":"عيادة الإسعاف","pos":Vector3(180,0,-1354),"role":"EMS"},
+        {"name":"مقر الحرس الجمهوري","pos":Vector3(2800,0,-2792),"role":"Republican Guard"},
+        {"name":"القاعدة العسكرية الرئيسية","pos":Vector3(-2800,0,-2792),"role":"Mountain Military"}
     ]
     landmarks.append_array(_load_city_venue_landmarks())
     var nearest: Dictionary = {}
