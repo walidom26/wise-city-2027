@@ -218,7 +218,7 @@ func _create_republican_guard_island() -> void:
 func _load_city_reserved_positions() -> void:
 	_city_reserved_positions.clear()
 	var fixed_sites: Array[Vector3] = [
-		Vector3(-2800,0,2800), Vector3(-2800,0,-2800), Vector3(2750,0,-4000),
+		Vector3(-2800,0,2800), Vector3(-2800,0,-2800), Vector3(2750,0,-4075),
 		Vector3(0,0,-112), Vector3(112,0,0), Vector3(0,0,-1362),
 		Vector3(180,0,-1362), Vector3(0,0,1138), Vector3(-2500,0,-112),
 		Vector3(-1250,0,-112)
@@ -572,7 +572,7 @@ func _create_roads() -> void:
 		Vector3(2750,0,-3500), Vector3(2750,4,-3555), Vector3(2750,7,-3610),
 		Vector3(2750,7,-3665), Vector3(2750,4,-3720), Vector3(2750,0,-3775)])
 	_add_route("طريق جزيرة الحرس الداخلي", "arterial", 20.0, [
-		Vector3(2750,0,-3775), Vector3(2750,0,-3900), Vector3(2750,0,-4050)])
+		Vector3(2750,0,-3775), Vector3(2750,0,-3890), Vector3(2750,0,-4010)])
 	_add_route("جسر جزيرة الملاهي", "bridge", 22.0, [
 		Vector3(1750,0,3250), Vector3(1750,2,3340), Vector3(1750,3,3430),
 		Vector3(1750,2,3520), Vector3(1750,0,3525)])
@@ -1030,7 +1030,7 @@ func _create_civic_faction_landmarks() -> void:
 	var sites: Array[Dictionary] = [
 		{"id":"police_hq","name":"مركز الشرطة الرئيسي","role":"Police","asset":"user_pack/faction_buildings/city-police-station.glb","position":Vector3(-2800,0,2800),"scale":0.66},
 		{"id":"army_hq","name":"القاعدة العسكرية الرئيسية","role":"Mountain Military","asset":"user_pack/new_city_bundle/buildings/aircraft_hangar.glb","position":Vector3(-2800,0,-2800),"scale":0.62},
-		{"id":"republican_guard_hq","name":"مقر الحرس الجمهوري","role":"Republican Guard","asset":"user_pack/landmarks/قصر/domed-palace.glb","position":Vector3(2750,0,-4000),"scale":0.58},
+		{"id":"republican_guard_hq","name":"مقر الحرس الجمهوري","role":"Republican Guard","asset":"user_pack/landmarks/قصر/domed-palace.glb","position":Vector3(2750,0,-4075),"scale":0.58},
 		{"id":"ems_clinic","name":"عيادة الإسعاف","role":"EMS","asset":"external/cc0_buildings/hospital_building.glb","position":Vector3(180,0,-1362),"scale":0.46}
 	]
 	for site in sites:
