@@ -3620,7 +3620,9 @@ func _render_auction_list(payload: Dictionary) -> void:
             buy_button.text = "شراء فوري • " + str(buy_value) + " WC$"
             buy_button.pressed.connect(_buy_auction_now.bind(listing_id))
             card.add_child(buy_button)
-        auction_list_container.add_child(card)func _bid_on_auction(listing_id: int, amount: int) -> void:
+        auction_list_container.add_child(card)
+
+func _bid_on_auction(listing_id: int, amount: int) -> void:
     if ApiClient.access_token.is_empty():
         _set_status("سجّل الدخول للمزايدة.")
         return
