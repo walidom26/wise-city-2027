@@ -2575,18 +2575,12 @@ func _toggle_vehicle() -> void:
 
 func _try_enter_landmark() -> bool:
     var landmarks := [
-        {"name":"مركز الشرطة","pos":Vector3(14,0,14),"role":"Police"},
-        {"name":"المسجد الكبير","pos":Vector3(-14,0,14),"role":"Mosque"},
-        {"name":"مستشفى وايز سيتي العام","pos":Vector3(14,0,-31),"role":"Hospital"},
-        {"name":"مقر الحرس الجمهوري","pos":Vector3(-62,0,-14),"role":"Republican Guard"},
-        {"name":"دار البلدية","pos":Vector3(-82,0,48),"role":"Government"},
-        {"name":"عيادة الإسعاف","pos":Vector3(82,0,48),"role":"EMS"},
-        {"name":"الموقع العسكري الجبلي","pos":Vector3(165,0,-225),"role":"Mountain Military"},
-        {"name":"مركز صيانة الميكانيك","pos":Vector3(82,0,-63),"role":"Mechanic"},
-        {"name":"مركز سيارات الأجرة","pos":Vector3(-82,0,-48),"role":"Taxi"},
-        {"name":"شقة واحة ريزيدنس","pos":Vector3(234,0,122),"role":"Apartment"},
-        {"name":"مخفر الصحراء","pos":Vector3(205,0,205),"role":"Desert Outpost"},
-        {"name":"القصر الشتوي","pos":Vector3(-185,0,-235),"role":"Winter Palace"}
+        {"name":"مركز الشرطة الرئيسي","pos":Vector3(-2800,0,2800),"role":"Police"},
+        {"name":"مقر البلدية","pos":Vector3(0,0,-112),"role":"Government"},
+        {"name":"المستشفى المركزي","pos":Vector3(0,0,-1362),"role":"Hospital"},
+        {"name":"عيادة الإسعاف","pos":Vector3(180,0,-1362),"role":"EMS"},
+        {"name":"مقر الحرس الجمهوري","pos":Vector3(2800,0,-2800),"role":"Republican Guard"},
+        {"name":"القاعدة العسكرية الرئيسية","pos":Vector3(-2800,0,-2800),"role":"Mountain Military"}
     ]
     landmarks.append_array(_load_city_venue_landmarks())
     var nearest: Dictionary = {}
@@ -2683,7 +2677,8 @@ func _landmark_access(role: String) -> Dictionary:
         "Winter Palace": return {"faction_id":"republican_guard", "room_id":"ceremonial_hall"}
         "Mechanic": return {"faction_id":"mechanic", "room_id":"service_reception"}
         "Taxi": return {"faction_id":"taxi", "room_id":"dispatch_desk"}
-        "Gang HQ": return {"faction_id":"gang", "room_id":"crew_room"}
+    if role.begins_with("Gang HQ "):
+        return {"faction_id":"gang", "room_id":"crew_room"}
     return {}
 
 func _add_interview_room_marker(local_position: Vector3, marker_color: Color) -> void:
