@@ -116,6 +116,19 @@ func _select_dealership(dealer_id: String) -> void:
     _active_dealership = dealer_id
     _render_catalog()
 
+func open_dealership(dealer_id: String) -> void:
+    var valid_ids := ["regular", "luxury", "motorcycles", "sports", "legendary"]
+    if not valid_ids.has(dealer_id):
+        dealer_id = "regular"
+    _active_dealership = dealer_id
+    if not is_instance_valid(_panel):
+        _build_ui()
+    _panel.visible = true
+    if _catalog.is_empty():
+        _load_catalog()
+    else:
+        _render_catalog()
+
 func _belongs_to_dealership(item: Dictionary) -> bool:
     var category := str(item.get("category", "")).strip_edges().to_lower()
     var price := int(item.get("price", 0))
