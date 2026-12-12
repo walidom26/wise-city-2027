@@ -370,7 +370,7 @@ func _create_city_parking_markers() -> void:
     var sites: Array[Dictionary] = [
         {"id":"police_front","name":"موقف أمام مركز الشرطة","pos":Vector3(-2845,0,2832)},
         {"id":"army_front","name":"موقف أمام القاعدة العسكرية","pos":Vector3(-2845,0,-2832)},
-        {"id":"guard_front","name":"موقف أمام الحرس الجمهوري","pos":Vector3(2870,0,-4040)},
+        {"id":"guard_front","name":"موقف أمام الحرس الجمهوري","pos":Vector3(2825,0,-4040)},
         {"id":"hospital_front","name":"موقف المستشفى والعيادة","pos":Vector3(205,0,-1390)},
         {"id":"theatre_front","name":"موقف المسرح","pos":Vector3(1420,0,3770)},
         {"id":"lounge_front","name":"موقف الحانة","pos":Vector3(1940,0,3925)},
