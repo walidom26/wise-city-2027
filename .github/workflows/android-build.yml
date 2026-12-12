@@ -258,6 +258,22 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # Godot's Android exporter copies project assets into android/build/src/main/assets.
+      # That generated copy sits inside the project root, so later headless scans
+      # discover a second godot-livekit.gdextension and register every LiveKit class twice.
+      # The APK has already been exported and staged above; keep the Gradle template
+      # outside the project tree for the remaining PCK/import/runtime verification.
+      - name: Isolate generated Android Gradle assets from Godot project scans
+        run: |
+          set -euo pipefail
+          test -d android/build/src/main/assets
+          backup_dir="$RUNNER_TEMP/wise-city-android-gradle-build"
+          rm -rf "$backup_dir"
+          mv android/build "$backup_dir"
+          test -f "$backup_dir/src/main/assets/addons/godot-livekit/godot-livekit.gdextension"
+          test ! -e android/build
+          echo "Generated Android Gradle project moved outside the Godot project scan root."
+
       - name: Export standalone Android content PCK for delivery validation
         run: |
           set -euo pipefail
