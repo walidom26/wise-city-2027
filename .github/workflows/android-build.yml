@@ -136,13 +136,13 @@ jobs:
           unzip -q "$version_dir/android_source.zip" -d android/build
           test -f android/build/build.gradle
           test -f android/build/gradlew
-          # The archive already contains the complete Gradle template.
-          # Write the exact Godot template version marker directly instead of
-          # launching a second editor instance that rescans all project assets
-          # and can stall until the GitHub Actions job timeout.
-          printf '%s\n' '4.7.2.stable' > android/build/version.txt
-          test -s android/build/version.txt
-          grep -qx '4.7.2.stable' android/build/version.txt
+          # Godot's ExportTemplateManager writes this marker in android/ (the
+          # parent of android/build), and compares it with
+          # GODOT_VERSION_FULL_CONFIG, not the shorter export-template folder.
+          # Keep it aligned with the pinned 4.7.2-stable official binary.
+          printf '%s\n' '4.7.2.stable.official.ed1daf0bf' > android/.build_version
+          test -s android/.build_version
+          grep -qx '4.7.2.stable.official.ed1daf0bf' android/.build_version
 
       - name: Install pinned Godot LiveKit Android GDExtension
         run: python tools/fetch_godot_livekit.py
