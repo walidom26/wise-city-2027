@@ -281,9 +281,9 @@ func _setup_interaction_zones() -> void:
 
 func _build_gang_territory_zones() -> void:
     var territories := [
-        {"key":"harbor_yard","title":"ساحة الميناء","position":Vector3(-380.0, 0.04, -28.0)},
-        {"key":"desert_relay","title":"استيلاء الجبل","position":Vector3(250.0, 0.04, -290.0)},
-        {"key":"north_market","title":"استيلاء المدينة","position":Vector3(-80.0, 0.04, 72.0)}
+        {"key":"harbor_yard","title":"استيلاء الميناء","position":Vector3(-4200.0, 0.04, 0.0)},
+        {"key":"desert_relay","title":"استيلاء الجبل","position":Vector3(0.0, 0.04, -3200.0)},
+        {"key":"north_market","title":"استيلاء المدينة","position":Vector3(0.0, 0.04, 0.0)}
     ]
     for territory in territories:
         var key := str(territory["key"])
@@ -2632,9 +2632,9 @@ func _nearest_gang_territory_key() -> String:
     if not is_instance_valid(player):
         return ""
     var territories := [
-        {"key":"harbor_yard","position":Vector3(-380,0,-28),"radius":50.0},
-        {"key":"desert_relay","position":Vector3(250,0,-290),"radius":42.0},
-        {"key":"north_market","position":Vector3(-80,0,72),"radius":42.0}
+        {"key":"harbor_yard","position":Vector3(-4200,0,0),"radius":120.0},
+        {"key":"desert_relay","position":Vector3(0,0,-3200),"radius":120.0},
+        {"key":"north_market","position":Vector3(0,0,0),"radius":120.0}
     ]
     var best_key := ""
     var best_distance := 999999.0
