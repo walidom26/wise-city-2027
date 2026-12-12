@@ -202,6 +202,15 @@ func _run() -> void:
             "كل مقر عصابة يملك موقفاً خارجياً بثلاثة أماكن")
     _check(hq_parking.size() == 10 and parking_ids.size() == 10,
         "عشرة مواقف سيارات مستقلة مرتبطة بمقرات العصابات العشرة")
+
+    var civic_landmarks := get_nodes_in_group("wise_city_civic_landmarks")
+    var civic_ids := {}
+    for landmark in civic_landmarks:
+        civic_ids[str(landmark.get_meta("landmark_id", ""))] = true
+    _check(civic_landmarks.size() == 4 and civic_ids.has("police_hq")
+        and civic_ids.has("army_hq") and civic_ids.has("republican_guard_hq")
+        and civic_ids.has("ems_clinic"),
+        "مركز الشرطة والقاعدة العسكرية والحرس الجمهوري والعيادة موجودة كمبانٍ مستقلة")
     var retail := get_nodes_in_group("wise_city_commercial_venues")
     var weapon_count := 0
     var pharmacy_count := 0
