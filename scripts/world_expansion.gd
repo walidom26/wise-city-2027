@@ -43,6 +43,7 @@ var _lamp_posts: Array[Transform3D] = []
 var _lamp_heads: Array[Transform3D] = []
 var _night_lighting_enabled := false
 var _building_count := 0
+var _city_reserved_positions: Array[Vector3] = []
 var _building_catalog: Dictionary = {}
 var _region_areas: Dictionary = {}
 var _active_neighborhood_id := ""
@@ -76,6 +77,7 @@ func build_world() -> void:
 	_create_republican_guard_island()
 	_register_region_catalog()
 	_create_onestate_capture_points()
+	_load_city_reserved_positions()
 	_create_complete_city()
 	_create_civic_faction_landmarks()
 	_create_commercial_venues()
@@ -213,6 +215,45 @@ func _create_republican_guard_island() -> void:
 	add_child(island_sign)
 
 
+func _load_city_reserved_positions() -> void:
+	_city_reserved_positions.clear()
+	var fixed_sites: Array[Vector3] = [
+		Vector3(-2800,0,2800), Vector3(-2800,0,-2800), Vector3(2750,0,-4000),
+		Vector3(0,0,-112), Vector3(112,0,0), Vector3(0,0,-1362),
+		Vector3(180,0,-1362), Vector3(0,0,1138), Vector3(-2500,0,-112),
+		Vector3(-1250,0,-112)
+	]
+	_city_reserved_positions.append_array(fixed_sites)
+	# Reserve small neighborhood parks before placing the block buildings.
+	for row in range(CITY_NEIGHBORHOOD_COUNT):
+		for col in range(CITY_NEIGHBORHOOD_COUNT):
+			if (row + col) % 3 == 0:
+				var neighborhood_center := Vector3((float(col) - 2.0) * CITY_NEIGHBORHOOD_SPACING, 0.0,
+					(float(row) - 2.0) * CITY_NEIGHBORHOOD_SPACING)
+				_city_reserved_positions.append(neighborhood_center + Vector3(125.0, 0.0, 125.0))
+	var catalog_path := "res://data/city_venues_catalog.json"
+	if not FileAccess.file_exists(catalog_path):
+		push_warning("[WISE METRO] City venue catalogue missing; landmark lots cannot be reserved.")
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(catalog_path))
+	if not parsed is Dictionary:
+		push_warning("[WISE METRO] City venue catalogue is invalid; landmark lots cannot be reserved.")
+		return
+	for venue in parsed.get("venues", []):
+		if not venue is Dictionary:
+			continue
+		var coordinates: Array = venue.get("building_position", venue.get("position", []))
+		if coordinates.size() == 3:
+			_city_reserved_positions.append(Vector3(float(coordinates[0]), 0.0, float(coordinates[2])))
+
+
+func _is_reserved_city_lot(lot_position: Vector3) -> bool:
+	for reserved_position in _city_reserved_positions:
+		if lot_position.distance_to(reserved_position) < 130.0:
+			return true
+	return false
+
+
 func _create_complete_city() -> void:
 	var neighborhood_names := [
 		["Northwest Coast", "North Waterfront", "North Market", "Museum Mile", "East Heights"],
@@ -261,10 +302,13 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 	var is_core := row == 2 and col == 2
 	var is_waterfront := row == 0 or row == 4
 	var is_port := row == 2 and col <= 1
-	for lot_row in range(4):
-		for lot_col in range(4):
-			var lot := Vector3(center.x - 82.0 + float(lot_col) * 54.0, 0.0,
-				center.z - 82.0 + float(lot_row) * 54.0)
+	for lot_row in range(5):
+		for lot_col in range(5):
+			# One building plot in each 250 m city block, centred between road corridors.
+			var lot := Vector3(center.x - 375.0 + float(lot_col) * 250.0, 0.0,
+				center.z - 375.0 + float(lot_row) * 250.0)
+			if _is_reserved_city_lot(lot):
+				continue
 			var pick := posmod(row * 97 + col * 43 + lot_row * 7 + lot_col * 11, tower_assets.size())
 			var scale_value := 0.56
 			if is_core:
@@ -306,9 +350,10 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 
 func _create_neighborhood_furniture(center: Vector3, neighborhood_name: String, row: int, col: int) -> void:
 	if (row + col) % 3 == 0:
-		_ground_patch("UrbanPark_%s" % neighborhood_name.replace(" ", "_"), center + Vector3(0, -0.03, 0), Vector2(30, 30), GRASS)
-		for offset in [Vector3(-9,0,-8), Vector3(9,0,-8), Vector3(-9,0,8), Vector3(9,0,8)]:
-			_add_tree(center + offset, 0.78)
+		var park_center := center + Vector3(125.0, -0.03, 125.0)
+		_ground_patch("UrbanPark_%s" % neighborhood_name.replace(" ", "_"), park_center, Vector2(60, 60), GRASS)
+		for offset in [Vector3(-18,0,-16), Vector3(18,0,-16), Vector3(-18,0,16), Vector3(18,0,16)]:
+			_add_tree(park_center + offset, 0.78)
 	for offset in [Vector3(-105,0,-96), Vector3(105,0,-96), Vector3(-105,0,96), Vector3(105,0,96)]:
 		_add_lamp(center + offset)
 	for offset in [Vector3(-104,0,0), Vector3(104,0,0)]:
