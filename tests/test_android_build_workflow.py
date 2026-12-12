@@ -22,9 +22,9 @@ class AndroidBuildWorkflowTests(unittest.TestCase):
         self.assertIn("test -f android/build/gradlew", self.workflow)
         self.assertIn("test -s android/.build_version", self.workflow)
 
-    def test_fresh_import_clears_stale_livekit_extension_registry(self):
+    def test_fresh_import_uses_recovery_mode_for_editor_only_extensions(self):
         self.assertIn("rm -f .godot/extension_list.cfg", self.workflow)
-        self.assertIn('"$GODOT_BIN" --headless --editor --path . --import', self.workflow)
+        self.assertIn('"$GODOT_BIN" --headless --recovery-mode --editor --path . --import', self.workflow)
 
 
 if __name__ == "__main__":

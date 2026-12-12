@@ -292,11 +292,13 @@ jobs:
           fi
           chmod +x "$GODOT_BIN"
           # The export action may have populated caches and the GDExtension
-          # registry already. Force a fresh resource scan, but remove the stale
-          # registry so LiveKit is discovered cleanly by the import process.
+          # registry already. Force a fresh resource scan and remove the stale
+          # registry. Recovery mode prevents editor-only GDExtension lifecycle
+          # hooks from being reinitialized during import; the normal project
+          # load and runtime checks below still run with LiveKit enabled.
           rm -rf .godot/imported .godot/exported
           rm -f .godot/extension_list.cfg
-          "$GODOT_BIN" --headless --editor --path . --import 2>&1 | tee /tmp/godot-import.log
+          "$GODOT_BIN" --headless --recovery-mode --editor --path . --import 2>&1 | tee /tmp/godot-import.log
           if grep -E '(ERROR:|SCRIPT ERROR:|Parse Error:|ERR_PARSE_ERROR|Error importing|KHR_mesh_quantization)' /tmp/godot-import.log; then
             echo "Godot reported a resource or script import error."
             exit 1
