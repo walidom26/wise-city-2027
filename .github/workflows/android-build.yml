@@ -140,7 +140,7 @@ jobs:
           # Write the exact Godot template version marker directly instead of
           # launching a second editor instance that rescans all project assets
           # and can stall until the GitHub Actions job timeout.
-          printf '4.7.2.stable\\n' > android/build/version.txt
+          printf '%s\n' '4.7.2.stable' > android/build/version.txt
           test -s android/build/version.txt
           grep -qx '4.7.2.stable' android/build/version.txt
 
