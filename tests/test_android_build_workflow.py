@@ -22,6 +22,13 @@ class AndroidBuildWorkflowTests(unittest.TestCase):
         self.assertIn("test -f android/build/gradlew", self.workflow)
         self.assertIn("test -s android/.build_version", self.workflow)
 
+    def test_generated_android_gradle_assets_are_moved_before_godot_scans(self):
+        isolate = self.workflow.index("Isolate generated Android Gradle assets from Godot project scans")
+        pack_export = self.workflow.index("Export standalone Android content PCK for delivery validation")
+        self.assertLess(isolate, pack_export)
+        self.assertIn('mv android/build "$backup_dir"', self.workflow)
+        self.assertIn('test ! -e android/build', self.workflow)
+
     def test_fresh_import_uses_recovery_mode_for_editor_only_extensions(self):
         self.assertIn("rm -f .godot/extension_list.cfg", self.workflow)
         self.assertIn('"$GODOT_BIN" --headless --recovery-mode --editor --path . --import', self.workflow)
