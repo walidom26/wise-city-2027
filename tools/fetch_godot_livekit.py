@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import tempfile
 from pathlib import Path
 import urllib.request
@@ -19,6 +20,31 @@ REQUIRED = (
     "bin/android-arm64/liblivekit_ffi.so",
     "bin/libwebrtc.jar",
 )
+
+
+def enforce_non_reloadable(extension_file: Path) -> None:
+    """Disable hot reload for the pinned prebuilt extension binary."""
+    lines = extension_file.read_text(encoding="utf-8").splitlines()
+    config_sections = [i for i, line in enumerate(lines) if line.strip() == "[configuration]"]
+    if len(config_sections) != 1:
+        raise SystemExit("LiveKit GDExtension must contain exactly one [configuration] section")
+
+    section_start = config_sections[0]
+    section_end = next(
+        (i for i in range(section_start + 1, len(lines)) if lines[i].strip().startswith("[")),
+        len(lines),
+    )
+    setting_lines = [
+        i for i in range(section_start + 1, section_end)
+        if re.match(r"^\s*reloadable\s*=", lines[i])
+    ]
+    if len(setting_lines) > 1:
+        raise SystemExit("LiveKit GDExtension contains duplicate reloadable settings")
+    if setting_lines:
+        lines[setting_lines[0]] = "reloadable = false"
+    else:
+        lines.insert(section_start + 1, "reloadable = false")
+    extension_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main() -> int:
@@ -63,7 +89,8 @@ def main() -> int:
     for relative in REQUIRED:
         if not (target / relative).is_file() or (target / relative).stat().st_size == 0:
             raise SystemExit(f"LiveKit Android payload did not extract correctly: {relative}")
-    print("PASS: LiveKit v0.4.0 checksum and Android arm64 libraries verified.")
+    enforce_non_reloadable(target / "godot-livekit.gdextension")
+    print("PASS: LiveKit v0.4.0 checksum, Android arm64 libraries, and non-reloadable config verified.")
     return 0
 
 

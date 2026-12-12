@@ -148,6 +148,12 @@ jobs:
       - name: Install pinned Godot LiveKit Android GDExtension
         run: python tools/fetch_godot_livekit.py
 
+      - name: Run Android export and LiveKit configuration tests
+        run: |
+          python3 tests/test_android_build_workflow.py
+          python3 tests/test_android_export_profile.py
+          python3 tests/test_godot_livekit_extension_config.py
+
       - name: Export Android debug APK
         uses: firebelley/godot-export@v6.0.0
         with:

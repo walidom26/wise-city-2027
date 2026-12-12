@@ -82,6 +82,8 @@ class AndroidExportProfileTests(unittest.TestCase):
         installer = (ROOT / "tools/fetch_godot_livekit.py").read_text(encoding="utf-8")
         self.assertIn("EXPECTED_SHA256", installer)
         self.assertIn("libgodot-livekit.android.arm64.so", installer)
+        self.assertIn("def enforce_non_reloadable", installer)
+        self.assertIn('"reloadable = false"', installer)
         workflow = (ROOT / ".github/workflows/android-build.yml").read_text(encoding="utf-8")
         self.assertIn("python tools/fetch_godot_livekit.py", workflow)
 

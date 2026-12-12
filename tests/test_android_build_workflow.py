@@ -26,6 +26,15 @@ class AndroidBuildWorkflowTests(unittest.TestCase):
         self.assertIn("rm -f .godot/extension_list.cfg", self.workflow)
         self.assertIn('"$GODOT_BIN" --headless --recovery-mode --editor --path . --import', self.workflow)
 
+    def test_android_and_livekit_regression_tests_run_before_export(self):
+        self.assertIn("Run Android export and LiveKit configuration tests", self.workflow)
+        for test_file in (
+            "tests/test_android_build_workflow.py",
+            "tests/test_android_export_profile.py",
+            "tests/test_godot_livekit_extension_config.py",
+        ):
+            self.assertIn(f"python3 {test_file}", self.workflow)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
