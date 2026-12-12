@@ -84,6 +84,10 @@ func _run() -> void:
         "وجود منطقة الميناء المستصلحة على الساحل الغربي المقابل")
     _check(expansion.get_node_or_null("AmusementIsland") != null,
         "وجود جزيرة الملاهي المنفصلة عن البر الرئيسي")
+    _check(expansion.get_node_or_null("RepublicanGuardIsland") != null,
+        "وجود جزيرة مستقلة ومؤمنة للحرس الجمهوري")
+    _check(is_equal_approx(float(summary.get("guard_island_water_gap_m", 0.0)), 275.0),
+        "فاصل مائي 275 متراً بين البر الرئيسي وجزيرة الحرس الجمهوري")
 
     _check(expansion.get_node_or_null("WISEVehicleMarketPlaza") != null,
         "ساحة سوق سيارات مفتوحة قابلة لوصول المركبات")
@@ -164,6 +168,14 @@ func _run() -> void:
             amusement_bridge_length += float(segment.get("length", 0.0))
     _check(amusement_bridge_segments == 4 and absf(amusement_bridge_length - 275.0) < 1.0,
         "جسر جزيرة الملاهي متصل بطول 275 م (%d، %.1f م)" % [amusement_bridge_segments, amusement_bridge_length])
+    var guard_bridge_segments := 0
+    var guard_bridge_length := 0.0
+    for segment in routes:
+        if str(segment.get("name", "")) == "جسر الحرس الجمهوري الفاخر":
+            guard_bridge_segments += 1
+            guard_bridge_length += float(segment.get("length", 0.0))
+    _check(guard_bridge_segments == 5 and absf(guard_bridge_length - 275.0) < 1.0,
+        "جسر الحرس الجمهوري الفاخر متصل بطول 275 م (%d، %.1f م)" % [guard_bridge_segments, guard_bridge_length])
 
     var gang_zones := get_nodes_in_group("gang_territory")
     _check(gang_zones.size() == 3,
@@ -234,6 +246,12 @@ func _run() -> void:
         and civic_ids.has("army_hq") and civic_ids.has("republican_guard_hq")
         and civic_ids.has("ems_clinic"),
         "البلدية والمستشفى والشرطة والجيش والحرس والعيادة موجودة كمبانٍ مستقلة")
+    var guard_hq_island_positioned := false
+    for landmark in civic_landmarks:
+        if str(landmark.get_meta("landmark_id", "")) == "republican_guard_hq":
+            guard_hq_island_positioned = landmark.global_position.distance_to(Vector3(2750,0,-4000)) < 1.0
+    _check(guard_hq_island_positioned,
+        "مقر الحرس الجمهوري موضوع فعلياً داخل جزيرته وليس بجانب القاعدة العسكرية")
     var retail := get_nodes_in_group("wise_city_commercial_venues")
     var weapon_count := 0
     var pharmacy_count := 0
