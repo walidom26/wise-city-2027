@@ -982,7 +982,6 @@ func _create_city_retail_and_fuel_network() -> void:
 		{"id":"weapon_shop_01","name":"متجر الأسلحة والذخيرة 1","role":"Weapon Shop 01","kind":"weapon","asset":"external/cc0_buildings/downtown_storefront_row.glb","position":Vector3(-2690,0,-190),"scale":0.44},
 		{"id":"weapon_shop_02","name":"متجر الأسلحة والذخيرة 2","role":"Weapon Shop 02","kind":"weapon","asset":"external/cc0_buildings/corner_grocery_store.glb","position":Vector3(-1440,0,2310),"scale":0.48},
 		{"id":"weapon_shop_03","name":"متجر الأسلحة والذخيرة 3","role":"Weapon Shop 03","kind":"weapon","asset":"external/cc0_buildings/corner_cafe_building.glb","position":Vector3(-190,0,-2690),"scale":0.48},
-		{"id":"weapon_shop_04","name":"متجر الأسلحة والذخيرة 4","role":"Weapon Shop 04","kind":"weapon","asset":"external/cc0_buildings/supermarket_building.glb","position":Vector3(2310,0,2310),"scale":0.40},
 		{"id":"pharmacy_01","name":"صيدلية 1","role":"Pharmacy 01","kind":"pharmacy","asset":"external/cc0_buildings/corner_cafe_building.glb","position":Vector3(-2690,0,1060),"scale":0.46},
 		{"id":"pharmacy_02","name":"صيدلية 2","role":"Pharmacy 02","kind":"pharmacy","asset":"external/cc0_buildings/corner_grocery_store.glb","position":Vector3(-1440,0,-2690),"scale":0.46},
 		{"id":"pharmacy_03","name":"صيدلية 3","role":"Pharmacy 03","kind":"pharmacy","asset":"external/cc0_buildings/downtown_storefront_row.glb","position":Vector3(-190,0,2310),"scale":0.42},
@@ -990,7 +989,6 @@ func _create_city_retail_and_fuel_network() -> void:
 		{"id":"clothing_shop_01","name":"متجر الملابس 1","role":"Clothing Store 01","kind":"clothing","asset":"external/cc0_buildings/city_block_corner_building.glb","position":Vector3(-1440,0,1060),"scale":0.44},
 		{"id":"clothing_shop_02","name":"متجر الملابس 2","role":"Clothing Store 02","kind":"clothing","asset":"external/cc0_buildings/shopping_mall_building.glb","position":Vector3(-190,0,-190),"scale":0.38},
 		{"id":"clothing_shop_03","name":"متجر الملابس 3","role":"Clothing Store 03","kind":"clothing","asset":"external/cc0_buildings/corner_grocery_store.glb","position":Vector3(1060,0,-190),"scale":0.48},
-		{"id":"clothing_shop_04","name":"متجر الملابس 4","role":"Clothing Store 04","kind":"clothing","asset":"external/cc0_buildings/downtown_storefront_row.glb","position":Vector3(2310,0,-2690),"scale":0.42}
 	]
 	for shop in shops:
 		var landmark: Node3D = _add_commercial_venue(str(shop["id"]), str(shop["asset"]), shop["position"] as Vector3, float(shop["scale"]))
