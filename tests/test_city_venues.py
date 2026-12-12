@@ -176,6 +176,10 @@ class CityVenueTests(unittest.TestCase):
         self.assertIn("func open_dealership(dealer_id: String) -> void:", dashboard)
         for dealer_id in ["regular", "luxury", "motorcycles", "sports", "legendary"]:
             self.assertIn('"id":"%s"' % dealer_id, self.main)
+        self.assertIn('vehicle.add_to_group("local_player_vehicle")', self.main)
+        self.assertIn("player.global_position = vehicle.global_position", self.main)
+        interaction_zone = (ROOT / "scripts/systems/interaction_zone.gd").read_text(encoding="utf-8")
+        self.assertIn('body.is_in_group("local_player_vehicle")', interaction_zone)
         self.assertNotIn("_create_commercial_venues(sector_id)", self.world)
         for placeholder in ['_make_landmark("CAR MARKET"', '_make_landmark("WISE THEATRE"',
                             '_make_landmark("CAR AUCTION HALL"', '_make_landmark("TRADING CENTER"']:
