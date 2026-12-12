@@ -153,6 +153,7 @@ class CityVenueTests(unittest.TestCase):
             "func _create_vehicle_market_markers()", "func _show_faction_vehicle_garage(payload: Dictionary)",
             "wise_city_market_showroom_markers", "wise_city_parking_markers",
             "VehicleMarketLogo_", "func _showroom_model_price(model_id: String) -> int:",
+            '"id":"amusement_theatre"',
             "بيع مباشر بين اللاعبين", "func _render_vehicle_sale_offers(payload: Dictionary) -> void:",
             'role.begins_with("Gang HQ ")',
         ]:
