@@ -2097,7 +2097,7 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
         "vehicle_store":
             vehicle.set("drive_enabled", false)
             in_vehicle = false
-            vehicle.remove_from_group("local_player")
+            vehicle.remove_from_group("local_player_vehicle")
             player.collision_layer = _player_collision_layer_before_vehicle
             player.collision_mask = _player_collision_mask_before_vehicle
             if is_instance_valid(camera_pivot) and is_instance_valid(player): camera_pivot.reparent(player)
@@ -2138,7 +2138,7 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             vehicle.set("drive_enabled", false)
             if in_vehicle:
                 in_vehicle = false
-                vehicle.remove_from_group("local_player")
+                vehicle.remove_from_group("local_player_vehicle")
                 player.collision_layer = _player_collision_layer_before_vehicle
                 player.collision_mask = _player_collision_mask_before_vehicle
                 if is_instance_valid(camera_pivot) and is_instance_valid(player): camera_pivot.reparent(player)
@@ -2152,7 +2152,7 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             vehicle.set("drive_enabled", false)
             if in_vehicle:
                 in_vehicle = false
-                vehicle.remove_from_group("local_player")
+                vehicle.remove_from_group("local_player_vehicle")
                 player.collision_layer = _player_collision_layer_before_vehicle
                 player.collision_mask = _player_collision_mask_before_vehicle
                 if is_instance_valid(camera_pivot) and is_instance_valid(player): camera_pivot.reparent(player)
@@ -2753,7 +2753,7 @@ func _toggle_vehicle() -> void:
             _player_collision_mask_before_vehicle = player.collision_mask
             player.collision_layer = 0
             player.collision_mask = 0
-            vehicle.add_to_group("local_player")
+            vehicle.add_to_group("local_player_vehicle")
             player.visible = false
             player.set_physics_process(false)
             vehicle.set("drive_enabled", true)
@@ -2769,7 +2769,7 @@ func _toggle_vehicle() -> void:
             _set_status("اقترب من المركبة ثم اضغط دخول/خروج.")
     else:
         in_vehicle = false
-        vehicle.remove_from_group("local_player")
+        vehicle.remove_from_group("local_player_vehicle")
         player.collision_layer = _player_collision_layer_before_vehicle
         player.collision_mask = _player_collision_mask_before_vehicle
         camera_pivot.reparent(player)
