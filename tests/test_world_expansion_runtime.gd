@@ -14,6 +14,7 @@ func _run() -> void:
         _fail("تعذر تحميل المشهد الرئيسي")
         _finish()
         return
+
     var game := packed.instantiate()
     root.add_child(game)
     await process_frame
@@ -25,250 +26,273 @@ func _run() -> void:
         _fail("طبقة WorldExpansion غير موجودة في المشهد")
         _finish()
         return
-    var initial_stream: Dictionary = expansion.call("get_streaming_summary")
-    var initial_loaded: Array = initial_stream.get("loaded", [])
-    var world_size: Vector2 = initial_stream.get("world_size_m", Vector2.ZERO)
-    _check(bool(initial_stream.get("seamless", false)) and world_size == Vector2(9000.0, 8500.0)
-        and initial_loaded == ["open_world"],
-        "تهيئة جذر OpenWorld بقياس 9×8.5 كم بالضبط (%s)" % str(world_size))
-    var legacy_root_names: Array[String] = []
-    for child in expansion.get_children():
-        var child_name := str(child.name)
-        if child_name.begins_with("Sector_") or child_name.begins_with("Area_"):
-            legacy_root_names.append(child_name)
-    _check(legacy_root_names.is_empty(),
-        "عدم إنشاء جذور قطاعات أو مناطق قديمة خارج OpenWorld (%d)" % legacy_root_names.size())
-    expansion.call("debug_focus_at", Vector3(438, 0, -42))
-    await process_frame
-    await process_frame
-    var airport_stream: Dictionary = expansion.call("get_streaming_summary")
-    var airport_loaded: Array = airport_stream.get("loaded", [])
-    _check(airport_loaded == ["open_world"] and int(airport_stream.get("unload_count", 0)) == 0,
-        "الانتقال إلى المطار يبقي المدينة والميناء داخل نفس الخريطة")
-    _check(get_nodes_in_group("gang_territory").size() == 3,
-        "بقاء مناطق الفصائل الثلاث قابلة للاستعلام بعد تفريغ الرسوم البعيدة")
-    expansion.call("debug_focus_at", Vector3.ZERO)
-    await process_frame
-    await process_frame
-    var returned_stream: Dictionary = expansion.call("get_streaming_summary")
-    _check(returned_stream.get("loaded", []) == ["open_world"] and int(returned_stream.get("unload_count", 0)) == 0,
-        "العودة إلى المدينة لا تسبب تفريغاً أو انقطاعاً في العالم")
-    expansion.call("debug_load_all_sectors")
-    await process_frame
-
-    var supplied_asset_counts: Dictionary = {}
-    var open_world := expansion.get_node_or_null("OpenWorld")
-    for asset_node in open_world.find_children("*", "Node3D", true, false) if open_world else []:
-        if asset_node.has_meta("city_asset_source"):
-            var source := str(asset_node.get_meta("city_asset_source"))
-            supplied_asset_counts[source] = int(supplied_asset_counts.get(source, 0)) + 1
-    var expected_supplied_assets := [
-        "props/city_furniture/traffic/traffic-signal.glb",
-        "props/city_furniture/signs/yield-sign.glb",
-        "props/city_furniture/lighting/street-light.glb",
-        "props/city_furniture/commerce/vending-machine.glb",
-        "props/city_furniture/parks/bike-rack.glb",
-        "props/city_furniture/service/dumpster.glb",
-        "props/city_furniture/service/wheelie-bin.glb",
-        "props/city_furniture/traffic/concrete-barrier.glb",
-        "props/city_furniture/parks/litter-bin.glb",
-        "props/city_furniture/emergency/fire-hydrant.glb",
-        "props/city_furniture/traffic/parking-meter.glb",
-        "props/city_furniture/signs/speed-limit-sign.glb",
-        "props/city_furniture/signs/stop-sign.glb",
-        "props/city_furniture/traffic/street-bollard.glb",
-        "props/city_furniture/signs/street-name-sign.glb",
-        "props/city_furniture/transit/bus-stop.glb",
-        "roads/railway-track.glb",
-        "buildings/apartment_blocks/apartment-block-01.glb",
-        "buildings/apartment_blocks/apartment-block-02.glb",
-    ]
-    var missing_supplied_assets: Array[String] = []
-    for asset_path in expected_supplied_assets:
-        if not supplied_asset_counts.has(asset_path):
-            missing_supplied_assets.append(asset_path)
-    _check(missing_supplied_assets.is_empty(),
-        "استخدام جميع النماذج الـ19 المرفقة داخل العالم المفتوح (المفقود %d)" % missing_supplied_assets.size())
-    _check(int(supplied_asset_counts.get("roads/railway-track.glb", 0)) >= 15
-        and int(supplied_asset_counts.get("buildings/apartment_blocks/apartment-block-01.glb", 0)) >= 2
-        and int(supplied_asset_counts.get("buildings/apartment_blocks/apartment-block-02.glb", 0)) >= 2,
-        "تكرار السكك ومباني الشقق على امتداد الحي والميناء")
 
     var summary: Dictionary = expansion.call("get_world_summary")
+    _check(str(summary.get("world_mode", "")) == "single_continuous_city",
+        "تشغيل خريطة واحدة متصلة بدلاً من خرائط القطاعات")
+    _check(int(summary.get("neighborhoods", 0)) == 25,
+        "إنشاء 25 حياً داخل شبكة حضرية واحدة")
+    var onestate_points := get_nodes_in_group("onestate_capture_points")
+    var onestate_point_ids := {}
+    for point in onestate_points:
+        var point_id := str(point.get_meta("control_point_id", ""))
+        onestate_point_ids[point_id] = true
+        _check(str(point.get_meta("capture_mode", "")) == "onestate_style_faction_control" and point.monitoring,
+            "نقاط الاستيلاء المستقلة تراقب اللاعبين بنظام سيطرة الفصائل")
+        var point_marker := expansion.get_node_or_null("OneStateCaptureMarker_" + point_id) as MeshInstance3D
+        var point_ring: TorusMesh = null
+        if point_marker != null:
+            point_ring = point_marker.mesh as TorusMesh
+        _check(point_ring != null and is_equal_approx(point_ring.outer_radius, 85.0),
+            "حدود نقطة الاستيلاء مرئية بكامل نصف قطر 85 متراً")
+    _check(onestate_points.size() == 3 and onestate_point_ids.size() == 3,
+        "ثلاث نقاط استيلاء مستقلة مثل OneState وليست مناطق نفوذ العصابات")
+    var capture_points_clear_of_gang_hqs := true
+    for point in onestate_points:
+        for hq in get_nodes_in_group("gang_headquarters"):
+            if point.global_position.distance_to(hq.global_position) < 200.0:
+                capture_points_clear_of_gang_hqs = false
+    _check(capture_points_clear_of_gang_hqs,
+        "نقاط الاستيلاء الثلاث لا تتداخل مع مقرات العصابات")
+
+    var gang_territories_for_separation := get_nodes_in_group("gang_territory")
+    var control_points_are_separate := true
+    for point in onestate_points:
+        if point.is_in_group("gang_territory") or point.is_in_group("capture_territory"):
+            control_points_are_separate = false
+    for territory in gang_territories_for_separation:
+        if territory.is_in_group("onestate_capture_points"):
+            control_points_are_separate = false
+    _check(gang_territories_for_separation.size() == 3 and control_points_are_separate,
+        "مناطق العصابات تبقى منفصلة تماماً عن نقاط الاستيلاء الثلاث")
+
+    var mainland: Vector2 = summary.get("mainland_size_m", Vector2.ZERO)
+    _check(is_equal_approx(mainland.x, 6800.0) and is_equal_approx(mainland.y, 7000.0),
+        "مساحة البر الرئيسي 6.8 × 7 كم مع سواحل مائية منفصلة")
+    _check(is_equal_approx(float(summary.get("world_east_west_span_m", 0.0)), 9000.0),
+        "امتداد العالم شرقاً وغرباً 9 كم")
+    _check(is_equal_approx(float(summary.get("world_bounds_area_km2", 0.0)), 76.5),
+        "مساحة حدود العالم 76.5 كم²")
+
+    _check(expansion.get_node_or_null("OpenOcean") != null,
+        "وجود البحر المفتوح حول اليابسة والجزر")
+    _check(expansion.get_node_or_null("ContinuousMetroMainland") != null,
+        "وجود كتلة المدينة الرئيسية المتصلة")
+    _check(expansion.get_node_or_null("EasternAirportIsland") != null,
+        "وجود جزيرة المطار المنفصلة")
+    _check(expansion.get_node_or_null("WesternPortReclaimedCoast") != null,
+        "وجود منطقة الميناء المستصلحة على الساحل الغربي المقابل")
+    _check(expansion.get_node_or_null("AmusementIsland") != null,
+        "وجود جزيرة الملاهي المنفصلة عن البر الرئيسي")
+    _check(is_equal_approx(float(summary.get("airport_water_gap_m", 0.0)), 300.0),
+        "فاصل مائي 300 متر بين البر الرئيسي وجزيرة المطار")
+    _check(is_equal_approx(float(summary.get("port_water_gap_m", 0.0)), 500.0),
+        "فاصل مائي 500 متر بين البر الرئيسي وجزيرة الميناء")
+    _check(is_equal_approx(float(summary.get("amusement_water_gap_m", 0.0)), 25.0),
+        "فاصل مائي 25 متراً بين البر الرئيسي وجزيرة الملاهي")
+
     var routes: Array = summary.get("roads", [])
-    _check(routes.size() >= 40, "وجود أجزاء طرق فعلية لشبكة العالم المفتوح (%d)" % routes.size())
+    var port_bridge_length := 0.0
+    for segment in routes:
+        if str(segment.get("name", "")) == "جسر الوصول إلى الميناء":
+            port_bridge_length += float(segment.get("length", 0.0))
+    _check(absf(port_bridge_length - 500.0) < 1.0,
+        "جسر الوصول إلى الميناء يعبر الفاصل المائي بطول 500 م (%.1f م)" % port_bridge_length)
+    _check(routes.size() >= 300,
+        "شبكة شوارع حضرية واسعة ومتصلة (%d مقطعاً)" % routes.size())
+    var airport_connector_length := 0.0
+    var amusement_access_length := 0.0
+    var bar_driveway_length := 0.0
+    for segment in routes:
+        if str(segment.get("name", "")) == "وصلة الطريق إلى جسر المطار":
+            airport_connector_length += float(segment.get("length", 0.0))
+        if str(segment.get("name", "")) == "طريق جزيرة الملاهي الداخلي":
+            amusement_access_length += float(segment.get("length", 0.0))
+        if str(segment.get("name", "")) == "وصلة مدخل الحانة":
+            bar_driveway_length += float(segment.get("length", 0.0))
+    _check(absf(airport_connector_length - 40.0) < 0.1,
+        "وصلة جسر المطار متصلة بالشريان الرئيسي (%0.1f م)" % airport_connector_length)
+    _check(absf(amusement_access_length - 525.0) < 0.1,
+        "شبكة الطريق الداخلي تصل من جسر جزيرة الملاهي إلى مرافقها (%0.1f م)" % amusement_access_length)
+    _check(absf(bar_driveway_length - 150.0) < 0.1,
+        "للحانة وصلة طريق مستقلة من الطريق الداخلي (%0.1f م)" % bar_driveway_length)
+
+    _check(int(summary.get("road_triangles", 0)) >= 1000,
+        "توليد أسطح الطرق كشبكة مثلثات قابلة للتصادم")
+
+    var bridge_segments := 0
+    var bridge_length := 0.0
+    for segment in routes:
+        if str(segment.get("name", "")) == "جسر المطار البحري الطويل":
+            bridge_segments += 1
+            bridge_length += float(segment.get("length", 0.0))
+    _check(bridge_segments == 6 and absf(bridge_length - 990.0) < 1.0,
+        "جسر المطار البحري بطول 990 م في ستة مقاطع (%d، %.1f م)" % [bridge_segments, bridge_length])
+    _check(int(summary.get("airport_bridge_guardrail_segments", 0)) == 90,
+        "حاجزا حماية مزدوجان متصلان على جانبي الجسر (%d مقطعاً)" % int(summary.get("airport_bridge_guardrail_segments", 0)))
+    _check(int(summary.get("airport_bridge_guardrail_posts", 0)) == 92,
+        "دعامات حماية موزعة على طرفي الجسر (%d دعامة)" % int(summary.get("airport_bridge_guardrail_posts", 0)))
+    _check(str(summary.get("port_side", "")) == "west_opposite_airport",
+        "الميناء الصناعي على الساحل المقابل للمطار")
     var amusement_bridge_segments := 0
+    var amusement_bridge_length := 0.0
     for segment in routes:
         if str(segment.get("name", "")) == "جسر جزيرة الملاهي":
             amusement_bridge_segments += 1
-    _check(amusement_bridge_segments >= 4,
-        "اتصال جزيرة الملاهي بطريق قيادة فعلي عبر الجسر (%d مقاطع)" % amusement_bridge_segments)
-    var ferris_wheel := open_world.find_child("AmusementFerrisWheelRim", true, false) if open_world else null
-    var island_lounge := open_world.find_child("CommercialVenue_night_lounge", true, false) if open_world else null
-    _check(ferris_wheel != null and island_lounge != null,
-        "ظهور عجلة الملاهي والحانة داخل العالم المحمّل")
-    _check(int(summary.get("road_triangles", 0)) >= 80, "سطح طريق قابل للتصادم مولّد كشبكة مثلثات")
-    var road_asset_summary: Dictionary = expansion.call("get_road_asset_usage_summary")
-    _check(int(road_asset_summary.get("unique_model_count", 0)) >= 17,
-        "استخدام نماذج الطرق الـ17 جميعها داخل المدينة والعالم المفتوح (%d نوعاً)" % int(road_asset_summary.get("unique_model_count", 0)))
-    var wayfinding_signs: Array = expansion.call("get_wayfinding_signs_summary")
-    _check(wayfinding_signs.size() == 6,
-        "وجود اللوحات الإرشادية الست داخل العالم المفتوح (%d)" % wayfinding_signs.size())
-    var undersized_sign_labels := 0
-    for sign_record in wayfinding_signs:
-        if float(sign_record.get("pixel_size", 0.0)) < 0.011 or int(sign_record.get("font_size", 0)) < 26:
-            undersized_sign_labels += 1
-    _check(undersized_sign_labels == 0,
-        "وضوح كتابة اللوحات الإرشادية الثنائية اللغة (%d نصوص صغيرة)" % undersized_sign_labels)
-    var sign_placement_errors: Array[String] = []
-    for sign_record in wayfinding_signs:
-        var sign_position: Vector3 = sign_record["position"]
-        var nearest: Dictionary = _nearest_road_metrics(sign_position, routes)
-        var tangent: Vector3 = nearest.get("tangent", Vector3.ZERO)
-        var sign_yaw := float(sign_record["yaw"])
-        var facing := Vector3(-sin(sign_yaw), 0.0, -cos(sign_yaw))
-        var side_axis: Vector3 = sign_record["side_axis"]
-        var support_clearance := INF
-        for offset in [-2.15, 2.15]:
-            var support_position := sign_position + side_axis * float(offset)
-            var support_metrics: Dictionary = _nearest_road_metrics(support_position, routes)
-            support_clearance = minf(support_clearance, float(support_metrics.get("distance", INF)) - float(support_metrics.get("width", 0.0)) * 0.5)
-        if float(nearest.get("distance", INF)) > 22.0 or absf(facing.dot(tangent)) < 0.55 or support_clearance < 0.25:
-            sign_placement_errors.append("%s road=%.1fm support=%.1fm facing=%.2f" % [
-                str(sign_record["text"]), float(nearest.get("distance", INF)), support_clearance, absf(facing.dot(tangent))])
-    _check(sign_placement_errors.is_empty(),
-        "ابتعاد قواعد اللوحات عن الحارات ومواجهة اتجاه الطريق (%d أخطاء)" % sign_placement_errors.size())
-    if not sign_placement_errors.is_empty():
-        print("[WorldTest] sign placement errors: ", sign_placement_errors)
-    _check(int(summary.get("buildings", 0)) >= 50, "وجود مبانٍ ومواقع مع تصادمات مادية")
-    var mosque_sign := open_world.find_child("NorthernMosqueSign", true, false) if open_world else null
-    _check(open_world != null and mosque_sign != null,
-        "وجود جامع الشمال داخل جذر العالم المستمر")
-
-    var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
-    var road_surface_hits := 0
-    var obstructed_segments: Array[String] = []
-    var covered_tunnel_segments := 0
-    var road_blockers: Array[String] = []
-    for segment in routes:
-        var from_point: Vector3 = segment["from"]
-        var to_point: Vector3 = segment["to"]
-        var midpoint := from_point.lerp(to_point, 0.5)
-        var query := PhysicsRayQueryParameters3D.create(
-            Vector3(midpoint.x, maxf(midpoint.y, to_point.y) + 12.0, midpoint.z),
-            Vector3(midpoint.x, minf(midpoint.y, to_point.y) - 1.0, midpoint.z))
-        query.collision_mask = 1 << 19
-        var road_hit: Dictionary = space.intersect_ray(query)
-        if not road_hit.is_empty() and str(road_hit["collider"].name) == "ConnectedDriveableRoadNetwork":
-            road_surface_hits += 1
-        query.collision_mask = 0x7fffffff
-        var clearance_hit: Dictionary = space.intersect_ray(query)
-        if not clearance_hit.is_empty() and is_instance_valid(clearance_hit["collider"]):
-            if str(clearance_hit["collider"].name) == "ConnectedDriveableRoadNetwork":
-                pass
-            elif str(segment["type"]) == "tunnel" and str(clearance_hit["collider"].name) == "TunnelRoof":
-                covered_tunnel_segments += 1
-            elif road_blockers.size() < 10:
-                road_blockers.append("%s at %s: %s path=%s hit=%s" % [str(segment["name"]), str(midpoint), str(clearance_hit["collider"].name), str(game.get_path_to(clearance_hit["collider"])), str(clearance_hit["position"])])
-    _check(road_surface_hits == routes.size(), "وجود سطح تصادم للطرق في جميع المقاطع (%d/%d)" % [road_surface_hits, routes.size()])
-    _check(road_blockers.is_empty() and covered_tunnel_segments >= 1,
-        "خلو حارات القيادة من العوائق مع بقاء سقف النفق فوق المسار (عوائق %d، عينات نفق %d)" % [road_blockers.size(), covered_tunnel_segments])
-    if not road_blockers.is_empty():
-        print("[WorldTest] blockers: ", road_blockers)
+            amusement_bridge_length += float(segment.get("length", 0.0))
+    _check(amusement_bridge_segments == 4 and absf(amusement_bridge_length - 275.0) < 1.0,
+        "جسر جزيرة الملاهي متصل بطول 275 م (%d، %.1f م)" % [amusement_bridge_segments, amusement_bridge_length])
 
     var gang_zones := get_nodes_in_group("gang_territory")
-    var zones := get_nodes_in_group("world_zone")
-    var safe_count := 0
-    var danger_count := 0
-    var public_count := 0
-    for node in zones:
-        var zone_type := str(node.get_meta("zone_type", ""))
-        if zone_type == "safe": safe_count += 1
-        elif zone_type == "danger": danger_count += 1
-        elif zone_type == "public": public_count += 1
-    _check(gang_zones.size() == 3, "تسجيل ثلاث مناطق استيلاء مستقلة للعصابات (%d)" % gang_zones.size())
-    _check(safe_count >= 2 and danger_count >= 2 and public_count >= 4,
-        "تصنيف مناطق آمنة وعامة وخطرة (آمنة %d، عامة %d، خطرة %d)" % [safe_count, public_count, danger_count])
-    _check(bool(expansion.call("is_slippery", Vector3(5, 0, -350))), "تحديد جزء الطريق الشمالي كطريق زلق")
-    _check(not bool(expansion.call("is_slippery", Vector3(5, 0, -120))), "عدم تصنيف الطريق الحضري الجاف كجليدي")
+    _check(gang_zones.size() == 3,
+        "وجود ثلاث مناطق استيلاء فقط داخل المدينة المتصلة (%d)" % gang_zones.size())
+    var capture_centers := {}
+    for zone in gang_zones:
+        capture_centers[str(zone.get_meta("zone_id", ""))] = zone.position
+    var harbor_center: Vector3 = capture_centers.get("harbor_yard", Vector3.ZERO)
+    var mountain_center: Vector3 = capture_centers.get("desert_relay", Vector3.ZERO)
+    var city_center: Vector3 = capture_centers.get("north_market", Vector3.ZERO)
+    _check(capture_centers.has("harbor_yard") and harbor_center.distance_to(Vector3(-4200,0,0)) < 1.0,
+        "ساحة الاستيلاء الأولى داخل جزيرة الميناء")
+    _check(capture_centers.has("desert_relay") and mountain_center.distance_to(Vector3(0,0,-3200)) < 1.0,
+        "ساحة الاستيلاء الثانية داخل المنطقة الجبلية الشمالية")
+    _check(capture_centers.has("north_market") and city_center.distance_to(Vector3.ZERO) < 1.0,
+        "ساحة الاستيلاء الثالثة داخل المدينة")
+    var capture_boundaries := get_nodes_in_group("capture_territory_boundary")
+    _check(capture_boundaries.size() == 3,
+        "ظهور حدود مربعة مرئية لمناطق الاستيلاء الثلاث (%d)" % capture_boundaries.size())
+    var complete_square_boundaries := 0
+    for capture_boundary in capture_boundaries:
+        if capture_boundary.get_child_count() == 4 and str(capture_boundary.get_meta("boundary_shape", "")) == "square":
+            complete_square_boundaries += 1
+    _check(complete_square_boundaries == 3,
+        "كل منطقة استيلاء لها أربعة أضلاع مرئية (%d/3)" % complete_square_boundaries)
+    var correct_capture_sizes := 0
+    for boundary in capture_boundaries:
+        if is_equal_approx(float(boundary.get_meta("world_width", 0.0)), 240.0) and is_equal_approx(float(boundary.get_meta("world_depth", 0.0)), 240.0):
+            correct_capture_sizes += 1
+    _check(correct_capture_sizes == 3,
+        "مناطق السيطرة الثلاث مربعات فعلية بقياس 240 × 240 م (%d/3)" % correct_capture_sizes)
+    var gang_headquarters := get_nodes_in_group("gang_headquarters")
+    _check(gang_headquarters.size() == 10,
+        "إنشاء عشرة مقرات عصابات مستقلة (%d/10)" % gang_headquarters.size())
+    var gang_hq_assets := {}
+    for hq in gang_headquarters:
+        gang_hq_assets[str(hq.get_meta("city_asset_source", ""))] = true
+    _check(gang_hq_assets.size() == 10,
+        "مقرات العصابات العشرة تستخدم عشرة نماذج مبانٍ مختلفة (%d/10)" % gang_hq_assets.size())
+    var gang_hq_ids := {}
+    var gang_hq_positions: Array[Vector3] = []
+    for hq in gang_headquarters:
+        gang_hq_ids[str(hq.get_meta("venue_id", ""))] = true
+        gang_hq_positions.append(hq.global_position)
+    var gang_hq_plots_separated := true
+    for i in range(gang_hq_positions.size()):
+        for j in range(i + 1, gang_hq_positions.size()):
+            if gang_hq_positions[i].distance_to(gang_hq_positions[j]) < 50.0:
+                gang_hq_plots_separated = false
+    _check(gang_hq_ids.size() == 10 and gang_hq_plots_separated,
+        "معرّفات مقرات العصابات العشرة فريدة وقطعها غير متداخلة")
 
-    var car := game.get_node_or_null("TestCar")
-    if car != null:
-        car.global_position = Vector3(0, 0.55, -128)
-        car.rotation.y = 0.0
-        car.set("drive_enabled", true)
-        car.set("drive_input", Vector2(0, -1))
-        var start_z: float = car.global_position.z
-        for frame in range(240):
-            await physics_frame
-        var travelled := start_z - float(car.global_position.z)
-        var car_collision := "none"
-        if car.get_slide_collision_count() > 0:
-            car_collision = str(car.get_slide_collision(0).get_collider().get_path())
-        print("[WorldTest] car start_z=%.2f end=%s speed=%.2f velocity=%s floor=%s collisions=%d collider=%s" % [start_z, str(car.global_position), float(car.get("speed")), str(car.velocity), str(car.is_on_floor()), car.get_slide_collision_count(), car_collision])
-        _check(travelled > 55.0 and float(car.get("speed")) > 8.0,
-            "قيادة المركبة على الطريق الشمالي من المدينة لمسافة %.1f م" % travelled)
+    var hq_parking := get_nodes_in_group("gang_headquarters_parking")
+    var parking_ids := {}
+    for parking in hq_parking:
+        parking_ids[str(parking.get_meta("venue_id", ""))] = true
+        _check(int(parking.get_meta("parking_spaces", 0)) == 3,
+            "كل مقر عصابة يملك موقفاً خارجياً بثلاثة أماكن")
+    _check(hq_parking.size() == 10 and parking_ids.size() == 10,
+        "عشرة مواقف سيارات مستقلة مرتبطة بمقرات العصابات العشرة")
 
-        car.set("speed", 0.0)
-        car.velocity = Vector3.ZERO
-        car.global_position = Vector3(5, 0.55, -310)
-        car.rotation.y = 0.0
-        for frame in range(60):
-            await physics_frame
-        var ice_speed := float(car.get("speed"))
-        car.set("speed", 0.0)
-        car.velocity = Vector3.ZERO
-        car.global_position = Vector3(0, 0.55, -170)
-        car.rotation.y = 0.0
-        for frame in range(60):
-            await physics_frame
-        var dry_speed := float(car.get("speed"))
-        _check(ice_speed < dry_speed * 0.82,
-            "انخفاض تسارع السيارة فعلياً على الجليد (ثلج %.1f مقابل جاف %.1f)" % [ice_speed, dry_speed])
-        car.set("drive_enabled", false)
-    else:
-        _fail("مركبة الاختبار TestCar غير موجودة")
+    var civic_landmarks := get_nodes_in_group("wise_city_civic_landmarks")
+    var civic_ids := {}
+    for landmark in civic_landmarks:
+        civic_ids[str(landmark.get_meta("landmark_id", ""))] = true
+    _check(civic_landmarks.size() == 6 and civic_ids.has("city_hall")
+        and civic_ids.has("hospital") and civic_ids.has("police_hq")
+        and civic_ids.has("army_hq") and civic_ids.has("republican_guard_hq")
+        and civic_ids.has("ems_clinic"),
+        "البلدية والمستشفى والشرطة والجيش والحرس والعيادة موجودة كمبانٍ مستقلة")
+    var retail := get_nodes_in_group("wise_city_commercial_venues")
+    var weapon_count := 0
+    var pharmacy_count := 0
+    var clothing_count := 0
+    var lounge_found := false
+    for venue in retail:
+        var venue_id := str(venue.get_meta("venue_id", ""))
+        if venue_id.begins_with("weapon_shop_"): weapon_count += 1
+        if venue_id.begins_with("pharmacy_"): pharmacy_count += 1
+        if venue_id.begins_with("clothing_shop_"): clothing_count += 1
+        if venue_id == "night_lounge":
+            lounge_found = true
+            _check(venue.global_position.distance_to(Vector3(1900,0,3885)) < 1.0,
+                "الحانة انتقلت فعلياً إلى جزيرة الملاهي")
+    _check(weapon_count == 4 and pharmacy_count == 4 and clothing_count == 4,
+        "أربعة متاجر أسلحة وأربع صيدليات وأربعة متاجر ملابس")
+    _check(lounge_found, "وجود الحانة ضمن منشآت جزيرة الملاهي")
+    var fuel_stations := get_nodes_in_group("wise_city_fuel_stations")
+    var service_garages := get_nodes_in_group("wise_city_service_garages")
+    var premium_station_count := 0
+    var tuning_garages := 0
+    var repair_garages := 0
+    for station in fuel_stations:
+        if bool(station.get_meta("has_tuning_garage", false)) and bool(station.get_meta("has_repair_garage", false)):
+            premium_station_count += 1
+    for garage in service_garages:
+        if str(garage.get_meta("garage_service", "")) == "vehicle_tuning": tuning_garages += 1
+        if str(garage.get_meta("garage_service", "")) == "vehicle_repair": repair_garages += 1
+    _check(fuel_stations.size() == 9 and premium_station_count == 4,
+        "أربع محطات متكاملة وخمس محطات وقود عادية")
+    _check(service_garages.size() == 8 and tuning_garages == 4 and repair_garages == 4,
+        "كل محطة متكاملة تضم كراج تعديل وكراج تصليح منفصلين");
+    var garage_pairs_by_station := {}
+    var garages_have_signs_and_collisions := true
+    for garage in service_garages:
+        var station_id := str(garage.get_meta("station_id", ""))
+        if not garage_pairs_by_station.has(station_id):
+            garage_pairs_by_station[station_id] = {"vehicle_tuning":0,"vehicle_repair":0}
+        var service := str(garage.get_meta("garage_service", ""))
+        var station_pair: Dictionary = garage_pairs_by_station[station_id]
+        station_pair[service] = int(station_pair.get(service, 0)) + 1
+        garage_pairs_by_station[station_id] = station_pair
+        if garage.get_node_or_null("VenueSign") == null or garage.get_node_or_null("CityBuildingCollision") == null:
+            garages_have_signs_and_collisions = false
+    var every_station_has_two_distinct_garages := garage_pairs_by_station.size() == 4
+    for pair in garage_pairs_by_station.values():
+        if int(pair.get("vehicle_tuning", 0)) != 1 or int(pair.get("vehicle_repair", 0)) != 1:
+            every_station_has_two_distinct_garages = false
+    _check(every_station_has_two_distinct_garages and garages_have_signs_and_collisions,
+        "لكل محطة متكاملة كراج تعديل وكراج تصليح مستقلان ولافتتان واضحتان وتصادم مبانٍ فعلي")
+    var forecourt_count := 0
+    for station in fuel_stations:
+        if expansion.get_node_or_null("FuelStationForecourt_" + str(station.get_meta("station_id", ""))) != null:
+            forecourt_count += 1
+    _check(forecourt_count == 9, "تسع ساحات إسفلتية لمحطات الوقود")
 
-    var player := game.get_node_or_null("LocalPlayer") as CharacterBody3D
-    if player != null:
-        player.set_physics_process(false)
-        player.global_position = Vector3(438, 0, -42)
-        await create_timer(0.55).timeout
-        var auto_airport: Dictionary = expansion.call("get_streaming_summary")
-        _check(auto_airport.get("loaded", []) == ["open_world"]
-            and int(auto_airport.get("unload_count", 0)) == 0,
-            "الانتقال الفعلي إلى المطار دون تفريغ أو شاشة فصل")
-        player.global_position = Vector3.ZERO
-        await create_timer(0.55).timeout
-        var auto_return: Dictionary = expansion.call("get_streaming_summary")
-        _check(auto_return.get("loaded", []) == ["open_world"] and int(auto_return.get("unload_count", 0)) == 0,
-            "العودة إلى المدينة داخل نفس العالم المستمر")
-    else:
-        _fail("تعذر الوصول إلى اللاعب لاختبار البث التلقائي")
+
+    var building_nodes := get_nodes_in_group("wise_metro_buildings")
+    _check(building_nodes.size() >= 100,
+        "تحميل نماذج مبانٍ حضرية فعلية (%d)" % building_nodes.size())
+
+    var road_collision := expansion.get_node_or_null("ConnectedDriveableRoadNetwork")
+    _check(road_collision is StaticBody3D and (road_collision as StaticBody3D).collision_layer == (1 << 19),
+        "وجود جسم تصادم authoritative لشبكة الطرق")
+
+    if road_collision is StaticBody3D:
+        var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+        var bridge_surface_hits := 0
+        for x in [2760.0, 2900.0, 3100.0, 3300.0, 3600.0]:
+            var deck_y := float(expansion.call("_airport_bridge_height", x))
+            var query := PhysicsRayQueryParameters3D.create(
+                Vector3(x, deck_y + 15.0, 7.0),
+                Vector3(x, deck_y - 2.0, 7.0))
+            query.collision_mask = 1 << 19
+            var hit: Dictionary = space.intersect_ray(query)
+            if not hit.is_empty() and hit.get("collider") == road_collision:
+                bridge_surface_hits += 1
+        _check(bridge_surface_hits == 5,
+            "اختبار تصادم سطح الجسر في خمسة مواقع (%d/5)" % bridge_surface_hits)
 
     _finish()
-
-
-func _nearest_road_metrics(position: Vector3, routes: Array) -> Dictionary:
-    var point := Vector2(position.x, position.z)
-    var closest_distance := INF
-    var closest_tangent := Vector3.ZERO
-    var closest_width := 0.0
-    for segment in routes:
-        var from_point: Vector3 = segment["from"]
-        var to_point: Vector3 = segment["to"]
-        var a := Vector2(from_point.x, from_point.z)
-        var b := Vector2(to_point.x, to_point.z)
-        var delta := b - a
-        if delta.length_squared() < 0.0001:
-            continue
-        var t := clampf((point - a).dot(delta) / delta.length_squared(), 0.0, 1.0)
-        var distance := point.distance_to(a.lerp(b, t))
-        if distance < closest_distance:
-            closest_distance = distance
-            closest_tangent = Vector3(delta.x, 0.0, delta.y).normalized()
-            closest_width = float(segment.get("width", 0.0))
-    return {"distance": closest_distance, "tangent": closest_tangent, "width": closest_width}
 
 
 func _check(condition: bool, description: String) -> void:

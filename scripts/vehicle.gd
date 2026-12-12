@@ -62,7 +62,7 @@ func gear_label() -> String:
 func _physics_process(delta: float) -> void:
     _collision_damage_cooldown = maxf(0.0, _collision_damage_cooldown - delta)
     var slippery := false
-    if is_instance_valid(_world_expansion):
+    if is_instance_valid(_world_expansion) and _world_expansion.has_method("is_slippery"):
         slippery = bool(_world_expansion.call("is_slippery", global_position))
     var traction := 0.68 if slippery else 1.0
     if vehicle_class in ["offroad", "suv", "pickup", "army", "republican_guard"]:
