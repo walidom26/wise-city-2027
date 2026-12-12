@@ -48,6 +48,8 @@ var held_left := false
 var held_right := false
 var run_held := false
 var in_vehicle := false
+var _player_collision_layer_before_vehicle := 1
+var _player_collision_mask_before_vehicle := 1
 var vehicle_input := Vector2.ZERO
 var touch_look_index := -1
 var touch_look_delta := Vector2.ZERO
@@ -2096,7 +2098,8 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             vehicle.set("drive_enabled", false)
             in_vehicle = false
             vehicle.remove_from_group("local_player")
-            player.add_to_group("local_player")
+            player.collision_layer = _player_collision_layer_before_vehicle
+            player.collision_mask = _player_collision_mask_before_vehicle
             if is_instance_valid(camera_pivot) and is_instance_valid(player): camera_pivot.reparent(player)
             player.set_physics_process(true); player.visible = true
             for child in vehicle.get_children():
@@ -2134,7 +2137,8 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             if in_vehicle:
                 in_vehicle = false
                 vehicle.remove_from_group("local_player")
-                player.add_to_group("local_player")
+                player.collision_layer = _player_collision_layer_before_vehicle
+                player.collision_mask = _player_collision_mask_before_vehicle
                 if is_instance_valid(camera_pivot) and is_instance_valid(player): camera_pivot.reparent(player)
                 camera_pivot.position = Vector3(0, 1.45, 0)
                 player.global_position = vehicle.global_position + vehicle.global_basis.x * 2.5
@@ -2742,7 +2746,10 @@ func _toggle_vehicle() -> void:
     if not in_vehicle:
         if player.global_position.distance_to(vehicle.global_position) < 5.0:
             in_vehicle = true
-            player.remove_from_group("local_player")
+            _player_collision_layer_before_vehicle = player.collision_layer
+            _player_collision_mask_before_vehicle = player.collision_mask
+            player.collision_layer = 0
+            player.collision_mask = 0
             vehicle.add_to_group("local_player")
             player.visible = false
             player.set_physics_process(false)
@@ -2760,7 +2767,8 @@ func _toggle_vehicle() -> void:
     else:
         in_vehicle = false
         vehicle.remove_from_group("local_player")
-        player.add_to_group("local_player")
+        player.collision_layer = _player_collision_layer_before_vehicle
+        player.collision_mask = _player_collision_mask_before_vehicle
         camera_pivot.reparent(player)
         camera_pivot.position = Vector3(0, 1.45, 0)
         player.global_position = vehicle.global_position + vehicle.global_basis.x * 2.5
@@ -4455,6 +4463,10 @@ func _exit_interior() -> void:
     active_interior_role = ""
 
 func _process(delta: float) -> void:
+    if in_vehicle and is_instance_valid(player) and is_instance_valid(vehicle):
+        # Keep the player node authoritative while the vehicle is the physical trigger body.
+        player.global_position = vehicle.global_position
+        player.global_rotation = vehicle.global_rotation
     if is_instance_valid(player) and interior_active:
         FactionRecruitmentSystem.update_local_position(player.global_position, active_interior_role, delta)
     _position_save_elapsed += delta
