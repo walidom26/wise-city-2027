@@ -472,7 +472,8 @@ func _on_interaction_zone_activated(zone_id: StringName, action_key: StringName,
                 _set_status("تعذر فتح مرآب الفصيل: " + str(garage_error))
         return
     if action_key == &"personal_garage":
-        active_parking_spawn_position = payload.get("spawn_position", Vector3.ZERO)
+        var requested_spawn: Variant = payload.get("spawn_position", Vector3.ZERO)
+        active_parking_spawn_position = requested_spawn if requested_spawn is Vector3 else Vector3.ZERO
         if active_parking_spawn_position == Vector3.ZERO:
             var active_zone := get_node_or_null(NodePath(String(zone_id))) as Area3D
             if is_instance_valid(active_zone):
@@ -2989,6 +2990,12 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
         {"return_to_city":true}, Color("#43D9FF"), "E", false, 4.2, interior_root)
     if is_instance_valid(exit_marker):
         exit_marker.add_to_group("wise_city_interior_exit_markers")
+    if role in ["Police", "Mountain Military", "Republican Guard", "Hospital"]:
+        var faction_garage_marker := _create_city_marker("InteriorFactionGarage_" + role.replace(" ", "_"),
+            "مرآب مركبات الفصيل", "faction_garage", offset + Vector3(7.0, 0.05, -4.0),
+            {"faction_role":role}, Color("#54D6A0"), "F", false, 4.2, interior_root)
+        if is_instance_valid(faction_garage_marker):
+            faction_garage_marker.add_to_group("wise_city_faction_garage_markers")
     if role == "Police":
         police_hq_offset = offset
         police_hq_floor = 0
