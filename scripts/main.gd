@@ -2041,7 +2041,11 @@ func _on_api_request_finished(operation: String, success: bool, payload: Diction
             _online_feedback("تم إنشاء عرض البيع المباشر. ينتظر تأكيد الطرفين.")
             ApiClient.fetch_vehicle_sale_offers()
         "vehicle_sale_confirm":
-            _online_feedback("تم تسجيل التأكيد. إذا أكد الطرف الآخر أيضاً ستُنقل الملكية ويُحوّل المبلغ.")
+            if str(payload.get("status", "")) == "completed":
+                _online_feedback("اكتمل البيع ونُقلت ملكية المركبة إلى المشتري وحُوّل المبلغ للطرفين.")
+                ApiClient.fetch_my_vehicles()
+            else:
+                _online_feedback("تم تسجيل تأكيدك. تنتظر العملية تأكيد الطرف الآخر قبل نقل الملكية.")
             ApiClient.fetch_vehicle_sale_offers()
         "vehicle_sale_cancel":
             _online_feedback("تم إلغاء عرض البيع.")
