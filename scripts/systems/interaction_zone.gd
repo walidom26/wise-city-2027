@@ -108,11 +108,11 @@ func _add_line(at: Vector3, dimensions: Vector3) -> void:
     add_child(line)
 
 func _on_body_entered(body: Node3D) -> void:
-    if body.is_in_group("local_player"):
+    if body.is_in_group("local_player") or body.is_in_group("local_player_vehicle"):
         InteractionZones.zone_entered(self)
 
 func _on_body_exited(body: Node3D) -> void:
-    if body.is_in_group("local_player"):
+    if body.is_in_group("local_player") or body.is_in_group("local_player_vehicle"):
         InteractionZones.zone_exited(self)
 
 func request_interaction() -> void:
