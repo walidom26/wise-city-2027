@@ -293,6 +293,7 @@ func get_world_summary() -> Dictionary:
 		"onestate_capture_points": get_tree().get_nodes_in_group("onestate_capture_points").size(),
 		"gang_headquarters": get_tree().get_nodes_in_group("gang_headquarters").size(),
 		"gang_hq_parking": get_tree().get_nodes_in_group("gang_headquarters_parking").size(),
+		"civic_faction_landmarks": get_tree().get_nodes_in_group("wise_city_civic_landmarks").size(),
 		"weapon_shops": weapon_shop_count,
 		"pharmacies": pharmacy_count,
 		"clothing_shops": clothing_shop_count,
