@@ -172,7 +172,7 @@ class CityVenueTests(unittest.TestCase):
         self.assertIn("GUARD_ISLAND_CENTER", self.world)
         self.assertIn("جسر الحرس الجمهوري الفاخر", self.world)
         self.assertIn("Vector3(2750,0,-4075)", self.world)
-        self.assertIn("Vector3(2750,0,-3992)", self.main)
+        self.assertIn("Vector3(2750,0,-4067)", self.main)
         dashboard = (ROOT / "scripts/systems/vehicle_dealership_dashboard.gd").read_text(encoding="utf-8")
         self.assertIn("func open_dealership(dealer_id: String) -> void:", dashboard)
         for dealer_id in ["regular", "luxury", "motorcycles", "sports", "legendary"]:
