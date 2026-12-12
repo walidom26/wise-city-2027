@@ -4400,10 +4400,10 @@ func _show_faction_vehicle_garage(payload: Dictionary) -> void:
         var button := Button.new()
         button.text = "استلام • " + label
         button.custom_minimum_size.y = 48
-        button.disabled = active_server_vehicle_id > 0 or not active_faction_lease_token.is_empty()
+        button.disabled = in_vehicle or active_server_vehicle_id > 0 or not active_faction_lease_token.is_empty()
         button.pressed.connect(func():
-            if active_server_vehicle_id > 0 or not active_faction_lease_token.is_empty():
-                _online_feedback("أعد المركبة الحالية أولاً قبل استلام مركبة فصيل أخرى.")
+            if in_vehicle or active_server_vehicle_id > 0 or not active_faction_lease_token.is_empty():
+                _online_feedback("اخرج من المركبة الحالية وأعد أي مركبة عهدة قبل استلام مركبة فصيل أخرى.")
                 return
             var dispatch_error: Error = ApiClient.dispatch_faction_vehicle(model_id)
             if dispatch_error != OK:
