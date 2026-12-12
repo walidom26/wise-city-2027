@@ -188,7 +188,7 @@ func _create_republican_guard_island() -> void:
 	# The Republican Guard has its own secured island, separate from the army base and port.
 	# Access is limited to the dedicated luxury bridge from the mainland road grid.
 	_ground_patch("RepublicanGuardIsland", GUARD_ISLAND_CENTER + Vector3(0.0, -0.18, 0.0), GUARD_ISLAND_SIZE, GRASS)
-	_ground_patch("GuardIslandParadeGround", GUARD_ISLAND_CENTER + Vector3(0.0, -0.025, 95.0), Vector2(260.0, 150.0), CONCRETE)
+	_ground_patch("GuardIslandParadeGround", GUARD_ISLAND_CENTER + Vector3(250.0, -0.025, -70.0), Vector2(180.0, 100.0), CONCRETE)
 	for pier_z in [-3555.0, -3665.0, -3720.0]:
 		_add_city_asset("roads/highway-bridge-pier.glb", Vector3(2750.0, 0.0, pier_z), PI * 0.5, 0.9)
 	var bridge_rail_heights: Array[float] = [3.2, 6.7, 8.2, 6.7, 3.2]
