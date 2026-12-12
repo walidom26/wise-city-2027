@@ -166,6 +166,7 @@ var challenge_status_label: Label
 var active_challenge_event_id := ""
 var pending_challenge_checkpoint := 0
 var personal_parking_zone: Area3D
+var active_parking_spawn_position := Vector3.ZERO
 var faction_test_panel: CanvasLayer
 
 func _ready() -> void:
@@ -265,19 +266,184 @@ func _ready() -> void:
 func _setup_interaction_zones() -> void:
     if not InteractionZones.zone_activated.is_connected(_on_interaction_zone_activated):
         InteractionZones.zone_activated.connect(_on_interaction_zone_activated)
-    var parking := INTERACTION_ZONE_SCENE.instantiate() as Area3D
-    parking.name = "PersonalParkingBay_01"
-    parking.set("zone_id", &"personal_parking_01")
-    parking.set("zone_title", "موقف مركباتك")
-    parking.set("action_key", &"personal_garage")
-    parking.set("zone_color", Color("#FFFFFF"))
-    parking.set("icon_text", "P")
-    parking.set("parking_style", true)
-    parking.set("detection_radius", 3.6)
-    add_child(parking)
-    parking.global_position = player.global_position + Vector3(0.0, -0.12, 2.5)
+    var parking := _create_city_marker("PersonalParkingBay_01", "موقف مركباتك", "personal_garage",
+        player.global_position + Vector3(0.0, -0.12, 2.5),
+        {"spawn_position": player.global_position + Vector3(0.0, -0.12, 2.5)}, Color("#F2C94C"), "P", true, 3.6)
     personal_parking_zone = parking
+    active_parking_spawn_position = parking.global_position
+    _create_city_entry_markers()
+    _create_city_parking_markers()
+    _create_vehicle_market_markers()
     _build_gang_territory_zones()
+
+func _create_city_marker(zone_id: String, title: String, action: String, position: Vector3,
+        payload: Dictionary = {}, marker_color: Color = Color("#F2C94C"), icon: String = "E",
+        parking_style: bool = false, radius: float = 4.2) -> Area3D:
+    var zone := INTERACTION_ZONE_SCENE.instantiate() as Area3D
+    if zone == null:
+        push_warning("[CityMarkers] Unable to instantiate interaction marker: " + zone_id)
+        return null
+    zone.name = zone_id
+    zone.set("zone_id", StringName(zone_id))
+    zone.set("zone_title", title)
+    zone.set("action_key", StringName(action))
+    zone.set("activation_payload", payload.duplicate(true))
+    zone.set("required_faction", "")
+    zone.set("minimum_rank", 1)
+    zone.set("permission_key", "")
+    zone.set("zone_color", marker_color)
+    zone.set("icon_text", icon)
+    zone.set("parking_style", parking_style)
+    zone.set("detection_radius", radius)
+    add_child(zone)
+    zone.global_position = position
+    if parking_style:
+        var pad := MeshInstance3D.new()
+        pad.name = "ParkingPad"
+        var pad_mesh := PlaneMesh.new()
+        pad_mesh.size = Vector2(11.0, 7.0)
+        pad.mesh = pad_mesh
+        pad.position.y = -0.075
+        var pad_material := StandardMaterial3D.new()
+        pad_material.albedo_color = Color("#30363B")
+        pad_material.roughness = 0.94
+        pad.material_override = pad_material
+        pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        zone.add_child(pad)
+        zone.add_to_group("wise_city_parking_markers")
+    return zone
+
+func _create_city_entry_markers() -> void:
+    var catalog_path := "res://data/city_venues_catalog.json"
+    if not FileAccess.file_exists(catalog_path):
+        push_warning("[CityMarkers] Missing city venue catalog.")
+        return
+    var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(catalog_path))
+    if not parsed is Dictionary:
+        push_warning("[CityMarkers] City venue catalog JSON is invalid.")
+        return
+    for record in parsed.get("venues", []):
+        if not record is Dictionary:
+            continue
+        var coordinates: Array = record.get("entry_position", record.get("position", []))
+        if coordinates.size() != 3:
+            continue
+        var venue_id := str(record.get("id", ""))
+        var role := str(record.get("role", ""))
+        var title := str(record.get("name_ar", venue_id))
+        if venue_id.is_empty() or role.is_empty():
+            continue
+        var entry := Vector3(float(coordinates[0]), float(coordinates[1]), float(coordinates[2]))
+        var color := Color("#F2C94C")
+        if role.begins_with("Gang HQ "):
+            color = Color("#FF6D00")
+        elif role.contains("Dealership") or role == "Car Market":
+            color = Color("#42C7FF")
+        elif role in ["Police", "Mountain Military", "Republican Guard", "Hospital", "EMS"]:
+            color = Color("#54D6A0")
+        var marker := _create_city_marker("CityEntry_" + venue_id, "دخول • " + title,
+            "landmark_entry", entry, {"name":title,"role":role,"position":entry,"venue_id":venue_id},
+            color, "E", false, 4.8)
+        if is_instance_valid(marker):
+            marker.add_to_group("wise_city_entry_markers")
+    var civic_entries: Array[Dictionary] = [
+        {"id":"police_hq","name":"مركز الشرطة الرئيسي","role":"Police","position":Vector3(-2800,0,2808)},
+        {"id":"city_hall","name":"مقر البلدية","role":"Government","position":Vector3(0,0,-104)},
+        {"id":"hospital","name":"المستشفى المركزي","role":"Hospital","position":Vector3(0,0,-1354)},
+        {"id":"ems_clinic","name":"عيادة الإسعاف","role":"EMS","position":Vector3(180,0,-1354)},
+        {"id":"guard_hq","name":"مقر الحرس الجمهوري","role":"Republican Guard","position":Vector3(2800,0,-2792)},
+        {"id":"army_hq","name":"القاعدة العسكرية الرئيسية","role":"Mountain Military","position":Vector3(-2800,0,-2792)}
+    ]
+    for site in civic_entries:
+        var pos: Vector3 = site["position"]
+        var marker := _create_city_marker("CityEntry_" + str(site["id"]), "دخول • " + str(site["name"]),
+            "landmark_entry", pos, {"name":str(site["name"]),"role":str(site["role"]),"position":pos,"venue_id":str(site["id"])},
+            Color("#54D6A0"), "E", false, 4.8)
+        if is_instance_valid(marker):
+            marker.add_to_group("wise_city_entry_markers")
+
+func _create_city_parking_markers() -> void:
+    var sites: Array[Dictionary] = [
+        {"id":"police_front","name":"موقف أمام مركز الشرطة","pos":Vector3(-2845,0,2832)},
+        {"id":"army_front","name":"موقف أمام القاعدة العسكرية","pos":Vector3(-2845,0,-2832)},
+        {"id":"guard_front","name":"موقف أمام الحرس الجمهوري","pos":Vector3(2845,0,-2832)},
+        {"id":"hospital_front","name":"موقف المستشفى والعيادة","pos":Vector3(205,0,-1390)},
+        {"id":"theatre_front","name":"موقف المسرح","pos":Vector3(1420,0,3770)},
+        {"id":"lounge_front","name":"موقف الحانة","pos":Vector3(1940,0,3925)},
+        {"id":"downtown_public_01","name":"موقف وسط المدينة 1","pos":Vector3(-650,0,-650)},
+        {"id":"downtown_public_02","name":"موقف وسط المدينة 2","pos":Vector3(650,0,-650)},
+        {"id":"downtown_public_03","name":"موقف وسط المدينة 3","pos":Vector3(-650,0,650)},
+        {"id":"downtown_public_04","name":"موقف وسط المدينة 4","pos":Vector3(650,0,650)},
+        {"id":"north_public_01","name":"موقف الحي الشمالي","pos":Vector3(-1250,0,-2500)},
+        {"id":"east_public_01","name":"موقف الحي الشرقي","pos":Vector3(2500,0,-1250)},
+        {"id":"south_public_01","name":"موقف الحي الجنوبي","pos":Vector3(1250,0,2500)},
+        {"id":"west_public_01","name":"موقف الحي الغربي","pos":Vector3(-2500,0,1250)}
+    ]
+    for site in sites:
+        var pos: Vector3 = site["pos"]
+        var marker := _create_city_marker("Parking_" + str(site["id"]), str(site["name"]),
+            "personal_garage", pos, {"spawn_position":pos}, Color("#F2C94C"), "P", true, 4.5)
+        if is_instance_valid(marker):
+            marker.add_to_group("wise_city_parking_markers")
+        if str(site["id"]) in ["police_front", "army_front", "guard_front"]:
+            var faction_marker := _create_city_marker("FactionGarage_" + str(site["id"]),
+                "مرآب مركبات الفصيل", "faction_garage", pos + Vector3(0.0,0.0,-6.0),
+                {"site":str(site["id"])}, Color("#54D6A0"), "F", false, 4.5)
+            if is_instance_valid(faction_marker):
+                faction_marker.add_to_group("wise_city_faction_garage_markers")
+    var catalog_path := "res://data/city_venues_catalog.json"
+    if not FileAccess.file_exists(catalog_path):
+        return
+    var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(catalog_path))
+    if not parsed is Dictionary:
+        return
+    for record in parsed.get("venues", []):
+        if not record is Dictionary:
+            continue
+        var category := str(record.get("category", ""))
+        var id := str(record.get("id", ""))
+        var building: Array = record.get("building_position", record.get("position", []))
+        if building.size() != 3:
+            continue
+        var pos := Vector3(float(building[0]), 0.0, float(building[2]))
+        if category == "gang_headquarters":
+            pos += Vector3(42.0, 0.0, 34.0)
+        elif category in ["weapon_shop", "pharmacy_shop", "clothing_shop"]:
+            pos += Vector3(22.0, 0.0, 24.0)
+        elif category == "vehicle_dealership":
+            pos += Vector3(28.0, 0.0, 30.0)
+        else:
+            continue
+        var marker := _create_city_marker("Parking_" + id, "موقف • " + str(record.get("name_ar", id)),
+            "personal_garage", pos, {"spawn_position":pos}, Color("#F2C94C"), "P", true, 4.5)
+        if is_instance_valid(marker):
+            marker.add_to_group("wise_city_parking_markers")
+    var gang_positions: Array[Vector3] = [
+        Vector3(-3200,0,1250),Vector3(-2320,0,-1070),Vector3(-1070,0,180),Vector3(180,0,2680),Vector3(2680,0,2680),
+        Vector3(-2320,0,-2320),Vector3(180,0,-2320),Vector3(2680,0,180),Vector3(1430,0,1430),Vector3(-2320,0,1430)
+    ]
+    for index in range(gang_positions.size()):
+        var pos: Vector3 = gang_positions[index] + Vector3(42.0,0.0,34.0)
+        var marker := _create_city_marker("Parking_GangHQ_%02d" % (index + 1), "موقف مقر العصابة %d" % (index + 1),
+            "personal_garage", pos, {"spawn_position":pos}, Color("#F2C94C"), "P", true, 4.5)
+        if is_instance_valid(marker):
+            marker.add_to_group("wise_city_parking_markers")
+
+func _create_vehicle_market_markers() -> void:
+    var dealer_sites: Array[Dictionary] = [
+        {"id":"regular","title":"معرض السيارات العادية","pos":Vector3(-84,0,-104),"icon":"1"},
+        {"id":"luxury","title":"معرض السيارات الفاخرة","pos":Vector3(-42,0,-104),"icon":"2"},
+        {"id":"motorcycles","title":"معرض الدراجات النارية","pos":Vector3(0,0,-104),"icon":"3"},
+        {"id":"sports","title":"معرض السيارات الرياضية","pos":Vector3(42,0,-104),"icon":"4"},
+        {"id":"legendary","title":"معرض السيارات الأسطورية","pos":Vector3(84,0,-104),"icon":"★"}
+    ]
+    for site in dealer_sites:
+        var pos: Vector3 = site["pos"]
+        var marker := _create_city_marker("VehicleMarketLogo_" + str(site["id"]),
+            str(site["title"]), "vehicle_showroom", pos, {"dealership_id":str(site["id"])},
+            Color("#43D9FF"), str(site["icon"]), false, 5.0)
+        if is_instance_valid(marker):
+            marker.add_to_group("wise_city_market_showroom_markers")
 
 func _build_gang_territory_zones() -> void:
     var territories := [
@@ -295,8 +461,32 @@ func _build_gang_territory_zones() -> void:
             zone.set("detection_radius", 4.0)
             zone.set("zone_id", StringName("gang_turf_" + key))
 
-func _on_interaction_zone_activated(_zone_id: StringName, action_key: StringName, payload: Dictionary) -> void:
+func _on_interaction_zone_activated(zone_id: StringName, action_key: StringName, payload: Dictionary) -> void:
+    if action_key == &"landmark_entry":
+        var target_position: Vector3 = payload.get("position", Vector3.ZERO)
+        _request_enter_landmark(str(payload.get("name", "المبنى")), str(payload.get("role", "")), target_position)
+        return
+    if action_key == &"landmark_exit":
+        _exit_interior()
+        return
+    if action_key == &"vehicle_showroom":
+        if is_instance_valid(vehicle_dealership_dashboard):
+            vehicle_dealership_dashboard.call("open_dealership", str(payload.get("dealership_id", "regular")))
+        return
+    if action_key == &"faction_garage":
+        if ApiClient.access_token.is_empty():
+            _set_status("مرآب الفصيل يتطلب تسجيل الدخول وعضوية مقبولة وعلى رأس العمل.")
+        else:
+            var garage_error: Error = ApiClient.fetch_faction_vehicle_garage()
+            if garage_error != OK:
+                _set_status("تعذر فتح مرآب الفصيل: " + str(garage_error))
+        return
     if action_key == &"personal_garage":
+        active_parking_spawn_position = payload.get("spawn_position", Vector3.ZERO)
+        if active_parking_spawn_position == Vector3.ZERO:
+            var active_zone := get_node_or_null(NodePath(String(zone_id))) as Area3D
+            if is_instance_valid(active_zone):
+                active_parking_spawn_position = active_zone.global_position
         if is_instance_valid(personal_garage_dashboard):
             personal_garage_dashboard.call("_toggle_panel")
         return
@@ -351,16 +541,22 @@ func _on_interaction_zone_activated(_zone_id: StringName, action_key: StringName
             _set_status("هذه العلامة لا تملك إجراءً مرتبطاً بعد.")
 
 func get_personal_parking_spawn_position() -> Vector3:
-    if not is_instance_valid(personal_parking_zone):
+    var parking_position := active_parking_spawn_position
+    if parking_position == Vector3.ZERO and is_instance_valid(personal_parking_zone):
+        parking_position = personal_parking_zone.global_position
+    if parking_position == Vector3.ZERO:
         return player.global_position + Vector3(3.0, 0.0, 0.0)
-    return personal_parking_zone.global_position + Vector3(3.0, 0.0, 0.0)
+    return parking_position + Vector3(0.0, 0.55, 4.0)
 
 func can_spawn_personal_vehicle() -> bool:
-    if not is_instance_valid(player) or not is_instance_valid(personal_parking_zone):
+    if not is_instance_valid(player):
         _set_status("موقف المركبات غير جاهز حالياً.")
         return false
-    if player.global_position.distance_to(personal_parking_zone.global_position) > 5.0:
-        _set_status("اقترب من موقفك الأبيض لإخراج مركبتك الشخصية.")
+    var parking_position := active_parking_spawn_position
+    if parking_position == Vector3.ZERO and is_instance_valid(personal_parking_zone):
+        parking_position = personal_parking_zone.global_position
+    if parking_position == Vector3.ZERO or player.global_position.distance_to(parking_position) > 7.0:
+        _set_status("اقترب من الشعار الدائري لموقف السيارات لإخراج مركبتك.")
         return false
     var spawn_position := get_personal_parking_spawn_position()
     var clearance := BoxShape3D.new()
@@ -2546,6 +2742,8 @@ func _toggle_vehicle() -> void:
     if not in_vehicle:
         if player.global_position.distance_to(vehicle.global_position) < 5.0:
             in_vehicle = true
+            player.remove_from_group("local_player")
+            vehicle.add_to_group("local_player")
             player.visible = false
             player.set_physics_process(false)
             vehicle.set("drive_enabled", true)
@@ -2561,6 +2759,8 @@ func _toggle_vehicle() -> void:
             _set_status("اقترب من المركبة ثم اضغط دخول/خروج.")
     else:
         in_vehicle = false
+        vehicle.remove_from_group("local_player")
+        player.add_to_group("local_player")
         camera_pivot.reparent(player)
         camera_pivot.position = Vector3(0, 1.45, 0)
         player.global_position = vehicle.global_position + vehicle.global_basis.x * 2.5
@@ -2593,21 +2793,28 @@ func _try_enter_landmark() -> bool:
     if best_distance > 12.0:
         _set_status("اقترب من باب أحد المباني المهمة ثم اضغط دخول/خروج.")
         return false
+    return _request_enter_landmark(str(nearest.name), str(nearest.role), nearest.pos)
+
+func _request_enter_landmark(display_name: String, role: String, target_position: Vector3) -> bool:
+    if in_vehicle:
+        _set_status("أوقف المركبة في الموقف القريب ثم ادخل المبنى سيراً على الأقدام.")
+        return false
     if not active_local_job_id.is_empty() and player.global_position.distance_to(active_local_job_target) <= 16.0:
-        if _complete_local_job_if_ready(str(nearest.role)):
+        if _complete_local_job_if_ready(role):
             return true
-    if delivery_active and str(nearest.role) == "Trading Center":
+    if delivery_active and role == "Trading Center":
         var elapsed := Time.get_unix_time_from_system() - delivery_started_at
         var reward := 450 + mini(int(elapsed), 300)
         GameCore.earn_cash(reward, "إكمال مهمة توصيل محلية")
         delivery_active = false
         _set_status("اكتملت مهمة التوصيل! مكافأة " + str(reward) + " نقدًا. الرصيد " + str(GameCore.profile.cash))
-    var access := _landmark_access(str(nearest.role))
+    var access := _landmark_access(role)
+    var target := {"name":display_name,"role":role,"pos":target_position}
     if not access.is_empty() and not ApiClient.access_token.is_empty():
         if pending_landmark_access:
             _set_status("جارٍ التحقق من طلب الدخول السابق...")
             return true
-        pending_landmark = nearest.duplicate(true)
+        pending_landmark = target.duplicate(true)
         pending_landmark_access = true
         var request_error: Error = ApiClient.check_v27_faction_room_access(str(access.faction_id), str(access.room_id))
         if request_error != OK:
@@ -2617,7 +2824,7 @@ func _try_enter_landmark() -> bool:
         else:
             _set_status("جارٍ التحقق من بطاقة الدخول والرتبة على الخادم...")
         return true
-    _enter_interior(str(nearest.name), str(nearest.role), nearest.pos)
+    _enter_interior(display_name, role, target_position)
     return true
 
 
@@ -2781,6 +2988,11 @@ func _enter_interior(display_name: String, role: String, origin: Vector3) -> voi
     add_child(interior_root)
     # A dedicated furnished interior room, generated at a remote coordinate to avoid the city geometry.
     var offset := _interior_offset_for_role(role)
+    var exit_marker := _create_city_marker("InteriorExit_" + str(Time.get_ticks_msec()),
+        "خروج إلى المدينة", "landmark_exit", offset + Vector3(0.0, 0.05, 7.5),
+        {"return_to_city":true}, Color("#43D9FF"), "↗", false, 4.2)
+    if is_instance_valid(exit_marker):
+        exit_marker.add_to_group("wise_city_interior_exit_markers")
     if role == "Police":
         police_hq_offset = offset
         police_hq_floor = 0
