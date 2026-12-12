@@ -226,8 +226,8 @@ func _run() -> void:
             lounge_found = true
             _check(venue.global_position.distance_to(Vector3(1900,0,3885)) < 1.0,
                 "الحانة انتقلت فعلياً إلى جزيرة الملاهي")
-    _check(weapon_count == 4 and pharmacy_count == 4 and clothing_count == 4,
-        "أربعة متاجر أسلحة وأربع صيدليات وأربعة متاجر ملابس")
+    _check(weapon_count == 3 and pharmacy_count == 4 and clothing_count == 3,
+        "ثلاثة متاجر أسلحة وأربع صيدليات وثلاثة متاجر ملابس")
     _check(lounge_found, "وجود الحانة ضمن منشآت جزيرة الملاهي")
     var fuel_stations := get_nodes_in_group("wise_city_fuel_stations")
     var service_garages := get_nodes_in_group("wise_city_service_garages")
