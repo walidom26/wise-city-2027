@@ -177,7 +177,6 @@ func _ready() -> void:
             capture_mode = true
     _build_environment()
     _build_city()
-    _build_district()
     _build_player()
     player.add_to_group("local_player")
     _setup_interaction_zones()
