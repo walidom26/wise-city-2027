@@ -586,47 +586,72 @@ func _add_route(label: String, road_type: String, width: float, points: Array) -
 	for i in range(p.size() - 1):
 		var a := p[i]
 		var b := p[i + 1]
-		var flat_delta := Vector3(b.x - a.x, 0, b.z - a.z)
+		var flat_delta := Vector3(b.x - a.x, 0.0, b.z - a.z)
 		var length := flat_delta.length()
 		if length < 0.1:
 			continue
-		var side := Vector3(-flat_delta.z, 0, flat_delta.x).normalized()
-		var aa := a + Vector3(0, 0.08, 0)
-		var bb := b + Vector3(0, 0.08, 0)
-		_add_road_quad(_shoulder_tool, aa, bb, route_width * 0.5 + edge_width, Vector3.UP, null)
-		_add_road_quad(_road_tool, aa + Vector3(0, 0.035, 0), bb + Vector3(0, 0.035, 0), route_width * 0.5, Vector3.UP, null)
-		var face_height_a := aa.y + 0.035
-		var face_height_b := bb.y + 0.035
-		var left_a := Vector3(a.x, face_height_a, a.z) + side * (route_width * 0.5)
-		var right_a := Vector3(a.x, face_height_a, a.z) - side * (route_width * 0.5)
-		var left_b := Vector3(b.x, face_height_b, b.z) + side * (route_width * 0.5)
-		var right_b := Vector3(b.x, face_height_b, b.z) - side * (route_width * 0.5)
-		_road_faces.append(left_a); _road_faces.append(left_b); _road_faces.append(right_b)
-		_road_faces.append(left_a); _road_faces.append(right_b); _road_faces.append(right_a)
-		if road_type != "runway":
-			_add_road_edge_lines(a, b, side, route_width, road_type)
-			if road_type in ["highway", "arterial", "local", "race", "bridge"]:
-				var dash_len := 4.2 if road_type in ["highway", "arterial", "bridge"] else 2.6
-				var dash_gap := 15.0 if road_type in ["highway", "arterial", "bridge"] else 11.0
-				var lane_offsets: Array[float] = [0.0]
-				if road_type in ["highway", "arterial", "bridge"]:
-					# Two carriageways with separate lane guides on either side of the median.
-					lane_offsets = [-route_width * 0.24, route_width * 0.24]
-				for lane_offset in lane_offsets:
+		var side := Vector3(-flat_delta.z, 0.0, flat_delta.x).normalized()
+		# Subdivide long road spans into <= 50 m collision/visual quads. This
+		# keeps the road mesh well-conditioned and produces a dense continuous
+		# triangle surface instead of one very long collision polygon per span.
+		var chunk_count := maxi(1, ceili(length / 50.0))
+		for chunk_index in range(chunk_count):
+			var t0 := float(chunk_index) / float(chunk_count)
+			var t1 := float(chunk_index + 1) / float(chunk_count)
+			var a0 := a.lerp(b, t0)
+			var b0 := a.lerp(b, t1)
+			var aa := a0 + Vector3(0.0, 0.08, 0.0)
+			var bb := b0 + Vector3(0.0, 0.08, 0.0)
+			_add_road_quad(_shoulder_tool, aa, bb, route_width * 0.5 + edge_width, Vector3.UP, null)
+			_add_road_quad(_road_tool, aa + Vector3(0.0, 0.035, 0.0), bb + Vector3(0.0, 0.035, 0.0), route_width * 0.5, Vector3.UP, null)
+			var face_height_a := aa.y + 0.035
+			var face_height_b := bb.y + 0.035
+			var left_a := Vector3(a0.x, face_height_a, a0.z) + side * (route_width * 0.5)
+			var right_a := Vector3(a0.x, face_height_a, a0.z) - side * (route_width * 0.5)
+			var left_b := Vector3(b0.x, face_height_b, b0.z) + side * (route_width * 0.5)
+			var right_b := Vector3(b0.x, face_height_b, b0.z) - side * (route_width * 0.5)
+			_road_faces.append(left_a)
+			_road_faces.append(left_b)
+			_road_faces.append(right_b)
+			_road_faces.append(left_a)
+			_road_faces.append(right_b)
+			_road_faces.append(right_a)
+			if road_type != "runway":
+				_add_road_edge_lines(a0, b0, side, route_width, road_type)
+				if road_type in ["highway", "arterial", "local", "race", "bridge"]:
+					var dash_len := 4.2 if road_type in ["highway", "arterial", "bridge"] else 2.6
+					var dash_gap := 15.0 if road_type in ["highway", "arterial", "bridge"] else 11.0
+					var lane_offsets: Array[float] = [0.0]
+					if road_type in ["highway", "arterial", "bridge"]:
+						lane_offsets = [-route_width * 0.24, route_width * 0.24]
 					var cursor := 7.0
-					while cursor + dash_len < length:
-						var center_a := a.lerp(b, cursor / length) + side * lane_offset
-						var center_b := a.lerp(b, (cursor + dash_len) / length) + side * lane_offset
-						_add_road_quad(_marking_tool, center_a + Vector3(0, 0.16, 0), center_b + Vector3(0, 0.16, 0), 0.09, Vector3.UP, null)
+					while cursor + dash_len < (b0 - a0).length():
+						var center_a := a0.lerp(b0, cursor / (b0 - a0).length())
+						var center_b := a0.lerp(b0, (cursor + dash_len) / (b0 - a0).length())
+						for lane_offset in lane_offsets:
+							_add_road_quad(_marking_tool, center_a + Vector3(0.0, 0.16, 0.0) + side * lane_offset,
+								center_b + Vector3(0.0, 0.16, 0.0) + side * lane_offset, 0.09, Vector3.UP, null)
 						cursor += dash_gap
-				if road_type in ["highway", "bridge"]:
-					_add_route_median(a, b, length)
-
-		if road_type == "race":
-			_add_road_edge_lines(a, b, side, route_width * 0.80, "race_edge")
+					if road_type in ["highway", "bridge"]:
+						_add_route_median(a0, b0, (b0 - a0).length())
+			if road_type == "race":
+				_add_road_edge_lines(a0, b0, side, route_width * 0.80, "race_edge")
 		_road_records.append({"name": label, "type": road_type, "width": route_width,
 			"from": a, "to": b, "length": length})
 
+
+func is_slippery(world_position: Vector3) -> bool:
+	# Vehicle traction queries are safe for every world instance. Only explicitly
+	# tagged wet/ice/mud/snow regions reduce traction; normal roads remain dry.
+	for region in _region_records:
+		var region_type := str(region.get("type", "")).to_lower()
+		if region_type not in ["slippery", "ice", "mud", "wet", "snow"]:
+			continue
+		var center: Vector3 = region.get("center", Vector3.ZERO)
+		var extent: Vector3 = region.get("extent", Vector3.ZERO)
+		if absf(world_position.x - center.x) <= extent.x * 0.5 and absf(world_position.z - center.z) <= extent.z * 0.5 and absf(world_position.y - center.y) <= maxf(extent.y, 8.0) * 0.5:
+			return true
+	return false
 
 func _add_route_median(a: Vector3, b: Vector3, length: float) -> void:
 	if not ResourceLoader.exists(ROAD_MEDIAN_PATH):
