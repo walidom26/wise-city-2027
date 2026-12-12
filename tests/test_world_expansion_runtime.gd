@@ -261,7 +261,7 @@ func _run() -> void:
     var guard_hq_island_positioned := false
     for landmark in civic_landmarks:
         if str(landmark.get_meta("landmark_id", "")) == "republican_guard_hq":
-            guard_hq_island_positioned = landmark.global_position.distance_to(Vector3(2750,0,-4000)) < 1.0
+            guard_hq_island_positioned = landmark.global_position.distance_to(Vector3(2750,0,-4075)) < 1.0
     _check(guard_hq_island_positioned,
         "مقر الحرس الجمهوري موضوع فعلياً داخل جزيرته وليس بجانب القاعدة العسكرية")
     var retail := get_nodes_in_group("wise_city_commercial_venues")
