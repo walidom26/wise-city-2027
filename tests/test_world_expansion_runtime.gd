@@ -84,6 +84,53 @@ func _run() -> void:
         "وجود منطقة الميناء المستصلحة على الساحل الغربي المقابل")
     _check(expansion.get_node_or_null("AmusementIsland") != null,
         "وجود جزيرة الملاهي المنفصلة عن البر الرئيسي")
+    _check(expansion.get_node_or_null("RepublicanGuardIsland") != null,
+        "وجود جزيرة مستقلة ومؤمنة للحرس الجمهوري")
+    _check(is_equal_approx(float(summary.get("guard_island_water_gap_m", 0.0)), 275.0),
+        "فاصل مائي 275 متراً بين البر الرئيسي وجزيرة الحرس الجمهوري")
+
+    _check(expansion.get_node_or_null("WISEVehicleMarketPlaza") != null,
+        "ساحة سوق سيارات مفتوحة قابلة لوصول المركبات")
+    var city_entries := get_nodes_in_group("wise_city_entry_markers")
+    _check(city_entries.size() >= 35,
+        "شعارات دخول مضيئة موزعة على مداخل المباني القابلة للدخول (%d)" % city_entries.size())
+    var amusement_theatre_entry_exists := false
+    for entry_marker in city_entries:
+        if str(entry_marker.get("zone_id")) == "CityEntry_amusement_theatre":
+            amusement_theatre_entry_exists = true
+    _check(amusement_theatre_entry_exists,
+        "مسرح جزيرة الملاهي له شعار دخول مستقل")
+    var parking_markers := get_nodes_in_group("wise_city_parking_markers")
+    _check(parking_markers.size() >= 35,
+        "مواقف شخصية متفرقة مرتبطة بشعارات إخراج المركبات (%d)" % parking_markers.size())
+    var amusement_theatre_parking_exists := false
+    var downtown_theatre_parking_exists := false
+    for theatre_parking_marker in parking_markers:
+        if str(theatre_parking_marker.get("zone_id")) == "Parking_theatre_front":
+            amusement_theatre_parking_exists = true
+        if str(theatre_parking_marker.get("zone_id")) == "Parking_downtown_theatre_front":
+            downtown_theatre_parking_exists = true
+    _check(amusement_theatre_parking_exists and downtown_theatre_parking_exists,
+        "مواقف المسرح على جزيرة الملاهي والمسرح وسط المدينة موجودة")
+    var city_parking_ids := {}
+    for parking_marker in parking_markers:
+        city_parking_ids[str(parking_marker.get("zone_id"))] = true
+        _check(bool(parking_marker.get("parking_style")),
+            "كل موقف يعرض إطار الموقف والشعار الدائري")
+    _check(city_parking_ids.size() == parking_markers.size(),
+        "معرّفات المواقف فريدة ولا توجد علامات مكررة")
+    var faction_garage_markers := get_nodes_in_group("wise_city_faction_garage_markers")
+    _check(faction_garage_markers.size() >= 4,
+        "شعارات مرائب الشرطة والجيش والحرس والإسعاف")
+    var market_logos := get_nodes_in_group("wise_city_market_showroom_markers")
+    _check(market_logos.size() == 5,
+        "خمسة شعارات مضيئة منفصلة لفئات سوق السيارات")
+    var market_logo_positions_clear := true
+    for market_logo in market_logos:
+        if not is_equal_approx(market_logo.global_position.z, -180.0):
+            market_logo_positions_clear = false
+    _check(market_logo_positions_clear,
+        "شعارات المعارض الخمسة داخل ساحة القيادة المفتوحة لا خلف مبنى السوق")
     _check(is_equal_approx(float(summary.get("airport_water_gap_m", 0.0)), 300.0),
         "فاصل مائي 300 متر بين البر الرئيسي وجزيرة المطار")
     _check(is_equal_approx(float(summary.get("port_water_gap_m", 0.0)), 500.0),
@@ -116,6 +163,12 @@ func _run() -> void:
         "شبكة الطريق الداخلي تصل من جسر جزيرة الملاهي إلى مرافقها (%0.1f م)" % amusement_access_length)
     _check(absf(bar_driveway_length - 150.0) < 0.1,
         "للحانة وصلة طريق مستقلة من الطريق الداخلي (%0.1f م)" % bar_driveway_length)
+    var market_driveway_length := 0.0
+    for segment in routes:
+        if str(segment.get("name", "")) == "طريق دخول سوق السيارات":
+            market_driveway_length += float(segment.get("length", 0.0))
+    _check(absf(market_driveway_length - 30.0) < 0.1,
+        "طريق دخول مستقل يربط سوق السيارات بالشريان الشمالي (%0.1f م)" % market_driveway_length)
 
     _check(int(summary.get("road_triangles", 0)) >= 1000,
         "توليد أسطح الطرق كشبكة مثلثات قابلة للتصادم")
@@ -142,6 +195,14 @@ func _run() -> void:
             amusement_bridge_length += float(segment.get("length", 0.0))
     _check(amusement_bridge_segments == 4 and absf(amusement_bridge_length - 275.0) < 1.0,
         "جسر جزيرة الملاهي متصل بطول 275 م (%d، %.1f م)" % [amusement_bridge_segments, amusement_bridge_length])
+    var guard_bridge_segments := 0
+    var guard_bridge_length := 0.0
+    for segment in routes:
+        if str(segment.get("name", "")) == "جسر الحرس الجمهوري الفاخر":
+            guard_bridge_segments += 1
+            guard_bridge_length += float(segment.get("length", 0.0))
+    _check(guard_bridge_segments == 5 and absf(guard_bridge_length - 275.0) < 1.0,
+        "جسر الحرس الجمهوري الفاخر متصل بطول 275 م (%d، %.1f م)" % [guard_bridge_segments, guard_bridge_length])
 
     var gang_zones := get_nodes_in_group("gang_territory")
     _check(gang_zones.size() == 3,
@@ -212,6 +273,12 @@ func _run() -> void:
         and civic_ids.has("army_hq") and civic_ids.has("republican_guard_hq")
         and civic_ids.has("ems_clinic"),
         "البلدية والمستشفى والشرطة والجيش والحرس والعيادة موجودة كمبانٍ مستقلة")
+    var guard_hq_island_positioned := false
+    for landmark in civic_landmarks:
+        if str(landmark.get_meta("landmark_id", "")) == "republican_guard_hq":
+            guard_hq_island_positioned = landmark.global_position.distance_to(Vector3(2750,0,-4075)) < 1.0
+    _check(guard_hq_island_positioned,
+        "مقر الحرس الجمهوري موضوع فعلياً داخل جزيرته وليس بجانب القاعدة العسكرية")
     var retail := get_nodes_in_group("wise_city_commercial_venues")
     var weapon_count := 0
     var pharmacy_count := 0
@@ -270,8 +337,23 @@ func _run() -> void:
 
 
     var building_nodes := get_nodes_in_group("wise_metro_buildings")
-    _check(building_nodes.size() >= 100,
-        "تحميل نماذج مبانٍ حضرية فعلية (%d)" % building_nodes.size())
+    _check(building_nodes.size() >= 500,
+        "تحميل 500 مبنى حضري فعلي على الأقل موزع على المدينة (%d)" % building_nodes.size())
+    _check(float(summary.get("city_block_spacing_m", 0.0)) == 250.0
+        and int(summary.get("city_reserved_site_count", 0)) >= 50,
+        "تخطيط مباني على شبكة بلوكات 250 متراً مع حجز قطع المعالم والحدائق")
+    var city_min_x := 999999.0
+    var city_max_x := -999999.0
+    var city_min_z := 999999.0
+    var city_max_z := -999999.0
+    for building in building_nodes:
+        city_min_x = minf(city_min_x, building.global_position.x)
+        city_max_x = maxf(city_max_x, building.global_position.x)
+        city_min_z = minf(city_min_z, building.global_position.z)
+        city_max_z = maxf(city_max_z, building.global_position.z)
+    _check(city_min_x < -2500.0 and city_max_x > 2800.0
+        and city_min_z < -2500.0 and city_max_z > 2500.0,
+        "المباني موزعة على كامل الامتداد الحضري بدل تجمعها حول 25 نقطة فقط")
 
     var road_collision := expansion.get_node_or_null("ConnectedDriveableRoadNetwork")
     _check(road_collision is StaticBody3D and (road_collision as StaticBody3D).collision_layer == (1 << 19),

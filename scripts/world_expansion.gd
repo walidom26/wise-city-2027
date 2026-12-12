@@ -25,6 +25,8 @@ const PORT_COMPLEX_CENTER := Vector3(-4200.0, 0.0, 0.0)
 const PORT_COMPLEX_SIZE := Vector2(600.0, 1500.0)
 const AMUSEMENT_ISLAND_CENTER := Vector3(1750.0, 0.0, 3850.0)
 const AMUSEMENT_ISLAND_SIZE := Vector2(1100.0, 650.0)
+const GUARD_ISLAND_CENTER := Vector3(2750.0, 0.0, -4000.0)
+const GUARD_ISLAND_SIZE := Vector2(900.0, 450.0)
 
 var _materials: Dictionary = {}
 var _visual_tools: Dictionary = {}
@@ -41,6 +43,7 @@ var _lamp_posts: Array[Transform3D] = []
 var _lamp_heads: Array[Transform3D] = []
 var _night_lighting_enabled := false
 var _building_count := 0
+var _city_reserved_positions: Array[Vector3] = []
 var _building_catalog: Dictionary = {}
 var _region_areas: Dictionary = {}
 var _active_neighborhood_id := ""
@@ -71,8 +74,10 @@ func build_world() -> void:
 	_create_amusement_island()
 	_create_airport_access_and_runway()
 	_create_opposite_coast_port()
+	_create_republican_guard_island()
 	_register_region_catalog()
 	_create_onestate_capture_points()
+	_load_city_reserved_positions()
 	_create_complete_city()
 	_create_civic_faction_landmarks()
 	_create_commercial_venues()
@@ -179,10 +184,80 @@ func _create_opposite_coast_port() -> void:
 		Vector3(-4050.0, 0.0, 600.0), PI * 0.5, 0.72)
 
 
+func _create_republican_guard_island() -> void:
+	# The Republican Guard has its own secured island, separate from the army base and port.
+	# Access is limited to the dedicated luxury bridge from the mainland road grid.
+	_ground_patch("RepublicanGuardIsland", GUARD_ISLAND_CENTER + Vector3(0.0, -0.18, 0.0), GUARD_ISLAND_SIZE, GRASS)
+	_ground_patch("GuardIslandParadeGround", GUARD_ISLAND_CENTER + Vector3(250.0, -0.025, -70.0), Vector2(180.0, 100.0), CONCRETE)
+	for pier_z in [-3555.0, -3665.0, -3720.0]:
+		_add_city_asset("roads/highway-bridge-pier.glb", Vector3(2750.0, 0.0, pier_z), PI * 0.5, 0.9)
+	var bridge_rail_heights: Array[float] = [3.2, 6.7, 8.2, 6.7, 3.2]
+	for side in [-1.0, 1.0]:
+		for segment_index in range(5):
+			var start_z := -3500.0 - float(segment_index) * 55.0
+			var end_z := start_z - 55.0
+			var rail_y := bridge_rail_heights[segment_index]
+			var rail_center := Vector3(2750.0 + side * 14.2, rail_y, (start_z + end_z) * 0.5)
+			_add_box(METAL, rail_center, Vector3(0.28, 0.28, 55.5))
+			_add_box(METAL, rail_center - Vector3(0.0, 0.62, 0.0), Vector3(0.22, 0.18, 55.5))
+			_add_box(METAL, Vector3(2750.0 + side * 14.2, rail_y - 0.55, start_z), Vector3(0.34, 1.25, 0.34))
+		_add_box(METAL, Vector3(2750.0 + side * 14.2, 1.5, -3775.0), Vector3(0.34, 1.25, 0.34))
+	_add_city_asset("external/cc0_buildings/concrete_parking_garage.glb", Vector3(3040.0, 0.0, -3910.0), 0.0, 0.48)
+	_add_city_asset("external/cc0_buildings/industrial_metal_warehouse.glb", Vector3(2460.0, 0.0, -3910.0), 0.0, 0.42)
+	var island_sign := Label3D.new()
+	island_sign.name = "RepublicanGuardIslandSign"
+	island_sign.text = "الحرس الجمهوري • المنطقة العسكرية"
+	island_sign.position = GUARD_ISLAND_CENTER + Vector3(0.0, 15.0, 185.0)
+	island_sign.font_size = 36
+	island_sign.outline_size = 6
+	island_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	island_sign.modulate = Color("#e8d4a2")
+	add_child(island_sign)
+
+
+func _load_city_reserved_positions() -> void:
+	_city_reserved_positions.clear()
+	var fixed_sites: Array[Vector3] = [
+		Vector3(-2800,0,2800), Vector3(-2800,0,-2800), Vector3(2750,0,-4075),
+		Vector3(0,0,-112), Vector3(112,0,0), Vector3(0,0,-1362),
+		Vector3(180,0,-1362), Vector3(0,0,1138), Vector3(-2500,0,-112),
+		Vector3(-1250,0,-112)
+	]
+	_city_reserved_positions.append_array(fixed_sites)
+	# Reserve small neighborhood parks before placing the block buildings.
+	for row in range(CITY_NEIGHBORHOOD_COUNT):
+		for col in range(CITY_NEIGHBORHOOD_COUNT):
+			if (row + col) % 3 == 0:
+				var neighborhood_center := Vector3((float(col) - 2.0) * CITY_NEIGHBORHOOD_SPACING, 0.0,
+					(float(row) - 2.0) * CITY_NEIGHBORHOOD_SPACING)
+				_city_reserved_positions.append(neighborhood_center + Vector3(125.0, 0.0, 125.0))
+	var catalog_path := "res://data/city_venues_catalog.json"
+	if not FileAccess.file_exists(catalog_path):
+		push_warning("[WISE METRO] City venue catalogue missing; landmark lots cannot be reserved.")
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(catalog_path))
+	if not parsed is Dictionary:
+		push_warning("[WISE METRO] City venue catalogue is invalid; landmark lots cannot be reserved.")
+		return
+	for venue in parsed.get("venues", []):
+		if not venue is Dictionary:
+			continue
+		var coordinates: Array = venue.get("building_position", venue.get("position", []))
+		if coordinates.size() == 3:
+			_city_reserved_positions.append(Vector3(float(coordinates[0]), 0.0, float(coordinates[2])))
+
+
+func _is_reserved_city_lot(lot_position: Vector3) -> bool:
+	for reserved_position in _city_reserved_positions:
+		if lot_position.distance_to(reserved_position) < 130.0:
+			return true
+	return false
+
+
 func _create_complete_city() -> void:
 	var neighborhood_names := [
 		["Northwest Coast", "North Waterfront", "North Market", "Museum Mile", "East Heights"],
-		["West Residential", "Arts Quarter", "Old Market", "Civic Center", "University Quarter"],
+		["West Residential", "Arts Quarter", "Old Market", "Civic Center", "Residential Quarter"],
 		["Portside District", "Warehouse Quarter", "Central Business", "Grand Avenue", "East Downtown"],
 		["Westside Homes", "Stadium Quarter", "Medical District", "Financial East", "Eastside"],
 		["South Coast", "South Park", "South Market", "Garden District", "South Boulevard"]
@@ -208,6 +283,9 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 		"external/cc0_buildings/modern_office_skyscraper.glb",
 		"external/cc0_buildings/mid_rise_office_building.glb",
 		"external/cc0_buildings/apartment_tower_block.glb",
+		"user_pack/new_city_bundle/buildings/apartment_block.glb",
+		"user_pack/new_city_bundle/buildings/corner_shop_block.glb",
+		"user_pack/new_city_bundle/buildings/workshop_building.glb",
 		"external/cc0_buildings/hotel_building.glb",
 		"external/cc0_buildings/city_block_corner_building.glb",
 		"external/cc0_buildings/downtown_storefront_row.glb",
@@ -227,10 +305,13 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 	var is_core := row == 2 and col == 2
 	var is_waterfront := row == 0 or row == 4
 	var is_port := row == 2 and col <= 1
-	for lot_row in range(4):
-		for lot_col in range(4):
-			var lot := Vector3(center.x - 82.0 + float(lot_col) * 54.0, 0.0,
-				center.z - 82.0 + float(lot_row) * 54.0)
+	for lot_row in range(5):
+		for lot_col in range(5):
+			# One building plot in each 250 m city block, centred between road corridors.
+			var lot := Vector3(center.x - 375.0 + float(lot_col) * 250.0, 0.0,
+				center.z - 375.0 + float(lot_row) * 250.0)
+			if _is_reserved_city_lot(lot):
+				continue
 			var pick := posmod(row * 97 + col * 43 + lot_row * 7 + lot_col * 11, tower_assets.size())
 			var scale_value := 0.56
 			if is_core:
@@ -247,7 +328,7 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 				building.add_to_group("wise_metro_buildings")
 				building.set_meta("land_use", "central_business" if is_core else ("waterfront" if is_waterfront else ("port_industrial" if is_port else "mixed_urban")))
 				building.set_meta("neighborhood", neighborhood_name)
-			if lot_col < 3:
+			if lot_col < 4:
 				_add_box(CONCRETE, Vector3(lot.x + 27.0, -0.02, lot.z + 25.0), Vector3(3.0, 0.12, 42.0))
 	if is_core:
 		var city_hall := _add_city_asset("external/cc0_buildings/domed_government_capitol.glb", center + Vector3(0,0,-112), 0.0, 0.82)
@@ -272,19 +353,21 @@ func _create_neighborhood_buildings(center: Vector3, neighborhood_name: String, 
 
 func _create_neighborhood_furniture(center: Vector3, neighborhood_name: String, row: int, col: int) -> void:
 	if (row + col) % 3 == 0:
-		_ground_patch("UrbanPark_%s" % neighborhood_name.replace(" ", "_"), center + Vector3(0, -0.03, 0), Vector2(30, 30), GRASS)
-		for offset in [Vector3(-9,0,-8), Vector3(9,0,-8), Vector3(-9,0,8), Vector3(9,0,8)]:
-			_add_tree(center + offset, 0.78)
-	for offset in [Vector3(-105,0,-96), Vector3(105,0,-96), Vector3(-105,0,96), Vector3(105,0,96)]:
+		var park_center := center + Vector3(125.0, -0.03, 125.0)
+		_ground_patch("UrbanPark_%s" % neighborhood_name.replace(" ", "_"), park_center, Vector2(60, 60), GRASS)
+		for offset in [Vector3(-18,0,-16), Vector3(18,0,-16), Vector3(-18,0,16), Vector3(18,0,16)]:
+			_add_tree(park_center + offset, 0.78)
+	# Keep street furniture at the road junctions, clear of the 250 m building plots.
+	for offset in [Vector3(-30,0,-30), Vector3(30,0,-30), Vector3(-30,0,30), Vector3(30,0,30)]:
 		_add_lamp(center + offset)
-	for offset in [Vector3(-104,0,0), Vector3(104,0,0)]:
-		_add_city_asset("props/city_furniture/transit/bus-stop.glb", center + offset, PI * 0.5, 0.9)
-	_add_city_asset("props/city_furniture/emergency/fire-hydrant.glb", center + Vector3(-92,0,-92), 0.0, 0.9)
-	_add_city_asset("props/city_furniture/signs/stop-sign.glb", center + Vector3(92,0,92), PI, 0.9)
+	_add_city_asset("props/city_furniture/transit/bus-stop.glb", center + Vector3(-22,0,-34), PI * 0.5, 0.9)
+	_add_city_asset("props/city_furniture/transit/bus-stop.glb", center + Vector3(22,0,34), -PI * 0.5, 0.9)
+	_add_city_asset("props/city_furniture/emergency/fire-hydrant.glb", center + Vector3(-34,0,22), 0.0, 0.9)
+	_add_city_asset("props/city_furniture/signs/stop-sign.glb", center + Vector3(34,0,-22), PI, 0.9)
 	_add_city_asset("props/city_furniture/parks/litter-bin.glb", center + Vector3(18,0,18), 0.0, 0.9)
 	_add_city_asset("props/city_furniture/parks/bike-rack.glb", center + Vector3(-18,0,18), PI * 0.5, 0.9)
 	_add_city_asset("props/city_furniture/commerce/vending-machine.glb", center + Vector3(20,0,-20), PI, 0.9)
-	_add_city_asset("props/city_furniture/signs/street-name-sign.glb", center + Vector3(102,0,8), PI * 0.5, 0.9)
+	_add_city_asset("props/city_furniture/signs/street-name-sign.glb", center + Vector3(28,0,8), PI * 0.5, 0.9)
 	if row == 2 and col == 2:
 		for offset in [Vector3(-18,0,-18), Vector3(18,0,-18), Vector3(-18,0,18), Vector3(18,0,18)]:
 			_add_city_asset("props/city_furniture/traffic/traffic-signal.glb", center + offset, 0.0, 0.9)
@@ -312,6 +395,9 @@ func get_world_summary() -> Dictionary:
 		"service_garages": get_tree().get_nodes_in_group("wise_city_service_garages").size(),
 		"neighborhoods": CITY_NEIGHBORHOOD_COUNT * CITY_NEIGHBORHOOD_COUNT,
 		"buildings": _building_count,
+		"city_block_layout": "5x5_neighborhoods_with_250m_block_spacing",
+		"city_block_spacing_m": 250.0,
+		"city_reserved_site_count": _city_reserved_positions.size(),
 		"mainland_size_m": MAINLAND_SIZE,
 		"mainland_west_edge_m": -MAINLAND_SIZE.x * 0.5,
 		"mainland_east_edge_m": MAINLAND_SIZE.x * 0.5,
@@ -321,6 +407,10 @@ func get_world_summary() -> Dictionary:
 		"airport_island_size_m": AIRPORT_ISLAND_SIZE,
 		"amusement_island_center": AMUSEMENT_ISLAND_CENTER,
 		"amusement_island_size_m": AMUSEMENT_ISLAND_SIZE,
+		"guard_island_center": GUARD_ISLAND_CENTER,
+		"guard_island_size_m": GUARD_ISLAND_SIZE,
+		"guard_island_water_gap_m": absf(GUARD_ISLAND_CENTER.z + GUARD_ISLAND_SIZE.y * 0.5 - (-MAINLAND_SIZE.y * 0.5)),
+		"guard_bridge_approx_length_m": 275.0,
 		"amusement_bridge_length_m": 275.0,
 		"airport_water_gap_m": AIRPORT_ISLAND_CENTER.x - AIRPORT_ISLAND_SIZE.x * 0.5 - MAINLAND_SIZE.x * 0.5,
 		"port_water_gap_m": -MAINLAND_SIZE.x * 0.5 - (PORT_COMPLEX_CENTER.x + PORT_COMPLEX_SIZE.x * 0.5),
@@ -474,6 +564,17 @@ func _create_roads() -> void:
 		Vector3(3900,0,-90), Vector3(4100,0,-90), Vector3(4300,0,-90), Vector3(4400,0,-90)])
 	_add_route("جسر النهر الحضري", "bridge", 20.0, [
 		Vector3(-300,0,-450), Vector3(-150,2,-450), Vector3(0,2,-450), Vector3(150,2,-450), Vector3(300,0,-450)])
+	_add_route("طريق دخول سوق السيارات", "local", 18.0, [
+		Vector3(-14,0,-250), Vector3(-14,0,-235), Vector3(-14,0,-220)])
+	_add_route("وصلة طريق جزيرة الحرس", "arterial", 20.0, [
+		Vector3(2750,0,-3250), Vector3(2750,0,-3375), Vector3(2750,0,-3500)])
+	_add_route("جسر الحرس الجمهوري الفاخر", "bridge", 28.0, [
+		Vector3(2750,0,-3500), Vector3(2750,4,-3555), Vector3(2750,7,-3610),
+		Vector3(2750,7,-3665), Vector3(2750,4,-3720), Vector3(2750,0,-3775)])
+	_add_route("طريق جزيرة الحرس الداخلي", "arterial", 20.0, [
+		Vector3(2750,0,-3775), Vector3(2750,0,-3890), Vector3(2750,0,-4010)])
+	_add_route("وصلة موقف الحرس الجمهوري", "local", 12.0, [
+		Vector3(2750,0,-4010), Vector3(2790,0,-4025), Vector3(2825,0,-4040)])
 	_add_route("جسر جزيرة الملاهي", "bridge", 22.0, [
 		Vector3(1750,0,3250), Vector3(1750,2,3340), Vector3(1750,3,3430),
 		Vector3(1750,2,3520), Vector3(1750,0,3525)])
@@ -521,7 +622,7 @@ func _add_city_asset(relative_path: String, position: Vector3, yaw: float = 0.0,
 		(collision_object as CollisionObject3D).collision_mask = 0
 	# Imported building meshes keep their own appearance; the city root supplies
 	# a simple authoritative static blocker so vehicles and pedestrians cannot pass through.
-	if relative_path.begins_with("external/cc0_buildings/") or relative_path == "user_pack/new_city_bundle/buildings/workshop_building.glb":
+	if relative_path.begins_with("external/cc0_buildings/") or relative_path.begins_with("user_pack/new_city_bundle/buildings/"):
 		var blocker := StaticBody3D.new()
 		blocker.name = "CityBuildingCollision"
 		var blocker_shape := CollisionShape3D.new()
@@ -531,7 +632,7 @@ func _add_city_asset(relative_path: String, position: Vector3, yaw: float = 0.0,
 		blocker_shape.position = Vector3(0.0, bounds.size.y * 0.5, 0.0)
 		blocker.add_child(blocker_shape)
 		anchor.add_child(blocker)
-	if relative_path.begins_with("external/cc0_buildings/"):
+	if relative_path.begins_with("external/cc0_buildings/") or relative_path.begins_with("user_pack/new_city_bundle/buildings/"):
 		_building_count += 1
 	return anchor
 
@@ -900,6 +1001,29 @@ func _create_commercial_venues() -> void:
 			venue["position"] as Vector3, float(venue["scale"]))
 	_create_ten_gang_headquarters()
 	_create_city_retail_and_fuel_network()
+	_create_vehicle_market_plaza()
+
+
+func _create_vehicle_market_plaza() -> void:
+	# Open-air used-car exchange: cars can enter the lot and reach five category markers.
+	var center := Vector3(-14.0, 0.0, -14.0)
+	# Place the drive-in lot north of the mall and connect it directly to the north arterial.
+	_ground_patch("WISEVehicleMarketPlaza", center + Vector3(0.0, -0.045, -166.0), Vector2(220.0, 120.0), ASPHALT)
+	for row in range(2):
+		for col in range(10):
+			var x := -86.0 + float(col) * 19.0
+			var z := -218.0 + float(row) * 24.0
+			_add_box(PAINT, Vector3(x, 0.045, z), Vector3(0.14, 0.035, 18.0))
+	_add_box(PAINT, Vector3(-14.0, 0.045, -232.0), Vector3(190.0, 0.035, 0.16))
+	_add_box(PAINT, Vector3(-14.0, 0.045, -208.0), Vector3(190.0, 0.035, 0.16))
+	var canopy := MeshInstance3D.new()
+	canopy.name = "WISEVehicleMarketCanopy"
+	var canopy_mesh := BoxMesh.new()
+	canopy_mesh.size = Vector3(196.0, 0.55, 1.2)
+	canopy.mesh = canopy_mesh
+	canopy.position = Vector3(-14.0, 7.0, -232.0)
+	canopy.material_override = _colored_material(Color("#183442"), 0.25, 0.4)
+	add_child(canopy)
 
 
 func _create_civic_faction_landmarks() -> void:
@@ -908,7 +1032,7 @@ func _create_civic_faction_landmarks() -> void:
 	var sites: Array[Dictionary] = [
 		{"id":"police_hq","name":"مركز الشرطة الرئيسي","role":"Police","asset":"user_pack/faction_buildings/city-police-station.glb","position":Vector3(-2800,0,2800),"scale":0.66},
 		{"id":"army_hq","name":"القاعدة العسكرية الرئيسية","role":"Mountain Military","asset":"user_pack/new_city_bundle/buildings/aircraft_hangar.glb","position":Vector3(-2800,0,-2800),"scale":0.62},
-		{"id":"republican_guard_hq","name":"مقر الحرس الجمهوري","role":"Republican Guard","asset":"user_pack/landmarks/قصر/domed-palace.glb","position":Vector3(2800,0,-2800),"scale":0.58},
+		{"id":"republican_guard_hq","name":"مقر الحرس الجمهوري","role":"Republican Guard","asset":"user_pack/landmarks/قصر/domed-palace.glb","position":Vector3(2750,0,-4075),"scale":0.58},
 		{"id":"ems_clinic","name":"عيادة الإسعاف","role":"EMS","asset":"external/cc0_buildings/hospital_building.glb","position":Vector3(180,0,-1362),"scale":0.46}
 	]
 	for site in sites:

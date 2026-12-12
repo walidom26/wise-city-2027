@@ -149,6 +149,12 @@ class CityVenueTests(unittest.TestCase):
             "ApiClient.bid_auction", "ApiClient.buy_auction_now",
             "ApiClient.capture_gang_territory", "ApiClient.fetch_v22_businesses()",
             "ApiClient.create_vehicle_sale_offer", "ApiClient.confirm_vehicle_sale_offer",
+            "func _create_city_entry_markers()", "func _create_city_parking_markers()",
+            "func _create_vehicle_market_markers()", "func _show_faction_vehicle_garage(payload: Dictionary)",
+            "wise_city_market_showroom_markers", "wise_city_parking_markers",
+            "VehicleMarketLogo_", "func _showroom_model_price(model_id: String) -> int:",
+            '"id":"amusement_theatre"',
+            "بيع مباشر بين اللاعبين", "func _render_vehicle_sale_offers(payload: Dictionary) -> void:",
             'role.begins_with("Gang HQ ")',
         ]:
             self.assertIn(marker, self.main, marker)
@@ -159,6 +165,22 @@ class CityVenueTests(unittest.TestCase):
         self.assertIn("func _add_commercial_venue", self.world)
         self.assertIn('landmark.add_to_group("wise_city_commercial_venues")', self.world)
         self.assertIn('landmark.set_meta("venue_id", venue_id)', self.world)
+        self.assertIn("func _create_vehicle_market_plaza() -> void:", self.world)
+        self.assertIn("_create_vehicle_market_plaza()", self.world)
+        self.assertIn('"WISEVehicleMarketPlaza"', self.world)
+        self.assertNotIn("University Quarter", self.world)
+        self.assertIn("GUARD_ISLAND_CENTER", self.world)
+        self.assertIn("جسر الحرس الجمهوري الفاخر", self.world)
+        self.assertIn("Vector3(2750,0,-4075)", self.world)
+        self.assertIn("Vector3(2750,0,-4067)", self.main)
+        dashboard = (ROOT / "scripts/systems/vehicle_dealership_dashboard.gd").read_text(encoding="utf-8")
+        self.assertIn("func open_dealership(dealer_id: String) -> void:", dashboard)
+        for dealer_id in ["regular", "luxury", "motorcycles", "sports", "legendary"]:
+            self.assertIn('"id":"%s"' % dealer_id, self.main)
+        self.assertIn('vehicle.add_to_group("local_player_vehicle")', self.main)
+        self.assertIn("player.global_position = vehicle.global_position", self.main)
+        interaction_zone = (ROOT / "scripts/systems/interaction_zone.gd").read_text(encoding="utf-8")
+        self.assertIn('body.is_in_group("local_player_vehicle")', interaction_zone)
         self.assertNotIn("_create_commercial_venues(sector_id)", self.world)
         for placeholder in ['_make_landmark("CAR MARKET"', '_make_landmark("WISE THEATRE"',
                             '_make_landmark("CAR AUCTION HALL"', '_make_landmark("TRADING CENTER"']:
