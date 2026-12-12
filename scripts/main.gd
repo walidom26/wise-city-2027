@@ -424,11 +424,11 @@ func _create_city_parking_markers() -> void:
             venue_marker.add_to_group("wise_city_parking_markers")
 func _create_vehicle_market_markers() -> void:
     var dealer_sites: Array[Dictionary] = [
-        {"id":"regular","title":"معرض السيارات العادية","pos":Vector3(-84,0,-104),"icon":"1"},
-        {"id":"luxury","title":"معرض السيارات الفاخرة","pos":Vector3(-42,0,-104),"icon":"2"},
-        {"id":"motorcycles","title":"معرض الدراجات النارية","pos":Vector3(0,0,-104),"icon":"3"},
-        {"id":"sports","title":"معرض السيارات الرياضية","pos":Vector3(42,0,-104),"icon":"4"},
-        {"id":"legendary","title":"معرض السيارات الأسطورية","pos":Vector3(84,0,-104),"icon":"★"}
+        {"id":"regular","title":"معرض السيارات العادية","pos":Vector3(-84,0,-180),"icon":"1"},
+        {"id":"luxury","title":"معرض السيارات الفاخرة","pos":Vector3(-42,0,-180),"icon":"2"},
+        {"id":"motorcycles","title":"معرض الدراجات النارية","pos":Vector3(0,0,-180),"icon":"3"},
+        {"id":"sports","title":"معرض السيارات الرياضية","pos":Vector3(42,0,-180),"icon":"4"},
+        {"id":"legendary","title":"معرض السيارات الأسطورية","pos":Vector3(84,0,-180),"icon":"★"}
     ]
     for site in dealer_sites:
         var pos: Vector3 = site["pos"]
