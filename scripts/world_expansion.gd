@@ -25,6 +25,8 @@ const PORT_COMPLEX_CENTER := Vector3(-4200.0, 0.0, 0.0)
 const PORT_COMPLEX_SIZE := Vector2(600.0, 1500.0)
 const AMUSEMENT_ISLAND_CENTER := Vector3(1750.0, 0.0, 3850.0)
 const AMUSEMENT_ISLAND_SIZE := Vector2(1100.0, 650.0)
+const GUARD_ISLAND_CENTER := Vector3(2750.0, 0.0, -4000.0)
+const GUARD_ISLAND_SIZE := Vector2(900.0, 450.0)
 
 var _materials: Dictionary = {}
 var _visual_tools: Dictionary = {}
@@ -71,6 +73,7 @@ func build_world() -> void:
 	_create_amusement_island()
 	_create_airport_access_and_runway()
 	_create_opposite_coast_port()
+	_create_republican_guard_island()
 	_register_region_catalog()
 	_create_onestate_capture_points()
 	_create_complete_city()
@@ -177,6 +180,36 @@ func _create_opposite_coast_port() -> void:
 	_add_city_asset("vehicles/cargo_truck.glb", Vector3(-4380.0, 0.0, 280.0), PI * 0.5, 0.9)
 	_add_city_asset("external/cc0_buildings/concrete_parking_garage.glb",
 		Vector3(-4050.0, 0.0, 600.0), PI * 0.5, 0.72)
+
+
+func _create_republican_guard_island() -> void:
+	# The Republican Guard has its own secured island, separate from the army base and port.
+	# Access is limited to the dedicated luxury bridge from the mainland road grid.
+	_ground_patch("RepublicanGuardIsland", GUARD_ISLAND_CENTER + Vector3(0.0, -0.18, 0.0), GUARD_ISLAND_SIZE, GRASS)
+	_ground_patch("GuardIslandParadeGround", GUARD_ISLAND_CENTER + Vector3(0.0, -0.025, 95.0), Vector2(260.0, 150.0), CONCRETE)
+	for pier_z in [-3555.0, -3665.0, -3720.0]:
+		_add_city_asset("roads/highway-bridge-pier.glb", Vector3(2750.0, 0.0, pier_z), PI * 0.5, 0.9)
+	for side in [-1.0, 1.0]:
+		for segment_index in range(5):
+			var start_z := -3500.0 - float(segment_index) * 55.0
+			var end_z := start_z - 55.0
+			var rail_y := 2.2 if segment_index in [0, 4] else 3.2
+			var rail_center := Vector3(2750.0 + side * 14.2, rail_y, (start_z + end_z) * 0.5)
+			_add_box(METAL, rail_center, Vector3(0.28, 0.28, 55.5))
+			_add_box(METAL, rail_center - Vector3(0.0, 0.62, 0.0), Vector3(0.22, 0.18, 55.5))
+			_add_box(METAL, Vector3(2750.0 + side * 14.2, rail_y - 0.55, start_z), Vector3(0.34, 1.25, 0.34))
+		_add_box(METAL, Vector3(2750.0 + side * 14.2, 1.5, -3775.0), Vector3(0.34, 1.25, 0.34))
+	_add_city_asset("external/cc0_buildings/concrete_parking_garage.glb", Vector3(3040.0, 0.0, -3910.0), 0.0, 0.48)
+	_add_city_asset("external/cc0_buildings/industrial_metal_warehouse.glb", Vector3(2460.0, 0.0, -3910.0), 0.0, 0.42)
+	var island_sign := Label3D.new()
+	island_sign.name = "RepublicanGuardIslandSign"
+	island_sign.text = "الحرس الجمهوري • المنطقة العسكرية"
+	island_sign.position = GUARD_ISLAND_CENTER + Vector3(0.0, 15.0, 185.0)
+	island_sign.font_size = 36
+	island_sign.outline_size = 6
+	island_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	island_sign.modulate = Color("#e8d4a2")
+	add_child(island_sign)
 
 
 func _create_complete_city() -> void:
@@ -321,6 +354,10 @@ func get_world_summary() -> Dictionary:
 		"airport_island_size_m": AIRPORT_ISLAND_SIZE,
 		"amusement_island_center": AMUSEMENT_ISLAND_CENTER,
 		"amusement_island_size_m": AMUSEMENT_ISLAND_SIZE,
+		"guard_island_center": GUARD_ISLAND_CENTER,
+		"guard_island_size_m": GUARD_ISLAND_SIZE,
+		"guard_island_water_gap_m": absf(GUARD_ISLAND_CENTER.z - GUARD_ISLAND_SIZE.y * 0.5 - (-MAINLAND_SIZE.y * 0.5)),
+		"guard_bridge_approx_length_m": 275.0,
 		"amusement_bridge_length_m": 275.0,
 		"airport_water_gap_m": AIRPORT_ISLAND_CENTER.x - AIRPORT_ISLAND_SIZE.x * 0.5 - MAINLAND_SIZE.x * 0.5,
 		"port_water_gap_m": -MAINLAND_SIZE.x * 0.5 - (PORT_COMPLEX_CENTER.x + PORT_COMPLEX_SIZE.x * 0.5),
@@ -474,6 +511,13 @@ func _create_roads() -> void:
 		Vector3(3900,0,-90), Vector3(4100,0,-90), Vector3(4300,0,-90), Vector3(4400,0,-90)])
 	_add_route("جسر النهر الحضري", "bridge", 20.0, [
 		Vector3(-300,0,-450), Vector3(-150,2,-450), Vector3(0,2,-450), Vector3(150,2,-450), Vector3(300,0,-450)])
+	_add_route("وصلة طريق جزيرة الحرس", "arterial", 20.0, [
+		Vector3(2750,0,-3250), Vector3(2750,0,-3375), Vector3(2750,0,-3500)])
+	_add_route("جسر الحرس الجمهوري الفاخر", "bridge", 28.0, [
+		Vector3(2750,0,-3500), Vector3(2750,4,-3555), Vector3(2750,7,-3610),
+		Vector3(2750,7,-3665), Vector3(2750,4,-3720), Vector3(2750,0,-3775)])
+	_add_route("طريق جزيرة الحرس الداخلي", "arterial", 20.0, [
+		Vector3(2750,0,-3775), Vector3(2750,0,-3900), Vector3(2750,0,-4050)])
 	_add_route("جسر جزيرة الملاهي", "bridge", 22.0, [
 		Vector3(1750,0,3250), Vector3(1750,2,3340), Vector3(1750,3,3430),
 		Vector3(1750,2,3520), Vector3(1750,0,3525)])
@@ -930,7 +974,7 @@ func _create_civic_faction_landmarks() -> void:
 	var sites: Array[Dictionary] = [
 		{"id":"police_hq","name":"مركز الشرطة الرئيسي","role":"Police","asset":"user_pack/faction_buildings/city-police-station.glb","position":Vector3(-2800,0,2800),"scale":0.66},
 		{"id":"army_hq","name":"القاعدة العسكرية الرئيسية","role":"Mountain Military","asset":"user_pack/new_city_bundle/buildings/aircraft_hangar.glb","position":Vector3(-2800,0,-2800),"scale":0.62},
-		{"id":"republican_guard_hq","name":"مقر الحرس الجمهوري","role":"Republican Guard","asset":"user_pack/landmarks/قصر/domed-palace.glb","position":Vector3(2800,0,-2800),"scale":0.58},
+		{"id":"republican_guard_hq","name":"مقر الحرس الجمهوري","role":"Republican Guard","asset":"user_pack/landmarks/قصر/domed-palace.glb","position":Vector3(2750,0,-4000),"scale":0.58},
 		{"id":"ems_clinic","name":"عيادة الإسعاف","role":"EMS","asset":"external/cc0_buildings/hospital_building.glb","position":Vector3(180,0,-1362),"scale":0.46}
 	]
 	for site in sites:
