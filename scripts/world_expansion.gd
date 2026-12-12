@@ -77,6 +77,7 @@ func build_world() -> void:
 	_create_civic_faction_landmarks()
 	_create_commercial_venues()
 	_create_costa_vista_foliage()
+	_create_costa_vista_street_furniture()
 	_create_instanced_props()
 	_flush_geometry(false)
 	print("[WISE METRO] world=single_continuous_city mainland=%s airport_island=%s bridge_m=990 port=west neighborhoods=%d buildings=%d roads=%d" % [
@@ -1189,6 +1190,29 @@ func _add_commercial_venue(venue_id: String, asset_path: String,
 	landmark.set_meta("venue_id", venue_id)
 	landmark.set_meta("venue_asset", asset_path)
 	return landmark
+
+
+## Furnish the central pedestrian/commercial district with unique licensed CC0 props.
+## Kept separate from foliage so the runtime asset audit can verify provenance.
+func _create_costa_vista_street_furniture() -> void:
+	var placements: Array[Dictionary] = [
+		{"asset": "models/props/bench_park.glb", "position": Vector3(-34.0, 0.0, 22.0), "height": 1.15},
+		{"asset": "models/props/bench_park.glb", "position": Vector3(34.0, 0.0, 22.0), "height": 1.15},
+		{"asset": "models/props/bus_shelter.glb", "position": Vector3(-82.0, 0.0, -18.0), "height": 2.8},
+		{"asset": "models/props/trash_bin.glb", "position": Vector3(-22.0, 0.0, -28.0), "height": 0.9},
+		{"asset": "models/props/fire_hydrant.glb", "position": Vector3(46.0, 0.0, -34.0), "height": 0.85},
+		{"asset": "models/props/cafe_table.glb", "position": Vector3(78.0, 0.0, 34.0), "height": 0.85},
+		{"asset": "models/props/cafe_chair.glb", "position": Vector3(84.0, 0.0, 34.0), "height": 0.9},
+		{"asset": "models/props/cafe_chair.glb", "position": Vector3(72.0, 0.0, 34.0), "height": 0.9}
+	]
+	var created := 0
+	for placement in placements:
+		var prop := _add_costa_vista_prop(str(placement["asset"]), placement["position"], float(placement["height"]))
+		if prop != null:
+			prop.name = "DowntownStreetFurniture_" + str(placement["asset"]).get_file().trim_suffix(".glb") + "_" + str(created + 1)
+			created += 1
+	if created < 3:
+		push_warning("[CostaVista] Only %d licensed street-furniture props loaded in downtown" % created)
 
 
 ## Place licensed agave clusters in the dry outer districts and mountain approaches.
