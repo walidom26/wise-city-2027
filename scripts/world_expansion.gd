@@ -1204,12 +1204,11 @@ func _create_road_collision() -> void:
 
 
 func _register_safety_zones() -> void:
-	_add_region("ساحة البلدية ومركز الشرطة", "منطقة آمنة", "safe", Vector3(6,0,16), Vector3(92,8,84), Color(0.26,0.84,0.55))
-	_add_region("الساحة التجارية", "منطقة عامة", "public", Vector3(52,0,-21), Vector3(110,9,72), Color(0.14,0.78,0.79))
-	_add_region("ممر الميناء الصناعي", "منطقة خطرة", "danger", Vector3(-298,0,-82), Vector3(112,10,76), Color(0.93,0.46,0.24))
-	_add_region("الحي الشعبي الغربي", "منطقة عامة", "public", Vector3(-202,0,116), Vector3(120,9,88), Color(0.86,0.65,0.37))
-	_add_region("أحياء الواحة الراقية", "منطقة آمنة", "safe", Vector3(180,0,117), Vector3(115,9,88), Color(0.26,0.84,0.55))
-
+	_add_region("مقر البلدية", "منطقة آمنة", "safe", Vector3(0,0,-112), Vector3(120,10,100), Color(0.26,0.84,0.55))
+	_add_region("المستشفى المركزي", "منطقة آمنة", "safe", Vector3(0,0,-1362), Vector3(120,12,100), Color(0.26,0.84,0.55))
+	_add_region("مركز الشرطة الرئيسي", "منطقة آمنة", "safe", Vector3(-2800,0,2800), Vector3(140,12,120), Color(0.26,0.84,0.55))
+	_add_region("مركز المدينة التجاري", "منطقة عامة", "public", Vector3(0,0,0), Vector3(300,14,300), Color(0.14,0.78,0.79))
+	_add_region("ميناء وايز التجاري", "منطقة خطرة", "danger", PORT_COMPLEX_CENTER, Vector3(620,14,1100), Color(0.93,0.46,0.24))
 
 func _register_region_catalog() -> void:
 	# Functional zones now sit inside one continuous metropolitan city.
