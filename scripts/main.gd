@@ -393,7 +393,7 @@ func _create_city_parking_markers() -> void:
             marker.add_to_group("wise_city_parking_markers")
         if str(site["id"]) in ["police_front", "army_front", "guard_front", "hospital_front"]:
             var faction_marker := _create_city_marker("FactionGarage_" + str(site["id"]),
-                "مرآب مركبات الفصيل", "faction_garage", pos + Vector3(0.0,0.0,-6.0),
+                "مرآب مركبات الفصيل", "faction_garage", site_position + Vector3(0.0,0.0,-6.0),
                 {"site":str(site["id"])}, Color("#54D6A0"), "F", false, 4.5)
             if is_instance_valid(faction_marker):
                 faction_marker.add_to_group("wise_city_faction_garage_markers")
