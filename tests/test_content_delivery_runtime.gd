@@ -94,6 +94,15 @@ func _run() -> void:
         quit(1)
         return
     var public_key_pem := signing_key.save_to_string(true)
+    var supported_public_pem := (
+        (public_key_pem.begins_with("-----BEGIN PUBLIC KEY-----") and public_key_pem.contains("-----END PUBLIC KEY-----"))
+        or
+        (public_key_pem.begins_with("-----BEGIN RSA PUBLIC KEY-----") and public_key_pem.contains("-----END RSA PUBLIC KEY-----"))
+    )
+    if not supported_public_pem or public_key_pem.contains("PRIVATE KEY"):
+        push_error("[ContentDeliveryTest] FAIL: generated key is not a supported public-only PEM")
+        quit(1)
+        return
     ProjectSettings.set_setting("wise_city/content_manifest_public_key_pem", public_key_pem)
 
     var unsigned_probe := {
@@ -110,6 +119,38 @@ func _run() -> void:
     hash_context.update(payload)
     var digest := hash_context.finish()
     var signature := test_crypto.sign(HashingContext.HASH_SHA256, digest, signing_key)
+    var verification_key := CryptoKey.new()
+    if verification_key.load_from_string(public_key_pem, true) != OK:
+        push_error("[ContentDeliveryTest] FAIL: generated public-only PEM could not be reloaded")
+        quit(1)
+        return
+    if not verification_key.is_public_only():
+        push_error("[ContentDeliveryTest] FAIL: verification key retained private material")
+        quit(1)
+        return
+    if not test_crypto.verify(HashingContext.HASH_SHA256, digest, signature, verification_key):
+        push_error("[ContentDeliveryTest] FAIL: direct RSA sign/verify round-trip failed")
+        quit(1)
+        return
+    var independent_verifier := Crypto.new()
+    if not independent_verifier.verify(HashingContext.HASH_SHA256, digest, signature, verification_key):
+        push_error("[ContentDeliveryTest] FAIL: independent Crypto instance rejected a valid RSA signature")
+        quit(1)
+        return
+    var parsed_payload: Variant = JSON.parse_string(payload.get_string_from_utf8())
+    if not parsed_payload is Dictionary:
+        push_error("[ContentDeliveryTest] FAIL: canonical signed payload is not a JSON object")
+        quit(1)
+        return
+    if int(parsed_payload.get("schema_version", -1)) != 1 or str(parsed_payload.get("game_version", "")) != "test":
+        push_error("[ContentDeliveryTest] FAIL: canonical signed payload fields do not match the unsigned manifest")
+        quit(1)
+        return
+    var parsed_packages: Variant = parsed_payload.get("packages")
+    if not parsed_packages is Array or not parsed_packages.is_empty():
+        push_error("[ContentDeliveryTest] FAIL: canonical signed payload package list does not match the unsigned manifest")
+        quit(1)
+        return
     var signed_probe: Dictionary = unsigned_probe.duplicate(true)
     signed_probe["signature"] = {
         "algorithm": "rsa-pkcs1v15-sha256",
@@ -117,6 +158,28 @@ func _run() -> void:
         "payload": Marshalls.raw_to_base64(payload),
         "value": Marshalls.raw_to_base64(signature)
     }
+    var signature_probe: Dictionary = signed_probe.get("signature", {})
+    var decoded_probe_payload := Marshalls.base64_to_raw(str(signature_probe.get("payload", "")))
+    var decoded_probe_signature := Marshalls.base64_to_raw(str(signature_probe.get("value", "")))
+    var decoded_probe_document: Variant = JSON.parse_string(decoded_probe_payload.get_string_from_utf8())
+    var unsigned_probe_document: Dictionary = signed_probe.duplicate(true)
+    unsigned_probe_document.erase("signature")
+    if str(signature_probe.get("algorithm", "")) != "rsa-pkcs1v15-sha256" or str(signature_probe.get("encoding", "")) != "base64":
+        push_error("[ContentDeliveryTest] FAIL: signature metadata differs from the verifier contract")
+        quit(1)
+        return
+    if decoded_probe_payload != payload or decoded_probe_signature != signature:
+        push_error("[ContentDeliveryTest] FAIL: base64 round-trip changed the signed bytes")
+        quit(1)
+        return
+    if decoded_probe_document != unsigned_probe_document:
+        push_error("[ContentDeliveryTest] FAIL: decoded signed JSON differs structurally from the unsigned manifest")
+        quit(1)
+        return
+    if str(ProjectSettings.get_setting("wise_city/content_manifest_public_key_pem", "")) != public_key_pem:
+        push_error("[ContentDeliveryTest] FAIL: runtime verifier did not receive the generated public key")
+        quit(1)
+        return
     if not downloader._verify_manifest_signature(signed_probe):
         push_error("[ContentDeliveryTest] FAIL: valid RSA manifest signature was not accepted")
         quit(1)
